@@ -47,6 +47,7 @@ Anh Nam đi cùng hành trình đó, nhưng màn hình của anh có lộ trình
 
 | Khối | Nội dung | P0? |
 |---|---|---|
+| Tài khoản + xác thực | Email + mật khẩu, Google, Apple, QR + mã 6 số cho người lớn tuổi, 2FA, quản lý thiết bị, Face ID / vân tay (chi tiết [01 §11](01-p0-mvp.md#11-xác-thực)) | Có |
 | Hồ sơ + sàng lọc | Tuổi, giới, chiều cao, cân nặng, mức vận động, mục tiêu, dụng cụ, nơi tập, chỗ đau, mức thạo điện thoại; câu hỏi sàng lọc sức khoẻ | Có |
 | Chỉ số | BMI, BMR, TDEE, calo mục tiêu, macro (code tính) | Có |
 | Kho bài tập | Khoảng 60 bài gắn nhãn: kiểu chuyển động, dụng cụ, độ khó, tải lên gối/lưng/vai, nơi tập; các bước bằng tiếng Việt, ảnh, video | Có |

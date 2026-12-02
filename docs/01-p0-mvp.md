@@ -22,7 +22,7 @@ Hết ngày 22/12 phải có:
 | Kho khoảng 60 bài, 3 nhóm: gym · tại nhà · nhẹ/thăng bằng | Kho lớn, video tự quay |
 | Ghi bữa ăn bằng chữ, giọng nói (mic trên bàn phím điện thoại), ảnh | Quét mã vạch, tự nhận dạng giọng nói |
 | App: thông báo cục bộ đặt lịch trên máy · Web: web push | Thông báo đẩy từ server tới app (APNs), SMS, Zalo |
-| Đăng nhập: người quản lý dùng email + mật khẩu; hồ sơ được quản lý dùng QR | Đăng nhập bằng số điện thoại, Apple, Google |
+| Xác thực đầy đủ theo §11: email + mật khẩu, xác minh email, quên mật khẩu, Google, Apple, QR + mã 6 số cho hồ sơ được quản lý, 2FA, quản lý phiên, Face ID / vân tay | Đăng nhập bằng số điện thoại (SMS tốn phí), passkey |
 | Tiếng Việt | Đa ngôn ngữ |
 
 ### 2.1 Phân vai web và app
@@ -270,6 +270,7 @@ Người làm: **CX** = Codex · **CL** = Claude (đặc tả, review, bộ đo)
 | T1 | CX | Khung monorepo pnpm workspace: `backend/` (hexagonal như Care), `web/`, `mobile/`, `packages/shared/` (để trống); compose (api, worker, beat, postgres+pgvector, redis), Makefile, ruff, pytest, CI | `make up`, `make test`, `make lint` xanh |
 | T2 | CX | Kiểu dữ liệu domain, `round_half_up`, stub 4 hàm, test `tests/hand_coded/` (đỏ), lệnh `make test-hand FILE=…` | Test đỏ đúng chỗ `NotImplementedError` |
 | T3 | CX → CL review | `exercises.json` ~60 bài (gym 25 · tại nhà 20 · nhẹ/thăng bằng 15), nhãn + các bước tiếng Việt; script nạp dữ liệu | CL duyệt nhãn tải khớp từng bài |
+| T18 | CX | Xác thực lõi (§11.1–11.3): đăng ký, xác minh email, đăng nhập, đăng xuất, refresh xoay vòng, quên/đổi mật khẩu, port `EmailSender` (adapter `console` + `smtp`), rate limit, phân quyền theo hồ sơ | Toàn bộ test §11.5 nhóm A xanh |
 | T4 | CX | Hồ sơ, sàng lọc (luật + test), `/targets`, khung buổi (`build_slots`), `/plans` dùng 4.1 + 4.2, lời giải thích mẫu khi chưa có LLM | API trả lộ trình anh Nam đúng §4.2 |
 | T5 | CX | `packages/shared` (client sinh từ OpenAPI, chữ giao diện, design token) + web Next.js: đăng ký (chế độ Tiêu chuẩn), trang lộ trình + chi tiết bài, manifest PWA | Xem được lộ trình trên máy tính và Safari iPhone |
 | T16 | CX | Khung app Expo (Expo Router, TS strict, dùng `packages/shared`): đăng nhập, lộ trình + chi tiết bài (ảnh, video) | Chạy qua Expo Go trên iPhone và một máy Android |
@@ -284,6 +285,7 @@ Người làm: **CX** = Codex · **CL** = Claude (đặc tả, review, bộ đo)
 | T8 | CX | `foods.json` ~150 món + embedding bge-m3 + `log_meal` (chữ, giọng nói qua bàn phím) + màn hình xác nhận, trên cả web và app | US7 phần chữ |
 | T9 | CX | Nhắc tập: app dùng thông báo cục bộ (đặt lại khi lộ trình đổi), web dùng web push (VAPID) + Celery beat; streak + lời nhắn động viên (LLM, có câu mẫu khi không có LLM) | US9 trên iPhone và Android thật |
 | T10 | CX | Chế độ Đơn giản (theo bảng [00 §5](00-tong-quan.md#5-giao-diện-theo-người-dùng)) trên cả web và app + gia đình (web) + đăng nhập QR | US1; CL rà theo checklist chế độ Đơn giản |
+| T19 | CX | Xác thực mở rộng (§11.2, §11.4): QR + mã 6 số cho hồ sơ được quản lý, danh sách thiết bị + đăng xuất từ xa, 2FA TOTP + mã dự phòng, nhật ký sự kiện + email báo đăng nhập máy mới, đăng nhập Google trên web, đăng xuất khi xoá tài khoản | Test §11.5 nhóm B xanh |
 | U2 | U | Gõ `next_load`; đọc luồng agent rồi giảng lại 90 giây | `make test-hand` xanh |
 
 ### Tuần 3 (16–22/12): khép vòng, đo, deploy
@@ -295,6 +297,7 @@ Người làm: **CX** = Codex · **CL** = Claude (đặc tả, review, bộ đo)
 | T13 | CL + CX | Bộ đo §8 + so 2–3 model trên Mac; `make eval` in bảng số | Có bảng số đưa vào README |
 | T14 | CX | Deploy: compose trên Ubuntu + Cloudflare tunnel; tunnel tới Ollama trên Mac có service token; adapter tự chuyển sang dự phòng | Mở được bằng iPhone và Android qua domain thật |
 | T17 | U + CX | Phát hành bản thử. **Android:** EAS build ra file APK, cài thẳng, không tốn phí (làm được từ tuần 2). **iPhone:** khi có tiền (~16/12) U đăng ký Apple Developer (duyệt có thể mất 1–2 ngày, nên đăng ký sớm nhất có thể); CX cấu hình EAS, đăng ký UDID máy người dùng thử, build internal distribution | App cài được trên máy thật của người dùng thử cả 2 hệ. iPhone chưa xong thì dùng web trên điện thoại |
+| T20 | CX | Xác thực cần bản build (sau T17): Google trên app, **Sign in with Apple** (web + iPhone, cần tài khoản Apple Developer), mở khoá bằng Face ID / vân tay | Đăng nhập được bằng cả 3 cách trên máy thật; chưa có tài khoản Apple thì làm phần Android trước |
 | T15 | CX + U | README (kiến trúc, số đo, ảnh chụp màn hình), video demo 2 phút, bullet CV | U giải thích được từng bullet trong 2 phút |
 | U3 | U | Gõ `adjust_calories`; cho một người dùng thử trên 55 tuổi làm 3 việc ở 00 §5 | Ghi lại chỗ người đó bị vấp → sửa trong T10/T15 |
 
@@ -348,3 +351,77 @@ Người dùng lớn tuổi thường dùng máy cũ hoặc tầm trung, bộ nh
 | Chống lạm dụng | Giới hạn tần suất (rate limit) cho đăng nhập, chat và tải ảnh |
 | Phụ thuộc | CI chạy `pnpm audit` và `pip-audit`; lỗ hổng mức cao trở lên thì CI đỏ |
 | Xoá dữ liệu | Người dùng xoá được tài khoản cùng toàn bộ dữ liệu ngay trong app |
+
+## 11. Xác thực
+
+### 11.1 Các cách đăng nhập
+
+| Cách | Dành cho | Web | App | Ghi chú |
+|---|---|---|---|---|
+| Email + mật khẩu | Mọi người | T18 | T18 | Phải xác minh email trước khi dùng tính năng gia đình |
+| Google | Mọi người | T19 | T20 | Trên app cần bản build (Expo Go không chạy được Google login ổn định) |
+| Sign in with Apple | Mọi người | T20 | T20 | Cần tài khoản Apple Developer. Lên App Store mà có Google thì **bắt buộc** có Apple |
+| QR hoặc mã 6 số | Hồ sơ được quản lý (người lớn tuổi) | T19 | T19 | Người quản lý tạo trên web; mã 6 số dùng cho ai không quét được QR |
+| Face ID / vân tay | Mở khoá app đã đăng nhập | — | T20 | Chỉ mở khoá phiên sẵn có, không thay mật khẩu |
+
+Một tài khoản liên kết được nhiều cách (email + Google + Apple). Đăng nhập Google hoặc Apple bằng email trùng với tài khoản có sẵn
+thì **không tự gộp**, mà phải đăng nhập bằng cách cũ rồi bấm "Liên kết", để tránh chiếm tài khoản.
+
+### 11.2 Các luồng
+
+| Luồng | Luật |
+|---|---|
+| Đăng ký | Email + mật khẩu → gửi mã 6 số xác minh (hết hạn 15 phút, tối đa 5 lần nhập sai) |
+| Đăng nhập | Sai email hoặc sai mật khẩu đều trả **cùng một thông báo** (không để lộ email nào đã đăng ký) |
+| Quên mật khẩu | Luôn trả "Nếu email tồn tại, chúng tôi đã gửi hướng dẫn". Link đặt lại dùng 1 lần, hết hạn 30 phút. Đặt lại xong thì **đăng xuất mọi phiên** |
+| Đổi mật khẩu | Phải nhập mật khẩu cũ; đăng xuất các phiên khác; gửi email thông báo |
+| Đổi email | Xác minh email mới; gửi thông báo tới email cũ |
+| Hồ sơ được quản lý | Người quản lý tạo QR hoặc mã 6 số (1 lần, 15 phút, lưu hash). Phiên trên máy người lớn tuổi kéo dài 180 ngày; người quản lý thu hồi được bất cứ lúc nào |
+| Thiết bị | Xem danh sách phiên (tên máy, lần dùng cuối); đăng xuất từng máy hoặc tất cả |
+| 2FA | TOTP (Google Authenticator…) + 10 mã dự phòng dùng 1 lần. **Bắt buộc với admin**, tuỳ chọn với người dùng |
+| Xoá tài khoản | Xác nhận lại (mật khẩu hoặc đăng nhập lại bằng Google/Apple) → huỷ mọi phiên → xoá dữ liệu. Người quản lý xoá được hồ sơ được quản lý |
+
+### 11.3 Thiết kế token và mật khẩu
+
+- **Mật khẩu:** băm bằng Argon2id. Tối thiểu 8 ký tự, chặn các mật khẩu phổ biến (danh sách ~10.000 mật khẩu), không ép quy tắc
+  ký tự đặc biệt (theo NIST 800-63B).
+- **Access token:** JWT ký HS256, sống 15 phút, chứa `sub` (user id), `sid` (session id), `role`. Không chứa dữ liệu sức khoẻ.
+- **Refresh token:** chuỗi ngẫu nhiên 256 bit, DB chỉ lưu hash SHA-256. Sống 30 ngày (180 ngày với hồ sơ được quản lý).
+  **Xoay vòng** mỗi lần dùng. Nếu một refresh token đã dùng rồi lại bị gửi tới (dấu hiệu bị đánh cắp) → huỷ cả chuỗi phiên đó.
+- **Lưu trữ:** web dùng cookie `HttpOnly` + `Secure` + `SameSite=Lax`, cộng thêm CSRF token cho mọi request thay đổi dữ liệu.
+  App dùng `expo-secure-store`.
+- **Mọi mã dùng 1 lần** (xác minh email, đặt lại mật khẩu, QR, mã 6 số, mã dự phòng 2FA) đều chỉ lưu hash, có hạn dùng, dùng xong
+  thì đánh dấu đã dùng trong cùng transaction.
+- **Rate limit (Redis):** đăng nhập 5 lần sai mỗi 15 phút cho mỗi cặp email + IP, sau đó chờ tăng dần. Gửi email tối đa 3 lần/giờ
+  cho mỗi địa chỉ. Nhập mã 6 số tối đa 5 lần.
+- **Email:** port `EmailSender`, adapter `console` (dev: in link ra log) và `smtp` (gói miễn phí của nhà cung cấp email, gửi từ
+  domain của dự án).
+- **Thư viện:** `argon2-cffi`, `PyJWT`, `pyotp`. Không dùng thư viện xác thực trọn gói; tự viết luồng để hiểu và giải thích được.
+
+### 11.4 Phân quyền và nhật ký
+
+- Vai trò: `user`, `admin`. Quan hệ gia đình: `manager` của một hộ có quyền đọc tóm tắt và quản lý hồ sơ được quản lý trong hộ,
+  **không** đọc được nội dung chat.
+- Một hàm duy nhất `authorize(actor, action, profile_id)` ở `application`, mọi use case đều gọi. Không kiểm tra quyền rải rác trong router.
+- Nhật ký sự kiện bảo mật (`auth_events`): đăng ký, đăng nhập thành công/thất bại, đổi mật khẩu, đổi email, bật/tắt 2FA, thu hồi
+  phiên, phát hiện dùng lại refresh token. Chỉ lưu id, loại sự kiện, IP rút gọn, thiết bị; không lưu mật khẩu hay mã.
+- Email báo người dùng khi: đăng nhập từ máy mới, đổi mật khẩu, đổi email, tắt 2FA.
+
+### 11.5 Test bắt buộc
+
+**Nhóm A (T18):**
+- Đăng ký → chưa xác minh thì bị chặn ở tính năng gia đình.
+- Sai mật khẩu và email không tồn tại trả cùng thông báo, cùng mã lỗi.
+- Quá 5 lần sai thì bị chặn.
+- Refresh xoay vòng; dùng lại token cũ → cả chuỗi phiên bị huỷ.
+- Link đặt lại mật khẩu dùng lần 2 hoặc quá hạn → bị từ chối; đặt lại xong thì mọi phiên cũ hết hiệu lực.
+- Người A đọc hoặc sửa hồ sơ của B (khác hộ) → 404.
+- Request thay đổi dữ liệu trên web mà thiếu CSRF token → 403.
+
+**Nhóm B (T19):**
+- Mã QR dùng lần 2 hoặc quá 15 phút → bị từ chối.
+- Người quản lý thu hồi phiên → máy kia bị đăng xuất ở lần gọi kế tiếp.
+- Admin chưa bật 2FA không vào được trang quản trị.
+- Mã dự phòng 2FA dùng lần 2 → bị từ chối.
+- Đăng nhập Google bằng email trùng tài khoản có sẵn → không tự gộp.
+- Xoá tài khoản → mọi token cũ hết hiệu lực.

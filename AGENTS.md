@@ -37,6 +37,13 @@
 - Thời gian: cột thời điểm dùng `timestamptz`; múi giờ mặc định `Asia/Ho_Chi_Minh` (`zoneinfo`); giờ nhắc lưu theo giờ địa phương
   của hồ sơ.
 - Danh tính người dùng trong tool của agent **lấy từ phiên đăng nhập**, không bao giờ lấy từ tham số do LLM sinh.
+- **Xác thực theo đúng docs/01 §11**, không đơn giản hoá:
+  - mật khẩu băm Argon2id;
+  - refresh token xoay vòng, phát hiện dùng lại;
+  - mọi mã dùng 1 lần chỉ lưu hash;
+  - không để lộ email nào đã đăng ký;
+  - mọi use case kiểm quyền qua `authorize(...)`.
+  Không dùng thư viện xác thực trọn gói. Không log mật khẩu, token, mã.
 - Async test dùng `@pytest.mark.anyio`. Test chạm DB chạy trên Postgres thật, mỗi test cô lập bằng transaction rollback.
 - Không thêm dependency khi stdlib hoặc thư viện đã có làm được. Thêm dependency thì nêu lý do trong báo cáo.
 - Làm tròn số dinh dưỡng và tải tập bằng `round_half_up` trong `app/domain/numbers.py`, không dùng `round()`.
