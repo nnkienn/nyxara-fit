@@ -1,0 +1,40 @@
+# nnkienn: lỗi nghiệp vụ của backend
+class DomainError(Exception):
+    pass
+
+
+# nnkienn: hồ sơ cơ thể nằm ngoài miền hỗ trợ
+class InvalidProfile(DomainError):
+    pass
+
+
+# nnkienn: mục tiêu không đạt điều kiện an toàn
+class UnsafeGoal(DomainError):
+    pass
+
+
+# nnkienn: báo lỗi chung khi thiếu phiên hoặc sai thông tin đăng nhập
+class Unauthenticated(DomainError):
+    pass
+
+
+# nnkienn: từ chối truy cập ngoài quyền hoặc thiếu CSRF
+class Forbidden(DomainError):
+    pass
+
+
+# nnkienn: ẩn sự tồn tại của hồ sơ ngoài quyền
+class NotFound(DomainError):
+    pass
+
+
+# nnkienn: thông tin xác thực không hợp lệ
+class InvalidAuthInput(DomainError):
+    pass
+
+
+# nnkienn: trả thời gian chờ cho client bị giới hạn đăng nhập
+class RateLimited(DomainError):
+    def __init__(self, retry_after: int) -> None:
+        super().__init__("Bạn thử quá nhiều lần. Vui lòng thử lại sau.")
+        self.retry_after = retry_after

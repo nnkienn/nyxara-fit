@@ -91,7 +91,8 @@ Luật, theo đúng thứ tự:
 4. `tdee_raw = bmr_raw * hệ số` với hệ số `sedentary 1.2 · light 1.375 · moderate 1.55 · active 1.725`.
 5. `calories_raw = tdee_raw * (0.80 nếu lose_fat · 1.10 nếu gain_muscle · 1.0 còn lại)`.
 6. `floor = max(bmr_raw, 1200 nếu nữ / 1500 nếu nam)`. Nếu `calories_raw < floor` thì `calories_raw = floor` và `floor_applied = True`.
-7. `calories = round_half_up(calories_raw / 10) * 10`.
+7. `calories = round_half_up(calories_raw / 10) * 10`. Nếu kết quả dưới `floor`, lấy bội số 10 nhỏ nhất
+   lớn hơn hoặc bằng `floor` và đặt `floor_applied = True`.
 8. `protein_g = round_half_up(weight * g_per_kg)`, với `g_per_kg`: `lose_fat 1.8 · gain_muscle 1.8 · maintain 1.4 · stay_healthy 1.2`.
 9. `fat_g = round_half_up(calories * 0.25 / 9)`.
 10. `carb_g = round_half_up((calories - protein_g*4 - fat_g*9) / 4)`, tính từ protein và fat **đã làm tròn**.
@@ -102,6 +103,7 @@ Luật, theo đúng thứ tự:
 | Anh Nam: nam, 28, 170, 78, light, lose_fat | bmi 27.0 · bmr 1708 · tdee 2348 · calories 1880 · P 140 · F 52 · C 213 · floor False |
 | Bác Hoa: nữ, 59, 155, 58, light, stay_healthy | bmi 24.1 · bmr 1093 · tdee 1503 · calories 1500 · P 70 · F 42 · C 211 · floor False |
 | Nữ, 30, 155, 50, sedentary, lose_fat | calories 1200 · floor True |
+| Nam, 28, 171, 78, sedentary, lose_fat | sàn BMR 1713,75 · calories 1720 · floor True |
 | Nữ, 25, 165, 48, lose_fat (bmi 17.6) | `UnsafeGoal` |
 
 ### 4.2 `select_exercises(library, constraints, slots) -> list[SlotResult]`

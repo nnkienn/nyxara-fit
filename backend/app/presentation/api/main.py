@@ -1,0 +1,98 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import Depends, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from redis.asyncio import Redis
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from app.config import get_settings
+from app.domain.errors import (
+    DomainError,
+    Forbidden,
+    InvalidAuthInput,
+    InvalidProfile,
+    NotFound,
+    RateLimited,
+    Unauthenticated,
+    UnsafeGoal,
+)
+from app.infrastructure.adapters.auth_crypto import Argon2Passwords, JWTAuthTokens
+from app.infrastructure.adapters.auth_limiter import RedisAuthLimiter
+from app.infrastructure.adapters.email import create_email_sender
+from app.infrastructure.database import create_database_engine
+from app.presentation.api.auth import router as auth_router
+from app.presentation.api.auth_dependencies import enforce_csrf
+from app.presentation.api.profiles import router as profiles_router
+
+DOMAIN_STATUS = {
+    Forbidden: 403,
+    InvalidAuthInput: 400,
+    InvalidProfile: 422,
+    NotFound: 404,
+    RateLimited: 429,
+    Unauthenticated: 401,
+    UnsafeGoal: 422,
+}
+
+
+# nnkienn: kiểm tra cấu hình, dùng chung Postgres, Redis và bộ ký token cho API
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    settings = get_settings()
+    passwords = Argon2Passwords()
+    engine = create_database_engine(settings)
+    redis = Redis.from_url(settings.redis_url)
+    try:
+        app.state.settings = settings
+        app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
+        app.state.passwords = passwords
+        app.state.tokens = JWTAuthTokens(settings.auth_signing_key.get_secret_value())
+        app.state.auth_limiter = RedisAuthLimiter(redis)
+        app.state.email_sender = create_email_sender(settings)
+        yield
+    finally:
+        await redis.aclose()
+        await engine.dispose()
+
+
+# nnkienn: đổi lỗi nghiệp vụ sang HTTP tại một điểm
+async def handle_domain_error(request: Request, error: DomainError) -> JSONResponse:
+    headers = {"Cache-Control": "no-store"}
+    if isinstance(error, RateLimited):
+        headers["Retry-After"] = str(error.retry_after)
+    if isinstance(error, Unauthenticated):
+        headers["WWW-Authenticate"] = "Bearer"
+    return JSONResponse(
+        status_code=DOMAIN_STATUS[type(error)], content={"detail": str(error)}, headers=headers
+    )
+
+
+# nnkienn: báo vị trí dữ liệu lỗi mà không phản chiếu mật khẩu, mã hoặc token
+async def handle_validation_error(request: Request, error: RequestValidationError) -> JSONResponse:
+    detail = [
+        {"loc": item["loc"], "msg": item["msg"], "type": item["type"]} for item in error.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": detail})
+
+
+# nnkienn: kiểm tra API đã khởi động
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+# nnkienn: đăng ký endpoint, lớp kiểm tra CSRF và các bộ xử lý lỗi dùng chung
+def create_app() -> FastAPI:
+    api = FastAPI(
+        title="Nyxara Fit", version="0.1.0", lifespan=lifespan, dependencies=[Depends(enforce_csrf)]
+    )
+    api.add_exception_handler(DomainError, handle_domain_error)
+    api.add_exception_handler(RequestValidationError, handle_validation_error)
+    api.get("/health")(health)
+    api.include_router(auth_router)
+    api.include_router(profiles_router)
+    return api
+
+
+app = create_app()

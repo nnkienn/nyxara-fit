@@ -1,0 +1,43 @@
+from uuid import UUID
+
+from fastapi import APIRouter
+from pydantic import BaseModel, ConfigDict
+
+from app.application.authorization import authorize
+from app.domain.auth import UIMode
+from app.presentation.api.auth_dependencies import Auth, CurrentActor
+
+router = APIRouter(prefix="/profiles", tags=["Hồ sơ"])
+
+
+# nnkienn: chỉ trả định danh và chế độ giao diện của hồ sơ
+class ProfileResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    ui_mode: UIMode
+
+
+# nnkienn: chỉnh một thuộc tính hồ sơ trong phạm vi T18
+class ProfileUpdate(BaseModel):
+    ui_mode: UIMode
+
+
+# nnkienn: xem hồ sơ bằng quyền nạp từ phiên
+@router.get("/{profile_id}", response_model=ProfileResponse)
+async def get_profile(profile_id: UUID, service: Auth, actor: CurrentActor):
+    return await service.get_profile(actor, profile_id)
+
+
+# nnkienn: kiểm quyền trên cả đường ghi hồ sơ
+@router.patch("/{profile_id}", response_model=ProfileResponse)
+async def update_profile(
+    profile_id: UUID, payload: ProfileUpdate, service: Auth, actor: CurrentActor
+):
+    return await service.update_profile(actor, profile_id, payload.ui_mode)
+
+
+# nnkienn: chặn tính năng gia đình trước khi xác minh email
+@router.get("/{profile_id}/family-access", status_code=204)
+def family_access(profile_id: UUID, actor: CurrentActor) -> None:
+    authorize(actor, "family", profile_id)

@@ -1,0 +1,61 @@
+from functools import lru_cache
+from typing import Literal, Self
+
+from pydantic import AnyHttpUrl, Field, SecretStr, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+# nnkienn: cấu hình Postgres và Redis cho backend
+class ServiceSettings(BaseSettings):
+    model_config = SettingsConfigDict(hide_input_in_errors=True)
+
+    database_url: str
+    redis_url: str
+
+
+# nnkienn: khoá ký và kênh gửi thư của API
+class Settings(ServiceSettings):
+    auth_signing_key: SecretStr
+    auth_public_web_url: AnyHttpUrl = AnyHttpUrl("http://localhost:3000")
+    auth_email_backend: Literal["console", "smtp"] = "console"
+    smtp_host: str = ""
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_username: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    smtp_from: str = ""
+
+    # nnkienn: kiểm tra khoá, HTTPS và cấu hình email ngay khi khởi động
+    @model_validator(mode="after")
+    def validate_auth(self) -> Self:
+        if len(self.auth_signing_key.get_secret_value().encode()) < 32:
+            raise ValueError("AUTH_SIGNING_KEY cần ít nhất 32 byte.")
+        url = self.auth_public_web_url
+        loopback = url.host in ("localhost", "127.0.0.1", "[::1]")
+        if url.query or url.fragment or url.username or url.password:
+            raise ValueError("AUTH_PUBLIC_WEB_URL cần là URL gốc của frontend.")
+        if not loopback and url.scheme != "https":
+            raise ValueError("AUTH_PUBLIC_WEB_URL phải dùng HTTPS ngoài localhost.")
+        if self.auth_email_backend == "console" and not loopback:
+            raise ValueError("AUTH_EMAIL_BACKEND=console chỉ dùng với frontend local.")
+        if self.auth_email_backend == "smtp" and not all(
+            (
+                self.smtp_host,
+                self.smtp_username,
+                self.smtp_password.get_secret_value(),
+                self.smtp_from,
+            )
+        ):
+            raise ValueError("Cần SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD và SMTP_FROM.")
+        return self
+
+
+# nnkienn: cấu hình API đọc một lần từ môi trường
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+# nnkienn: worker và migration dùng cấu hình chung không có khoá JWT
+@lru_cache
+def get_service_settings() -> ServiceSettings:
+    return ServiceSettings()

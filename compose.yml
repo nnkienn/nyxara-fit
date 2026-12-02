@@ -1,0 +1,64 @@
+name: nyxara-fit
+
+x-backend: &backend
+  image: nyxara-fit-backend:local
+  environment: &backend-environment
+    DATABASE_URL: postgresql+psycopg://fit:${POSTGRES_PASSWORD:-fit_dev}@postgres:5432/fit
+    REDIS_URL: redis://redis:6379/0
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+  api:
+    <<: *backend
+    build: ./backend
+    command: uvicorn app.presentation.api.main:app --host 0.0.0.0 --port 8000
+    environment:
+      <<: *backend-environment
+      AUTH_SIGNING_KEY: ${AUTH_SIGNING_KEY:-}
+      AUTH_PUBLIC_WEB_URL: ${AUTH_PUBLIC_WEB_URL:-http://localhost:3000}
+      AUTH_EMAIL_BACKEND: ${AUTH_EMAIL_BACKEND:-console}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health')"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+  worker:
+    <<: *backend
+    command: celery -A app.infrastructure.tasks:celery worker --loglevel=INFO
+  beat:
+    <<: *backend
+    command: celery -A app.infrastructure.tasks:celery beat --loglevel=INFO --schedule=/tmp/celerybeat-schedule
+  postgres:
+    image: docker.io/pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: fit
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fit_dev}
+      POSTGRES_DB: fit
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: docker.io/library/redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  postgres-data:
