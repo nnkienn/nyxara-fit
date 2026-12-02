@@ -298,6 +298,8 @@ Người làm: **CX** = Codex · **CL** = Claude (đặc tả, review, bộ đo)
 | T14 | CX | Deploy: compose trên Ubuntu + Cloudflare tunnel; tunnel tới Ollama trên Mac có service token; adapter tự chuyển sang dự phòng | Mở được bằng iPhone và Android qua domain thật |
 | T17 | U + CX | Phát hành bản thử. **Android:** EAS build ra file APK, cài thẳng, không tốn phí (làm được từ tuần 2). **iPhone:** khi có tiền (~16/12) U đăng ký Apple Developer (duyệt có thể mất 1–2 ngày, nên đăng ký sớm nhất có thể); CX cấu hình EAS, đăng ký UDID máy người dùng thử, build internal distribution | App cài được trên máy thật của người dùng thử cả 2 hệ. iPhone chưa xong thì dùng web trên điện thoại |
 | T20 | CX | Xác thực cần bản build (sau T17): Google trên app, **Sign in with Apple** (web + iPhone, cần tài khoản Apple Developer), mở khoá bằng Face ID / vân tay | Đăng nhập được bằng cả 3 cách trên máy thật; chưa có tài khoản Apple thì làm phần Android trước |
+| T21 | CX | Chuẩn bị store (§12.2): trang `/privacy`, `/terms`, `/delete-account`; màn hình đồng ý dữ liệu sức khoẻ + đồng ý AI bên thứ ba (adapter dự phòng chỉ chạy khi có đồng ý); câu giải thích quyền; script tài khoản demo; `docs/store/` (data inventory, mô tả, checklist nộp) | Không gọi được API dự phòng khi chưa đồng ý (có test); 3 trang web mở được không cần đăng nhập |
+| U4 | U | Mở tài khoản Google Play, gom 12 người thử, bắt đầu 14 ngày thử kín | Đủ 12 người trong nhóm thử trước 20/12 |
 | T15 | CX + U | README (kiến trúc, số đo, ảnh chụp màn hình), video demo 2 phút, bullet CV | U giải thích được từng bullet trong 2 phút |
 | U3 | U | Gõ `adjust_calories`; cho một người dùng thử trên 55 tuổi làm 3 việc ở 00 §5 | Ghi lại chỗ người đó bị vấp → sửa trong T10/T15 |
 
@@ -425,3 +427,47 @@ thì **không tự gộp**, mà phải đăng nhập bằng cách cũ rồi bấ
 - Mã dự phòng 2FA dùng lần 2 → bị từ chối.
 - Đăng nhập Google bằng email trùng tài khoản có sẵn → không tự gộp.
 - Xoá tài khoản → mọi token cũ hết hiệu lực.
+
+## 12. Chuẩn bị lên store
+
+P0 **không phát hành công khai** (Android cài bằng APK, iPhone dùng internal distribution). Mục này là phần chuẩn bị để lên store
+ngay sau P0, nên các yêu cầu bên dưới phải có trong app từ P0.
+
+### 12.1 Lịch
+
+| Store | Bước | Thời gian |
+|---|---|---|
+| Google Play | U mở tài khoản cá nhân (25 USD, xác minh giấy tờ) ngay khi có tiền | ~16/12 |
+| | Đẩy bản lên **kênh thử kín**, mời **ít nhất 12 người** (email Google) và giữ họ trong nhóm **14 ngày liên tục** | Bắt đầu ngay khi APK ổn định, chậm nhất 20/12 |
+| | Xin quyền phát hành chính thức → Google duyệt | Đầu tháng 1/2027 |
+| App Store | TestFlight nội bộ → TestFlight ngoài (Apple duyệt bản thử) → nộp duyệt chính thức | Sau P0, khi đủ mục 12.2 |
+
+Luật 14 ngày áp cho tài khoản cá nhân mới tạo. Trước khi nộp, kiểm lại luật hiện hành của Google và Apple, vì cả hai thay đổi thường xuyên.
+
+### 12.2 Những thứ phải có
+
+| Hạng mục | Nội dung | Store đòi |
+|---|---|---|
+| Chính sách quyền riêng tư | Trang công khai `/privacy` (Việt + Anh): thu thập gì, để làm gì, lưu ở đâu, lưu bao lâu, chia sẻ với ai (API dự phòng), quyền xoá, liên hệ | Cả hai |
+| Điều khoản sử dụng | Trang `/terms`, nói rõ "không thay thế tư vấn y tế", chỉ cho người từ 18 tuổi | Cả hai |
+| Xoá tài khoản | Trong app (§11.2) **và** trang web `/delete-account` dùng được khi đã gỡ app | Cả hai (Google đòi link web) |
+| Đồng ý xử lý dữ liệu sức khoẻ | Màn hình riêng lúc đăng ký, trước khi hỏi sàng lọc; không đồng ý thì không tạo hồ sơ. Lưu phiên bản + thời điểm | NĐ 13/2023 + cả hai |
+| **Đồng ý dùng AI bên thứ ba** | Trước lần đầu dùng AI, giải thích: AI chạy trên server của dự án; khi server bận có thể gửi nội dung (không kèm tên, email) tới nhà cung cấp *[tên]*. Có 2 lựa chọn: **Đồng ý** / **Chỉ dùng AI của dự án**. Chọn cái sau mà server AI tắt thì tính năng AI tạm nghỉ, app vẫn chạy luồng không LLM. Đổi được trong Cài đặt | Apple (dữ liệu cá nhân gửi AI bên thứ ba) |
+| Câu giải thích quyền | Camera, thông báo, Face ID: câu tiếng Việt + tiếng Anh nói rõ để làm gì | Apple bắt buộc; Android nên có |
+| Tài khoản demo cho người duyệt | Script tạo tài khoản có sẵn dữ liệu anh Nam, không bật 2FA. Mật khẩu để trong secret, **không commit** | Cả hai |
+| Khai báo trên store | Google: Data safety, tờ khai app sức khoẻ, phân loại nội dung, target API level theo yêu cầu hiện hành. Apple: App Privacy, phân loại độ tuổi, mã hoá (chỉ HTTPS chuẩn) | Từng store |
+| Tài nguyên store | Icon 1024px, ảnh chụp màn hình điện thoại (mỗi store theo cỡ yêu cầu), mô tả Việt + Anh, danh mục Sức khoẻ & Thể hình | Cả hai |
+
+### 12.3 Câu chữ
+
+Trong app, mô tả store và ảnh chụp màn hình **không dùng**: "chẩn đoán", "điều trị", "chữa", "bác sĩ AI", "đảm bảo giảm X kg",
+"thay thế bác sĩ". Dùng: "gợi ý", "tham khảo", "lộ trình tập luyện", "theo dõi".
+
+### 12.4 Lỗi hay bị từ chối và cách phòng
+
+| Lỗi | Cách phòng |
+|---|---|
+| App crash hoặc đăng nhập không được lúc người duyệt mở | Tài khoản demo chạy được, kiểm trên bản build phát hành chứ không chỉ Expo Go |
+| Còn nội dung mẫu, link hỏng | Kiểm tra mọi link video và trang `/privacy`, `/terms`, `/delete-account` trước khi nộp |
+| Thiếu xoá tài khoản hoặc thiếu Sign in with Apple | Đã có ở §11 |
+| Khai báo dữ liệu không khớp với app | Bảng Data safety / App Privacy lấy từ `docs/store/data-inventory.md`, cập nhật mỗi khi thêm trường dữ liệu |

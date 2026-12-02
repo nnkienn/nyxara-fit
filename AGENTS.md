@@ -54,7 +54,9 @@
   Model mặc định đọc từ env: `LLM_CHAT_MODEL`, `LLM_VISION_MODEL`, `EMBEDDING_MODEL`.
 - Gọi Ollama lỗi hoặc quá thời gian thì chuyển sang dự phòng nếu đã cấu hình; nếu không thì rơi về luồng không LLM. Không treo request.
 - Prompt nằm trong `app/application/prompts/`, có tên và phiên bản. Đầu ra kiểm bằng Pydantic; sai thì hỏi lại 1 lần rồi dùng mặc định.
-- Gửi sang API dự phòng: không kèm tên, email, số điện thoại; chỉ nội dung cần xử lý.
+- Gửi sang API dự phòng: **chỉ khi hồ sơ có đồng ý dùng AI bên thứ ba** (docs/01 §12.2); không kèm tên, email, số điện thoại;
+  chỉ nội dung cần xử lý.
+- Câu chữ trong app không dùng các từ bị cấm ở docs/01 §12.3 (chẩn đoán, điều trị, bác sĩ AI…).
 - Key đọc từ `.env`, **không bao giờ commit key**. Ollama không mở ra internet nếu không có xác thực.
 
 ## 5. Frontend (`web/`, `mobile/`, `packages/shared/`)
