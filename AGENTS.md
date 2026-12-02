@@ -79,18 +79,19 @@
 - Thử web trên Safari iOS và Chrome Android, thử app bằng Expo Go trên iPhone và Android. Quyền thông báo, camera chỉ xin sau khi người dùng bấm nút, kèm
   một câu giải thích vì sao cần.
 
-## 6. Hàm dành cho người dùng tự gõ
+## 6. Hàm lõi dành cho buổi học
 
 - 4 hàm ở docs/01 §4 (`calc_targets`, `select_exercises`, `next_load`, `adjust_calories`): agent tạo kiểu dữ liệu, stub
   `raise NotImplementedError` kèm ghi chú và test trong `backend/tests/hand_coded/`.
-- **Không viết thân các hàm đó**, kể cả khi test đang đỏ. Chỉ nối dây xung quanh. Code gọi tới các hàm này phải có test dùng bản giả
+- **Codex không viết thân các hàm đó**, kể cả khi test đang đỏ (Claude viết trong buổi học). Chỉ nối dây xung quanh. Code gọi tới các hàm này phải có test dùng bản giả
   để phần còn lại vẫn xanh.
 
 ## 7. Cách làm việc
 
 - Luôn chạy qua `make`: `make up / down / migrate / test / test-hand FILE=… / lint / eval / openapi / web-dev / mobile-dev`.
-- Xong task thì `make test` + `make lint` phải xanh (trừ `tests/hand_coded/` đang chờ người dùng gõ, chạy riêng bằng `make test-hand`).
-- **Không commit, không push, không rebase** trừ khi yêu cầu nói rõ.
+- Xong task thì `make test` + `make lint` phải xanh (trừ `tests/hand_coded/` đang chờ buổi học, chạy riêng bằng `make test-hand`).
+- **Không commit, không push, không rebase** trừ khi yêu cầu nói rõ. Khi được yêu cầu commit: message **tiếng Anh**,
+  Conventional Commits (`feat(auth): …`, `fix(plan): …`), mô tả thay đổi kỹ thuật và lý do, không ghi số task nội bộ.
 - Kết thúc task, báo cáo đúng 4 mục:
   1. **Đã làm:** file chính đã đổi.
   2. **Cách thử:** lệnh hoặc các bước bấm.

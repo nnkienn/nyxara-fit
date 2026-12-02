@@ -7,16 +7,20 @@
 
 - **Codex** triển khai phần lớn code theo số task trong docs/01 §7.
 - **Claude** viết và sửa đặc tả, review báo cáo + diff của Codex (đặc biệt AGENTS.md §2 sức khoẻ và chế độ Đơn giản), viết bộ đo,
-  dạy người dùng 4 hàm tự gõ và luồng nghiệp vụ.
-- **Người dùng** gõ 4 hàm ở docs/01 §4, hiểu luồng (agent, tool calling, deploy) đủ để trả lời phỏng vấn.
+  viết 4 hàm lõi trong buổi học và dạy luồng nghiệp vụ.
+- **Người dùng** trace, tìm lỗi và giải thích 4 hàm ở docs/01 §4, hiểu luồng (agent, tool calling, deploy) đủ để trả lời phỏng vấn.
 - Hạn 22/12/2026. Project chạy song song với Nyxara Care, Care vẫn là ưu tiên: không để project này ăn giờ của Care.
 
-## Dạy 4 hàm tự gõ (Cách A, giống Care)
+## Dạy 4 hàm lõi (đọc · trace · giải thích, giống Care từ 02/12)
 
 1. Bài giảng 5 mục đánh số: bài toán · kiến thức cần · lời giải đủ · trace trên anh Nam hoặc bác Hoa · việc phải làm.
-2. Người dùng viết mã giả tiếng Việt → Claude dịch nguyên văn sang Python, **giữ nguyên chỗ sai** → chạy test, xem chỗ đỏ.
-3. Người dùng tự gõ phần ruột một lượt. Claude không viết thân hàm.
-4. Mỗi lượt 1 câu hỏi; nói "đúng X, sai Y vì…"; trích nguyên đoạn code thay vì số dòng.
+2. **Claude viết đủ thân hàm** (bản dài, tường minh, có comment) và **cài sẵn lỗi chạm bản chất** (an toàn, nghiệp vụ, làm tròn),
+   không cài lỗi cú pháp.
+3. Việc của người dùng mỗi bài: chạy thật và in đường đi dữ liệu → dự đoán kết quả khi đổi một chỗ → tìm lỗi đã cài →
+   viết câu trả lời phỏng vấn 3–5 câu. Không giao ô trống cú pháp. Gõ tay chỉ khi người dùng tự xin.
+4. Mỗi lượt 1 câu hỏi, loại "vì sao / nếu đổi thì hậu quả gì / đánh đổi gì", không hỏi đố vặt. Nói "đúng X, sai Y vì…";
+   trích nguyên đoạn code thay vì số dòng.
+5. Bản có lỗi cài **không commit**. Chỉ commit khi lỗi đã sửa và `make test-hand` xanh.
 
 ## Commit & push
 

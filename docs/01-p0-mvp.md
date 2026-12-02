@@ -56,11 +56,11 @@ thêm luồng "tập theo buổi" ở mức tối thiểu.
 | US11 | Là người quản lý, tôi nhận tóm tắt tuần của mẹ | Thấy số buổi tập, lần báo đau, cân nặng; không thấy nhật ký chat |
 | US12 | Là người dùng, tôi hỏi AI về bài tập | Trả lời dựa trên kho hướng dẫn và nêu tên bài làm nguồn; ngoài phạm vi thì nói không biết |
 
-## 4. Bốn hàm người dùng tự gõ
+## 4. Bốn hàm lõi (học bằng trace)
 
 Các hàm này nằm ở `backend/app/domain/`. Codex tạo **kiểu dữ liệu, stub `raise NotImplementedError` và test** (để đỏ) ở
-`backend/tests/hand_coded/`, rồi nối dây xung quanh. **Không agent nào viết thân 4 hàm này.** Cách làm: người dùng viết mã giả
-tiếng Việt → Claude dịch nguyên văn, giữ nguyên chỗ sai → người dùng tự gõ phần ruột.
+`backend/tests/hand_coded/`, rồi nối dây xung quanh. **Codex không viết thân 4 hàm này.** Claude viết thân hàm trong buổi học,
+có cài lỗi; người dùng chạy, trace, tìm lỗi và giải thích (CLAUDE.md). Hàm chỉ được commit khi lỗi đã sửa và test xanh.
 
 Mọi phép làm tròn dùng `round_half_up(x, ndigits=0)` (Codex viết sẵn trong `app/domain/numbers.py`, **không** dùng `round()` của
 Python vì `round(210.5) == 210`).
@@ -276,7 +276,7 @@ Người làm: **CX** = Codex · **CL** = Claude (đặc tả, review, bộ đo)
 | T4 | CX | Hồ sơ, sàng lọc (luật + test), `/targets`, khung buổi (`build_slots`), `/plans` dùng 4.1 + 4.2, lời giải thích mẫu khi chưa có LLM | API trả lộ trình anh Nam đúng §4.2 |
 | T5 | CX | `packages/shared` (client sinh từ OpenAPI, chữ giao diện, design token) + web Next.js: đăng ký (chế độ Tiêu chuẩn), trang lộ trình + chi tiết bài, manifest PWA | Xem được lộ trình trên máy tính và Safari iPhone |
 | T16 | CX | Khung app Expo (Expo Router, TS strict, dùng `packages/shared`): đăng nhập, lộ trình + chi tiết bài (ảnh, video) | Chạy qua Expo Go trên iPhone và một máy Android |
-| U1 | U | Gõ `calc_targets` → `select_exercises` | `make test-hand` xanh 2 file |
+| U1 | U | Học `calc_targets` → `select_exercises` (trace, tìm lỗi cài, câu phỏng vấn) | `make test-hand` xanh 2 file |
 
 ### Tuần 2 (09–15/12): dùng được hằng ngày
 
@@ -288,7 +288,7 @@ Người làm: **CX** = Codex · **CL** = Claude (đặc tả, review, bộ đo)
 | T9 | CX | Nhắc tập: app dùng thông báo cục bộ (đặt lại khi lộ trình đổi), web dùng web push (VAPID) + Celery beat; streak + lời nhắn động viên (LLM, có câu mẫu khi không có LLM) | US9 trên iPhone và Android thật |
 | T10 | CX | Chế độ Đơn giản (theo bảng [00 §5](00-tong-quan.md#5-giao-diện-theo-người-dùng)) trên cả web và app + gia đình (web) + đăng nhập QR | US1; CL rà theo checklist chế độ Đơn giản |
 | T19 | CX | Xác thực mở rộng (§11.2, §11.4): QR + mã 6 số cho hồ sơ được quản lý, danh sách thiết bị + đăng xuất từ xa, 2FA TOTP + mã dự phòng, nhật ký sự kiện + email báo đăng nhập máy mới, đăng nhập Google trên web, đăng xuất khi xoá tài khoản | Test §11.5 nhóm B xanh |
-| U2 | U | Gõ `next_load`; đọc luồng agent rồi giảng lại 90 giây | `make test-hand` xanh |
+| U2 | U | Học `next_load`; đọc luồng agent rồi giảng lại 90 giây | `make test-hand` xanh |
 
 ### Tuần 3 (16–22/12): khép vòng, đo, deploy
 
@@ -303,7 +303,7 @@ Người làm: **CX** = Codex · **CL** = Claude (đặc tả, review, bộ đo)
 | T21 | CX | Chuẩn bị store (§12.2): trang `/privacy`, `/terms`, `/delete-account`; màn hình đồng ý dữ liệu sức khoẻ + đồng ý AI bên thứ ba (adapter dự phòng chỉ chạy khi có đồng ý); câu giải thích quyền; script tài khoản demo; `docs/store/` (data inventory, mô tả, checklist nộp) | Không gọi được API dự phòng khi chưa đồng ý (có test); 3 trang web mở được không cần đăng nhập |
 | U4 | U | Mở tài khoản Google Play, gom 12 người thử, bắt đầu 14 ngày thử kín | Đủ 12 người trong nhóm thử trước 20/12 |
 | T15 | CX + U | README (kiến trúc, số đo, ảnh chụp màn hình), video demo 2 phút, bullet CV | U giải thích được từng bullet trong 2 phút |
-| U3 | U | Gõ `adjust_calories`; cho một người dùng thử trên 55 tuổi làm 3 việc ở 00 §5 | Ghi lại chỗ người đó bị vấp → sửa trong T10/T15 |
+| U3 | U | Học `adjust_calories`; cho một người dùng thử trên 55 tuổi làm 3 việc ở 00 §5 | Ghi lại chỗ người đó bị vấp → sửa trong T10/T15 |
 
 ## 8. Bộ đo (eval)
 
@@ -318,7 +318,7 @@ Người làm: **CX** = Codex · **CL** = Claude (đặc tả, review, bộ đo)
 ## 9. Định nghĩa "xong P0"
 
 - `make test`, `make lint`, `make eval` xanh; E1 và E4 đạt ngưỡng bắt buộc.
-- 4 hàm tự gõ đã xong và người dùng giải thích được từng luật.
+- 4 hàm lõi đã xong và người dùng giải thích được từng luật.
 - Bản deploy và app chạy trên iPhone và Android; người dùng thử trên 55 tuổi làm được 3 việc mà không cần ai giúp.
 - Đạt các yêu cầu ở §10.
 - README có sơ đồ kiến trúc, bảng số đo, cách chạy local.

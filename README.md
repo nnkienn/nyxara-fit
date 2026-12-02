@@ -23,7 +23,7 @@ make down
 
 API ở `http://localhost:8000`, OpenAPI ở `/docs`. Có thể đặt cổng khác bằng `API_PORT` trong `.env`.
 Với Podman, thêm `COMPOSE='podman compose'` vào lệnh Make.
-Chạy riêng một bài tự gõ bằng `make test-hand FILE=tests/hand_coded/test_calc_targets.py`.
+Chạy riêng test một hàm lõi bằng `make test-hand FILE=tests/hand_coded/test_calc_targets.py`.
 
 ### Xác thực
 
