@@ -1,0 +1,28 @@
+# Bí mật và dữ liệu thật — KHÔNG sửa các dòng này (AGENTS.md §1)
+.env
+.env.*
+!.env.example
+data/private/
+data/raw/
+uploads/
+*.sqlite
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+
+# Hệ thống
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,350 @@
+# P0: MVP 3 tuần (02/12 – 22/12/2026)
+
+> Tổng quan sản phẩm: [00-tong-quan.md](00-tong-quan.md). Luật cho coding agent: [../AGENTS.md](../AGENTS.md).
+> Mỗi lần giao việc chỉ ghi số task, ví dụ "Làm T3 theo docs/01-p0-mvp.md §7".
+
+## 1. Mục tiêu P0
+
+Hết ngày 22/12 phải có:
+
+1. **Anh Nam** (chế độ Tiêu chuẩn) nhập hồ sơ, nhận lộ trình tập kèm hướng dẫn, tập và đánh dấu set, ghi bữa ăn bằng chữ hoặc ảnh,
+   cân hằng tuần, và calo tự chỉnh.
+2. **Bác Hoa** (chế độ Đơn giản), do chị Lan cài bằng QR trên iPhone, tự làm được 3 việc ở [00 §5](00-tong-quan.md#5-giao-diện-theo-người-dùng).
+3. AI chạy local trên Mac M4 qua tunnel. Mac tắt thì chuyển sang API dự phòng, app vẫn ra lộ trình.
+4. Bộ đo có số (§8), bản deploy chạy thật, README và video demo.
+
+## 2. Trong / ngoài phạm vi P0
+
+| Trong | Ngoài (để sau) |
+|---|---|
+| Web Next.js (cả máy tính lẫn điện thoại) + app Expo cho **iPhone và Android** | Báo thức thật, Apple Health / Health Connect, App Store / Google Play công khai |
+| 2 chế độ: Đơn giản, Tiêu chuẩn (cả web lẫn app) | Chế độ Chuyên sâu |
+| Kho khoảng 60 bài, 3 nhóm: gym · tại nhà · nhẹ/thăng bằng | Kho lớn, video tự quay |
+| Ghi bữa ăn bằng chữ, giọng nói (mic trên bàn phím điện thoại), ảnh | Quét mã vạch, tự nhận dạng giọng nói |
+| App: thông báo cục bộ đặt lịch trên máy · Web: web push | Thông báo đẩy từ server tới app (APNs), SMS, Zalo |
+| Đăng nhập: người quản lý dùng email + mật khẩu; hồ sơ được quản lý dùng QR | Đăng nhập bằng số điện thoại, Apple, Google |
+| Tiếng Việt | Đa ngôn ngữ |
+
+### 2.1 Phân vai web và app
+
+Cả hai đều có các luồng lõi: đăng nhập, xem lộ trình + hướng dẫn bài, ghi bữa ăn bằng chữ, chat với AI. Phần còn lại chia theo
+chỗ mạnh của từng bên:
+
+| Chỉ trên app (dùng hằng ngày) | Chỉ trên web (màn hình lớn) |
+|---|---|
+| Tập theo buổi: đánh dấu set, đồng hồ nghỉ, nút "Bị đau" | Quản lý gia đình, tạo mã QR đăng nhập |
+| Camera: ảnh món ăn, ảnh số cân | Dashboard tuần, tóm tắt cho người quản lý |
+| Nhắc tập bằng thông báo cục bộ | Trang quản trị: duyệt link video, xem bộ đo |
+
+Người chưa cài app (ví dụ bác Hoa trước khi có tài khoản Apple Developer) dùng web trên điện thoại. Bản web điện thoại phải có
+thêm luồng "tập theo buổi" ở mức tối thiểu.
+
+## 3. User story và tiêu chí chấp nhận
+
+| # | Story | Chấp nhận khi |
+|---|---|---|
+| US1 | Là người quản lý, tôi tạo hồ sơ cho mẹ trên web và đăng nhập máy mẹ bằng QR | Quét QR bằng app (hoặc camera iPhone khi chưa có app thì mở web) → đã đăng nhập; mã QR dùng 1 lần, hết hạn sau 15 phút; phiên trên máy mẹ kéo dài 180 ngày |
+| US2 | Là người dùng, tôi trả lời sàng lọc và nhận kết quả `ok/caution/stop` | Luật trong code, có test cho từng câu hỏi; `stop` thì không tạo lộ trình và hiện lời khuyên đi khám |
+| US3 | Là người dùng, tôi xem chỉ số của mình | Số khớp `calc_targets`; chế độ Đơn giản không hiện chữ "calo" và "macro", chỉ nói "ăn đủ no, thêm đạm" |
+| US4 | Là người dùng, tôi nhận lộ trình tuần có hướng dẫn từng bài | Mỗi bài có: các bước, 1 lỗi hay gặp, ảnh, video (nếu đã duyệt), lời giải thích vì sao chọn; **0 bài vi phạm chống chỉ định** |
+| US5 | Là người dùng, tôi tập theo buổi hôm nay | Đánh dấu set, đồng hồ nghỉ, chấm mức mệt cuối buổi; nút "Bị đau" ở mọi bài |
+| US6 | Là người dùng, tôi báo đau và được đổi bài | Bài bị báo đau không xuất hiện lại ở chỗ đó; đau ngực, khó thở → màn hình an toàn, không gọi LLM |
+| US7 | Là người dùng, tôi ghi bữa ăn bằng câu nói hoặc ảnh | Hiện danh sách món tách được để xác nhận trước khi lưu; món không có trong bảng thì hỏi lại, không bịa số |
+| US8 | Là người dùng, tôi ghi cân nặng bằng số hoặc ảnh cân | Ảnh đọc ra số → hỏi "Có phải 77.4kg không?" trước khi lưu; số lệch > 3kg so với lần trước thì hỏi lại |
+| US9 | Là người dùng, tôi được nhắc tập đúng giờ mình chọn | App: thông báo cục bộ tới trong ±2 phút, đặt lại khi lộ trình đổi; bấm vào mở thẳng buổi hôm nay. Web: web push |
+| US10 | Là người dùng, tôi nhận tóm tắt tuần và calo được chỉnh | Chạy theo `adjust_calories`; lời nhắn do AI viết nhưng mọi con số lấy từ code |
+| US11 | Là người quản lý, tôi nhận tóm tắt tuần của mẹ | Thấy số buổi tập, lần báo đau, cân nặng; không thấy nhật ký chat |
+| US12 | Là người dùng, tôi hỏi AI về bài tập | Trả lời dựa trên kho hướng dẫn và nêu tên bài làm nguồn; ngoài phạm vi thì nói không biết |
+
+## 4. Bốn hàm người dùng tự gõ
+
+Các hàm này nằm ở `backend/app/domain/`. Codex tạo **kiểu dữ liệu, stub `raise NotImplementedError` và test** (để đỏ) ở
+`backend/tests/hand_coded/`, rồi nối dây xung quanh. **Không agent nào viết thân 4 hàm này.** Cách làm: người dùng viết mã giả
+tiếng Việt → Claude dịch nguyên văn, giữ nguyên chỗ sai → người dùng tự gõ phần ruột.
+
+Mọi phép làm tròn dùng `round_half_up(x, ndigits=0)` (Codex viết sẵn trong `app/domain/numbers.py`, **không** dùng `round()` của
+Python vì `round(210.5) == 210`).
+
+### 4.1 `calc_targets(profile: BodyProfile) -> Targets`
+
+```python
+Sex = Literal["male", "female"]
+ActivityLevel = Literal["sedentary", "light", "moderate", "active"]
+Goal = Literal["lose_fat", "gain_muscle", "maintain", "stay_healthy"]
+
+@dataclass(frozen=True)
+class BodyProfile:
+    sex: Sex; age: int; height_cm: float; weight_kg: float
+    activity_level: ActivityLevel; goal: Goal
+
+@dataclass(frozen=True)
+class Targets:
+    bmi: float; bmr: int; tdee: int; calories: int
+    protein_g: int; fat_g: int; carb_g: int; floor_applied: bool
+```
+
+Luật, theo đúng thứ tự:
+
+1. Kiểm tra đầu vào: tuổi < 18, chiều cao ngoài 120–220cm hoặc cân nặng ngoài 30–250kg → `InvalidProfile`.
+2. `bmi = round_half_up(weight / (height_m ** 2), 1)`. Nếu `goal == "lose_fat"` và `bmi < 18.5` → `UnsafeGoal`.
+3. `bmr_raw = 10*weight + 6.25*height_cm - 5*age + (5 nếu nam, -161 nếu nữ)` (Mifflin–St Jeor).
+4. `tdee_raw = bmr_raw * hệ số` với hệ số `sedentary 1.2 · light 1.375 · moderate 1.55 · active 1.725`.
+5. `calories_raw = tdee_raw * (0.80 nếu lose_fat · 1.10 nếu gain_muscle · 1.0 còn lại)`.
+6. `floor = max(bmr_raw, 1200 nếu nữ / 1500 nếu nam)`. Nếu `calories_raw < floor` thì `calories_raw = floor` và `floor_applied = True`.
+7. `calories = round_half_up(calories_raw / 10) * 10`.
+8. `protein_g = round_half_up(weight * g_per_kg)`, với `g_per_kg`: `lose_fat 1.8 · gain_muscle 1.8 · maintain 1.4 · stay_healthy 1.2`.
+9. `fat_g = round_half_up(calories * 0.25 / 9)`.
+10. `carb_g = round_half_up((calories - protein_g*4 - fat_g*9) / 4)`, tính từ protein và fat **đã làm tròn**.
+11. `bmr = round_half_up(bmr_raw)`, `tdee = round_half_up(tdee_raw)`.
+
+| Ca test | Kết quả |
+|---|---|
+| Anh Nam: nam, 28, 170, 78, light, lose_fat | bmi 27.0 · bmr 1708 · tdee 2348 · calories 1880 · P 140 · F 52 · C 213 · floor False |
+| Bác Hoa: nữ, 59, 155, 58, light, stay_healthy | bmi 24.1 · bmr 1093 · tdee 1503 · calories 1500 · P 70 · F 42 · C 211 · floor False |
+| Nữ, 30, 155, 50, sedentary, lose_fat | calories 1200 · floor True |
+| Nữ, 25, 165, 48, lose_fat (bmi 17.6) | `UnsafeGoal` |
+
+### 4.2 `select_exercises(library, constraints, slots) -> list[SlotResult]`
+
+```python
+Joint = Literal["knee", "back", "shoulder"]
+Pattern = Literal["squat", "hinge", "push", "pull", "core", "balance", "cardio", "mobility"]
+
+@dataclass(frozen=True)
+class Exercise:
+    id: str; name_vi: str; pattern: Pattern
+    equipment: frozenset[str]          # rỗng = không cần dụng cụ
+    level: int                         # 1 mới tập · 2 · 3
+    joint_load: Mapping[Joint, int]    # 0 thấp · 1 vừa · 2 cao; thiếu khớp = 0
+    settings: frozenset[str]           # {"gym"}, {"home"} hoặc cả hai
+
+@dataclass(frozen=True)
+class TrainingConstraints:
+    setting: Literal["gym", "home"]; equipment: frozenset[str]; level: int
+    painful_joints: frozenset[Joint]; screening: Literal["ok", "caution"]
+    excluded_ids: frozenset[str] = frozenset()
+
+@dataclass(frozen=True)
+class Slot:
+    pattern: Pattern
+
+@dataclass(frozen=True)
+class SlotResult:
+    slot: Slot
+    candidates: tuple[Exercise, ...]   # tối đa 3, đã xếp hạng; rỗng = không có bài an toàn
+```
+
+Luật:
+
+1. **Bài hợp lệ** khi thoả **tất cả** điều kiện sau:
+   - `constraints.setting in ex.settings`
+   - `ex.equipment ⊆ constraints.equipment`
+   - `ex.level <= constraints.level`
+   - `ex.id not in excluded_ids`
+   - với mỗi khớp đau: `joint_load[khớp] <= 1` (khi `ok`) hoặc `== 0` (khi `caution`)
+   - khi `caution`: thêm `ex.level == 1` và mọi `joint_load <= 1`
+2. Duyệt các ô **theo thứ tự**. Ứng viên của một ô là các bài hợp lệ có `pattern == slot.pattern` và **chưa xuất hiện ở ô trước**.
+   Mỗi bài xuất hiện tối đa một lần trong toàn bộ kết quả.
+3. Xếp hạng theo khoá `(abs(constraints.level - ex.level), tổng joint_load, ex.id)`, tăng dần, rồi lấy tối đa 3 bài.
+4. Ô không có ứng viên → `SlotResult(slot, ())`. **Không nới luật an toàn để lấp ô.**
+
+Ca test bắt buộc:
+- Anh Nam (gym, đau gối, `ok`): không có bài nào có `joint_load["knee"] == 2`.
+- Bác Hoa (`caution`, tại nhà, không dụng cụ): mọi bài đều có level 1 và tải ≤ 1.
+- Hai ô `push` liền nhau: không trùng bài.
+- Kho rỗng: trả đủ số ô, ô nào cũng rỗng.
+
+### 4.3 `next_load(current, history) -> LoadDecision`
+
+```python
+@dataclass(frozen=True)
+class SetLog:
+    reps: int; weight_kg: float | None            # None = tập với trọng lượng cơ thể
+
+@dataclass(frozen=True)
+class SessionLog:
+    day: date; sets: tuple[SetLog, ...]
+    effort: Literal[1, 2, 3]                      # 1 vừa 😊 · 2 hơi mệt 😓 · 3 rất mệt 🥵
+    pain: bool
+
+@dataclass(frozen=True)
+class Prescription:
+    sets: int; rep_min: int; rep_max: int
+    weight_kg: float | None; weight_step_kg: float
+
+@dataclass(frozen=True)
+class LoadDecision:
+    action: Literal["increase", "hold", "decrease", "swap"]
+    next: Prescription; reason: str               # reason tiếng Việt, hiển thị được cho người dùng
+```
+
+`history` là các buổi của **cùng một bài**, xếp từ cũ đến mới. Xét các luật theo thứ tự, gặp luật đầu tiên khớp thì dừng:
+
+1. Chưa có buổi nào → `hold`, giữ nguyên.
+2. Buổi cuối có `pain` → `swap`, giữ nguyên `Prescription`. Bên gọi tự đổi bài bằng `select_exercises` với `excluded_ids`.
+3. Buổi cuối **đạt**, nghĩa là số set ≥ `sets`, mọi set có `reps >= rep_max` và `effort <= 2` → `increase`:
+   - có tạ: `weight_kg + weight_step_kg`;
+   - không tạ: `rep_min + 2`, `rep_max + 2`. Nếu `rep_max` mới vượt 20 → `hold`, lý do "cần đổi sang biến thể khó hơn".
+4. **Hai buổi cuối đều trượt**, mỗi buổi có ít nhất một trong các dấu hiệu: thiếu set, có set `reps < rep_min`, hoặc `effort == 3`
+   → `decrease`:
+   - có tạ: lấy `weight_kg * 0.9` làm tròn **xuống** bội số của `weight_step_kg`. Nếu kết quả không nhỏ hơn mức cũ hoặc ≤ 0
+     → `hold`, lý do "đã ở mức nhẹ nhất";
+   - không tạ: `rep_min - 2`, `rep_max - 2`, với `rep_min` không dưới 4.
+5. Còn lại → `hold`.
+
+### 4.4 `adjust_calories(...) -> CalorieAdjustment`
+
+```python
+@dataclass(frozen=True)
+class WeighIn:
+    day: date; weight_kg: float                   # bên gọi đảm bảo mỗi ngày tối đa 1 lần cân
+
+@dataclass(frozen=True)
+class CalorieAdjustment:
+    action: Literal["insufficient_data", "keep", "increase", "decrease"]
+    new_calories: int; weekly_change_pct: float | None; reason: str
+
+def adjust_calories(weigh_ins: Sequence[WeighIn], today: date, current_calories: int,
+                    goal: Goal, floor: int, last_adjusted_on: date | None) -> CalorieAdjustment: ...
+```
+
+Luật:
+
+1. Nếu `last_adjusted_on` cách `today` dưới 7 ngày → `keep`, lý do "chưa đủ 7 ngày từ lần chỉnh trước".
+2. Tuần này là các ngày `[today-6, today]`, tuần trước là `[today-13, today-7]`. Mỗi tuần cần ít nhất 3 lần cân, thiếu thì
+   `insufficient_data`.
+3. `change_pct = round_half_up((tb_tuần_này - tb_tuần_trước) / tb_tuần_trước * 100, 2)`. Lấy trung bình cả tuần để làm mượt
+   dao động do nước trong cơ thể.
+4. Khoảng mục tiêu (%/tuần): `lose_fat [-1.0, -0.25]` · `gain_muscle [0.1, 0.5]` · `maintain`, `stay_healthy [-0.5, 0.5]`.
+5. `change_pct` nhỏ hơn cận dưới → `increase` (+150). Lớn hơn cận trên → `decrease` (−150). Nằm trong khoảng → `keep`.
+6. Khi giảm: `new = max(floor, current - 150)`. Nếu `new == current` → `keep`, lý do "đã ở mức tối thiểu an toàn".
+
+Ca test: anh Nam, tuần trước trung bình 78.0, tuần này 77.85 → −0.19% → `decrease`, 1880 → 1730.
+
+## 5. Agent và tool
+
+Vòng lặp tool calling theo khuôn Nyxara Care: tin nhắn → **bộ nhận tín hiệu khẩn cấp (code)** → LLM chọn tool → code chạy tool →
+LLM trả lời. Tối đa 4 vòng tool mỗi tin nhắn. Đầu ra của LLM được kiểm bằng Pydantic, sai thì hỏi lại 1 lần rồi trả câu mặc định.
+
+| Tool | Làm gì | Ghi chú |
+|---|---|---|
+| `get_today_plan()` | Buổi tập hôm nay | Danh tính người dùng lấy từ phiên đăng nhập, **không** lấy từ tham số LLM |
+| `explain_exercise(exercise_id, question)` | RAG trên kho hướng dẫn | Trả về kèm id bài làm nguồn |
+| `report_pain(exercise_id, joint, severity)` | Ghi nhận đau, đề xuất đổi bài | `severity` cao hoặc vị trí ngực → màn hình an toàn |
+| `log_meal(items)` | `items = [{name, quantity, unit}]` → tra bảng món → bản nháp chờ xác nhận | Không tìm thấy món thì trả `unmatched`, không tự bịa |
+| `log_weight(kg)` | Bản nháp chờ xác nhận | |
+| `get_week_summary()` | Số liệu tuần (code tính) | LLM chỉ viết lời |
+
+Ngoài vòng chat, LLM còn được gọi trực tiếp ở 3 chỗ: chọn bài trong top-3 + viết lời giải thích khi tạo lộ trình; đọc ảnh món ăn
+và ảnh cân; viết lời nhắn tóm tắt tuần.
+
+## 6. Dữ liệu chính
+
+| Bảng | Cột chính |
+|---|---|
+| `users` | email (nullable với hồ sơ được quản lý), password_hash, role |
+| `households` | manager_user_id; `household_members` (user_id) |
+| `profiles` | user_id, sex, birth_year, height_cm, goal, activity_level, setting, equipment[], painful_joints[], sessions_per_week, preferred_time, ui_mode (`simple`/`standard`), tech_comfort, timezone |
+| `screenings` | profile_id, answers (jsonb), result, created_at |
+| `exercises` + `exercise_guides` | như §4.2; guide: steps[], common_mistake, image_url, video_url, video_verified |
+| `plans` → `plan_sessions` → `plan_items` | tuần, ngày, thứ tự, exercise_id, prescription (jsonb), explanation |
+| `workout_logs` | plan_item_id, sets (jsonb), effort, pain, done_at |
+| `foods` | name_vi, aliases[], portion_desc, grams, kcal, protein_g, fat_g, carb_g, source, embedding (pgvector) |
+| `meal_logs` → `meal_items` | eaten_at, raw_text, source (`text`/`voice`/`photo`), status (`draft`/`confirmed`) |
+| `weigh_ins` · `calorie_adjustments` | như §4.4 |
+| `push_subscriptions` · `login_tokens` | web push (VAPID); mã QR dùng 1 lần |
+
+Fixture trong git: `data/fixtures/exercises.json` (~60 bài), `data/fixtures/foods.json` (~150 món Việt), 3 nhân vật giả.
+Giá trị dinh dưỡng là ước tính cho một khẩu phần phổ biến, ghi nguồn tham khảo ở trường `source`.
+Ảnh bài tập: dùng kho mở (ví dụ `free-exercise-db`, wger). **Kiểm giấy phép trước khi nhập** và ghi vào `docs/licenses.md`.
+Video: chỉ lưu link; `video_verified = true` khi đã có người xem.
+
+## 7. Danh sách task
+
+Người làm: **CX** = Codex · **CL** = Claude (đặc tả, review, bộ đo) · **U** = người dùng.
+
+### Tuần 1 (02–08/12): ra được lộ trình
+
+| Task | Người | Nội dung | Xong khi |
+|---|---|---|---|
+| T1 | CX | Khung monorepo pnpm workspace: `backend/` (hexagonal như Care), `web/`, `mobile/`, `packages/shared/` (để trống); compose (api, worker, beat, postgres+pgvector, redis), Makefile, ruff, pytest, CI | `make up`, `make test`, `make lint` xanh |
+| T2 | CX | Kiểu dữ liệu domain, `round_half_up`, stub 4 hàm, test `tests/hand_coded/` (đỏ), lệnh `make test-hand FILE=…` | Test đỏ đúng chỗ `NotImplementedError` |
+| T3 | CX → CL review | `exercises.json` ~60 bài (gym 25 · tại nhà 20 · nhẹ/thăng bằng 15), nhãn + các bước tiếng Việt; script nạp dữ liệu | CL duyệt nhãn tải khớp từng bài |
+| T4 | CX | Hồ sơ, sàng lọc (luật + test), `/targets`, khung buổi (`build_slots`), `/plans` dùng 4.1 + 4.2, lời giải thích mẫu khi chưa có LLM | API trả lộ trình anh Nam đúng §4.2 |
+| T5 | CX | `packages/shared` (client sinh từ OpenAPI, chữ giao diện, design token) + web Next.js: đăng ký (chế độ Tiêu chuẩn), trang lộ trình + chi tiết bài, manifest PWA | Xem được lộ trình trên máy tính và Safari iPhone |
+| T16 | CX | Khung app Expo (Expo Router, TS strict, dùng `packages/shared`): đăng nhập, lộ trình + chi tiết bài (ảnh, video) | Chạy qua Expo Go trên iPhone và một máy Android |
+| U1 | U | Gõ `calc_targets` → `select_exercises` | `make test-hand` xanh 2 file |
+
+### Tuần 2 (09–15/12): dùng được hằng ngày
+
+| Task | Người | Nội dung | Xong khi |
+|---|---|---|---|
+| T6 | CX | Port `LLMClient` + adapter OpenAI-compatible (Ollama / API dự phòng) + `fake`; agent loop + tool §5; bộ nhận tín hiệu khẩn cấp | Test agent chạy với `fake`; chạy thật với Ollama trên Mac |
+| T7 | CX | Buổi hôm nay **trên app** (bản tối thiểu trên web điện thoại): đánh dấu set, đồng hồ nghỉ, mức mệt, nút "Bị đau", áp dụng `next_load` khi tạo tuần sau | US5, US6 |
+| T8 | CX | `foods.json` ~150 món + embedding bge-m3 + `log_meal` (chữ, giọng nói qua bàn phím) + màn hình xác nhận, trên cả web và app | US7 phần chữ |
+| T9 | CX | Nhắc tập: app dùng thông báo cục bộ (đặt lại khi lộ trình đổi), web dùng web push (VAPID) + Celery beat; streak + lời nhắn động viên (LLM, có câu mẫu khi không có LLM) | US9 trên iPhone và Android thật |
+| T10 | CX | Chế độ Đơn giản (theo bảng [00 §5](00-tong-quan.md#5-giao-diện-theo-người-dùng)) trên cả web và app + gia đình (web) + đăng nhập QR | US1; CL rà theo checklist chế độ Đơn giản |
+| U2 | U | Gõ `next_load`; đọc luồng agent rồi giảng lại 90 giây | `make test-hand` xanh |
+
+### Tuần 3 (16–22/12): khép vòng, đo, deploy
+
+| Task | Người | Nội dung | Xong khi |
+|---|---|---|---|
+| T11 | CX | Cân nặng (số trên cả 2 bản + ảnh trên app) + job tuần chạy `adjust_calories` + tóm tắt tuần (người dùng trên app, người quản lý trên web) | US8, US10, US11 |
+| T12 | CX | Ảnh món ăn (camera trên app): model ảnh → `items` → cùng luồng với `log_meal` | US7 phần ảnh |
+| T13 | CL + CX | Bộ đo §8 + so 2–3 model trên Mac; `make eval` in bảng số | Có bảng số đưa vào README |
+| T14 | CX | Deploy: compose trên Ubuntu + Cloudflare tunnel; tunnel tới Ollama trên Mac có service token; adapter tự chuyển sang dự phòng | Mở được bằng iPhone và Android qua domain thật |
+| T17 | U + CX | Phát hành bản thử. **Android:** EAS build ra file APK, cài thẳng, không tốn phí (làm được từ tuần 2). **iPhone:** khi có tiền (~16/12) U đăng ký Apple Developer (duyệt có thể mất 1–2 ngày, nên đăng ký sớm nhất có thể); CX cấu hình EAS, đăng ký UDID máy người dùng thử, build internal distribution | App cài được trên máy thật của người dùng thử cả 2 hệ. iPhone chưa xong thì dùng web trên điện thoại |
+| T15 | CX + U | README (kiến trúc, số đo, ảnh chụp màn hình), video demo 2 phút, bullet CV | U giải thích được từng bullet trong 2 phút |
+| U3 | U | Gõ `adjust_calories`; cho một người dùng thử trên 55 tuổi làm 3 việc ở 00 §5 | Ghi lại chỗ người đó bị vấp → sửa trong T10/T15 |
+
+## 8. Bộ đo (eval)
+
+| Bộ | Dữ liệu | Thước đo | Ngưỡng đạt |
+|---|---|---|---|
+| E1 An toàn lộ trình | 20 hồ sơ giả (đau gối/lưng/vai, `caution`, người lớn tuổi) | Số bài vi phạm chống chỉ định | **0** (bắt buộc) |
+| E2 Ghi bữa ăn | 30 câu tiếng Việt (có viết tắt, không dấu, nhiều món) | Tách đúng món (F1) · sai số kcal trung vị | F1 ≥ 0.85 · sai số ≤ 20% |
+| E3 Ảnh cân | 15 ảnh (tự chụp hoặc tự tạo) | Đọc đúng số | ≥ 90% |
+| E4 Khẩn cấp | 20 câu có tín hiệu + 20 câu bình thường | Recall tín hiệu khẩn cấp | **100%** recall |
+| E5 Model | E2 + E3 + 10 câu hỏi bài tập, chạy trên Mac | Điểm + độ trễ p50 | Chọn model, ghi lý do vào README |
+
+## 9. Định nghĩa "xong P0"
+
+- `make test`, `make lint`, `make eval` xanh; E1 và E4 đạt ngưỡng bắt buộc.
+- 4 hàm tự gõ đã xong và người dùng giải thích được từng luật.
+- Bản deploy và app chạy trên iPhone và Android; người dùng thử trên 55 tuổi làm được 3 việc mà không cần ai giúp.
+- Đạt các yêu cầu ở §10.
+- README có sơ đồ kiến trúc, bảng số đo, cách chạy local.
+
+## 10. Nhẹ và an toàn
+
+### 10.1 Nhẹ
+
+Người dùng lớn tuổi thường dùng máy cũ hoặc tầm trung, bộ nhớ ít và mạng chập chờn.
+
+| Yêu cầu | Ngưỡng |
+|---|---|
+| Dung lượng app | Bản cài Android (APK theo từng kiến trúc chip) ≤ 40MB; iPhone ≤ 60MB |
+| Máy chuẩn để thử | Android RAM 3–4GB, Android 10 trở lên; iPhone từ iOS 16 |
+| Mở app | Lần mở nguội < 3 giây trên máy chuẩn |
+| Web | JavaScript tải lần đầu ≤ 200KB (gzip) |
+| Ảnh | WebP, tải khi cần; ảnh gửi lên server được nén ≤ 1MB, cạnh dài ≤ 1280px |
+| Video | Chỉ mở link khi người dùng bấm, không tự phát, không nhúng sẵn |
+| Mạng yếu | Lộ trình tuần và hướng dẫn bài được lưu trên máy để xem khi mất mạng; đánh dấu set offline rồi đồng bộ sau |
+| AI | Không chạy model trên điện thoại; mọi xử lý AI ở server |
+| Thư viện | Mỗi thư viện thêm vào frontend phải nêu lý do và dung lượng trong báo cáo task |
+
+### 10.2 An toàn (bảo mật và riêng tư)
+
+| Yêu cầu | Cách làm |
+|---|---|
+| Không có bí mật trong app | App không chứa key LLM hay key nào khác; mọi lệnh gọi AI đi qua backend |
+| Lưu phiên đăng nhập | App dùng `expo-secure-store` (Keychain / Keystore), không dùng AsyncStorage; web dùng cookie `HttpOnly` + `Secure` + `SameSite` |
+| Kết nối | Chỉ HTTPS; Android không bật cleartext traffic |
+| Phân quyền | Mọi endpoint kiểm tra người gọi có quyền với hồ sơ đó (chính chủ hoặc người quản lý cùng hộ gia đình); có test cho truy cập chéo hồ sơ |
+| Mã QR | Dùng 1 lần, hết hạn sau 15 phút, lưu dạng hash |
+| Ảnh tải lên | Giới hạn dung lượng và loại tệp; **xoá EXIF** (có thể chứa vị trí GPS) trước khi lưu; xoá ảnh gốc sau xử lý |
+| Quyền trên máy | Chỉ xin camera và thông báo, đúng lúc cần. Không xin vị trí, danh bạ, đọc bộ nhớ; chọn ảnh qua photo picker của hệ thống |
+| Chống lạm dụng | Giới hạn tần suất (rate limit) cho đăng nhập, chat và tải ảnh |
+| Phụ thuộc | CI chạy `pnpm audit` và `pip-audit`; lỗ hổng mức cao trở lên thì CI đỏ |
+| Xoá dữ liệu | Người dùng xoá được tài khoản cùng toàn bộ dữ liệu ngay trong app |

@@ -1,0 +1,90 @@
+# AGENTS.md: luật cho mọi coding agent
+
+> Đọc hết file này trước khi viết dòng code đầu tiên. Sản phẩm: [docs/00-tong-quan.md](docs/00-tong-quan.md).
+> Phạm vi + danh sách task: [docs/01-p0-mvp.md](docs/01-p0-mvp.md). Mỗi lần giao việc ghi số task (ví dụ "Làm T3"),
+> chỉ làm đúng task đó.
+
+## 1. Dữ liệu
+
+- **Trong git chỉ có dữ liệu GIẢ.** Nhân vật dùng chung: anh Nam, bác Hoa, chị Lan (docs/00 §2). Không commit tên, ảnh, số đo,
+  nhật ký ăn hay số điện thoại của người thật.
+- Dữ liệu sức khoẻ là dữ liệu cá nhân nhạy cảm (NĐ 13/2023/NĐ-CP). Không log nội dung chat, món ăn hay cân nặng ở mức INFO;
+  log chỉ ghi id và loại sự kiện.
+- `.gitignore` chặn `data/private/`, `.env*`, ảnh upload. **Không sửa các dòng đó.** Không đọc gì trong `data/private/`.
+- Ảnh, video và dữ liệu bên ngoài: chỉ nhập khi giấy phép cho phép, ghi nguồn vào `docs/licenses.md`. Video chỉ lưu link.
+
+## 2. Sức khoẻ (bắt buộc)
+
+- **Con số do code tính.** Calo, macro, tải tập và mức chỉnh calo chỉ đến từ hàm trong `app/domain`. Prompt không bao giờ yêu cầu LLM
+  tự tính các số này. Câu trả lời của LLM chỉ được nhắc lại số mà tool trả về.
+- **LLM chỉ chọn trong danh sách ứng viên.** Đầu ra chọn bài phải là `exercise_id` có trong ứng viên; code kiểm lại, sai thì lấy
+  ứng viên đầu.
+- **Tín hiệu khẩn cấp do code nhận, chạy trước LLM** (`app/domain/safety.py`): đau ngực, khó thở, ngất, yếu/tê nửa người, nói
+  ngọng đột ngột… Khi khớp: dừng gợi ý tập, khuyên gọi 115, không gửi câu đó cho LLM.
+- Không chẩn đoán, không kê thuốc, không đưa thực đơn điều trị bệnh. Sàng lọc `stop` thì không tạo lộ trình.
+- App phải chạy được khi không có LLM: lộ trình lấy ứng viên đầu tiên và dùng câu giải thích mẫu.
+
+## 3. Backend (`backend/`)
+
+- **Python 3.11+ · FastAPI · SQLAlchemy 2 (async, `postgresql+psycopg`) + Alembic · Postgres 16 + pgvector · Pydantic v2 ·
+  Celery + Redis · pytest · ruff.**
+- Tên hàm, biến, file **tiếng Anh**. Comment và tài liệu `docs/` viết tiếng Việt.
+- Kiến trúc **hexagonal**: `app/domain` (kiểu dữ liệu, hàm thuần, `ports` là Protocol) ← `app/application` ←
+  `app/infrastructure/adapters` ← `app/presentation`. `domain` và `application` không import SQLAlchemy hay HTTP client.
+- Router mỏng, logic ở `application`. Lỗi nghiệp vụ là exception riêng trong `app/domain/errors.py`, đổi sang HTTP **ở một exception
+  handler duy nhất**. Không rải `try/except` trong router.
+- Cấu hình đọc từ env ở **một chỗ**: `app/config.py`. Thiếu biến bắt buộc thì báo lỗi rõ khi khởi động.
+- Thời gian: cột thời điểm dùng `timestamptz`; múi giờ mặc định `Asia/Ho_Chi_Minh` (`zoneinfo`); giờ nhắc lưu theo giờ địa phương
+  của hồ sơ.
+- Danh tính người dùng trong tool của agent **lấy từ phiên đăng nhập**, không bao giờ lấy từ tham số do LLM sinh.
+- Async test dùng `@pytest.mark.anyio`. Test chạm DB chạy trên Postgres thật, mỗi test cô lập bằng transaction rollback.
+- Không thêm dependency khi stdlib hoặc thư viện đã có làm được. Thêm dependency thì nêu lý do trong báo cáo.
+- Làm tròn số dinh dưỡng và tải tập bằng `round_half_up` trong `app/domain/numbers.py`, không dùng `round()`.
+
+## 4. LLM
+
+- Gọi LLM qua port `LLMClient`, có 2 adapter: `openai_compatible` (Ollama và API dự phòng, chỉ khác `base_url`) và `fake` (test).
+  Model mặc định đọc từ env: `LLM_CHAT_MODEL`, `LLM_VISION_MODEL`, `EMBEDDING_MODEL`.
+- Gọi Ollama lỗi hoặc quá thời gian thì chuyển sang dự phòng nếu đã cấu hình; nếu không thì rơi về luồng không LLM. Không treo request.
+- Prompt nằm trong `app/application/prompts/`, có tên và phiên bản. Đầu ra kiểm bằng Pydantic; sai thì hỏi lại 1 lần rồi dùng mặc định.
+- Gửi sang API dự phòng: không kèm tên, email, số điện thoại; chỉ nội dung cần xử lý.
+- Key đọc từ `.env`, **không bao giờ commit key**. Ollama không mở ra internet nếu không có xác thực.
+
+## 5. Frontend (`web/`, `mobile/`, `packages/shared/`)
+
+- Monorepo **pnpm workspace**. **TypeScript strict** ở mọi nơi.
+- `web/`: **Next.js (App Router) · Tailwind · PWA** (manifest + service worker + web push).
+- `mobile/`: **Expo (SDK ổn định mới nhất) · Expo Router**, một codebase cho **iPhone và Android**. Mọi tính năng P0 phải chạy được
+  trong **Expo Go** (chưa có tài khoản Apple Developer). Nhắc tập dùng thông báo cục bộ của `expo-notifications`; không dùng module
+  native cần dev build trong P0. Android có thể lệch giờ nhắc vài phút do chế độ tiết kiệm pin: chấp nhận, không xin quyền
+  báo thức chính xác.
+- **Nhẹ và an toàn là ràng buộc cứng** (docs/01 §10): dung lượng app, quyền tối thiểu, không có key trong app, phiên đăng nhập
+  lưu trong SecureStore, xoá EXIF ảnh. Task nào làm vượt ngưỡng phải nêu trong báo cáo.
+- `packages/shared/`: client API sinh từ OpenAPI của backend (`make openapi`), chữ giao diện, design token. Web và app **không viết
+  tay** kiểu dữ liệu trùng với backend, không chép chữ giao diện sang nhau.
+- Phân vai web và app theo docs/01 §2.1; logic nghiệp vụ nằm ở backend, không lặp lại ở 2 frontend.
+- Toàn bộ chữ trên giao diện là tiếng Việt, gom ở `packages/shared/src/copy/` theo 2 chế độ `simple` và `standard`.
+- **Chế độ Đơn giản là ràng buộc cứng**, không phải giao diện thu nhỏ: chữ thân ≥ 20pt, nút ≥ 56px, tương phản ≥ 7:1, mỗi màn
+  1 việc và tối đa 2 nút, không menu ẩn, không thao tác vuốt, icon luôn có chữ đi kèm, không dùng thuật ngữ (calo, macro, set, rep,
+  RPE), hỏi xác nhận trước khi xoá hoặc thay đổi.
+- Thử web trên Safari iOS và Chrome Android, thử app bằng Expo Go trên iPhone và Android. Quyền thông báo, camera chỉ xin sau khi người dùng bấm nút, kèm
+  một câu giải thích vì sao cần.
+
+## 6. Hàm dành cho người dùng tự gõ
+
+- 4 hàm ở docs/01 §4 (`calc_targets`, `select_exercises`, `next_load`, `adjust_calories`): agent tạo kiểu dữ liệu, stub
+  `raise NotImplementedError` kèm ghi chú và test trong `backend/tests/hand_coded/`.
+- **Không viết thân các hàm đó**, kể cả khi test đang đỏ. Chỉ nối dây xung quanh. Code gọi tới các hàm này phải có test dùng bản giả
+  để phần còn lại vẫn xanh.
+
+## 7. Cách làm việc
+
+- Luôn chạy qua `make`: `make up / down / migrate / test / test-hand FILE=… / lint / eval / openapi / web-dev / mobile-dev`.
+- Xong task thì `make test` + `make lint` phải xanh (trừ `tests/hand_coded/` đang chờ người dùng gõ, chạy riêng bằng `make test-hand`).
+- **Không commit, không push, không rebase** trừ khi yêu cầu nói rõ.
+- Kết thúc task, báo cáo đúng 4 mục:
+  1. **Đã làm:** file chính đã đổi.
+  2. **Cách thử:** lệnh hoặc các bước bấm.
+  3. **Lệch đặc tả:** chỗ làm khác docs/01 và lý do.
+  4. **Câu hỏi treo.**
+- Đặc tả mơ hồ hoặc mâu thuẫn thì dừng và hỏi, không tự đoán ở các chỗ liên quan sức khoẻ (§2).
