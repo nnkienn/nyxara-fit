@@ -162,8 +162,10 @@ App iPhone + Android (Expo)               Web (Next.js, máy tính + điện tho
 
 ## 9. Dữ liệu và riêng tư
 
-- Dữ liệu sức khoẻ là **dữ liệu cá nhân nhạy cảm** (NĐ 13/2023/NĐ-CP). Lưu ở server của mình, LLM chạy local; khi dùng API dự phòng
-  thì không gửi tên hay thông tin liên lạc, chỉ gửi nội dung cần xử lý.
+- Dữ liệu sức khoẻ là **dữ liệu cá nhân nhạy cảm** (NĐ 13/2023/NĐ-CP). Người dùng phải đồng ý rõ ràng trước khi app xử lý.
+  Dữ liệu lưu ở server của mình, LLM chạy local.
+- API dự phòng là bên thứ ba: **chỉ dùng khi người dùng đã đồng ý**, không gửi tên hay thông tin liên lạc, chỉ gửi nội dung
+  cần xử lý (chi tiết [01 §12](01-p0-mvp.md#12-chuẩn-bị-lên-store)).
 - Ảnh món ăn và ảnh cân: xử lý xong thì xoá ảnh gốc, chỉ giữ kết quả (P0 lưu tối đa 7 ngày để gỡ lỗi).
 - Trong git chỉ có dữ liệu giả. Người dùng xoá được tài khoản cùng toàn bộ dữ liệu.
 
