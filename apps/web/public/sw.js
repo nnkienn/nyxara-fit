@@ -1,4 +1,4 @@
-const CACHE_NAME = "nyxara-fit-static-v1";
+const CACHE_NAME = "nyxara-fit-static-v2";
 
 // nnkienn: chỉ cache trang offline công khai và tài nguyên của bản build
 self.addEventListener("install", (event) => {

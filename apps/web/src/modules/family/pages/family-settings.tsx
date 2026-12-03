@@ -1,0 +1,127 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState, type FormEvent } from "react";
+import QRCode from "qrcode";
+import { apiData, standard as t, type components } from "@nyxara-fit/shared";
+import { browserApi, errorText } from "@/client/api";
+import { Notice, Shell } from "@/components/layout/shell";
+
+type Member = components["schemas"]["ManagedProfile"];
+
+// nnkienn: quản lý hồ sơ, mã đăng nhập và phiên thiết bị của gia đình
+export default function FamilySettings() {
+  const [members, setMembers] = useState<Member[]>();
+  const [invite, setInvite] = useState<{ profile: string; code: string; qr: string; expires: string }>();
+  const [remove, setRemove] = useState<Member>();
+  const [requiresCode, setRequiresCode] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  // nnkienn: tải hồ sơ trong hộ và điều kiện xác thực lại từ API
+  async function load() {
+    const [profiles, factor] = await Promise.all([
+      browserApi.GET("/auth/managed-profiles"), browserApi.GET("/auth/2fa"),
+    ]);
+    setMembers(apiData(profiles));
+    setRequiresCode(apiData(factor).enabled);
+  }
+
+  useEffect(() => { void load().catch((failure: unknown) => setError(errorText(failure, t.error))); }, []);
+
+  // nnkienn: hiển thị lỗi của đúng thao tác và ngăn gửi đồng thời từ màn này
+  async function run(action: () => Promise<void>) {
+    setBusy(true);
+    setError("");
+    try { await action(); }
+    catch (failure) { setError(errorText(failure, t.error)); }
+    finally { setBusy(false); }
+  }
+
+  // nnkienn: tạo hồ sơ ở backend và làm mới danh sách đã được cấp quyền
+  function addMember(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const display_name = String(new FormData(form).get("name")).trim();
+    void run(async () => {
+      apiData(await browserApi.POST("/auth/managed-profiles", { body: { display_name } }));
+      form.reset();
+      await load();
+    });
+  }
+
+  // nnkienn: QR được dựng tại trình duyệt từ mã ngẫu nhiên của backend
+  function createInvite(profile: Member) {
+    void run(async () => {
+      const result = apiData(await browserApi.POST("/auth/managed-profiles/{profile_id}/invite", {
+        params: { path: { profile_id: profile.id } },
+      }));
+      const url = new URL("/managed-login", window.location.origin);
+      url.hash = "code=" + result.qr_token;
+      const qr = await QRCode.toDataURL(url.href, { width: 200 });
+      setInvite({ profile: profile.id, qr, code: result.code, expires: result.expires_at });
+    });
+  }
+
+  // nnkienn: thu hồi cả lời mời chưa dùng và các phiên của hồ sơ đã chọn
+  function revoke(profile: Member) {
+    if (!window.confirm(t.security.revokeManaged)) return;
+    void run(async () => {
+      apiData(await browserApi.DELETE("/auth/managed-profiles/{profile_id}/sessions", {
+        params: { path: { profile_id: profile.id } },
+      }));
+      if (invite?.profile === profile.id) setInvite(undefined);
+    });
+  }
+
+  // nnkienn: xác nhận lại trước khi xóa hồ sơ cùng dữ liệu cá nhân
+  function deleteMember(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!remove || !window.confirm(t.security.deleteManagedConfirm)) return;
+    const fields = new FormData(event.currentTarget);
+    const password = String(fields.get("password"));
+    const code = requiresCode ? String(fields.get("code")).trim() : undefined;
+    void run(async () => {
+      apiData(await browserApi.POST("/auth/managed-profiles/{profile_id}/delete", {
+        params: { path: { profile_id: remove.id } }, body: { password, code },
+      }));
+      if (invite?.profile === remove.id) setInvite(undefined);
+      setRemove(undefined);
+      await load();
+    });
+  }
+
+  return <Shell><div className="flow narrow">
+    <Link href="/account/security">{t.back}</Link>
+    <h1>{t.security.family}</h1>
+    {error && <Notice status="alert">{error}</Notice>}
+    {!members && !error && <Notice>{t.loading}</Notice>}
+    {members && <>
+      <form method="post" className="panel flow" onSubmit={addMember}>
+        <label>{t.security.managedName}<input name="name" maxLength={80} required /></label>
+        <button className="button" disabled={busy}>{t.security.addManaged}</button>
+      </form>
+      {members.map((profile) => <section className="panel flow" key={profile.id}>
+        <h2>{profile.display_name ?? t.profile}</h2>
+        <div className="actions">
+          <button className="secondary" disabled={busy} onClick={() => createInvite(profile)}>{t.security.managedInvite}</button>
+          <button className="secondary" disabled={busy} onClick={() => revoke(profile)}>{t.security.revokeAll}</button>
+          <button className="secondary" disabled={busy} onClick={() => setRemove(profile)}>{t.security.deleteManaged}</button>
+        </div>
+        {invite?.profile === profile.id && <div className="flow">
+          <p>{t.security.managedInviteHelp}</p>
+          <img src={invite.qr} alt={t.security.managedQr} width={200} height={200} />
+          <strong>{invite.code} · <time dateTime={invite.expires}>{new Date(invite.expires).toLocaleTimeString("vi-VN")}</time></strong>
+        </div>}
+        {remove?.id === profile.id && <form method="post" className="flow" onSubmit={deleteMember}>
+          <label>{t.security.oldPassword}<input name="password" type="password" autoComplete="current-password" required /></label>
+          {requiresCode && <label>{t.security.twoFactorCode}<input name="code" autoComplete="one-time-code" minLength={6} maxLength={16} required /></label>}
+          <div className="actions">
+            <button className="button" disabled={busy}>{t.security.deleteManaged}</button>
+            <button className="secondary" type="button" onClick={() => setRemove(undefined)}>{t.security.cancel}</button>
+          </div>
+        </form>}
+      </section>)}
+    </>}
+  </div></Shell>;
+}

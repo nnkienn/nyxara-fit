@@ -1,0 +1,55 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState, type FormEvent } from "react";
+import { apiData, standard as t } from "@nyxara-fit/shared";
+import { browserApi, errorText } from "@/client/api";
+import { Notice, Shell } from "@/components/layout/shell";
+
+// nnkienn: giữ mã phục hồi trong bộ nhớ và chỉ gửi nó trong nội dung POST
+export default function ResetPassword() {
+  const [token, setToken] = useState<string | null>();
+  const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const { hash, pathname, search } = window.location;
+    const captured = new URLSearchParams(hash.slice(1)).get("token");
+    if (captured) window.history.replaceState(window.history.state, "", pathname + search);
+    setToken((previous) => captured ?? previous ?? null);
+  }, []);
+
+  // nnkienn: xoá mã khỏi màn hình sau khi API đã đổi mật khẩu
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!token) return;
+    const password = String(new FormData(event.currentTarget).get("password"));
+    setBusy(true);
+    setError("");
+    try {
+      apiData(await browserApi.POST("/auth/reset-password", { body: { token, password } }));
+      setToken(null);
+      setDone(true);
+    } catch (failure) {
+      setError(errorText(failure, t.error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <Shell>
+    <section className="panel narrow flow">
+      <h1>{t.security.resetPassword}</h1>
+      {done ? <Notice>{t.security.resetDone}</Notice> : token === undefined ? <Notice>{t.loading}</Notice>
+        : token ? <form method="post" className="flow" onSubmit={submit}>
+          <label>{t.security.newPassword}<input name="password" type="password"
+            autoComplete="new-password" minLength={8} maxLength={128} required /></label>
+          <small>{t.passwordHint}</small>
+          {error && <Notice status="alert">{error}</Notice>}
+          <button className="button" disabled={busy}>{busy ? t.loading : t.security.resetPassword}</button>
+        </form> : <Notice status="alert">{t.security.invalidReset}</Notice>}
+      <Link href={done ? "/login" : "/forgot-password"}>{done ? t.login : t.security.forgotPassword}</Link>
+    </section>
+  </Shell>;
+}

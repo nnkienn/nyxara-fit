@@ -1,0 +1,136 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
+import { apiData, FitApiError, standard as t, type components } from "@nyxara-fit/shared";
+import { browserApi, errorText } from "@/client/api";
+import { Notice, Shell } from "@/components/layout/shell";
+
+type Video = components["schemas"]["VideoReview"];
+const copy = t.admin;
+
+// nnkienn: mô tả trạng thái biên tập theo URL và cờ duyệt được lưu
+function videoStatus(video: Video) {
+  return video.approved ? copy.published : video.video_url ? copy.pending : copy.missing;
+}
+
+// nnkienn: quản trị danh mục video dựa trên quyền và dữ liệu từ backend
+export default function AdminPage() {
+  const router = useRouter();
+  const [videos, setVideos] = useState<Video[]>();
+  const [selected, setSelected] = useState<Video>();
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  // nnkienn: kiểm trạng thái phiên trước khi tải nội dung quản trị
+  async function load() {
+    setBusy(true);
+    setError("");
+    try {
+      const entry = apiData(await browserApi.GET("/auth/session"));
+      if (entry.destination === "/account/security") {
+        router.replace(entry.destination);
+        return;
+      }
+      if (entry.destination !== "/admin") {
+        setError(copy.forbidden);
+        return;
+      }
+      setVideos(apiData(await browserApi.GET("/admin/videos")));
+    } catch (failure) {
+      if (failure instanceof FitApiError && failure.status === 401) router.replace("/login");
+      else setError(errorText(failure, t.error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => { void load(); }, []);
+
+  // nnkienn: yêu cầu lưu duyệt hoặc gỡ duyệt trên máy chủ
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected) return;
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const action = submitter?.getAttribute("value");
+    const approve = action !== "unpublish" && action !== "save";
+    if (action === "unpublish" && !window.confirm(copy.confirmUnpublish)) return;
+    const url = String(new FormData(event.currentTarget).get("video_url") ?? "").trim();
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const updated = apiData(await browserApi.PUT("/admin/videos/{exercise_id}", {
+        params: { path: { exercise_id: selected.id } },
+        body: { video_url: action === "unpublish" ? selected.video_url ?? "" : url, approved: approve },
+      }));
+      setVideos((items) => items?.map((item) => item.id === updated.id ? updated : item));
+      setSelected(updated);
+      setNotice(copy.saved);
+    } catch (failure) {
+      setError(errorText(failure, t.error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // nnkienn: thu hồi phiên quản trị trước khi về trang công khai
+  async function logout() {
+    setBusy(true);
+    setError("");
+    try {
+      apiData(await browserApi.POST("/auth/logout"));
+      router.replace("/");
+    } catch (failure) {
+      setError(errorText(failure, t.error));
+      setBusy(false);
+    }
+  }
+
+  const normalized = query.trim().toLocaleLowerCase("vi");
+  const shown = videos?.filter((video) => video.name_vi.toLocaleLowerCase("vi").includes(normalized));
+  return <Shell actions={videos && <>
+    <Link className="secondary" href="/account/security">{t.security.title}</Link>
+    <button className="secondary" disabled={busy} onClick={logout}>{t.logout}</button>
+  </>}>
+    <div className="flow">
+      <header className="flow admin-intro"><p className="eyebrow">{copy.title}</p><h1>{copy.videos}</h1><p>{copy.intro}</p></header>
+      {error && <Notice status="alert">{error}</Notice>}
+      {notice && <Notice>{notice}</Notice>}
+      {!videos && (error ? <button className="secondary" onClick={load}>{t.retry}</button> : <Notice>{t.loading}</Notice>)}
+      {videos && <div className="admin-grid">
+        <section className="panel flow">
+          <h2>{copy.all}</h2>
+          <label className="flow">{copy.search}<input className="admin-search" type="search" value={query}
+            onChange={(event) => setQuery(event.currentTarget.value)} /></label>
+          <ul className="admin-list">
+            {shown?.map((video) => <li key={video.id}>
+              <button className="admin-row" type="button" aria-pressed={selected?.id === video.id} disabled={busy}
+                onClick={() => { setSelected(video); setNotice(""); setError(""); }}>
+                <strong>{video.name_vi}</strong><span>{videoStatus(video)}</span>
+              </button>
+            </li>)}
+          </ul>
+          {!shown?.length && <p>{copy.noResults}</p>}
+        </section>
+        <section className="panel flow admin-editor">
+          {selected ? <form key={selected.id + selected.video_url} onSubmit={save} className="flow">
+            <h2>{selected.name_vi}</h2><p>{videoStatus(selected)}</p>
+            <label>{copy.videoUrl}<input name="video_url" type="url" maxLength={2048}
+              defaultValue={selected.video_url ?? ""} required /></label>
+            {selected.video_url && <a className="text-button" href={selected.video_url} target="_blank"
+              rel="noopener noreferrer">{copy.openVideo}</a>}
+            <div className="actions">
+              <button className="button" disabled={busy}>{copy.approve}</button>
+              {!selected.approved && <button className="secondary" value="save" disabled={busy}>{copy.savePending}</button>}
+            </div>
+            {selected.approved && <button className="secondary" value="unpublish" formNoValidate disabled={busy}>{copy.unpublish}</button>}
+          </form> : <p>{copy.pick}</p>}
+        </section>
+      </div>}
+    </div>
+  </Shell>;
+}

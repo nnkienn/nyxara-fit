@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 const apiUrl = (process.env.FIT_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
 const config: NextConfig = {
   poweredByHeader: false,
+  images: { qualities: [75, 90] },
   agentRules: false,
   experimental: { agentUpgrade: false },
   transpilePackages: ["@nyxara-fit/shared"],
