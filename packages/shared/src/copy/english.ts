@@ -1,0 +1,158 @@
+import { standard } from "./standard";
+import { simple } from "./simple";
+
+export type Locale = "vi" | "en";
+type Translated<T> = { [Key in keyof T]: T[Key] extends string ? string : Translated<T[Key]> };
+export type InterfaceCopy = Translated<typeof standard>;
+
+const english: InterfaceCopy = {
+  ...standard,
+  tagline: "A workout plan built around you.",
+  start: "Get started", back: "Back", loading: "Loading…", choose: "Choose an option", retry: "Try again",
+  offline: "You’re offline", offlineBody: "Reconnect to view your plan and exercise guides.",
+  error: "Something went wrong. Please try again.",
+  sessionExpired: "Your session has expired. Please sign in again.",
+  apiMissing: "The app needs an HTTPS API address to connect.",
+  medicalNote: "For general information. For medical advice, speak with a healthcare professional.",
+  home: "Your plan", profile: "Health profile", exercise: "Exercise guide",
+  login: "Sign in", logout: "Sign out", register: "Create account", email: "Email",
+  password: "Password", passwordHint: "Use at least 8 characters.",
+  verify: "Verify your email", confirmCode: "Confirm code", verificationCode: "6-digit code",
+  verificationDescription: "Enter the code sent to your email.",
+  verificationRequired: "Verify your email before completing your profile or adding health data.",
+  sendVerification: "Get a verification code",
+  completeOnWeb: "Complete your profile and screening on the web to create a workout plan.",
+  emailOnWeb: "Verify your email from the registration page on the web.",
+  entry: {
+    home: "Home",
+    seoTitle: "Nyxara Fit | Calories, nutrition and workout plans",
+    seoDescription: "Learn to read calories and serving sizes, preview daily nutrition goals and plan workouts at home or in the gym.",
+    navigation: "Main navigation", menu: "Menu", open: "Open the app", skip: "Skip to content",
+    nutritionNav: "Nutrition", explore: "Training", modes: "Display modes", faq: "Questions",
+    guide: "Getting started",
+    headline: "Train at your pace.", headlineAccent: "Feel better each day.",
+    heroTitle: "Understand calories.", heroAccent: "Train with purpose.",
+    description: "Start with serving sizes and daily energy, then choose a workout schedule that fits your goals, time and equipment.",
+    nutrition: {
+      title: "Read calories by serving size",
+      body: "Check the energy per serving on a food label and how many servings you eat. Together, these numbers tell you how much energy your portion provides.",
+      photo: "Two young adults preparing a plate of chicken, rice and vegetables after a workout",
+      bowl: "Grilled chicken and rice with avocado, cucumber, tomato and herbs",
+      daily: "Daily energy", example: "Illustrative example", energy: "2,000",
+      portionSample: "FDA nutrition label example",
+      oneServing: "1 serving", twoServings: "2 servings", oneCalories: "220", twoCalories: "440",
+      readGuide: "How to read calories on a label", source: "FDA guide to calories",
+      guideTitle: "Read calories per serving",
+      guideBody: "One package can contain several servings. The FDA’s example shows 220 kcal for one serving and 440 kcal for two. Some labels use 2,000 kcal as a general reference. Individual needs vary with age, body composition and activity.",
+    },
+    age: "For adults aged 18 and over",
+    image: "Young woman doing a dumbbell lunge at the gym",
+    familyImage: "Two young adults looking at a phone together at the gym",
+    fit: "From a weekly plan to each exercise",
+    fitBody: "Choose how often to train, where you’ll work out and what equipment you have. Open your weekly plan during a session for step-by-step instructions.",
+    workflow: [
+      { title: "Set up your profile", text: "Choose your goal, availability and equipment." },
+      { title: "View your week", text: "See which days you’ll train so you can prepare." },
+      { title: "Open the exercise guide", text: "Follow the steps, illustrations and tips on common mistakes." },
+    ],
+    preview: "Preview display modes", planPreview: "Weekly plan", todayPreview: "Today’s workout",
+    homeSetting: "At home", guideExample: "Chair stand", sampleWeek: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
+    sampleSchedule: "Sample schedule",
+    familyTitle: "One code to open a profile",
+    family: "Create a profile for a family member on the web and share a code so they can sign in without typing an email and password.",
+    close: "Ready for your first workout?",
+    modesTitle: "Choose how you’d like to use the app",
+    modesBody: "Change the display mode in Settings. The app saves your choice to your profile.",
+    footerExplore: "Explore", footerAccount: "Account", footerAccess: "Access help",
+    footerSummary: "Workout plans and exercise guides for adults aged 18 and over.",
+    gettingStarted: {
+      title: "Get started with calories and workouts on Nyxara Fit",
+      description: "Learn to read calories by serving and choose a workout location, schedule, equipment and display mode.",
+      sections: [
+        { title: "Choose where and when to train", body: "In your profile, select Home or Gym. Add the equipment available to you, such as a chair, resistance band or dumbbells. Choose how many sessions fit into your week." },
+        { title: "Complete the questions before training", body: "After you verify your email, the app asks about your fitness, goals and symptoms to consider before exercising. You’ll see the next step on your plan screen." },
+        { title: "Open your workout and exercise guides", body: "Standard mode shows your full week. Simple mode highlights today’s activity with larger text and buttons. Change modes at any time in Settings." },
+        { title: "Help a family member sign in", body: "On the web, open Family Profiles under Account Security. Create a profile and share a sign-in code. Each code can be used once and expires after 15 minutes." },
+      ],
+    },
+    standard: "Standard", standardBody: "See your whole week and your goals in one place.",
+    simple: "Simple", simpleBody: "Read larger text and take one step at a time.",
+    changeMode: "Change display mode",
+    recommendedSimple: "Try Simple mode for larger text and easier-to-tap buttons.",
+    confirmMode: "Change the display mode?",
+    securityIntro: "Use your email or a code from a family member to open your profile.",
+    registerIntro: "Create an account to set up your profile and display preferences.",
+    showPassword: "Show password", hidePassword: "Hide password",
+    resend: "Send a new code", changeEmail: "Use another email",
+    emailSent: "If the email is valid and unverified, we’ll send a new code.",
+    faqs: [
+      { question: "Is 2,000 kcal my daily goal?", answer: "This example shows a general reference used on some nutrition labels. Your needs depend on age, body composition and activity." },
+      { question: "Who can use Nyxara Fit?", answer: "This version is for adults aged 18 and over, including people who use their phones infrequently." },
+      { question: "Can I train at home?", answer: "Yes. Choose your workout location and available equipment when you set up your profile." },
+      { question: "Can a family member help me sign in?", answer: "Yes. The person who manages your family profile can create a code for you to enter on the web or in the app." },
+      { question: "What should I do after creating an account?", answer: "Verify your email, choose a display mode, complete your profile and answer the pre-workout questions." },
+    ],
+  },
+  security: {
+    ...standard.security,
+    title: "Account security", deviceOptions: "Account and device",
+    forgotPassword: "Forgot password?", sendReset: "Send reset link",
+    resetPassword: "Reset password", invalidReset: "This link is missing a reset code. Request a new link.",
+    resetDone: "Your password has been reset. Please sign in again.",
+    resetRequested: "If an account uses this email, we’ll send a reset link.",
+    deleteAccount: "Delete account", deleteTitle: "Delete your Nyxara Fit account",
+    deleteDetails: "Your account, health profile, screening, workout plans and sessions will be deleted immediately, along with any profiles you manage alone.",
+    deleteRetention: "An abuse-prevention hash may be kept for up to 24 hours before it expires.",
+    deleteSignIn: "Sign in to confirm account ownership and finish deleting it.",
+    deleteConfirm: "Permanently delete the account and its data?",
+    deleteDone: "Your account has been deleted and all devices have been signed out.",
+    oldPassword: "Current password", newPassword: "New password", cancel: "Cancel",
+    twoFactor: "Two-step verification", twoFactorCode: "Verification or recovery code",
+    twoFactorPrompt: "Enter a code from your authenticator app or a recovery code.",
+    twoFactorOnWeb: "Open Account Security on the web to enable two-step verification for your admin account.",
+    managedLogin: "Sign in with a family code", managedCode: "6-digit sign-in code",
+    useQr: "Open your profile with a QR code",
+    scanQr: "Scan QR code", scanHelp: "Allow camera access to scan a code from the person who manages your profile.",
+    scanInvalid: "Scan a Nyxara Fit profile sign-in code.",
+    storedBiometrics: "Unlock with Face ID or fingerprint",
+    enableBiometrics: "Enable biometric lock", disableBiometrics: "Disable biometric lock",
+    unlock: "Unlock", unlockPrompt: "Confirm to unlock Nyxara Fit on this device.",
+    unlockUnavailable: "Biometrics are unavailable. Check your device settings and app version.",
+    localSignOut: "Clear session on this device",
+    continueWith: "Continue with", linkProvider: "Link",
+    providerUnavailable: "Disabled sign-in options are currently unavailable.",
+    providerWaiting: "Confirming sign-in…",
+    providerRetry: "This sign-in attempt expired. Please start again.",
+    providerReauth: "Verify your identity using a linked sign-in method.",
+    managedByFamily: "A family member manages this profile and can delete it from Family Profiles.",
+    setPasswordThroughEmail: "Set a password by email to use actions that require one.",
+  },
+  plan: {
+    title: "This week’s plan", from: "Week starting", create: "Create plan",
+    empty: "You haven’t created a plan for this week.", stopped: "Workout planning paused", session: "Workout",
+    targets: "Daily goals", calories: "Energy", protein: "Protein", fat: "Fat", carbs: "Carbs",
+    calorieUnit: "kcal", gram: "g",
+    patterns: { squat: "Legs", hinge: "Hips", push: "Push", pull: "Pull", core: "Core",
+      balance: "Balance", cardio: "Cardio", mobility: "Mobility" },
+  },
+  guide: {
+    steps: "Exercise steps", mistake: "Common mistakes", video: "Open exercise video",
+    illustration: "Illustration", license: "License",
+  },
+};
+
+const englishSimple: Translated<typeof simple> = {
+  home: "What’s today’s workout?", start: "Start", back: "Back",
+  rest: "No workout is scheduled today.", noExercise: "There’s no suitable exercise for today yet.",
+  noPlan: "You don’t have a plan for this week yet.", makePlan: "Create a plan",
+  nextExercise: "Next exercise", done: "Back to today", settings: "Settings", loading: "Loading…",
+};
+
+const copies = { vi: { t: standard, easy: simple }, en: { t: english, easy: englishSimple } };
+
+// nnkienn: dùng chung bản dịch trên web và ứng dụng
+export function interfaceCopy(locale: Locale): { t: InterfaceCopy; easy: Translated<typeof simple> } {
+  return copies[locale];
+}
+
+export const languageNames = { vi: "Tiếng Việt", en: "English" } as const;
