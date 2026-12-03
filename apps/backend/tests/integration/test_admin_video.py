@@ -31,12 +31,14 @@ async def test_admin_video_review(auth_case):
     headers = {**MOBILE, "Authorization": "Bearer " + login.json()["access_token"]}
     assert (await client.get("/auth/session", headers=headers)).json() == {"destination": "/app"}
     assert (await client.get("/admin/videos", headers=headers)).status_code == 403
+    assert (await client.get("/admin/ai-metrics", headers=headers)).status_code == 403
 
     await connection.execute(update(users).where(users.c.email == email).values(role="admin"))
     assert (await client.get("/auth/session", headers=headers)).json() == {
         "destination": "/account/security"
     }
     assert (await client.get("/admin/videos", headers=headers)).status_code == 403
+    assert (await client.get("/admin/ai-metrics", headers=headers)).status_code == 403
     setup = await client.post("/auth/2fa/setup", headers=headers, json={"password": PASSWORD})
     assert setup.status_code == 200
     enabled = await client.post("/auth/2fa/enable", headers=headers, json={
@@ -44,6 +46,9 @@ async def test_admin_video_review(auth_case):
     })
     assert enabled.status_code == 200
     assert (await client.get("/auth/session", headers=headers)).json() == {"destination": "/admin"}
+    metrics = await client.get("/admin/ai-metrics", headers=headers)
+    assert metrics.status_code == 200
+    assert "# TYPE fit_ai_requests_total counter" in metrics.text
 
     entries = load_catalog(FIXTURE_DIRECTORY / "exercises.json")[:1]
     async with AsyncSession(connection, join_transaction_mode="create_savepoint") as db, db.begin():

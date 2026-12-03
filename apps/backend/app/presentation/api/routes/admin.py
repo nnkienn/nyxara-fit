@@ -3,11 +3,24 @@ from typing import Annotated
 from fastapi import APIRouter, Response
 from pydantic import BaseModel, Field, StrictBool
 
+from app.application.authorization import authorize
 from app.domain.catalog import CatalogExercise
+from app.infrastructure.adapters.llm.metrics import prometheus_text
 from app.presentation.api.auth_dependencies import CurrentActor
 from app.presentation.api.routes.health_profiles import Health
 
 router = APIRouter(prefix="/admin", tags=["Quản trị"])
+
+
+# nnkienn: cho phép admin đã xác thực hai bước xem thống kê AI tổng hợp
+@router.get("/ai-metrics", include_in_schema=False)
+async def ai_metrics(actor: CurrentActor) -> Response:
+    authorize(actor, "admin", actor.profile_id)
+    return Response(
+        prometheus_text(),
+        media_type="text/plain; version=0.0.4",
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 # nnkienn: chỉ trả danh mục biên tập, không đưa dữ liệu sức khỏe vào trang quản trị

@@ -1,5 +1,6 @@
 from collections.abc import AsyncIterator
 from datetime import date, time
+from time import perf_counter
 from typing import Annotated
 from uuid import UUID
 
@@ -21,6 +22,7 @@ from app.domain.health import (
 )
 from app.domain.nutrition import ActivityLevel, Goal, Sex, Targets
 from app.infrastructure.adapters.health.store import SQLHealthStore
+from app.infrastructure.adapters.llm.metrics import observe
 from app.presentation.api.auth_dependencies import CurrentActor
 
 router = APIRouter(tags=["Sức khỏe"])
@@ -170,7 +172,10 @@ async def current_plan(profile_id: UUID, actor: CurrentActor, service: Health) -
 # nnkienn: sinh lộ trình từ hồ sơ và kết quả sàng lọc hiện hành
 @router.post("/plans/{profile_id}", operation_id="createPlan")
 async def create_plan(profile_id: UUID, actor: CurrentActor, service: Health) -> Plan:
-    return await service.create_plan(actor, profile_id)
+    started = perf_counter()
+    plan = await service.create_plan(actor, profile_id)
+    observe("create_plan", "served", perf_counter() - started)
+    return plan
 
 
 # nnkienn: trả hướng dẫn bài với ảnh và video được duyệt
@@ -189,7 +194,10 @@ async def ask_exercise_question(
     service: Health,
 ) -> ExerciseAnswer:
     response.headers["Cache-Control"] = "no-store"
-    return await service.answer_exercise_question(
+    started = perf_counter()
+    answer = await service.answer_exercise_question(
         actor, payload.question, payload.exercise_id, request.app.state.exercise_questions,
         request.app.state.auth_limiter.limit_exercise_questions,
     )
+    observe("exercise_question", answer.status, perf_counter() - started)
+    return answer
