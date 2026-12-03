@@ -9,6 +9,7 @@ from app.application.authorization import authorize, needs_health_verification
 from app.application.exercise_agent import select_exercise_tool
 from app.application.exercise_questions import ExerciseAnswer, ExerciseQuestions
 from app.application.plan_selection import recommend_plan
+from app.application.workout import replace_painful_exercises
 from app.domain import exercises, nutrition
 from app.domain.auth import Actor, UIMode
 from app.domain.catalog import CatalogExercise
@@ -29,6 +30,16 @@ from app.domain.planning import build_slots
 from app.domain.ports.health import HealthStore
 from app.domain.ports.llm import LLMClient
 from app.domain.safety import URGENT_ADVICE, evaluate_screening, has_urgent_signal
+from app.domain.workout import (
+    Action,
+    Effort,
+    Pain,
+    TodayWorkout,
+    Workout,
+    WorkoutExercise,
+    advance_workout,
+    workout_view,
+)
 
 HEALTH_CONSENT_VERSION = "2026-12-03"
 NO_EXERCISE = "Chưa có bài phù hợp cho phần này."
@@ -100,6 +111,10 @@ class HealthService:
             raise InvalidProfile("Múi giờ không hợp lệ.") from error
         if body_profile(health, today).age < 18:
             raise InvalidProfile("Nyxara Fit dành cho người từ 18 tuổi.")
+        if health.setting == "other" and not health.setting_note:
+            raise InvalidProfile("Hãy mô tả nơi bạn thường tập.")
+        if any(has_urgent_signal(note) for note in (health.goal_note, health.setting_note) if note):
+            raise InvalidProfile(URGENT_ADVICE)
         async with self.store.transaction():
             await self.store.lock_profile(profile_id)
             await self._require_consent(profile_id)
@@ -131,16 +146,24 @@ class HealthService:
         authorize(actor, "read", profile_id)
         async with self.store.transaction():
             await self.store.lock_profile(profile_id)
-            if await self.store.consent_version(profile_id) != HEALTH_CONSENT_VERSION:
-                return None
-            health = await self.store.health_profile(profile_id)
-            screening = await self.store.latest_screening(profile_id)
-            if health is None or screening is None or screening.result == "stop":
-                return None
-            today = datetime.now(ZoneInfo(health[0].timezone)).date()
-            week = today - timedelta(days=today.weekday())
-            plan = await self.store.plan(profile_id, week, health[1], screening)
-            return self._with_today(plan, today) if plan else None
+            _, _, _, plan = await self._active_plan_locked(profile_id)
+            return plan
+
+    # nnkienn: dùng cùng hồ sơ, sàng lọc và tuần địa phương cho lộ trình và nhật ký
+    async def _active_plan_locked(
+        self, profile_id: UUID
+    ) -> tuple[HealthProfile | None, Screening | None, date, Plan | None]:
+        saved = await self.store.health_profile(profile_id)
+        health = saved[0] if saved else None
+        today = datetime.now(ZoneInfo(health.timezone if health else "Asia/Ho_Chi_Minh")).date()
+        if await self.store.consent_version(profile_id) != HEALTH_CONSENT_VERSION:
+            return None, None, today, None
+        screening = await self.store.latest_screening(profile_id)
+        if not saved or screening is None or screening.result == "stop":
+            return health, screening, today, None
+        week = today - timedelta(days=today.weekday())
+        plan = await self.store.plan(profile_id, week, saved[1], screening)
+        return health, screening, today, self._with_today(plan, today) if plan else None
 
     # nnkienn: sàng lọc trước khi gọi AI và kiểm tra lại hồ sơ trước khi lưu lộ trình
     async def create_plan(self, actor: Actor, profile_id: UUID) -> Plan:
@@ -163,11 +186,12 @@ class HealthService:
             if not catalog:
                 raise HealthConflict("Kho bài tập chưa có dữ liệu.")
             constraints = TrainingConstraints(
-                health.setting,
+                health.catalog_setting,
                 health.equipment,
                 health.level,
                 health.painful_joints,
                 screening.result,
+                await self.store.pain_exercise_ids(profile_id),
             )
             library = [entry.exercise for entry in catalog]
             slots = build_slots(health.sessions_per_week, health.level, screening.result)
@@ -177,7 +201,10 @@ class HealthService:
 
         choices = (
             await recommend_plan(
-                self.llm, tuple(slot for group in candidates for slot in group), constraints
+                self.llm,
+                tuple(slot for group in candidates for slot in group),
+                constraints,
+                health,
             )
             if self.llm else {}
         )
@@ -216,6 +243,7 @@ class HealthService:
                 or latest_screening is None
                 or latest_screening.id != screening.id
                 or today - timedelta(days=today.weekday()) != week
+                or await self.store.pain_exercise_ids(profile_id) != constraints.excluded_ids
             ):
                 raise HealthConflict("Thông tin tạo lộ trình đã thay đổi. Vui lòng thử lại.")
             existing = await self.store.plan(profile_id, week, revision, screening)
@@ -234,6 +262,87 @@ class HealthService:
                 session, items=tuple(item for item in session.items if item.exercise_id is not None)
             )
         return replace(plan, today_session=session)
+
+    # nnkienn: lấy buổi tập trong ngày từ phiên của chính người đang tập
+    async def today_workout(self, actor: Actor) -> TodayWorkout:
+        authorize(actor, "read", actor.profile_id)
+        async with self.store.transaction():
+            await self.store.lock_profile(actor.profile_id)
+            view, _, _, _ = await self._workout_locked(actor.profile_id)
+            return view
+
+    # nnkienn: kiểm revision và ngày trước khi ghi, tránh lặp hiệp khi gửi lại
+    async def update_workout(
+        self,
+        actor: Actor,
+        plan_id: UUID,
+        day: date,
+        revision: int,
+        action: Action,
+        effort: Effort | None = None,
+        pain: Pain | None = None,
+    ) -> TodayWorkout:
+        profile_id = actor.profile_id
+        authorize(actor, "write_workout", profile_id)
+        async with self.store.transaction():
+            await self.store.lock_profile(profile_id)
+            view, workout, health, plan = await self._workout_locked(profile_id)
+            if view.status == "stopped":
+                return view
+            emergency = action == "report_pain" and pain == "urgent"
+            if (
+                workout is None or health is None or plan is None or plan.id != plan_id
+                or view.day != day or (workout.revision != revision and not emergency)
+            ):
+                raise HealthConflict("Buổi tập đã thay đổi. Hãy tải lại để tiếp tục.")
+            now = datetime.now(UTC)
+            if action == "report_pain":
+                if pain is None or view.status not in ("exercise", "rest"):
+                    raise HealthConflict("Hãy mở bài đang tập trước khi báo đau.")
+                if pain in ("urgent", "ongoing"):
+                    affected = workout.items[workout.position].exercise_id
+                    workout = replace(
+                        workout, stopped="urgent" if pain == "urgent" else "pain",
+                        rest_started_at=None, finished_at=now,
+                        pain_exercise_ids=workout.pain_exercise_ids | {affected},
+                    )
+                else:
+                    workout = replace_painful_exercises(
+                        workout, pain, health, plan.screening, await self.store.catalog(),
+                        await self.store.pain_exercise_ids(profile_id),
+                    )
+            else:
+                workout = advance_workout(
+                    replace(workout, swapped=False, skipped=False), action, now, effort
+                )
+            workout = replace(workout, revision=workout.revision + 1)
+            await self.store.save_workout(plan.id, day, workout, now)
+            return workout_view(day, plan.id, workout)
+
+    # nnkienn: đưa lộ trình cũ vào buổi tập và giữ trạng thái dừng đã ghi trong ngày
+    async def _workout_locked(
+        self, profile_id: UUID
+    ) -> tuple[TodayWorkout, Workout | None, HealthProfile | None, Plan | None]:
+        health, screening, day, plan = await self._active_plan_locked(profile_id)
+        stop = await self.store.workout_stop(profile_id, day) if health else None
+        if stop or screening and screening.result == "stop":
+            return TodayWorkout(day, "stopped", stopped=stop or "screening"), None, health, plan
+        if plan is None:
+            return TodayWorkout(day, "no_plan"), None, health, None
+        if plan.today_session is None:
+            return TodayWorkout(day, "rest_day"), None, health, plan
+        workout = await self.store.workout(plan.id, day)
+        if workout is None:
+            excluded = await self.store.pain_exercise_ids(profile_id)
+            items = tuple(
+                WorkoutExercise(item.pattern, item.exercise_id, item.name_vi, item.explanation)
+                for item in plan.today_session.items
+                if item.exercise_id and item.name_vi and item.exercise_id not in excluded
+            )
+            if not items:
+                return TodayWorkout(day, "no_exercises"), None, health, plan
+            workout = Workout(items)
+        return workout_view(day, plan.id, workout), workout, health, plan
 
     # nnkienn: chỉ quản trị viên đã xác thực hai bước mới xem liên kết chưa duyệt
     async def review_catalog(self, actor: Actor) -> list[CatalogExercise]:

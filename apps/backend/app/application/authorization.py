@@ -11,6 +11,7 @@ HealthWrite = Literal[
     "write_weight",
     "write_meal",
     "create_plan",
+    "write_workout",
 ]
 ProfileAction = (
     Literal["read", "update", "family", "weekly_summary", "chat", "session", "managed_account"]
