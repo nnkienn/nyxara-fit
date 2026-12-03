@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Image, Linking, Pressable, Text, View } from "react-native";
 import { apiData, theme, type components } from "@nyxara-fit/shared";
 import { apiUrl, nativeApi, nativeError } from "@/client/api";
+import { ExerciseQuestions } from "../components/exercise-questions";
 import { Button, Notice, Screen, styles } from "@/components/ui/primitives";
 
 type Guide = components["schemas"]["ExerciseDetail"];
@@ -62,6 +63,7 @@ export default function Detail() {
       </View>
       {guide.video_url && <Button large={simpleMode} title={t.guide.video} onPress={() => { if (guide.video_url) void open(guide.video_url); }} />}
     </View>}
+    {guide && exerciseId && !simpleMode && <ExerciseQuestions key={exerciseId} exerciseId={exerciseId} />}
     <Text style={styles.muted}>{t.medicalNote}</Text>
   </Screen>;
 }

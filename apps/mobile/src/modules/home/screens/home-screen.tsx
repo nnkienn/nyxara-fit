@@ -7,6 +7,7 @@ import { apiUrl, nativeApi, nativeError, storedSession } from "@/client/api";
 import { logout } from "@/modules/auth/services/auth";
 import { useLocalLock } from "@/modules/auth/components/local-lock";
 import { SignInForm } from "@/modules/auth/components/sign-in-form";
+import { ExerciseQuestions } from "@/modules/exercises/components/exercise-questions";
 import { Button, Notice, Screen, styles } from "@/components/ui/primitives";
 
 type Mode = components["schemas"]["ProfileResponse"]["ui_mode"];
@@ -223,6 +224,7 @@ export default function Home() {
         </View>)}
       </View>)}
     </>}
+    {status.stage === "ready" && <ExerciseQuestions />}
     <Button title={easy.settings} onPress={() => setView("settings")} secondary />
     <Text style={styles.muted}>{t.medicalNote}</Text>
   </Screen>;
