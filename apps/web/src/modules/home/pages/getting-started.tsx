@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { interfaceCopy, type Locale } from "@nyxara-fit/shared";
-import { PublicShell } from "@/components/layout/public-shell";
+import { PublicEntryLink, PublicShell } from "@/components/layout/public-shell";
 import { localizedAlternates, localizedPaths } from "@/app/localized-paths";
 
 // nnkienn: mô tả và URL hướng dẫn khớp với nội dung từng ngôn ngữ
@@ -33,7 +33,7 @@ export function GettingStarted({ locale }: { locale: Locale }) {
       </section>
       {copy.sections.map(({ title, body }) => <section key={title}><h2>{title}</h2><p>{body}</p></section>)}
       <div className="actions">
-        <Link href={localizedPaths.register[locale]} className="button">{t.register}</Link>
+        <PublicEntryLink locale={locale} label={t.register} />
         <Link href={localizedPaths.home[locale]} className="secondary">{t.entry.home}</Link>
       </div>
     </article>
