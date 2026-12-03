@@ -54,6 +54,7 @@ class PlanModel:
         self.mode = mode
         self.calls = 0
         self.selected: dict[int, str] = {}
+        self.preferences: dict[str, str | None] = {}
 
     # nnkienn: mô phỏng kết quả hợp lệ, ID sai, lý do sai và lỗi kết nối
     async def complete_json(self, system: str, prompt: str) -> str:
@@ -61,13 +62,15 @@ class PlanModel:
         if self.mode == "offline":
             raise LLMUnavailable
         choices = []
-        for slot in json.loads(prompt)["slots"]:
+        payload = json.loads(prompt)
+        self.preferences = payload["preferences"]
+        for slot in payload["slots"]:
             candidate = slot["candidates"][-1]
             self.selected[slot["slot"]] = candidate["exercise_id"]
             choices.append({
                 "slot": slot["slot"], "exercise_id": candidate["exercise_id"], "reason": "setting"
             })
-        if self.calls == 1:
+        if self.calls == 1 and self.mode != "park":
             choices[0]["exercise_id"] = "outside-catalog"
         elif self.mode == "invalid":
             choices[0]["reason"] = "outside-allowed-reasons"
@@ -179,7 +182,7 @@ async def test_unverified_account_cannot_write_health(auth_case):
 
 # nnkienn: tạo lộ trình từ hàm thật và kho bài thật, kiểm tra mục tiêu và sàng lọc
 @pytest.mark.anyio
-@pytest.mark.parametrize("model_mode", ["default", "retry", "invalid", "offline"])
+@pytest.mark.parametrize("model_mode", ["default", "retry", "invalid", "offline", "park"])
 async def test_nam_can_create_and_read_plan(auth_case, monkeypatch, model_mode):
     client, mail, db = auth_case
     model = None if model_mode == "default" else PlanModel(model_mode)
@@ -225,10 +228,23 @@ async def test_nam_can_create_and_read_plan(auth_case, monkeypatch, model_mode):
         "birth_date": date(today.year - 28, 1, 1).isoformat(),
         "tech_comfort": "limited",
     }
+    if model_mode == "park":
+        assert (await client.put(f"{base}/health", headers=headers, json={
+            **profile, "setting": "other",
+        })).status_code == 422
+        assert (await client.put(f"{base}/health", headers=headers, json={
+            **profile, "setting": "park", "setting_note": "Đau ngực khi tập",
+        })).status_code == 422
+        profile.update(
+            setting="park", setting_note="  Công viên có tường chắc  ", goal_note="Leo cầu thang",
+        )
     assert (await client.put(f"{base}/health", headers=headers, json=profile)).status_code == 204
-    assert (await client.get(f"{base}/health", headers=headers)).json()["recommended_ui_mode"] == (
-        "simple"
-    )
+    status = (await client.get(f"{base}/health", headers=headers)).json()
+    assert status["recommended_ui_mode"] == "simple"
+    if model_mode == "park":
+        assert status["health"]["setting"] == "park"
+        assert status["health"]["setting_note"] == "Công viên có tường chắc"
+        assert status["health"]["goal_note"] == "Leo cầu thang"
     assert (await client.post(f"/plans/{profile_id}", headers=headers)).status_code == 409
     assert (
         await client.post(f"{base}/screening", headers=headers, json=asdict(ANSWERS))
@@ -252,11 +268,18 @@ async def test_nam_can_create_and_read_plan(auth_case, monkeypatch, model_mode):
         if item["exercise_id"]
     }
     if model is not None:
-        assert model.calls == (1 if model_mode == "offline" else 2)
-        if model_mode == "retry":
+        assert model.calls == (1 if model_mode in ("offline", "park") else 2)
+        if model_mode in ("retry", "park"):
             selected_ids = {slot: item["exercise_id"] for slot, item in selected_by_slot.items()}
             assert selected_ids == model.selected
-            assert all(item["explanation"] == GYM_EXPLANATION for item in selected_by_slot.values())
+            explanation = GYM_EXPLANATION
+            if model_mode == "park":
+                explanation = "Bài này có thể tập ngoài trời với dụng cụ bạn đã chọn."
+                assert model.preferences == {
+                    "goal": profile["goal"], "goal_note": "Leo cầu thang",
+                    "setting": "park", "setting_note": "Công viên có tường chắc",
+                }
+            assert all(item["explanation"] == explanation for item in selected_by_slot.values())
         else:
             assert all(
                 item["explanation"] == DEFAULT_EXPLANATION for item in selected_by_slot.values()
@@ -269,7 +292,7 @@ async def test_nam_can_create_and_read_plan(auth_case, monkeypatch, model_mode):
         for item in selected:
             exercise = catalog[item["exercise_id"]]
             assert exercise.pattern == item["pattern"]
-            assert "gym" in exercise.settings
+            assert ("home" if model_mode == "park" else "gym") in exercise.settings
             assert exercise.equipment <= {"wall"}
             assert exercise.level == 1
             assert exercise.joint_load["knee"] <= 1
@@ -301,4 +324,99 @@ async def test_nam_can_create_and_read_plan(auth_case, monkeypatch, model_mode):
     assert (await client.post(endpoint, headers=headers)).status_code == 422
     assert (await client.get(endpoint, headers=headers)).json() is None
     if model is not None:
-        assert model.calls == (1 if model_mode == "offline" else 2)
+        assert model.calls == (1 if model_mode in ("offline", "park") else 2)
+
+
+# nnkienn: lưu hiệp, khôi phục nghỉ, thay bài và giữ chặn an toàn qua lần tạo lộ trình mới
+@pytest.mark.anyio
+@pytest.mark.parametrize("case", ["finish", "urgent"])
+async def test_today_workout_progress_and_safety(auth_case, case):
+    client, mail, db = auth_case
+    entries = load_catalog(FIXTURE_DIRECTORY / "exercises.json")
+    inventory = {entry.exercise.id: entry.exercise for entry in entries}
+    async with AsyncSession(db, join_transaction_mode="create_savepoint") as seed, seed.begin():
+        await seed_catalog(seed, entries)
+    registration, profile_id, headers = await sign_in(client)
+    verified = await client.post("/auth/verify-email", headers=MOBILE, json={
+        "registration_id": registration, "code": mail.code()
+    })
+    assert verified.status_code == 204
+    base = f"/profiles/{profile_id}"
+    status = (await client.get(f"{base}/health", headers=headers)).json()
+    consent = {"version": status["consent_version"]}
+    profile = {**PROFILE, "sessions_per_week": 7, "equipment": ["wall", "chair", "mat"]}
+    accepted = await client.put(f"{base}/health-consent", headers=headers, json=consent)
+    assert accepted.status_code == 204
+    assert (await client.put(f"{base}/health", headers=headers, json=profile)).status_code == 204
+    assert (await client.post(
+        f"{base}/screening", headers=headers, json=asdict(ANSWERS)
+    )).status_code == 200
+    plan_endpoint = f"/plans/{profile_id}"
+    assert (await client.post(plan_endpoint, headers=headers)).status_code == 200
+
+    endpoint = "/workouts/today"
+    assert (await client.get(endpoint)).status_code == 401
+    state = (await client.get(endpoint, headers=headers)).json()
+    assert state["status"] == "ready"
+
+    # nnkienn: gửi đúng khóa và revision từ phản hồi trước
+    async def step(view, action, **extra):
+        payload = {
+            "plan_id": view["plan_id"], "day": view["day"], "revision": view["revision"],
+            "action": action, **extra,
+        }
+        return await client.post(endpoint + "/actions", headers=headers, json=payload)
+
+    started = await step(state, "start")
+    assert started.status_code == 200, started.text
+    active = started.json()
+    assert active["status"] == "exercise" and active["revision"] == 1
+    assert (await step(active, "record_set", day="1900-01-01")).status_code == 409
+    recorded = await step(active, "record_set")
+    assert recorded.status_code == 200, recorded.text
+    rest = recorded.json()
+    assert rest["status"] == "rest" and rest["rest_started_at"]
+    assert rest["completed_sets"] == 1 and rest["exercise"]["sets_completed"] == 1
+    assert (await step(active, "record_set")).status_code == 409
+    assert (await client.get(endpoint, headers=headers)).json() == rest
+
+    if case == "urgent":
+        stopped = await step(active, "report_pain", pain="urgent")
+        assert stopped.status_code == 200 and stopped.json()["stopped"] == "urgent"
+        assert (await step(rest, "resume")).json()["status"] == "stopped"
+        assert (await client.put(
+            f"{base}/health", headers=headers, json={**profile, "preferred_time": "08:00:00"},
+        )).status_code == 204
+        assert (await client.post(plan_endpoint, headers=headers)).status_code == 200
+        assert (await client.get(endpoint, headers=headers)).json()["stopped"] == "urgent"
+        return
+
+    original = rest["exercise"]["exercise_id"]
+    changed = await step(rest, "report_pain", pain="knee")
+    assert changed.status_code == 200, changed.text
+    view = changed.json()
+    assert view["completed_sets"] == 1
+    assert view["swapped"] or view["skipped"]
+    while view["status"] == "exercise":
+        item = view["exercise"]
+        assert item["exercise_id"] != original
+        assert inventory[item["exercise_id"]].joint_load["knee"] == 0
+        response = await step(view, "next")
+        assert response.status_code == 200
+        view = response.json()
+    assert view["status"] == "effort"
+    assert (await step(view, "finish")).status_code == 409
+    finished = await step(view, "finish", effort=2)
+    assert finished.status_code == 200, finished.text
+    assert finished.json()["status"] == "complete" and finished.json()["effort"] == 2
+    assert (await client.get(endpoint, headers=headers)).json() == finished.json()
+
+    assert (await client.put(
+        f"{base}/health", headers=headers, json={**profile, "preferred_time": "09:00:00"},
+    )).status_code == 204
+    replacement_plan = await client.post(plan_endpoint, headers=headers)
+    assert replacement_plan.status_code == 200
+    assert all(
+        item["exercise_id"] != original
+        for session in replacement_plan.json()["sessions"] for item in session["items"]
+    )
