@@ -5,6 +5,7 @@ from uuid import UUID
 
 from app.domain.catalog import CatalogExercise
 from app.domain.health import HealthProfile, Plan, Screening, ScreeningAnswers
+from app.domain.workout import StopReason, Workout
 
 
 # nnkienn: đọc và ghi dữ liệu sức khỏe trong giao dịch
@@ -30,3 +31,9 @@ class HealthStore(Protocol):
     async def save_plan(
         self, profile_id: UUID, revision: UUID, screening_id: UUID, plan: Plan
     ) -> None: ...
+    async def workout(self, plan_id: UUID, day: date) -> Workout | None: ...
+    async def save_workout(
+        self, plan_id: UUID, day: date, workout: Workout, now: datetime
+    ) -> None: ...
+    async def workout_stop(self, profile_id: UUID, day: date) -> StopReason | None: ...
+    async def pain_exercise_ids(self, profile_id: UUID) -> frozenset[str]: ...

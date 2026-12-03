@@ -17,6 +17,7 @@ from app.domain.health import (
     Screening,
     ScreeningAnswers,
 )
+from app.domain.workout import StopReason, Workout
 from app.infrastructure.adapters.auth.models import profiles
 from app.infrastructure.adapters.exercises.catalog import query_catalog
 from app.infrastructure.adapters.exercises.models import exercise_guides, exercises
@@ -27,9 +28,12 @@ from app.infrastructure.adapters.health.models import (
     plan_sessions,
     plans,
     screenings,
+    workout_logs,
 )
 
 health_schema = TypeAdapter(HealthProfile)
+workout_schema = TypeAdapter(Workout)
+stop_schema = TypeAdapter(StopReason)
 
 
 # nnkienn: đọc ghi hồ sơ sức khỏe và lộ trình qua Postgres
@@ -211,3 +215,47 @@ class SQLHealthStore:
         ]
         if items:
             await self.db.execute(insert(plan_items), items)
+
+    # nnkienn: khôi phục buổi tập từ bản ghi Postgres của đúng ngày
+    async def workout(self, plan_id: UUID, day: date) -> Workout | None:
+        details = await self.db.scalar(
+            select(workout_logs.c.details)
+            .where(workout_logs.c.plan_id == plan_id, workout_logs.c.day == day)
+        )
+        return workout_schema.validate_python(details) if details else None
+
+    # nnkienn: ghi nguyên tử tiến độ, hiệp, kết quả và báo đau trong một bản ghi
+    async def save_workout(
+        self, plan_id: UUID, day: date, workout: Workout, now: datetime
+    ) -> None:
+        details = workout_schema.dump_python(workout, mode="json")
+        statement = insert(workout_logs).values(
+            plan_id=plan_id, day=day, details=details, updated_at=now
+        )
+        await self.db.execute(statement.on_conflict_do_update(
+            index_elements=[workout_logs.c.plan_id, workout_logs.c.day],
+            set_={"details": details, "updated_at": now},
+        ))
+
+    # nnkienn: giữ chặn trong ngày ngay cả khi hồ sơ tạo revision lộ trình mới
+    async def workout_stop(self, profile_id: UUID, day: date) -> StopReason | None:
+        stopped = workout_logs.c.details["stopped"].as_string()
+        reasons = await self.db.scalars(
+            select(stopped).join(plans, workout_logs.c.plan_id == plans.c.id).where(
+                plans.c.profile_id == profile_id, workout_logs.c.day == day,
+                stopped.in_(("urgent", "pain")),
+            )
+        )
+        values = set(reasons.all())
+        reason = "urgent" if "urgent" in values else "pain" if "pain" in values else None
+        return stop_schema.validate_python(reason) if reason else None
+
+    # nnkienn: lấy chính xác các mã bài đã báo đau để loại khỏi lựa chọn sau
+    async def pain_exercise_ids(self, profile_id: UUID) -> frozenset[str]:
+        payload = workout_logs.c.details["pain_exercise_ids"]
+        sets = await self.db.scalars(
+            select(payload).join(plans, workout_logs.c.plan_id == plans.c.id).where(
+                plans.c.profile_id == profile_id, payload != [],
+            )
+        )
+        return frozenset(exercise_id for recorded in sets for exercise_id in recorded)
