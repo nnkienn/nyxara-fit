@@ -1,8 +1,9 @@
 "use client";
 
-import Link from "next/link";
+import { useFitCopy } from "@/i18n/copy";
+import { Link } from "@/i18n/navigation";
 import { useEffect, useState } from "react";
-import { apiData, standard as t, type components } from "@nyxara-fit/shared";
+import { apiData, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { Notice, Shell } from "@/components/layout/shell";
 
@@ -12,6 +13,7 @@ type Detail = components["schemas"]["ExerciseDetail"];
 
 // nnkienn: hướng dẫn hiển thị đúng ảnh, nguồn và video đã duyệt của bài
 export function ExercisePage({ id }: { id: string }) {
+  const { t } = useFitCopy();
   const [guide, setGuide] = useState<Detail>();
   const [error, setError] = useState("");
   const [simpleMode, setSimpleMode] = useState(false);
