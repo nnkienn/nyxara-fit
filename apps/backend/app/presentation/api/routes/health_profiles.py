@@ -99,7 +99,7 @@ class ExerciseDetail(BaseModel):
 # nnkienn: tạo use case sức khỏe với kho Postgres theo request
 async def health_service(request: Request) -> AsyncIterator[HealthService]:
     async with request.app.state.session_factory() as session:
-        yield HealthService(SQLHealthStore(session))
+        yield HealthService(SQLHealthStore(session), request.app.state.llm)
 
 
 Health = Annotated[HealthService, Depends(health_service)]

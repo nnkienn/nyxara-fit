@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.application.authorization import authorize, needs_health_verification
+from app.application.plan_selection import recommend_plan
 from app.domain import exercises, nutrition
 from app.domain.auth import Actor, UIMode
 from app.domain.catalog import CatalogExercise
@@ -23,6 +24,7 @@ from app.domain.health import (
 from app.domain.nutrition import BodyProfile, Targets
 from app.domain.planning import build_slots
 from app.domain.ports.health import HealthStore
+from app.domain.ports.llm import LLMClient
 from app.domain.safety import evaluate_screening
 
 HEALTH_CONSENT_VERSION = "2026-12-03"
@@ -40,8 +42,9 @@ def body_profile(health: HealthProfile, today: date) -> BodyProfile:
 
 # nnkienn: thực thi luồng đồng ý, hồ sơ, sàng lọc và lộ trình
 class HealthService:
-    def __init__(self, store: HealthStore) -> None:
+    def __init__(self, store: HealthStore, llm: LLMClient | None = None) -> None:
         self.store = store
+        self.llm = llm
 
     # nnkienn: trả bước tiếp theo và dữ liệu sức khỏe đã lưu theo quyền phiên
     async def status(self, actor: Actor, profile_id: UUID) -> HealthStatus:
@@ -136,7 +139,7 @@ class HealthService:
             plan = await self.store.plan(profile_id, week, health[1], screening)
             return self._with_today(plan, today) if plan else None
 
-    # nnkienn: sàng lọc trước khi tính, chọn ứng viên đầu và giữ ô không đủ điều kiện
+    # nnkienn: sàng lọc trước khi gọi AI và kiểm tra lại hồ sơ trước khi lưu lộ trình
     async def create_plan(self, actor: Actor, profile_id: UUID) -> Plan:
         authorize(actor, "create_plan", profile_id)
         async with self.store.transaction():
@@ -165,26 +168,56 @@ class HealthService:
             )
             library = [entry.exercise for entry in catalog]
             slots = build_slots(health.sessions_per_week, health.level, screening.result)
-            sessions = []
-            for index, template in enumerate(slots):
-                selected = exercises.select_exercises(library, constraints, template)
-                items = tuple(
-                    PlanItem(
-                        slot.slot.pattern,
-                        slot.candidates[0].id if slot.candidates else None,
-                        slot.candidates[0].name_vi if slot.candidates else None,
-                        (
-                            "Bài nhẹ phù hợp với kết quả sàng lọc và dụng cụ bạn có."
-                            if screening.result == "caution"
-                            else "Bài phù hợp với nơi tập, dụng cụ và mức tập bạn đã chọn."
-                        )
-                        if slot.candidates
-                        else NO_EXERCISE,
-                    )
-                    for slot in selected
+            candidates = tuple(
+                exercises.select_exercises(library, constraints, template) for template in slots
+            )
+
+        choices = (
+            await recommend_plan(
+                self.llm, tuple(slot for group in candidates for slot in group), constraints
+            )
+            if self.llm else {}
+        )
+        default_explanation = (
+            "Bài nhẹ phù hợp với kết quả sàng lọc và dụng cụ bạn có."
+            if screening.result == "caution"
+            else "Bài phù hợp với nơi tập, dụng cụ và mức tập bạn đã chọn."
+        )
+        sessions = []
+        offset = 0
+        for index, results in enumerate(candidates):
+            items = []
+            for slot_index, slot in enumerate(results, start=offset):
+                if not slot.candidates:
+                    items.append(PlanItem(slot.slot.pattern, None, None, NO_EXERCISE))
+                    continue
+                choice = choices.get(slot_index)
+                exercise = choice.exercise if choice else slot.candidates[0]
+                explanation = choice.explanation if choice else default_explanation
+                items.append(
+                    PlanItem(slot.slot.pattern, exercise.id, exercise.name_vi, explanation)
                 )
-                day = week + timedelta(days=index * 7 // len(slots))
-                sessions.append(PlanSession(day, items))
+            day = week + timedelta(days=index * 7 // len(slots))
+            sessions.append(PlanSession(day, tuple(items)))
+            offset += len(results)
+
+        async with self.store.transaction():
+            await self.store.lock_profile(profile_id)
+            _, latest_revision = await self._require_health(profile_id)
+            latest_screening = await self.store.latest_screening(profile_id)
+            if latest_screening is not None and latest_screening.result == "stop":
+                raise HealthConflict(latest_screening.advice)
+            today = datetime.now(ZoneInfo(health.timezone)).date()
+            if (
+                latest_revision != revision
+                or latest_screening is None
+                or latest_screening.id != screening.id
+                or today - timedelta(days=today.weekday()) != week
+            ):
+                raise HealthConflict("Thông tin tạo lộ trình đã thay đổi. Vui lòng thử lại.")
+            existing = await self.store.plan(profile_id, week, revision, screening)
+            if existing is not None:
+                return self._with_today(existing, today)
             plan = Plan(uuid4(), week, tuple(sessions), screening.result)
             await self.store.save_plan(profile_id, revision, screening.id, plan)
             return self._with_today(plan, today)

@@ -35,6 +35,8 @@ class Settings(ServiceSettings):
     smtp_username: str = ""
     smtp_password: SecretStr = SecretStr("")
     smtp_from: str = ""
+    llm_local_base_url: AnyHttpUrl | Literal[""] = ""
+    llm_chat_model: str = ""
 
     # nnkienn: kiểm tra khoá, HTTPS và cấu hình email ngay khi khởi động
     @model_validator(mode="after")
@@ -58,6 +60,25 @@ class Settings(ServiceSettings):
             )
         ):
             raise ValueError("Cần SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD và SMTP_FROM.")
+        return self
+
+    # nnkienn: chỉ cấu hình model trên máy backend hoặc máy chủ của container
+    @model_validator(mode="after")
+    def validate_local_llm(self) -> Self:
+        url = self.llm_local_base_url
+        if bool(url) != bool(self.llm_chat_model):
+            raise ValueError("Cần cấu hình cả LLM_LOCAL_BASE_URL và LLM_CHAT_MODEL.")
+        local_hosts = {
+            "localhost", "127.0.0.1", "[::1]", "host.containers.internal", "host.docker.internal",
+        }
+        if url and (
+            url.host not in local_hosts
+            or url.path not in {"/v1", "/v1/"}
+            or url.username or url.password or url.query or url.fragment
+        ):
+            raise ValueError("LLM_LOCAL_BASE_URL phải là endpoint /v1 của Ollama trên máy local.")
+        if self.llm_chat_model.strip().casefold().endswith((":cloud", "-cloud")):
+            raise ValueError("Model Ollama phải được cài trên máy local.")
         return self
 
 

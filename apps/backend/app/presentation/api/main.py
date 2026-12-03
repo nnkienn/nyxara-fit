@@ -2,6 +2,7 @@ import mimetypes
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -30,6 +31,7 @@ from app.infrastructure.adapters.auth.oauth import OAuthProviders
 from app.infrastructure.adapters.auth.passkeys import WebAuthnPasskeys
 from app.infrastructure.adapters.auth.rate_limiter import RedisAuthLimiter
 from app.infrastructure.adapters.auth.totp import EncryptedTotp
+from app.infrastructure.adapters.llm.openai_compatible import OpenAICompatibleLLM
 from app.infrastructure.database import create_database_engine
 from app.presentation.api.auth_dependencies import enforce_csrf
 from app.presentation.api.routes.admin import router as admin_router
@@ -62,6 +64,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     totp = EncryptedTotp(settings.auth_totp_key.get_secret_value())
     engine = create_database_engine(settings)
     redis = Redis.from_url(settings.redis_url)
+    llm_http = (
+        httpx.AsyncClient(
+            base_url=str(settings.llm_local_base_url),
+            timeout=httpx.Timeout(25, connect=2),
+            trust_env=False,
+        )
+        if settings.llm_local_base_url else None
+    )
     try:
         app.state.settings = settings
         app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
@@ -72,8 +82,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.oauth = OAuthProviders(settings, redis)
         app.state.passkeys = WebAuthnPasskeys(str(settings.auth_public_web_url), redis)
         app.state.email_sender = create_email_sender(settings)
+        llm = OpenAICompatibleLLM(llm_http, settings.llm_chat_model) if llm_http else None
+        app.state.llm = llm
         yield
     finally:
+        if llm_http:
+            await llm_http.aclose()
         await redis.aclose()
         await engine.dispose()
 

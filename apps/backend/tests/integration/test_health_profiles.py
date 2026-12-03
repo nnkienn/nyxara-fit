@@ -1,3 +1,4 @@
+import json
 from dataclasses import asdict, replace
 from datetime import date, datetime
 from uuid import UUID, uuid4
@@ -8,11 +9,13 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.authorization import authorize
+from app.application.health import HealthService
 from app.config import FIXTURE_DIRECTORY
 from app.domain.auth import Actor
 from app.domain.errors import EmailVerificationRequired
 from app.domain.health import ScreeningAnswers
 from app.domain.planning import build_slots
+from app.domain.ports.llm import LLMUnavailable
 from app.domain.safety import evaluate_screening
 from app.infrastructure.adapters.exercises.catalog import load_catalog, seed_catalog
 from app.infrastructure.adapters.health.models import (
@@ -21,6 +24,7 @@ from app.infrastructure.adapters.health.models import (
     plans,
     screenings,
 )
+from app.presentation.api.routes import health_profiles as health_routes
 
 PROFILE = {
     "sex": "male",
@@ -40,6 +44,34 @@ PROFILE = {
 ANSWERS = ScreeningAnswers(False, False, False, False, False, False, False, False, False)
 MOBILE = {"X-Client": "mobile"}
 PASSWORD = "Buoi-tap-gia-cua-Nam-2030"
+DEFAULT_EXPLANATION = "Bài phù hợp với nơi tập, dụng cụ và mức tập bạn đã chọn."
+GYM_EXPLANATION = "Bài này phù hợp với buổi tập ở phòng gym."
+
+
+# nnkienn: model giả thử chọn bài cuối và ép thử lại nếu kết quả lần đầu sai
+class PlanModel:
+    def __init__(self, mode: str) -> None:
+        self.mode = mode
+        self.calls = 0
+        self.selected: dict[int, str] = {}
+
+    # nnkienn: mô phỏng kết quả hợp lệ, ID sai, lý do sai và lỗi kết nối
+    async def complete_json(self, system: str, prompt: str) -> str:
+        self.calls += 1
+        if self.mode == "offline":
+            raise LLMUnavailable
+        choices = []
+        for slot in json.loads(prompt)["slots"]:
+            candidate = slot["candidates"][-1]
+            self.selected[slot["slot"]] = candidate["exercise_id"]
+            choices.append({
+                "slot": slot["slot"], "exercise_id": candidate["exercise_id"], "reason": "setting"
+            })
+        if self.calls == 1:
+            choices[0]["exercise_id"] = "outside-catalog"
+        elif self.mode == "invalid":
+            choices[0]["reason"] = "outside-allowed-reasons"
+        return json.dumps({"choices": choices})
 
 
 # nnkienn: một hồ sơ giả có phiên đăng nhập để thử luồng HTTP thật
@@ -147,8 +179,14 @@ async def test_unverified_account_cannot_write_health(auth_case):
 
 # nnkienn: tạo lộ trình từ hàm thật và kho bài thật, kiểm tra mục tiêu và sàng lọc
 @pytest.mark.anyio
-async def test_nam_can_create_and_read_plan(auth_case):
+@pytest.mark.parametrize("model_mode", ["default", "retry", "invalid", "offline"])
+async def test_nam_can_create_and_read_plan(auth_case, monkeypatch, model_mode):
     client, mail, db = auth_case
+    model = None if model_mode == "default" else PlanModel(model_mode)
+    if model is not None:
+        monkeypatch.setattr(
+            health_routes, "HealthService", lambda store, _: HealthService(store, model)
+        )
     registration, profile_id, headers = await sign_in(client)
     entries = load_catalog(FIXTURE_DIRECTORY / "exercises.json")
     catalog = {entry.exercise.id: entry.exercise for entry in entries}
@@ -207,6 +245,22 @@ async def test_nam_can_create_and_read_plan(auth_case):
     generated = await client.post(endpoint, headers=headers)
     assert generated.status_code == 200, generated.text
     plan = generated.json()
+    selected_by_slot = {
+        index: item for index, item in enumerate(
+            item for session in plan["sessions"] for item in session["items"]
+        )
+        if item["exercise_id"]
+    }
+    if model is not None:
+        assert model.calls == (1 if model_mode == "offline" else 2)
+        if model_mode == "retry":
+            selected_ids = {slot: item["exercise_id"] for slot, item in selected_by_slot.items()}
+            assert selected_ids == model.selected
+            assert all(item["explanation"] == GYM_EXPLANATION for item in selected_by_slot.values())
+        else:
+            assert all(
+                item["explanation"] == DEFAULT_EXPLANATION for item in selected_by_slot.values()
+            )
     assert len({session["day"] for session in plan["sessions"]}) == 3
     assert any(item["exercise_id"] for session in plan["sessions"] for item in session["items"])
     for session in plan["sessions"]:
@@ -246,3 +300,5 @@ async def test_nam_can_create_and_read_plan(auth_case):
     ).status_code == 200
     assert (await client.post(endpoint, headers=headers)).status_code == 422
     assert (await client.get(endpoint, headers=headers)).json() is None
+    if model is not None:
+        assert model.calls == (1 if model_mode == "offline" else 2)
