@@ -1,9 +1,11 @@
 import type { Locale } from "@nyxara-fit/shared";
 import { publicSiteUrl } from "./site-url";
 
+export const guidePathnames = { vi: "/huong-dan-bat-dau", en: "/getting-started" } as const;
+
 export const localizedPaths = {
   home: { vi: "/", en: "/en" },
-  guide: { vi: "/huong-dan-bat-dau", en: "/en/getting-started" },
+  guide: { vi: guidePathnames.vi, en: `/en${guidePathnames.en}` },
   login: { vi: "/login", en: "/en/login" },
   forgot: { vi: "/forgot-password", en: "/en/forgot-password" },
   managed: { vi: "/managed-login", en: "/en/managed-login" },
