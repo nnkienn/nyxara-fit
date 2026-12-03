@@ -19,6 +19,7 @@ function Navigation() {
     headerRight: LanguageSwitch,
   }}>
     <Stack.Screen name="index" options={{ title: t.brand }} />
+    <Stack.Screen name="workout" options={{ title: t.workout.title }} />
     <Stack.Screen name="exercise/[exerciseId]" options={{ title: t.exercise }} />
     <Stack.Screen name="delete-account" options={{ title: t.security.deleteAccount }} />
     <Stack.Screen name="managed-login" options={{ title: t.security.managedLogin }} />
