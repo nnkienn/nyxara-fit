@@ -1,0 +1,18 @@
+services:
+  api:
+    environment:
+      LLM_RERANK_URL: http://reranker:8000
+  reranker:
+    build:
+      context: ./apps/backend
+      dockerfile: Dockerfile.reranker
+    image: nyxara-fit-reranker:local
+    environment:
+      BGE_RERANKER_MODEL_PATH: /models
+    volumes:
+      - ${LLM_RERANK_MODEL_DIR:?}:/models:ro,z
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health')"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

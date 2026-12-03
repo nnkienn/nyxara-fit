@@ -1,0 +1,10 @@
+FROM docker.io/library/python:3.11-slim
+
+ENV HF_HUB_OFFLINE=1 PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=3
+RUN pip install --no-cache-dir "torch>=2.9,<3" --index-url https://download.pytorch.org/whl/cpu \
+    && pip install --no-cache-dir "transformers>=4.51,<5" "fastapi>=0.115,<1" "uvicorn>=0.34,<1" sentencepiece
+RUN useradd --system --create-home model
+WORKDIR /model-service
+COPY app/presentation/local_models/reranker.py reranker.py
+USER model
+CMD ["uvicorn", "reranker:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

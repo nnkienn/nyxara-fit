@@ -37,6 +37,8 @@ class Settings(ServiceSettings):
     smtp_from: str = ""
     llm_local_base_url: AnyHttpUrl | Literal[""] = ""
     llm_chat_model: str = ""
+    llm_embedding_model: str = "bge-m3"
+    llm_rerank_url: AnyHttpUrl | Literal[""] = ""
 
     # nnkienn: kiểm tra khoá, HTTPS và cấu hình email ngay khi khởi động
     @model_validator(mode="after")
@@ -77,8 +79,16 @@ class Settings(ServiceSettings):
             or url.username or url.password or url.query or url.fragment
         ):
             raise ValueError("LLM_LOCAL_BASE_URL phải là endpoint /v1 của Ollama trên máy local.")
-        if self.llm_chat_model.strip().casefold().endswith((":cloud", "-cloud")):
-            raise ValueError("Model Ollama phải được cài trên máy local.")
+        rerank = self.llm_rerank_url
+        if rerank and (
+            rerank.host not in local_hosts | {"reranker"}
+            or rerank.path not in {"", "/", None}
+            or rerank.username or rerank.password or rerank.query or rerank.fragment
+        ):
+            raise ValueError("LLM_RERANK_URL phải trỏ đến reranker nội bộ.")
+        for model in (self.llm_chat_model, self.llm_embedding_model):
+            if model.strip().casefold().endswith((":cloud", "-cloud")):
+                raise ValueError("Model Ollama phải được cài trên máy local.")
         return self
 
 
