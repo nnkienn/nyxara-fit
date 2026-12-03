@@ -11,6 +11,7 @@ theo dữ liệu thật của từng người. LLM chạy local; mọi con số 
 ## Cấu trúc repo
 
 - `apps/backend`, `apps/web` và `apps/mobile` chứa ba ứng dụng có điểm khởi động riêng.
+- Web dùng `apps/web/src/app` cho route Next.js. Mobile dùng `apps/mobile/app` cho route Expo. Mỗi app đặt màn hình và thành phần nghiệp vụ trong `src/modules`, thành phần dùng chung trong `src/components` và transport trong `src/client`.
 - `packages/shared` chứa hợp đồng OpenAPI, client API, chữ giao diện và theme dùng chung.
 - `data/fixtures` chứa danh mục và ảnh bài tập công khai. `docs` chứa đặc tả, kiến trúc và giấy phép dữ liệu.
 - `Makefile`, `compose.yml` và `.github/workflows` điều phối chạy local và CI.
@@ -42,10 +43,17 @@ Chạy riêng test một hàm lõi bằng `make test-hand FILE=tests/hand_coded/
 - Đăng ký trên web, nhập mã xác minh, đồng ý xử lý dữ liệu, nhập hồ sơ rồi trả lời sàng lọc.
   Sau khi U1 được hoàn tất, bấm **Tạo lộ trình** để tạo tuần hiện tại và mở từng hướng dẫn.
 - App dùng Expo Go SDK 58. Tạo `apps/mobile/.env` từ `apps/mobile/.env.example` và đặt URL HTTPS
-  của API, bao gồm tiền tố nếu có, rồi chạy `make mobile-dev`. Đăng nhập bằng tài khoản đã
-  thiết lập hồ sơ trên web.
+  của API, bao gồm tiền tố nếu có, rồi chạy `make mobile-dev`. App hỗ trợ đăng nhập, tạo tài khoản và xác minh email.
+  Hồ sơ sức khỏe và sàng lọc được thiết lập trên web.
 - `make openapi` sinh lại kiểu API trong `packages/shared/src/api/generated.ts`. Chạy
   `make typecheck` để kiểm tra các gói TypeScript.
+
+### Homepage và quản trị
+
+- `/` giới thiệu sản phẩm, `/login` và `/register` mở biểu mẫu tài khoản, `/app` đưa phiên đến màn phù hợp.
+- Khi build web phát hành, đặt `AUTH_PUBLIC_WEB_URL` thành cùng URL HTTPS công khai đã cấu hình cho API. Homepage dùng URL này cho canonical, ảnh chia sẻ và `/sitemap.xml`. Sitemap chứa homepage và trang Hướng dẫn bắt đầu. Bản chạy không có URL HTTPS công khai đặt `noindex`.
+- Cấp quyền quản trị từ backend cho tài khoản mật khẩu đã xác minh email bằng `docker compose run --rm api python -m app.presentation.cli.promote_admin <email>` (có thể dùng `podman compose`). Người được cấp quyền đăng nhập lại và bật 2FA để mở `/admin`, nơi có thể kiểm tra và duyệt liên kết video hướng dẫn.
+- Chế độ hiển thị được lưu theo hồ sơ. Có thể đổi trong **Cài đặt** trên web và app. Hồ sơ được người thân tạo mở ở chế độ Đơn giản.
 
 ### Xác thực
 
@@ -55,8 +63,26 @@ Chạy riêng test một hàm lõi bằng `make test-hand FILE=tests/hand_coded/
   trong `Authorization: Bearer …`.
 - Nhận thư dev bằng `docker compose logs -f api` hoặc `podman compose logs -f api`. Với frontend
   ngoài localhost, cấu hình `AUTH_EMAIL_BACKEND=smtp`, các biến `SMTP_*`, và `AUTH_PUBLIC_WEB_URL`
-  là URL HTTPS của web. Link đặt lại đưa token trong fragment `#token=…` để frontend gửi bằng
+  là URL HTTPS của web. Link `/reset-password` đưa token trong fragment `#token=…` để frontend gửi bằng
   `POST /auth/reset-password`.
+- Trang **Bảo mật tài khoản** (`/account/security`) có đổi mật khẩu, đổi email, nhật ký bảo mật, liên kết cách đăng nhập và quản lý phiên. Trang **Gia đình** (`/account/family`) cấp mã hoặc QR cho hồ sơ được quản lý. Người dùng có thể xóa tài khoản trong app hoặc tại `/delete-account` trên web sau khi xác thực lại.
+- Để bật xác thực hai bước, tạo một khóa Fernet và lưu vào `AUTH_TOTP_KEY` trong `.env` hoặc secret manager.
+  Giữ cùng khóa qua các lần triển khai để đọc được khóa TOTP đã đăng ký. Web cho phép thiết lập và lưu mã dự phòng.
+  Web và app đều hỗ trợ nhập mã khi đăng nhập hoặc xác nhận xóa tài khoản.
+
+  ```sh
+  python3 -c 'import base64, secrets; print("AUTH_TOTP_KEY=" + base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())' >> .env
+  ```
+
+- Muốn bật Google, đặt `AUTH_GOOGLE_CLIENT_ID` và `AUTH_GOOGLE_CLIENT_SECRET`. Đăng ký callback HTTPS `/api/auth/oauth/google/callback` trên cùng tên miền với `AUTH_PUBLIC_WEB_URL`.
+- Muốn bật Apple, đặt Team ID, Key ID, private key và khóa Fernet `AUTH_APPLE_TOKEN_KEY` trong backend. Cho web, đặt `AUTH_APPLE_SERVICE_ID` và đăng ký callback `/api/auth/oauth/apple/callback`. Cho iOS, đặt `AUTH_APPLE_APP_ID` theo Bundle ID của bản cài và nhóm App ID với Service ID để Apple trả cùng định danh. Giữ khóa Fernet khi triển khai lại để thu hồi được token Apple lúc xóa tài khoản. Không đưa các bí mật này vào frontend.
+- Google và Apple trên mobile cần bản cài có cấu hình phát hành. Expo Go hỗ trợ đăng nhập mật khẩu và ghép hồ sơ. Face ID trên iOS cần bản cài với quyền sinh trắc đã cấu hình.
+
+### API passkey trên web
+
+- Đặt `AUTH_PUBLIC_WEB_URL` đúng origin của web. Backend lấy RP ID từ hostname và kiểm origin chính xác. Dùng HTTPS khi phát hành, hoặc `http://localhost:3000` khi chạy local. Đổi hostname sẽ đổi phạm vi của passkey đã đăng ký.
+- Để đăng ký, dùng `POST /auth/webauthn/register/options`, gọi `navigator.credentials.create()` với tùy chọn nhận được, sau đó gửi `{ credential, name? }` tới `POST /auth/webauthn/register/verify`. Tài khoản phải có email đã xác minh và phiên xác thực trong 5 phút gần nhất. Xem danh sách qua `GET /auth/webauthn/credentials` và thu hồi bằng `DELETE /auth/webauthn/credentials/{key_id}` với phiên vừa xác thực.
+- Để đăng nhập, dùng `POST /auth/login/passkey/options`, gọi `navigator.credentials.get()`, rồi gửi JSON credential trực tiếp tới `POST /auth/login/passkey/verify`. Nếu API trả `mfa_challenge`, gửi mã TOTP hoặc mã dự phòng qua `POST /auth/login/mfa` để nhận phiên. Các lệnh ghi dùng cơ chế CSRF web hiện có.
 
 > Trạng thái: đang dựng (P0, hạn 22/12/2026).
 >
