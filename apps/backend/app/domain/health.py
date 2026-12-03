@@ -1,0 +1,88 @@
+from dataclasses import dataclass
+from datetime import date, datetime, time
+from typing import Literal
+from uuid import UUID
+
+from app.domain.exercises import Joint, Pattern
+from app.domain.nutrition import ActivityLevel, Goal, Sex
+
+Setting = Literal["gym", "home"]
+TechComfort = Literal["comfortable", "limited"]
+ScreeningResult = Literal["ok", "caution", "stop"]
+OnboardingStage = Literal["verify_email", "consent", "profile", "screening", "ready", "stopped"]
+
+
+# nnkienn: dữ liệu sức khỏe chỉ có sau khi người dùng đồng ý
+@dataclass(frozen=True)
+class HealthProfile:
+    sex: Sex
+    birth_date: date
+    height_cm: float
+    weight_kg: float
+    activity_level: ActivityLevel
+    goal: Goal
+    setting: Setting
+    equipment: frozenset[str]
+    painful_joints: frozenset[Joint]
+    level: Literal[1, 2, 3]
+    sessions_per_week: int
+    preferred_time: time | None
+    timezone: str = "Asia/Ho_Chi_Minh"
+    tech_comfort: TechComfort | None = None
+
+
+# nnkienn: câu trả lời có/không dùng trước khi lên lộ trình
+@dataclass(frozen=True)
+class ScreeningAnswers:
+    chest_pain: bool
+    unusual_breathlessness: bool
+    dizziness_or_fainting: bool
+    heart_disease: bool
+    uncontrolled_condition: bool
+    pregnant: bool
+    recent_injury: bool
+    controlled_hypertension: bool
+    takes_medication: bool
+
+
+# nnkienn: kết quả sàng lọc và lời nhắc an toàn từ backend
+@dataclass(frozen=True)
+class Screening:
+    id: UUID
+    result: ScreeningResult
+    advice: str
+    created_at: datetime
+
+
+# nnkienn: trạng thái bước tiếp theo để frontend hiển thị
+@dataclass(frozen=True)
+class HealthStatus:
+    stage: OnboardingStage
+    consent_version: str
+    health: HealthProfile | None
+    screening: Screening | None
+
+
+# nnkienn: ô đã chọn bài hoặc để trống khi thiếu bài phù hợp
+@dataclass(frozen=True)
+class PlanItem:
+    pattern: Pattern
+    exercise_id: str | None
+    name_vi: str | None
+    explanation: str
+
+
+# nnkienn: buổi tập vào ngày địa phương của hồ sơ
+@dataclass(frozen=True)
+class PlanSession:
+    day: date
+    items: tuple[PlanItem, ...]
+
+
+# nnkienn: lộ trình thuộc tuần và dữ liệu sàng lọc đang có hiệu lực
+@dataclass(frozen=True)
+class Plan:
+    id: UUID
+    week_start: date
+    sessions: tuple[PlanSession, ...]
+    screening: Literal["ok", "caution"]

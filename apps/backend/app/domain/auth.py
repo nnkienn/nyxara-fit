@@ -64,6 +64,7 @@ class Actor:
     profile_id: UUID
     email_verified: bool
     managed_profile_ids: frozenset[UUID]
+    has_email: bool
 
 
 # nnkienn: thông tin phiên trả về phiên đăng nhập mới hoặc vừa xoay vòng

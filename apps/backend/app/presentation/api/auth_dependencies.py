@@ -10,7 +10,7 @@ from app.application.auth import INVALID_SESSION, AuthService
 from app.domain.auth import Actor
 from app.domain.errors import Forbidden, Unauthenticated
 from app.domain.ports.auth import EmailSender
-from app.infrastructure.adapters.auth_store import SQLAuthStore
+from app.infrastructure.adapters.auth.store import SQLAuthStore
 
 ACCESS_COOKIE = "__Host-fit_access"
 REFRESH_COOKIE = "__Host-fit_refresh"

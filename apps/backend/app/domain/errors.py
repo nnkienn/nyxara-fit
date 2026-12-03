@@ -38,3 +38,18 @@ class RateLimited(DomainError):
     def __init__(self, retry_after: int) -> None:
         super().__init__("Bạn thử quá nhiều lần. Vui lòng thử lại sau.")
         self.retry_after = retry_after
+
+
+# nnkienn: tài khoản có email cần xác minh trước khi ghi dữ liệu sức khỏe
+class EmailVerificationRequired(Forbidden):
+    pass
+
+
+# nnkienn: thiếu điều kiện nghiệp vụ để tiếp tục sức khỏe
+class HealthConflict(DomainError):
+    pass
+
+
+# nnkienn: báo rõ khi hàm tính sức khỏe chưa sẵn sàng
+class CalculationsUnavailable(DomainError):
+    pass

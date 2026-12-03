@@ -1,7 +1,7 @@
 COMPOSE ?= docker compose
 BACKEND_FILES = $(patsubst apps/backend/%,%,$(FILE))
 
-.PHONY: up down migrate test test-hand lint audit
+.PHONY: up down migrate seed-exercises test test-hand lint audit
 
 up:
 	$(COMPOSE) up -d --wait postgres redis
@@ -13,6 +13,9 @@ down:
 
 migrate:
 	$(COMPOSE) run --build --rm api alembic upgrade head
+
+seed-exercises: migrate
+	$(COMPOSE) run --rm api python -m app.presentation.cli.seed_exercises
 
 test: migrate
 	$(COMPOSE) run --build --rm api pytest -q --ignore=tests/hand_coded $(BACKEND_FILES)

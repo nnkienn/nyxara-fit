@@ -1,8 +1,11 @@
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal, Self
 
 from pydantic import AnyHttpUrl, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+FIXTURE_DIRECTORY = Path(__file__).resolve().parents[3] / "data" / "fixtures"
 
 
 # nnkienn: cấu hình Postgres và Redis cho backend

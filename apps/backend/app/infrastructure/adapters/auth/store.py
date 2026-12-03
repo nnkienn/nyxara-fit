@@ -6,7 +6,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.auth import Account, AuthSession, Challenge, ChallengePurpose, Profile, RefreshToken
-from app.infrastructure.auth_models import (
+from app.infrastructure.adapters.auth.models import (
     auth_sessions,
     challenges,
     household_members,

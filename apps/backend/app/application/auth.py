@@ -174,6 +174,7 @@ class AuthService:
                 profile.id,
                 account.email_verified,
                 await self.store.managed_profile_ids(user_id),
+                has_email=account.email is not None,
             )
 
     # nnkienn: kiểm tra access còn trỏ đến phiên của đúng chủ tài khoản

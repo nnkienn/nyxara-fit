@@ -4,13 +4,15 @@ from alembic import context
 from sqlalchemy.engine import Connection
 
 from app.config import get_service_settings
-from app.infrastructure.auth_models import metadata
-from app.infrastructure.database import create_database_engine
+from app.infrastructure.adapters.auth import models as auth_models  # noqa: F401
+from app.infrastructure.adapters.exercises import models as exercise_models  # noqa: F401
+from app.infrastructure.adapters.health import models as health_models  # noqa: F401
+from app.infrastructure.database import Base, create_database_engine
 
 
 # nnkienn: áp dụng migration qua kết nối Postgres hiện tại
 def run_migrations(connection: Connection) -> None:
-    context.configure(connection=connection, target_metadata=metadata)
+    context.configure(connection=connection, target_metadata=Base.metadata)
     with context.begin_transaction():
         context.run_migrations()
 
@@ -26,7 +28,7 @@ async def run_online() -> None:
 
 
 if context.is_offline_mode():
-    context.configure(url=get_service_settings().database_url, target_metadata=metadata)
+    context.configure(url=get_service_settings().database_url, target_metadata=Base.metadata)
     with context.begin_transaction():
         context.run_migrations()
 else:

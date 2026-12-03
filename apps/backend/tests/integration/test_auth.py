@@ -1,14 +1,11 @@
-import re
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
-from httpx import ASGITransport, AsyncClient
 from sqlalchemy import insert, select, update
-from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.application.auth import token_digest
-from app.infrastructure.auth_models import (
+from app.infrastructure.adapters.auth.models import (
     challenges,
     household_members,
     households,
@@ -16,53 +13,10 @@ from app.infrastructure.auth_models import (
     users,
 )
 from app.presentation.api.auth_dependencies import ACCESS_COOKIE, CSRF_COOKIE, REFRESH_COOKIE
-from app.presentation.api.main import create_app, lifespan
 
 PASSWORD = "Buoi-tap-gia-cua-Nam-2030"
 NEW_PASSWORD = "Nam-da-chon-khoa-moi-2030"
 MOBILE = {"X-Client": "mobile"}
-
-
-# nnkienn: hộp thư giả nhận mã cho các luồng xác thực HTTP
-class TestMailbox:
-    __test__ = False
-
-    def __init__(self):
-        self.messages = []
-
-    # nnkienn: ghi thư giả để test đọc bằng chứng đã gửi
-    async def send(self, to, subject, body):
-        self.messages.append((to, subject, body))
-
-    # nnkienn: lấy mã sáu số từ thư xác minh
-    def code(self):
-        return re.search(r"\b\d{6}\b", self.messages[-1][2]).group()
-
-    # nnkienn: lấy token trong fragment của link đặt lại
-    def reset_token(self):
-        return re.search(r"#token=([A-Za-z0-9_-]+)", self.messages[-1][2]).group(1)
-
-
-# nnkienn: dùng Postgres thật và rollback mọi thay đổi của từng ca
-@pytest.fixture
-async def auth_case():
-    app = create_app()
-    async with lifespan(app):
-        engine = app.state.session_factory.kw["bind"]
-        async with engine.connect() as connection:
-            transaction = await connection.begin()
-            app.state.session_factory = async_sessionmaker(
-                connection, expire_on_commit=False, join_transaction_mode="create_savepoint"
-            )
-            mailbox = TestMailbox()
-            app.state.email_sender = mailbox
-            try:
-                async with AsyncClient(
-                    transport=ASGITransport(app=app), base_url="https://testserver"
-                ) as client:
-                    yield client, mailbox, connection
-            finally:
-                await transaction.rollback()
 
 
 # nnkienn: tạo địa chỉ giả riêng để Redis không nhầm lượt của các ca

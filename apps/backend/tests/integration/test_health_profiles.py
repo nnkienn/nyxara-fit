@@ -1,0 +1,221 @@
+from dataclasses import asdict, replace
+from uuid import UUID, uuid4
+
+import pytest
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.application.authorization import authorize
+from app.config import FIXTURE_DIRECTORY
+from app.domain import exercises, nutrition
+from app.domain.auth import Actor
+from app.domain.errors import EmailVerificationRequired
+from app.domain.exercises import SlotResult
+from app.domain.health import ScreeningAnswers
+from app.domain.nutrition import Targets
+from app.domain.planning import build_slots
+from app.domain.safety import evaluate_screening
+from app.infrastructure.adapters.exercises.catalog import load_catalog, seed_catalog
+from app.infrastructure.adapters.health.models import (
+    health_consents,
+    health_profiles,
+    plans,
+    screenings,
+)
+
+PROFILE = {
+    "sex": "male",
+    "birth_date": "1998-01-10",
+    "height_cm": 170,
+    "weight_kg": 78,
+    "activity_level": "light",
+    "goal": "lose_fat",
+    "setting": "gym",
+    "equipment": ["wall"],
+    "painful_joints": ["knee"],
+    "level": 1,
+    "sessions_per_week": 3,
+    "preferred_time": "07:00:00",
+    "tech_comfort": "comfortable",
+}
+ANSWERS = ScreeningAnswers(False, False, False, False, False, False, False, False, False)
+MOBILE = {"X-Client": "mobile"}
+PASSWORD = "Buoi-tap-gia-cua-Nam-2030"
+
+
+# nnkienn: một hồ sơ giả có phiên đăng nhập để thử luồng HTTP thật
+async def sign_in(client):
+    credentials = {"email": f"nam-{uuid4().hex}@example.org", "password": PASSWORD}
+    registration = await client.post("/auth/register", headers=MOBILE, json=credentials)
+    assert registration.status_code == 202
+    login = await client.post("/auth/login", headers=MOBILE, json=credentials)
+    assert login.status_code == 200
+    session = login.json()
+    return (
+        registration.json()["registration_id"],
+        session["profile_id"],
+        {"Authorization": f"Bearer {session['access_token']}"},
+    )
+
+
+# nnkienn: từng câu sàng lọc có kết quả xác định, dấu hiệu dừng luôn được ưu tiên
+@pytest.mark.parametrize(
+    ("answer", "result"),
+    [
+        ("chest_pain", "stop"),
+        ("unusual_breathlessness", "stop"),
+        ("dizziness_or_fainting", "stop"),
+        ("heart_disease", "stop"),
+        ("uncontrolled_condition", "stop"),
+        ("pregnant", "stop"),
+        ("recent_injury", "stop"),
+        ("controlled_hypertension", "caution"),
+        ("takes_medication", "caution"),
+    ],
+)
+def test_screening_question(answer, result):
+    assert evaluate_screening(ANSWERS)[0] == "ok"
+    assert evaluate_screening(replace(ANSWERS, **{answer: True}))[0] == result
+    assert evaluate_screening(replace(ANSWERS, chest_pain=True, takes_medication=True))[0] == "stop"
+
+
+# nnkienn: khung nhẹ gồm thăng bằng, vận động nhẹ và tim mạch nhẹ
+def test_build_slots_for_caution():
+    slots = build_slots(3, 3, "caution")
+    assert len(slots) == 3
+    assert {slot.pattern for day in slots for slot in day} == {"balance", "mobility", "cardio"}
+    assert build_slots(3, 1, "ok") != build_slots(3, 2, "ok")
+
+
+# nnkienn: cân và bữa ăn dùng cùng cổng quyền, hồ sơ không email có thể ghi
+@pytest.mark.parametrize(
+    "action", ["write_health_profile", "write_screening", "write_weight", "write_meal"]
+)
+def test_email_health_write_policy(action):
+    profile_id = uuid4()
+    actor = Actor(uuid4(), uuid4(), profile_id, False, frozenset(), True)
+    with pytest.raises(EmailVerificationRequired, match="xác minh email"):
+        authorize(actor, action, profile_id)
+    authorize(replace(actor, email_verified=True), action, profile_id)
+    authorize(replace(actor, has_email=False), action, profile_id)
+
+
+# nnkienn: API trả 403 cho tài khoản chưa xác minh và không lưu gì
+@pytest.mark.anyio
+async def test_unverified_account_cannot_write_health(auth_case):
+    client, mail, db = auth_case
+    registration, profile_id, headers = await sign_in(client)
+    base = f"/profiles/{profile_id}"
+    status = (await client.get(f"{base}/health", headers=headers)).json()
+    assert status["stage"] == "verify_email"
+    consent = {"version": status["consent_version"]}
+    for method, path, data in [
+        ("PUT", f"{base}/health", PROFILE),
+        ("PUT", f"{base}/health-consent", consent),
+        ("POST", f"{base}/screening", asdict(ANSWERS)),
+        ("POST", f"/plans/{profile_id}", None),
+    ]:
+        response = await client.request(method, path, headers=headers, json=data)
+        assert response.status_code == 403
+        assert response.json()["code"] == "email_verification_required"
+        assert "xác minh email" in response.json()["detail"]
+    for table in (health_profiles, health_consents, screenings, plans):
+        count = await db.scalar(
+            select(func.count())
+            .select_from(table)
+            .where(
+                table.c.profile_id == UUID(profile_id),
+            )
+        )
+        assert count == 0
+    verified = await client.post(
+        "/auth/verify-email",
+        headers=MOBILE,
+        json={
+            "registration_id": registration,
+            "code": mail.code(),
+        },
+    )
+    assert verified.status_code == 204
+    assert (
+        await client.put(f"{base}/health-consent", headers=headers, json=consent)
+    ).status_code == 204
+    assert (await client.put(f"{base}/health", headers=headers, json=PROFILE)).status_code == 204
+    assert (
+        await client.post(f"{base}/screening", headers=headers, json=asdict(ANSWERS))
+    ).status_code == 200
+
+
+# nnkienn: nối U1 với luồng API, giữ lộ trình đúng sàng lọc và không điền ô rỗng
+@pytest.mark.anyio
+async def test_nam_can_create_and_read_plan(auth_case, monkeypatch):
+    client, mail, db = auth_case
+    registration, profile_id, headers = await sign_in(client)
+    async with AsyncSession(db, join_transaction_mode="create_savepoint") as seed, seed.begin():
+        await seed_catalog(seed, load_catalog(FIXTURE_DIRECTORY / "exercises.json"))
+    assert (
+        await client.post(
+            "/auth/verify-email",
+            headers=MOBILE,
+            json={
+                "registration_id": registration,
+                "code": mail.code(),
+            },
+        )
+    ).status_code == 204
+    base = f"/profiles/{profile_id}"
+    assert (await client.get("/profiles/me", headers=headers)).json()["id"] == profile_id
+    assert (await client.put(f"{base}/health", headers=headers, json=PROFILE)).status_code == 409
+    status = (await client.get(f"{base}/health", headers=headers)).json()
+    await client.put(
+        f"{base}/health-consent", headers=headers, json={"version": status["consent_version"]}
+    )
+    assert (
+        await client.put(
+            f"{base}/health",
+            headers=headers,
+            json={
+                **PROFILE,
+                "birth_date": "2020-01-10",
+            },
+        )
+    ).status_code == 422
+    assert (await client.put(f"{base}/health", headers=headers, json=PROFILE)).status_code == 204
+    assert (await client.post(f"/plans/{profile_id}", headers=headers)).status_code == 409
+    assert (
+        await client.post(f"{base}/screening", headers=headers, json=asdict(ANSWERS))
+    ).status_code == 200
+
+    # nnkienn: bản giả U1 chỉ xác nhận đầu vào và trả đúng dữ liệu đã biết của ca
+    def fake_targets(profile):
+        assert profile.weight_kg == 78 and profile.height_cm == 170
+        return Targets(27.0, 1708, 2348, 1880, 140, 52, 213, False)
+
+    # nnkienn: giả một bài hợp lệ và để trống các ô còn lại
+    def fake_pick(library, constraints, slots):
+        assert constraints.painful_joints == {"knee"}
+        assert constraints.setting == "gym" and constraints.screening == "ok"
+        hinge = next(exercise for exercise in library if exercise.id == "bodyweight-hinge")
+        return [SlotResult(slot, (hinge,) if slot.pattern == "hinge" else ()) for slot in slots]
+
+    monkeypatch.setattr(nutrition, "calc_targets", fake_targets)
+    monkeypatch.setattr(exercises, "select_exercises", fake_pick)
+    assert (await client.get(f"/targets/{profile_id}", headers=headers)).json()["calories"] == 1880
+    endpoint = f"/plans/{profile_id}"
+    generated = await client.post(endpoint, headers=headers)
+    assert generated.status_code == 200, generated.text
+    plan = generated.json()
+    assert len({session["day"] for session in plan["sessions"]}) == 3
+    items = [item for session in plan["sessions"] for item in session["items"]]
+    assert [item["exercise_id"] for item in items if item["exercise_id"]] == ["bodyweight-hinge"]
+    assert any(item["exercise_id"] is None for item in items)
+    assert (await client.get(endpoint, headers=headers)).json() == plan
+    assert (await client.post(endpoint, headers=headers)).json()["id"] == plan["id"]
+    guide = (await client.get("/exercises/wall-push-up", headers=headers)).json()
+    assert guide["steps"] and guide["video_url"] is None
+    assert (await client.get(guide["image_url"])).headers["Content-Type"] == "image/webp"
+    await client.post(
+        f"{base}/screening", headers=headers, json=asdict(replace(ANSWERS, chest_pain=True))
+    )
+    assert (await client.get(endpoint, headers=headers)).json() is None
+    assert (await client.post(endpoint, headers=headers)).status_code == 409

@@ -1,0 +1,170 @@
+from collections.abc import AsyncIterator
+from datetime import date, time
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Request
+from pydantic import BaseModel, Field, StrictBool, field_validator
+
+from app.application.health import HealthService
+from app.domain.catalog import CatalogExercise, ImageCredit
+from app.domain.exercises import Joint
+from app.domain.health import (
+    HealthProfile,
+    HealthStatus,
+    Plan,
+    Screening,
+    ScreeningAnswers,
+    Setting,
+    TechComfort,
+)
+from app.domain.nutrition import ActivityLevel, Goal, Sex, Targets
+from app.infrastructure.adapters.health.store import SQLHealthStore
+from app.presentation.api.auth_dependencies import CurrentActor
+
+router = APIRouter(tags=["Sức khỏe"])
+
+
+# nnkienn: yêu cầu đồng ý theo phiên bản nội dung đã hiển thị
+class ConsentInput(BaseModel):
+    version: Annotated[str, Field(min_length=1, max_length=32)]
+
+
+# nnkienn: xác thực hình dạng dữ liệu hồ sơ tại API
+class HealthProfileInput(BaseModel):
+    sex: Sex
+    birth_date: date
+    height_cm: Annotated[float, Field(ge=120, le=220, allow_inf_nan=False)]
+    weight_kg: Annotated[float, Field(ge=30, le=250, allow_inf_nan=False)]
+    activity_level: ActivityLevel
+    goal: Goal
+    setting: Setting
+    equipment: Annotated[
+        frozenset[Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,39}$")]], Field(max_length=40)
+    ]
+    painful_joints: frozenset[Joint]
+    level: Annotated[int, Field(ge=1, le=3, strict=True)]
+    sessions_per_week: Annotated[int, Field(ge=1, le=7, strict=True)]
+    preferred_time: time | None = None
+    timezone: Annotated[str, Field(min_length=1, max_length=64)] = "Asia/Ho_Chi_Minh"
+    tech_comfort: TechComfort | None = None
+
+    # nnkienn: giờ nhắc tập được lưu bằng giờ địa phương
+    @field_validator("preferred_time")
+    @classmethod
+    def validate_local_time(cls, value: time | None) -> time | None:
+        if value is not None and value.tzinfo is not None:
+            raise ValueError("Giờ ưu tiên phải là giờ địa phương.")
+        return value
+
+
+# nnkienn: yêu cầu trả lời rõ có hoặc không cho từng câu sàng lọc
+class ScreeningInput(BaseModel):
+    chest_pain: StrictBool
+    unusual_breathlessness: StrictBool
+    dizziness_or_fainting: StrictBool
+    heart_disease: StrictBool
+    uncontrolled_condition: StrictBool
+    pregnant: StrictBool
+    recent_injury: StrictBool
+    controlled_hypertension: StrictBool
+    takes_medication: StrictBool
+
+
+# nnkienn: chỉ đưa liên kết video đã duyệt vào hợp đồng hiển thị
+class ExerciseDetail(BaseModel):
+    id: str
+    name_vi: str
+    steps: tuple[str, ...]
+    common_mistake: str
+    image_url: str
+    image_credit: ImageCredit | None
+    video_url: str | None
+
+    # nnkienn: đóng gói hướng dẫn đã duyệt từ kho
+    @classmethod
+    def from_catalog(cls, entry: CatalogExercise) -> "ExerciseDetail":
+        guide = entry.guide
+        return cls(
+            id=entry.exercise.id,
+            name_vi=entry.exercise.name_vi,
+            steps=guide.steps,
+            common_mistake=guide.common_mistake,
+            image_url=guide.image_url,
+            image_credit=guide.image_credit,
+            video_url=guide.video_url if guide.video_verified else None,
+        )
+
+
+# nnkienn: tạo use case sức khỏe với kho Postgres theo request
+async def health_service(request: Request) -> AsyncIterator[HealthService]:
+    async with request.app.state.session_factory() as session:
+        yield HealthService(SQLHealthStore(session))
+
+
+Health = Annotated[HealthService, Depends(health_service)]
+
+
+# nnkienn: đọc bước tiếp theo cho màn hình sức khỏe
+@router.get("/profiles/{profile_id}/health", operation_id="getHealthStatus")
+async def get_health(profile_id: UUID, actor: CurrentActor, service: Health) -> HealthStatus:
+    return await service.status(actor, profile_id)
+
+
+# nnkienn: xác nhận đồng ý trước khi hỏi dữ liệu sức khỏe
+@router.put(
+    "/profiles/{profile_id}/health-consent", status_code=204, operation_id="acceptHealthConsent"
+)
+async def accept_consent(
+    profile_id: UUID,
+    payload: ConsentInput,
+    actor: CurrentActor,
+    service: Health,
+) -> None:
+    await service.accept_consent(actor, profile_id, payload.version)
+
+
+# nnkienn: cập nhật hồ sơ thể chất sau xác minh và đồng ý
+@router.put("/profiles/{profile_id}/health", status_code=204, operation_id="saveHealthProfile")
+async def save_health(
+    profile_id: UUID,
+    payload: HealthProfileInput,
+    actor: CurrentActor,
+    service: Health,
+) -> None:
+    await service.save_profile(actor, profile_id, HealthProfile(**payload.model_dump()))
+
+
+# nnkienn: lưu câu trả lời và trả về kết quả sàng lọc
+@router.post("/profiles/{profile_id}/screening", operation_id="submitScreening")
+async def submit_screening(
+    profile_id: UUID,
+    payload: ScreeningInput,
+    actor: CurrentActor,
+    service: Health,
+) -> Screening:
+    return await service.screen(actor, profile_id, ScreeningAnswers(**payload.model_dump()))
+
+
+# nnkienn: đọc chỉ số đã tính trong domain
+@router.get("/targets/{profile_id}", operation_id="getTargets")
+async def targets(profile_id: UUID, actor: CurrentActor, service: Health) -> Targets:
+    return await service.targets(actor, profile_id)
+
+
+# nnkienn: lấy lộ trình hợp lệ của tuần hiện tại
+@router.get("/plans/{profile_id}", operation_id="getPlan")
+async def current_plan(profile_id: UUID, actor: CurrentActor, service: Health) -> Plan | None:
+    return await service.current_plan(actor, profile_id)
+
+
+# nnkienn: sinh lộ trình từ hồ sơ và kết quả sàng lọc hiện hành
+@router.post("/plans/{profile_id}", operation_id="createPlan")
+async def create_plan(profile_id: UUID, actor: CurrentActor, service: Health) -> Plan:
+    return await service.create_plan(actor, profile_id)
+
+
+# nnkienn: trả hướng dẫn bài với ảnh và video được duyệt
+@router.get("/exercises/{exercise_id}", operation_id="getExercise")
+async def exercise_detail(exercise_id: str, actor: CurrentActor, service: Health) -> ExerciseDetail:
+    return ExerciseDetail.from_catalog(await service.exercise(actor, exercise_id))

@@ -31,3 +31,19 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ```
+
+## Kho bài tập T3
+
+- Minh họa wger có nguồn gốc và tác giả ghi trong từng `guide.image_credit` của
+  `data/fixtures/exercises.json`. Nguồn ảnh lấy từ [API wger](https://wger.de/api/v2/exerciseimage/).
+  Ảnh được thu nhỏ và chuyển thành WebP, tiếp tục phân phối theo giấy phép CC BY-SA ghi
+  từng ảnh. Màn hình hướng dẫn hiển thị tác giả, liên kết tới nguồn và giấy phép.
+- Minh họa nét cho các bài còn lại được vẽ riêng cho Nyxara Fit. Chúng thể hiện vị trí chính
+  của động tác, không dùng ảnh người thật.
+- Bước tiếng Việt được biên soạn riêng, tham khảo [kỹ thuật tập sức mạnh của NSCA](https://www.nsca.com/education/articles/kinetic-select/anaerobic-and-muscle-endurance-development/)
+  và các loạt bài [tập sức mạnh](https://www.nhs.uk/live-well/exercise/strength-exercises/),
+  [thăng bằng](https://www.nhs.uk/live-well/exercise/balance-exercises/),
+  [tập khi ngồi](https://www.nhs.uk/live-well/exercise/sitting-exercises/) và
+  [vận động nhẹ](https://www.nhs.uk/live-well/exercise/flexibility-exercises/) của NHS.
+- Tải khớp là nhãn ước lượng của dự án theo động tác và tư thế, cần duyệt từng bài theo T3.
+  Video được lưu dưới dạng liên kết và chỉ mở sau khi đã có người xem, xác nhận.

@@ -16,6 +16,8 @@ services:
     <<: *backend
     build: ./apps/backend
     command: uvicorn app.presentation.api.main:app --host 0.0.0.0 --port 8000
+    volumes:
+      - ./data/fixtures:/workspace/data/fixtures:ro,z
     environment:
       <<: *backend-environment
       AUTH_SIGNING_KEY: ${AUTH_SIGNING_KEY:-}
@@ -35,10 +37,10 @@ services:
       retries: 15
   worker:
     <<: *backend
-    command: celery -A app.infrastructure.tasks:celery worker --loglevel=INFO
+    command: celery -A app.presentation.worker:celery worker --loglevel=INFO
   beat:
     <<: *backend
-    command: celery -A app.infrastructure.tasks:celery beat --loglevel=INFO --schedule=/tmp/celerybeat-schedule
+    command: celery -A app.presentation.worker:celery beat --loglevel=INFO --schedule=/tmp/celerybeat-schedule
   postgres:
     image: docker.io/pgvector/pgvector:pg16
     environment:

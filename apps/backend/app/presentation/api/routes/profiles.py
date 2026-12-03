@@ -23,6 +23,12 @@ class ProfileUpdate(BaseModel):
     ui_mode: UIMode
 
 
+# nnkienn: lấy định danh hồ sơ hiện tại từ phiên web hoặc app
+@router.get("/me", response_model=ProfileResponse, operation_id="getMyProfile")
+async def my_profile(service: Auth, actor: CurrentActor):
+    return await service.get_profile(actor, actor.profile_id)
+
+
 # nnkienn: xem hồ sơ bằng quyền nạp từ phiên
 @router.get("/{profile_id}", response_model=ProfileResponse)
 async def get_profile(profile_id: UUID, service: Auth, actor: CurrentActor):

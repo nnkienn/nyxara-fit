@@ -1,16 +1,21 @@
+import mimetypes
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from app.config import get_settings
+from app.config import FIXTURE_DIRECTORY, get_settings
 from app.domain.errors import (
+    CalculationsUnavailable,
     DomainError,
+    EmailVerificationRequired,
     Forbidden,
+    HealthConflict,
     InvalidAuthInput,
     InvalidProfile,
     NotFound,
@@ -18,15 +23,19 @@ from app.domain.errors import (
     Unauthenticated,
     UnsafeGoal,
 )
-from app.infrastructure.adapters.auth_crypto import Argon2Passwords, JWTAuthTokens
-from app.infrastructure.adapters.auth_limiter import RedisAuthLimiter
-from app.infrastructure.adapters.email import create_email_sender
+from app.infrastructure.adapters.auth.crypto import Argon2Passwords, JWTAuthTokens
+from app.infrastructure.adapters.auth.email import create_email_sender
+from app.infrastructure.adapters.auth.rate_limiter import RedisAuthLimiter
 from app.infrastructure.database import create_database_engine
-from app.presentation.api.auth import router as auth_router
 from app.presentation.api.auth_dependencies import enforce_csrf
-from app.presentation.api.profiles import router as profiles_router
+from app.presentation.api.routes.auth import router as auth_router
+from app.presentation.api.routes.health_profiles import router as health_router
+from app.presentation.api.routes.profiles import router as profiles_router
 
 DOMAIN_STATUS = {
+    CalculationsUnavailable: 503,
+    EmailVerificationRequired: 403,
+    HealthConflict: 409,
     Forbidden: 403,
     InvalidAuthInput: 400,
     InvalidProfile: 422,
@@ -64,9 +73,10 @@ async def handle_domain_error(request: Request, error: DomainError) -> JSONRespo
         headers["Retry-After"] = str(error.retry_after)
     if isinstance(error, Unauthenticated):
         headers["WWW-Authenticate"] = "Bearer"
-    return JSONResponse(
-        status_code=DOMAIN_STATUS[type(error)], content={"detail": str(error)}, headers=headers
-    )
+    payload = {"detail": str(error)}
+    if isinstance(error, EmailVerificationRequired):
+        payload["code"] = "email_verification_required"
+    return JSONResponse(status_code=DOMAIN_STATUS[type(error)], content=payload, headers=headers)
 
 
 # nnkienn: báo vị trí dữ liệu lỗi mà không phản chiếu mật khẩu, mã hoặc token
@@ -92,6 +102,13 @@ def create_app() -> FastAPI:
     api.get("/health")(health)
     api.include_router(auth_router)
     api.include_router(profiles_router)
+    api.include_router(health_router)
+    mimetypes.add_type("image/webp", ".webp")
+    api.mount(
+        "/exercise-images",
+        StaticFiles(directory=FIXTURE_DIRECTORY / "exercise-images", check_dir=False),
+        name="exercise-images",
+    )
     return api
 
 

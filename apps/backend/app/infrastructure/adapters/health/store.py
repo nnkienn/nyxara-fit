@@ -1,0 +1,203 @@
+from dataclasses import asdict
+from datetime import date, datetime
+from uuid import UUID, uuid4
+
+from pydantic import TypeAdapter
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.domain.catalog import CatalogExercise
+from app.domain.errors import NotFound
+from app.domain.health import (
+    HealthProfile,
+    Plan,
+    PlanItem,
+    PlanSession,
+    Screening,
+    ScreeningAnswers,
+)
+from app.infrastructure.adapters.auth.models import profiles
+from app.infrastructure.adapters.exercises.catalog import query_catalog
+from app.infrastructure.adapters.exercises.models import exercises
+from app.infrastructure.adapters.health.models import (
+    health_consents,
+    health_profiles,
+    plan_items,
+    plan_sessions,
+    plans,
+    screenings,
+)
+
+health_schema = TypeAdapter(HealthProfile)
+
+
+# nnkienn: đọc ghi hồ sơ sức khỏe và lộ trình qua Postgres
+class SQLHealthStore:
+    def __init__(self, db: AsyncSession) -> None:
+        self.db = db
+
+    # nnkienn: giữ ghi hồ sơ và kế hoạch trong cùng phạm vi giao dịch
+    def transaction(self):
+        return self.db.begin()
+
+    # nnkienn: tuần tự hóa đổi hồ sơ, sàng lọc và tạo lộ trình của cùng người
+    async def lock_profile(self, profile_id: UUID) -> None:
+        key = await self.db.scalar(
+            select(profiles.c.id).where(profiles.c.id == profile_id).with_for_update()
+        )
+        if key is None:
+            raise NotFound("Không tìm thấy hồ sơ.")
+
+    # nnkienn: đọc phiên bản đồng ý đã được lưu
+    async def consent_version(self, profile_id: UUID) -> str | None:
+        return await self.db.scalar(
+            select(health_consents.c.version).where(health_consents.c.profile_id == profile_id)
+        )
+
+    # nnkienn: giữ thời điểm đồng ý lần đầu cho từng phiên bản hiện hành
+    async def save_consent(self, profile_id: UUID, version: str, now: datetime) -> None:
+        statement = insert(health_consents).values(
+            profile_id=profile_id, version=version, accepted_at=now
+        )
+        await self.db.execute(
+            statement.on_conflict_do_update(
+                index_elements=[health_consents.c.profile_id],
+                set_={"version": version, "accepted_at": now},
+                where=health_consents.c.version != version,
+            )
+        )
+
+    # nnkienn: đọc hồ sơ và định danh nội dung đang có hiệu lực
+    async def health_profile(self, profile_id: UUID) -> tuple[HealthProfile, UUID] | None:
+        row = (
+            await self.db.execute(
+                select(health_profiles.c.details, health_profiles.c.revision).where(
+                    health_profiles.c.profile_id == profile_id
+                )
+            )
+        ).one_or_none()
+        return (health_schema.validate_python(row.details), row.revision) if row else None
+
+    # nnkienn: lưu hồ sơ với revision mới để loại lộ trình đã cũ khỏi màn hiện hành
+    async def save_health_profile(self, profile_id: UUID, health: HealthProfile) -> None:
+        values = {"revision": uuid4(), "details": health_schema.dump_python(health, mode="json")}
+        statement = insert(health_profiles).values(profile_id=profile_id, **values)
+        await self.db.execute(
+            statement.on_conflict_do_update(
+                index_elements=[health_profiles.c.profile_id],
+                set_=values,
+            )
+        )
+
+    # nnkienn: lấy lần sàng lọc gần nhất của hồ sơ
+    async def latest_screening(self, profile_id: UUID) -> Screening | None:
+        row = (
+            await self.db.execute(
+                select(
+                    screenings.c.id,
+                    screenings.c.result,
+                    screenings.c.advice,
+                    screenings.c.created_at,
+                )
+                .where(screenings.c.profile_id == profile_id)
+                .order_by(screenings.c.created_at.desc(), screenings.c.id.desc())
+                .limit(1)
+            )
+        ).one_or_none()
+        return Screening(*row) if row else None
+
+    # nnkienn: lưu câu trả lời và quyết định sàng lọc ở cùng bản ghi
+    async def save_screening(
+        self, profile_id: UUID, screening: Screening, answers: ScreeningAnswers
+    ) -> None:
+        await self.db.execute(
+            insert(screenings).values(
+                profile_id=profile_id, answers=asdict(answers), **asdict(screening)
+            )
+        )
+
+    # nnkienn: nạp kho bài cho bộ chọn theo một thứ tự ổn định
+    async def catalog(self) -> list[CatalogExercise]:
+        return await query_catalog(self.db)
+
+    # nnkienn: dùng cùng kho cho chi tiết bài và sinh lộ trình
+    async def exercise(self, exercise_id: str) -> CatalogExercise | None:
+        entries = await query_catalog(self.db, exercise_id)
+        return entries[0] if entries else None
+
+    # nnkienn: không đọc lộ trình của dữ liệu sức khỏe hay sàng lọc đã cũ
+    async def plan(
+        self, profile_id: UUID, week: date, revision: UUID, screening: Screening
+    ) -> Plan | None:
+        plan_id = await self.db.scalar(
+            select(plans.c.id).where(
+                plans.c.profile_id == profile_id,
+                plans.c.week_start == week,
+                plans.c.profile_revision == revision,
+                plans.c.screening_id == screening.id,
+            )
+        )
+        if plan_id is None or screening.result == "stop":
+            return None
+        rows = (
+            await self.db.execute(
+                select(
+                    plan_sessions.c.day,
+                    plan_items.c.position,
+                    plan_items.c.pattern,
+                    plan_items.c.exercise_id,
+                    exercises.c.name_vi,
+                    plan_items.c.explanation,
+                )
+                .select_from(plan_sessions.outerjoin(plan_items).outerjoin(exercises))
+                .where(plan_sessions.c.plan_id == plan_id)
+                .order_by(plan_sessions.c.day, plan_items.c.position)
+            )
+        ).all()
+        sessions: dict[date, list[PlanItem]] = {}
+        for row in rows:
+            items = sessions.setdefault(row.day, [])
+            if row.position is not None:
+                items.append(PlanItem(row.pattern, row.exercise_id, row.name_vi, row.explanation))
+        return Plan(
+            plan_id,
+            week,
+            tuple(PlanSession(day, tuple(items)) for day, items in sessions.items()),
+            screening.result,
+        )
+
+    # nnkienn: ghi toàn bộ buổi và ô tập dưới một lộ trình
+    async def save_plan(
+        self, profile_id: UUID, revision: UUID, screening_id: UUID, plan: Plan
+    ) -> None:
+        await self.db.execute(
+            insert(plans).values(
+                id=plan.id,
+                profile_id=profile_id,
+                profile_revision=revision,
+                screening_id=screening_id,
+                week_start=plan.week_start,
+            )
+        )
+        sessions = [(uuid4(), session) for session in plan.sessions]
+        await self.db.execute(
+            insert(plan_sessions),
+            [
+                {"id": session_id, "plan_id": plan.id, "day": session.day}
+                for session_id, session in sessions
+            ],
+        )
+        items = [
+            {
+                "session_id": session_id,
+                "position": position,
+                "exercise_id": item.exercise_id,
+                "pattern": item.pattern,
+                "explanation": item.explanation,
+            }
+            for session_id, session in sessions
+            for position, item in enumerate(session.items)
+        ]
+        if items:
+            await self.db.execute(insert(plan_items), items)

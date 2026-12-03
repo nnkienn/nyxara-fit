@@ -3,7 +3,7 @@ from unittest.mock import patch
 import pytest
 
 from app.config import Settings
-from app.infrastructure.adapters.email import create_email_sender
+from app.infrastructure.adapters.auth.email import create_email_sender
 
 
 # nnkienn: hộp thư dev hiển thị nội dung thư xác minh tại local
@@ -34,7 +34,7 @@ async def test_smtp_negotiates_tls_before_login():
         smtp_username="fit-test",
         smtp_password="smtp-test-only",
     )
-    with patch("app.infrastructure.adapters.email.smtplib.SMTP") as smtp:
+    with patch("app.infrastructure.adapters.auth.email.smtplib.SMTP") as smtp:
         await create_email_sender(settings).send("nam@example.org", "Đặt lại", "Link thử")
     smtp.assert_called_once_with("smtp.example.org", 587, timeout=10)
     connection = smtp.return_value.__enter__.return_value
