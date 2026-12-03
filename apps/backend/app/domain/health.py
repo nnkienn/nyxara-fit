@@ -7,7 +7,7 @@ from app.domain.auth import UIMode
 from app.domain.exercises import Joint, Pattern
 from app.domain.nutrition import ActivityLevel, Goal, Sex
 
-Setting = Literal["gym", "home"]
+Setting = Literal["gym", "home", "park", "other"]
 TechComfort = Literal["comfortable", "limited"]
 ScreeningResult = Literal["ok", "caution", "stop"]
 OnboardingStage = Literal["verify_email", "consent", "profile", "screening", "ready", "stopped"]
@@ -30,6 +30,13 @@ class HealthProfile:
     preferred_time: time | None
     timezone: str = "Asia/Ho_Chi_Minh"
     tech_comfort: TechComfort | None = None
+    goal_note: str | None = None
+    setting_note: str | None = None
+
+    # nnkienn: công viên và nơi khác dùng kho bài di động, vẫn lọc đúng dụng cụ có sẵn
+    @property
+    def catalog_setting(self) -> Literal["gym", "home"]:
+        return "gym" if self.setting == "gym" else "home"
 
 
 # nnkienn: câu trả lời có/không dùng trước khi lên lộ trình
