@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.application.exercise_graph import related_passages
 from app.application.exercise_retrieval import ExerciseRetriever, Passage, guide_passages
 from app.application.prompts.exercise_question import EXERCISE_EVIDENCE_V1
 from app.domain.catalog import CatalogExercise
@@ -30,13 +31,17 @@ class Evidence(BaseModel):
 # nnkienn: chạy truy xuất lai, chấm lại và tìm bổ sung khi thiếu nguồn
 class ExerciseQuestions:
     # nnkienn: dùng chung bộ truy xuất và model chấm nguồn trong vòng đời API
-    def __init__(self, llm: LLMClient, retriever: ExerciseRetriever) -> None:
+    def __init__(
+        self, llm: LLMClient, retriever: ExerciseRetriever, router: LLMClient | None = None
+    ) -> None:
         self.llm = llm
+        self.router = router if router is not None else llm
         self.retriever = retriever
 
     # nnkienn: cho phép model chọn nguồn, backend lấy đoạn nguyên bản để trả lời
     async def answer(
         self, question: str, catalog: list[CatalogExercise], exercise_id: str | None,
+        *, compare: bool = False,
     ) -> ExerciseAnswer:
         try:
             async with asyncio.timeout(28):
@@ -44,6 +49,9 @@ class ExerciseQuestions:
                 candidates = await self.retriever.search(question, passages, exercise_id)
                 cutoff = 1 if exercise_id else 5
                 group = candidates[:cutoff]
+                if compare and not exercise_id:
+                    neighbors = related_passages(catalog, passages, candidates[:2])
+                    group = list({p.id: p for p in (*group[:3], *neighbors[:4])}.values())
                 for attempt in range(2):
                     if not group:
                         break

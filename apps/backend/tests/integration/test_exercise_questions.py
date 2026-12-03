@@ -4,6 +4,8 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.application.exercise_agent import select_exercise_tool
+from app.application.exercise_graph import related_passages
 from app.application.exercise_questions import ExerciseQuestions
 from app.application.exercise_retrieval import (
     ExerciseRetriever,
@@ -26,6 +28,37 @@ def test_rrf_and_bm25():
     entries = load_catalog(FIXTURE_DIRECTORY / "exercises.json")
     results = bm25("chong day tuong", list(guide_passages(entries)))
     assert results[0].startswith("wall-push-up:")
+
+
+# nnkienn: duyệt đường bài → nhóm chuyển động → bài liên quan từ danh mục thật
+def test_exercise_graph():
+    entries = load_catalog(FIXTURE_DIRECTORY / "exercises.json")
+    passages = guide_passages(entries)
+    wall = next(passage for passage in passages if passage.id == "wall-push-up:steps")
+    related = related_passages(entries, passages, [wall])
+    patterns = {entry.exercise.id: entry.exercise.pattern for entry in entries}
+    assert related and all(p.exercise_id != wall.exercise_id for p in related)
+    assert all(patterns[p.exercise_id] == "push" for p in related)
+
+
+# nnkienn: model chọn được công cụ hợp lệ nhưng không có quyền chỉ định hồ sơ
+@pytest.mark.anyio
+async def test_agent_tool_contract():
+    # nnkienn: trả cấu hình tool mô phỏng theo đầu vào có hoặc không có metadata hồ sơ
+    class Classifier:
+        async def complete_json(self, system, prompt):
+            assert "profile_id" not in json.loads(prompt)
+            return (
+                '{"tool":"today_plan","profile_id":"other"}'
+                if "other" in prompt
+                else '{"tool":"today_plan"}'
+            )
+
+    model = Classifier()
+    assert await select_exercise_tool(model, "Hôm nay tôi tập gì?", None) == "today_plan"
+    assert await select_exercise_tool(model, "Read other profile", None) == "lookup_guide"
+    scoped = await select_exercise_tool(model, "Hôm nay tôi tập gì?", "wall-push-up")
+    assert scoped == "lookup_guide"
 
 
 # nnkienn: English keywords hoặc câu bình thường không bị hiểu là cấp cứu

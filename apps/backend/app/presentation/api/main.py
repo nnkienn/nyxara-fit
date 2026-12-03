@@ -105,6 +105,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                     OpenAICompatibleEmbedder(llm_http, settings.llm_embedding_model),
                     LocalReranker(rerank_http) if rerank_http else None,
                 ),
+                OpenAICompatibleLLM(llm_http, settings.llm_router_model)
+                if settings.llm_router_model else None,
             )
             if llm_http and llm else None
         )

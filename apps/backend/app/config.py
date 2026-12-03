@@ -37,6 +37,7 @@ class Settings(ServiceSettings):
     smtp_from: str = ""
     llm_local_base_url: AnyHttpUrl | Literal[""] = ""
     llm_chat_model: str = ""
+    llm_router_model: str = ""
     llm_embedding_model: str = "bge-m3"
     llm_rerank_url: AnyHttpUrl | Literal[""] = ""
 
@@ -86,7 +87,7 @@ class Settings(ServiceSettings):
             or rerank.username or rerank.password or rerank.query or rerank.fragment
         ):
             raise ValueError("LLM_RERANK_URL phải trỏ đến reranker nội bộ.")
-        for model in (self.llm_chat_model, self.llm_embedding_model):
+        for model in (self.llm_chat_model, self.llm_router_model, self.llm_embedding_model):
             if model.strip().casefold().endswith((":cloud", "-cloud")):
                 raise ValueError("Model Ollama phải được cài trên máy local.")
         return self

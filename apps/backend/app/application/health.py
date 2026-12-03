@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.application.authorization import authorize, needs_health_verification
+from app.application.exercise_agent import select_exercise_tool
 from app.application.exercise_questions import ExerciseAnswer, ExerciseQuestions
 from app.application.plan_selection import recommend_plan
 from app.domain import exercises, nutrition
@@ -293,11 +294,25 @@ class HealthService:
         if knowledge is None:
             return ExerciseAnswer("unavailable", "Hỏi đáp bài tập tạm thời chưa khả dụng.")
         await limit(str(actor.profile_id))
+        tool = await select_exercise_tool(knowledge.router, question, exercise_id)
+        if tool == "abstain":
+            return ExerciseAnswer(
+                "insufficient", "Mình có thể trả lời về bài tập hoặc buổi hôm nay."
+            )
+        if tool == "today_plan":
+            plan = await self.current_plan(actor, actor.profile_id)
+            session = plan.today_session if plan else None
+            if session is None or not session.items:
+                return ExerciseAnswer("answered", "Hôm nay bạn chưa có bài tập trong lộ trình.")
+            names = ", ".join(item.name_vi for item in session.items if item.name_vi)
+            return ExerciseAnswer("answered", f"Buổi tập hôm nay gồm {names}.")
         async with self.store.transaction():
             catalog = await self.store.catalog()
         if exercise_id and not any(entry.exercise.id == exercise_id for entry in catalog):
             raise NotFound("Không tìm thấy bài tập.")
-        return await knowledge.answer(question, catalog, exercise_id)
+        return await knowledge.answer(
+            question, catalog, exercise_id, compare=tool == "compare_guides"
+        )
 
     # nnkienn: xác nhận quyền xử lý dữ liệu ở phiên bản hiện hành
     async def _require_consent(self, profile_id: UUID) -> None:
