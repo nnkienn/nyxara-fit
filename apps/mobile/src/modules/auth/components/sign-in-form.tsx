@@ -12,13 +12,14 @@ import { availableProviders, loginProvider, type Provider } from "../services/pr
 type Mode = "login" | "register" | "forgot";
 
 // nnkienn: dùng cùng các bước xác thực trên app với bàn phím và autofill theo loại ô nhập
-export function SignInForm({ onSignedIn, checkingSession, sessionError }: {
+export function SignInForm({ onSignedIn, checkingSession, sessionError, initialMode = "login" }: {
   onSignedIn: () => Promise<void>;
   checkingSession: boolean;
   sessionError: string;
+  initialMode?: Mode;
 }) {
   const { t } = useLanguage();
-  const [mode, setMode] = useState<Mode>("login");
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [registration, setRegistration] = useState<string>();
