@@ -13,6 +13,11 @@ export const theme = {
   ink: "#241a1d",
   onInk: "#fff7f7",
   inputBorder: "#917e83",
+  mascotSurface: "#fdf0ee",
+  mascotGlow: "#f6cbd0",
+  mascotArm: "#e36d75",
+  mascotArmShade: "#b53649",
+  mascotInk: "#671a2a",
   radius: 18,
   gap: 16,
 } as const;
