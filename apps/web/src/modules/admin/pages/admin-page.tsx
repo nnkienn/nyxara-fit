@@ -1,22 +1,23 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useFitCopy } from "@/i18n/copy";
+import { Link, useRouter } from "@/i18n/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { apiData, FitApiError, standard as t, type components } from "@nyxara-fit/shared";
+import { apiData, FitApiError, type components, type InterfaceCopy } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { Notice, Shell } from "@/components/layout/shell";
 
 type Video = components["schemas"]["VideoReview"];
-const copy = t.admin;
 
 // nnkienn: mô tả trạng thái biên tập theo URL và cờ duyệt được lưu
-function videoStatus(video: Video) {
+function videoStatus(video: Video, copy: InterfaceCopy["admin"]) {
   return video.approved ? copy.published : video.video_url ? copy.pending : copy.missing;
 }
 
 // nnkienn: quản trị danh mục video dựa trên quyền và dữ liệu từ backend
 export default function AdminPage() {
+  const { t } = useFitCopy();
+  const copy = t.admin;
   const router = useRouter();
   const [videos, setVideos] = useState<Video[]>();
   const [selected, setSelected] = useState<Video>();
@@ -110,7 +111,7 @@ export default function AdminPage() {
             {shown?.map((video) => <li key={video.id}>
               <button className="admin-row" type="button" aria-pressed={selected?.id === video.id} disabled={busy}
                 onClick={() => { setSelected(video); setNotice(""); setError(""); }}>
-                <strong>{video.name_vi}</strong><span>{videoStatus(video)}</span>
+                <strong>{video.name_vi}</strong><span>{videoStatus(video, copy)}</span>
               </button>
             </li>)}
           </ul>
@@ -118,7 +119,7 @@ export default function AdminPage() {
         </section>
         <section className="panel flow admin-editor">
           {selected ? <form key={selected.id + selected.video_url} onSubmit={save} className="flow">
-            <h2>{selected.name_vi}</h2><p>{videoStatus(selected)}</p>
+            <h2>{selected.name_vi}</h2><p>{videoStatus(selected, copy)}</p>
             <label>{copy.videoUrl}<input name="video_url" type="url" maxLength={2048}
               defaultValue={selected.video_url ?? ""} required /></label>
             {selected.video_url && <a className="text-button" href={selected.video_url} target="_blank"
