@@ -3,7 +3,7 @@ from datetime import date, datetime
 from uuid import UUID, uuid4
 
 from pydantic import TypeAdapter
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,7 +19,7 @@ from app.domain.health import (
 )
 from app.infrastructure.adapters.auth.models import profiles
 from app.infrastructure.adapters.exercises.catalog import query_catalog
-from app.infrastructure.adapters.exercises.models import exercises
+from app.infrastructure.adapters.exercises.models import exercise_guides, exercises
 from app.infrastructure.adapters.health.models import (
     health_consents,
     health_profiles,
@@ -125,6 +125,16 @@ class SQLHealthStore:
     async def exercise(self, exercise_id: str) -> CatalogExercise | None:
         entries = await query_catalog(self.db, exercise_id)
         return entries[0] if entries else None
+
+    # nnkienn: ghi URL và quyền hiển thị của video trong cùng câu lệnh
+    async def save_video_review(self, exercise_id: str, url: str | None, approved: bool) -> bool:
+        result = await self.db.execute(
+            update(exercise_guides)
+            .where(exercise_guides.c.exercise_id == exercise_id)
+            .values(video_url=url, video_verified=approved)
+            .returning(exercise_guides.c.exercise_id)
+        )
+        return result.scalar_one_or_none() is not None
 
     # nnkienn: không đọc lộ trình của dữ liệu sức khỏe hay sàng lọc đã cũ
     async def plan(

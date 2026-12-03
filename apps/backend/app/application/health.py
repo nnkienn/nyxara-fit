@@ -1,14 +1,17 @@
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
+from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.application.authorization import authorize, needs_health_verification
 from app.domain import exercises, nutrition
-from app.domain.auth import Actor
+from app.domain.auth import Actor, UIMode
 from app.domain.catalog import CatalogExercise
 from app.domain.errors import (
     CalculationsUnavailable,
     HealthConflict,
+    InvalidAuthInput,
     InvalidProfile,
     NotFound,
 )
@@ -64,9 +67,19 @@ class HealthService:
                 stage = "screening"
             elif screening.result == "stop":
                 stage = "stopped"
+            profile = health[0] if health else None
             return HealthStatus(
-                stage, HEALTH_CONSENT_VERSION, health[0] if health else None, screening
+                stage, HEALTH_CONSENT_VERSION, profile, screening,
+                self._recommended_ui_mode(profile) if profile else None,
             )
+
+    # nnkienn: gợi ý từ mức quen dùng điện thoại, dùng tuổi khi người dùng bỏ qua câu hỏi
+    @staticmethod
+    def _recommended_ui_mode(profile: HealthProfile) -> UIMode:
+        if profile.tech_comfort is not None:
+            return "simple" if profile.tech_comfort == "limited" else "standard"
+        today = datetime.now(ZoneInfo(profile.timezone)).date()
+        return "simple" if body_profile(profile, today).age >= 55 else "standard"
 
     # nnkienn: lưu phiên bản và thời điểm đồng ý trước khi ghi dữ liệu sức khỏe
     async def accept_consent(self, actor: Actor, profile_id: UUID, version: str) -> None:
@@ -126,7 +139,8 @@ class HealthService:
                 return None
             today = datetime.now(ZoneInfo(health[0].timezone)).date()
             week = today - timedelta(days=today.weekday())
-            return await self.store.plan(profile_id, week, health[1], screening)
+            plan = await self.store.plan(profile_id, week, health[1], screening)
+            return self._with_today(plan, today) if plan else None
 
     # nnkienn: sàng lọc trước khi tính, chọn ứng viên đầu và giữ ô không đủ điều kiện
     async def create_plan(self, actor: Actor, profile_id: UUID) -> Plan:
@@ -143,7 +157,7 @@ class HealthService:
             week = today - timedelta(days=today.weekday())
             existing = await self.store.plan(profile_id, week, revision, screening)
             if existing is not None:
-                return existing
+                return self._with_today(existing, today)
             self._calculate(health, today)
             catalog = await self.store.catalog()
             if not catalog:
@@ -182,7 +196,52 @@ class HealthService:
                 sessions.append(PlanSession(day, items))
             plan = Plan(uuid4(), week, tuple(sessions), screening.result)
             await self.store.save_plan(profile_id, revision, screening.id, plan)
-            return plan
+            return self._with_today(plan, today)
+
+    # nnkienn: chọn buổi hôm nay theo múi giờ đã lưu của hồ sơ
+    @staticmethod
+    def _with_today(plan: Plan, today: date) -> Plan:
+        session = next((session for session in plan.sessions if session.day == today), None)
+        if session is not None:
+            session = replace(
+                session, items=tuple(item for item in session.items if item.exercise_id is not None)
+            )
+        return replace(plan, today_session=session)
+
+    # nnkienn: chỉ quản trị viên đã xác thực hai bước mới xem liên kết chưa duyệt
+    async def review_catalog(self, actor: Actor) -> list[CatalogExercise]:
+        authorize(actor, "admin", actor.profile_id)
+        async with self.store.transaction():
+            return await self.store.catalog()
+
+    # nnkienn: duyệt hoặc gỡ hiển thị liên kết mà không gửi yêu cầu đến URL
+    async def review_video(
+        self, actor: Actor, exercise_id: str, url: str, approved: bool
+    ) -> CatalogExercise:
+        authorize(actor, "admin", actor.profile_id)
+        if url:
+            try:
+                parts = urlsplit(url)
+                valid = (
+                    parts.scheme == "https"
+                    and bool(parts.hostname)
+                    and not parts.username
+                    and not parts.password
+                    and not any(char.isspace() or ord(char) < 32 or char == "\\" for char in url)
+                )
+            except ValueError:
+                valid = False
+            if not valid:
+                raise InvalidAuthInput("Hãy nhập liên kết HTTPS hợp lệ.")
+        elif approved:
+            raise InvalidAuthInput("Cần có liên kết video để duyệt.")
+        async with self.store.transaction():
+            if not await self.store.save_video_review(exercise_id, url or None, approved):
+                raise NotFound("Không tìm thấy bài tập.")
+            entry = await self.store.exercise(exercise_id)
+            if entry is None:
+                raise NotFound("Không tìm thấy bài tập.")
+            return entry
 
     # nnkienn: lấy chi tiết bài từ cùng kho dùng để lên lộ trình
     async def exercise(self, actor: Actor, exercise_id: str) -> CatalogExercise:

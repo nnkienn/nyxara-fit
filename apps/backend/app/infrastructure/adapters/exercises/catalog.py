@@ -48,7 +48,9 @@ def load_catalog(path: Path) -> list[CatalogExercise]:
 
 
 # nnkienn: dùng cùng khoá để cập nhật fixture mà không sinh bản ghi trùng
-async def upsert_catalog_rows(db: AsyncSession, table: Table, key: str, rows: list[dict]) -> None:
+async def upsert_catalog_rows(
+    db: AsyncSession, table: Table, key: str, rows: list[dict], *, keep: tuple[str, ...] = ()
+) -> None:
     statement = insert(table).values(rows)
     await db.execute(
         statement.on_conflict_do_update(
@@ -56,7 +58,7 @@ async def upsert_catalog_rows(db: AsyncSession, table: Table, key: str, rows: li
             set_={
                 column.name: statement.excluded[column.name]
                 for column in table.columns
-                if column.name != key
+                if column.name != key and column.name not in keep
             },
         )
     )
@@ -75,7 +77,9 @@ async def seed_catalog(db: AsyncSession, entries: list[CatalogExercise]) -> None
     ]
     guide_rows = [{"exercise_id": entry.exercise.id, **asdict(entry.guide)} for entry in entries]
     await upsert_catalog_rows(db, exercises, "id", exercise_rows)
-    await upsert_catalog_rows(db, exercise_guides, "exercise_id", guide_rows)
+    await upsert_catalog_rows(
+        db, exercise_guides, "exercise_id", guide_rows, keep=("video_url", "video_verified")
+    )
 
 
 # nnkienn: đọc bài cùng hướng dẫn từ cùng kho đã seed

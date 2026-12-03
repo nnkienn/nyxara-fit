@@ -33,6 +33,7 @@ from app.infrastructure.adapters.auth.rate_limiter import RedisAuthLimiter
 from app.infrastructure.adapters.auth.totp import EncryptedTotp
 from app.infrastructure.database import create_database_engine
 from app.presentation.api.auth_dependencies import enforce_csrf
+from app.presentation.api.routes.admin import router as admin_router
 from app.presentation.api.routes.auth import router as auth_router
 from app.presentation.api.routes.health_profiles import router as health_router
 from app.presentation.api.routes.oauth import router as oauth_router
@@ -118,6 +119,7 @@ def create_app() -> FastAPI:
     api.include_router(passkey_router)
     api.include_router(profiles_router)
     api.include_router(health_router)
+    api.include_router(admin_router)
     mimetypes.add_type("image/webp", ".webp")
     api.mount(
         "/exercise-images",

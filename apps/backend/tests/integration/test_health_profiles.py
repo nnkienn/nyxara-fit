@@ -1,5 +1,7 @@
 from dataclasses import asdict, replace
+from datetime import datetime
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import func, select
@@ -180,7 +182,12 @@ async def test_nam_can_create_and_read_plan(auth_case, monkeypatch):
             },
         )
     ).status_code == 422
-    assert (await client.put(f"{base}/health", headers=headers, json=PROFILE)).status_code == 204
+    assert (await client.put(
+        f"{base}/health", headers=headers, json={**PROFILE, "tech_comfort": "limited"}
+    )).status_code == 204
+    assert (await client.get(f"{base}/health", headers=headers)).json()["recommended_ui_mode"] == (
+        "simple"
+    )
     assert (await client.post(f"/plans/{profile_id}", headers=headers)).status_code == 409
     assert (
         await client.post(f"{base}/screening", headers=headers, json=asdict(ANSWERS))
@@ -209,6 +216,12 @@ async def test_nam_can_create_and_read_plan(auth_case, monkeypatch):
     items = [item for session in plan["sessions"] for item in session["items"]]
     assert [item["exercise_id"] for item in items if item["exercise_id"]] == ["bodyweight-hinge"]
     assert any(item["exercise_id"] is None for item in items)
+    today = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).date().isoformat()
+    today_session = next((session for session in plan["sessions"] if session["day"] == today), None)
+    assert plan["today_session"] == (
+        {**today_session, "items": [item for item in today_session["items"] if item["exercise_id"]]}
+        if today_session else None
+    )
     assert (await client.get(endpoint, headers=headers)).json() == plan
     assert (await client.post(endpoint, headers=headers)).json()["id"] == plan["id"]
     guide = (await client.get("/exercises/wall-push-up", headers=headers)).json()

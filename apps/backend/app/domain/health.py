@@ -3,6 +3,7 @@ from datetime import date, datetime, time
 from typing import Literal
 from uuid import UUID
 
+from app.domain.auth import UIMode
 from app.domain.exercises import Joint, Pattern
 from app.domain.nutrition import ActivityLevel, Goal, Sex
 
@@ -61,6 +62,7 @@ class HealthStatus:
     consent_version: str
     health: HealthProfile | None
     screening: Screening | None
+    recommended_ui_mode: UIMode | None = None
 
 
 # nnkienn: ô đã chọn bài hoặc để trống khi thiếu bài phù hợp
@@ -86,3 +88,4 @@ class Plan:
     week_start: date
     sessions: tuple[PlanSession, ...]
     screening: Literal["ok", "caution"]
+    today_session: PlanSession | None = None
