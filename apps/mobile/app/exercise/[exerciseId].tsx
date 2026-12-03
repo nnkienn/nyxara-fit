@@ -1,1 +1,1 @@
-export { default } from "../../src/screens/exercise-screen";
+export { default } from "@/modules/exercises/screens/exercise-screen";

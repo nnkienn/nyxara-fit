@@ -1,23 +1,32 @@
+import { useLanguage } from "@/components/localization/language";
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Image, Linking, Pressable, Text, View } from "react-native";
-import { apiData, standard as t, theme, type components } from "@nyxara-fit/shared";
-import { apiUrl, nativeApi, nativeError } from "../api/native-api";
-import { Button, Notice, Screen, styles } from "../ui/primitives";
+import { apiData, theme, type components } from "@nyxara-fit/shared";
+import { apiUrl, nativeApi, nativeError } from "@/client/api";
+import { Button, Notice, Screen, styles } from "@/components/ui/primitives";
 
 type Guide = components["schemas"]["ExerciseDetail"];
 
 // nnkienn: hướng dẫn bài có ảnh và tùy chọn mở video đã duyệt
 export default function Detail() {
+  const { t } = useLanguage();
   const { exerciseId } = useLocalSearchParams<{ exerciseId: string }>();
   const [guide, setGuide] = useState<Guide>();
   const [error, setError] = useState("");
+  const [simpleMode, setSimpleMode] = useState(false);
   useEffect(() => {
     if (!exerciseId) return;
     let active = true;
-    nativeApi.GET("/exercises/{exercise_id}", { params: { path: { exercise_id: exerciseId } } })
-      .then((result) => { if (active) setGuide(apiData(result)); })
-      .catch((failure: unknown) => { if (active) setError(nativeError(failure)); });
+    Promise.all([
+      nativeApi.GET("/profiles/me"),
+      nativeApi.GET("/exercises/{exercise_id}", { params: { path: { exercise_id: exerciseId } } }),
+    ]).then(([profile, result]) => {
+      if (!active) return;
+      setSimpleMode(apiData(profile).ui_mode === "simple");
+      setGuide(apiData(result));
+    })
+      .catch((failure: unknown) => { if (active) setError(nativeError(failure, t)); });
     return () => { active = false; };
   }, [exerciseId]);
 
@@ -46,12 +55,12 @@ export default function Detail() {
         </Pressable>
       </View>}
       <Text accessibilityRole="header" style={styles.header}>{t.guide.steps}</Text>
-      {guide.steps.map((step, index) => <Text key={index} style={styles.body}>{index + 1}. {step}</Text>)}
+      {guide.steps.map((step, index) => <Text key={index} style={simpleMode ? styles.simpleBody : styles.body}>{index + 1}. {step}</Text>)}
       <View style={[styles.notice, styles.row]}>
         <Text accessibilityRole="header" style={styles.header}>{t.guide.mistake}</Text>
-        <Text style={styles.body}>{guide.common_mistake}</Text>
+        <Text style={simpleMode ? styles.simpleBody : styles.body}>{guide.common_mistake}</Text>
       </View>
-      {guide.video_url && <Button title={t.guide.video} onPress={() => { if (guide.video_url) void open(guide.video_url); }} />}
+      {guide.video_url && <Button large={simpleMode} title={t.guide.video} onPress={() => { if (guide.video_url) void open(guide.video_url); }} />}
     </View>}
     <Text style={styles.muted}>{t.medicalNote}</Text>
   </Screen>;

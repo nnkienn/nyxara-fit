@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, type ImageSourcePropType, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { theme } from "@nyxara-fit/shared";
 
 export const styles = StyleSheet.create({
@@ -17,14 +17,25 @@ export const styles = StyleSheet.create({
   buttonText: { color: theme.primaryText, fontSize: 16, fontWeight: "700" },
   inactive: { opacity: 0.65 },
   secondary: { backgroundColor: theme.soft },
+  providerButton: { flexDirection: "row", gap: 8, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border },
+  providerIcon: { width: 30, height: 30 },
+  providerText: { color: theme.text, flexShrink: 1 },
   secondaryText: { color: theme.primary },
   input: {
     minHeight: 48, color: theme.text, backgroundColor: theme.surface, fontSize: 16,
-    borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 12,
+    borderWidth: 1, borderColor: theme.inputBorder, borderRadius: 10, paddingHorizontal: 12,
   },
   notice: { padding: 14, backgroundColor: theme.soft, borderRadius: 12 },
   danger: { backgroundColor: theme.dangerSurface },
   dangerText: { color: theme.danger },
+  welcome: { padding: 24, paddingVertical: 28, gap: 10, backgroundColor: theme.soft, borderRadius: 22 },
+  welcomeTitle: { color: theme.text, fontSize: 35, fontWeight: "800", letterSpacing: -1.3 },
+  welcomeAccent: { color: theme.primary },
+  simpleBody: { color: theme.text, fontSize: 27, lineHeight: 36 },
+  simpleInput: { fontSize: 27, minHeight: 56, borderColor: theme.inputBorder },
+  large: { minHeight: 56, paddingVertical: 8 },
+  largePrimary: { backgroundColor: theme.primaryStrong },
+  largeText: { fontSize: 27, textAlign: "center" },
   row: { gap: 5 },
   divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border, paddingBottom: 10 },
   link: { color: theme.primary, textDecorationLine: "underline", fontSize: 16, fontWeight: "700" },
@@ -36,16 +47,17 @@ export function Screen({ children }: { children: ReactNode }) {
 }
 
 // nnkienn: nút native có nhãn rõ và vùng bấm đủ rộng
-export function Button({ title, onPress, disabled = false, secondary = false }: {
-  title: string; onPress: () => void; disabled?: boolean; secondary?: boolean;
+export function Button({ title, onPress, disabled = false, secondary = false, large = false, icon }: {
+  title: string; onPress: () => void; disabled?: boolean; secondary?: boolean; large?: boolean; icon?: ImageSourcePropType;
 }) {
   return <Pressable
     accessibilityRole="button"
     accessibilityState={{ disabled }}
     disabled={disabled}
     onPress={onPress}
-    style={[styles.button, secondary && styles.secondary, disabled && styles.inactive]}>
-    <Text style={[styles.buttonText, secondary && styles.secondaryText]}>{title}</Text>
+    style={[styles.button, large && styles.large, large && !secondary && styles.largePrimary, secondary && styles.secondary, !!icon && styles.providerButton, disabled && styles.inactive]}>
+    {!!icon && <Image source={icon} style={styles.providerIcon} accessible={false} />}
+    <Text style={[styles.buttonText, large && styles.largeText, secondary && styles.secondaryText, !!icon && styles.providerText]}>{title}</Text>
   </Pressable>;
 }
 

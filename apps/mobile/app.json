@@ -5,8 +5,11 @@
     "scheme": "nyxara-fit",
     "version": "0.1.0",
     "orientation": "portrait",
-    "ios": { "bundleIdentifier": "com.nyxara.fit" },
+    "ios": { "bundleIdentifier": "com.nyxara.fit", "usesAppleSignIn": true },
     "android": { "package": "com.nyxara.fit" },
-    "plugins": ["expo-router", "expo-secure-store"]
+    "plugins": ["expo-router", "expo-secure-store", "expo-apple-authentication",
+      ["expo-camera", { "cameraPermission": "Cho phép Nyxara Fit quét mã đăng nhập.", "recordAudioAndroid": false }],
+      ["expo-local-authentication", { "faceIDPermission": "Cho phép Nyxara Fit mở khóa phiên trên máy." }]
+    ]
   }
 }

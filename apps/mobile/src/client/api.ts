@@ -1,12 +1,13 @@
 import * as SecureStore from "expo-secure-store";
-import { apiData, createFitApi, FitApiError, standard as t, type components } from "@nyxara-fit/shared";
+import { apiData, createFitApi, FitApiError, standard as t, type components, type InterfaceCopy } from "@nyxara-fit/shared";
 
-type Credentials = components["schemas"]["Credentials"];
 type SessionResponse = components["schemas"]["SessionResponse"];
-type Session = { [Key in keyof SessionResponse]-?: NonNullable<SessionResponse[Key]> };
+type StoredTokens = Pick<SessionResponse, "profile_id" | "access_token" | "refresh_token">;
+type Session = { [Key in keyof StoredTokens]-?: NonNullable<StoredTokens[Key]> } &
+  Pick<SessionResponse, "managed_profile">;
 
 const key = "nyxara-fit.auth";
-const mobileHeaders = { "X-Client": "mobile" };
+export const mobileHeaders = { "X-Client": "mobile" };
 // nnkienn: không gửi thông tin phiên tới API qua kết nối thiếu HTTPS
 function configuredUrl(value: string | undefined): string | undefined {
   if (!value) return undefined;
@@ -21,13 +22,13 @@ function configuredUrl(value: string | undefined): string | undefined {
 }
 
 export const apiUrl = configuredUrl(process.env.EXPO_PUBLIC_API_URL);
-const bare = createFitApi(apiUrl ?? "");
+export const publicApi = createFitApi(apiUrl ?? "");
 let current: Session | null | undefined;
 let read: Promise<Session | null> | undefined;
 let rotating: Promise<Session | null> | undefined;
 
 // nnkienn: kiểm tra API native trả cả hai token và định danh hồ sơ
-function isSession(value: unknown): value is Session {
+export function isSession(value: unknown): value is Session {
   return !!value && typeof value === "object" &&
     "access_token" in value && typeof value.access_token === "string" &&
     "refresh_token" in value && typeof value.refresh_token === "string" &&
@@ -35,7 +36,7 @@ function isSession(value: unknown): value is Session {
 }
 
 // nnkienn: chỉ lưu token vào bộ nhớ an toàn của thiết bị
-async function saveSession(value: Session | null) {
+export async function saveSession(value: Session | null) {
   if (value) {
     await SecureStore.setItemAsync(key, JSON.stringify(value), {
       keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
@@ -64,7 +65,7 @@ export function storedSession(): Promise<Session | null> {
 // nnkienn: lưu cả cặp mới một lần và giữ phiên nếu lỗi mạng tạm thời
 function rotate(previous: Session) {
   rotating ??= (async () => {
-    const result = await bare.POST("/auth/refresh", {
+    const result = await publicApi.POST("/auth/refresh", {
       headers: mobileHeaders, body: { refresh_token: previous.refresh_token },
     });
     if (result.response.status === 401) {
@@ -98,23 +99,8 @@ async function transport(request: Request): Promise<Response> {
 
 export const nativeApi = createFitApi(apiUrl ?? "", transport);
 
-// nnkienn: đăng nhập bằng hợp đồng native để nhận token vào SecureStore
-export async function login(body: Credentials) {
-  if (!apiUrl) throw new Error(t.apiMissing);
-  const session = apiData(await bare.POST("/auth/login", { body, headers: mobileHeaders }));
-  if (!isSession(session)) throw new FitApiError(502, t.error);
-  await saveSession(session);
-}
-
-// nnkienn: thu hồi phiên ở backend trước khi xóa token khỏi thiết bị
-export async function logout() {
-  const result = await nativeApi.POST("/auth/logout");
-  if (result.response.status !== 401) apiData(result);
-  await saveSession(null);
-}
-
 // nnkienn: lấy lỗi nghiệp vụ tiếng Việt hoặc trạng thái hết phiên
-export function nativeError(error: unknown) {
-  if (error instanceof FitApiError && error.status === 401) return t.sessionExpired;
-  return error instanceof FitApiError && error.message ? error.message : t.error;
+export function nativeError(error: unknown, copy: Pick<InterfaceCopy, "sessionExpired" | "error">) {
+  if (error instanceof FitApiError && error.status === 401) return copy.sessionExpired;
+  return error instanceof FitApiError && error.message ? error.message : copy.error;
 }
