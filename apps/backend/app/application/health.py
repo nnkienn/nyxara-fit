@@ -8,13 +8,7 @@ from app.application.authorization import authorize, needs_health_verification
 from app.domain import exercises, nutrition
 from app.domain.auth import Actor, UIMode
 from app.domain.catalog import CatalogExercise
-from app.domain.errors import (
-    CalculationsUnavailable,
-    HealthConflict,
-    InvalidAuthInput,
-    InvalidProfile,
-    NotFound,
-)
+from app.domain.errors import HealthConflict, InvalidAuthInput, InvalidProfile, NotFound
 from app.domain.exercises import TrainingConstraints
 from app.domain.health import (
     HealthProfile,
@@ -32,7 +26,6 @@ from app.domain.ports.health import HealthStore
 from app.domain.safety import evaluate_screening
 
 HEALTH_CONSENT_VERSION = "2026-12-03"
-CALCULATIONS_UNAVAILABLE = "Tính mục tiêu và lộ trình hiện chưa sẵn sàng. Vui lòng thử lại sau."
 NO_EXERCISE = "Chưa có bài phù hợp cho phần này."
 
 
@@ -119,12 +112,13 @@ class HealthService:
             await self.store.save_screening(profile_id, outcome, answers)
             return outcome
 
-    # nnkienn: tính mục tiêu qua đúng hàm domain người dùng tự gõ
+    # nnkienn: tính mục tiêu từ hồ sơ đã lưu và ngày địa phương
     async def targets(self, actor: Actor, profile_id: UUID) -> Targets:
         authorize(actor, "read", profile_id)
         async with self.store.transaction():
             health, _ = await self._require_health(profile_id)
-            return self._calculate(health, datetime.now(ZoneInfo(health.timezone)).date())
+            today = datetime.now(ZoneInfo(health.timezone)).date()
+            return nutrition.calc_targets(body_profile(health, today))
 
     # nnkienn: chỉ trả lộ trình của dữ liệu và kết quả sàng lọc hiện tại
     async def current_plan(self, actor: Actor, profile_id: UUID) -> Plan | None:
@@ -158,7 +152,7 @@ class HealthService:
             existing = await self.store.plan(profile_id, week, revision, screening)
             if existing is not None:
                 return self._with_today(existing, today)
-            self._calculate(health, today)
+            nutrition.calc_targets(body_profile(health, today))
             catalog = await self.store.catalog()
             if not catalog:
                 raise HealthConflict("Kho bài tập chưa có dữ liệu.")
@@ -173,10 +167,7 @@ class HealthService:
             slots = build_slots(health.sessions_per_week, health.level, screening.result)
             sessions = []
             for index, template in enumerate(slots):
-                try:
-                    selected = exercises.select_exercises(library, constraints, template)
-                except NotImplementedError as error:
-                    raise CalculationsUnavailable(CALCULATIONS_UNAVAILABLE) from error
+                selected = exercises.select_exercises(library, constraints, template)
                 items = tuple(
                     PlanItem(
                         slot.slot.pattern,
@@ -264,11 +255,3 @@ class HealthService:
         if record is None:
             raise HealthConflict("Bạn cần hoàn tất hồ sơ sức khỏe trước khi tiếp tục.")
         return record
-
-    # nnkienn: chuyển trạng thái stub U1 thành lỗi API rõ ràng
-    @staticmethod
-    def _calculate(health: HealthProfile, today: date) -> Targets:
-        try:
-            return nutrition.calc_targets(body_profile(health, today))
-        except NotImplementedError as error:
-            raise CalculationsUnavailable(CALCULATIONS_UNAVAILABLE) from error

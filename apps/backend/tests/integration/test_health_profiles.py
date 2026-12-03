@@ -1,5 +1,5 @@
 from dataclasses import asdict, replace
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
@@ -9,12 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.authorization import authorize
 from app.config import FIXTURE_DIRECTORY
-from app.domain import exercises, nutrition
 from app.domain.auth import Actor
 from app.domain.errors import EmailVerificationRequired
-from app.domain.exercises import SlotResult
 from app.domain.health import ScreeningAnswers
-from app.domain.nutrition import Targets
 from app.domain.planning import build_slots
 from app.domain.safety import evaluate_screening
 from app.infrastructure.adapters.exercises.catalog import load_catalog, seed_catalog
@@ -148,13 +145,15 @@ async def test_unverified_account_cannot_write_health(auth_case):
     ).status_code == 200
 
 
-# nnkienn: nối U1 với luồng API, giữ lộ trình đúng sàng lọc và không điền ô rỗng
+# nnkienn: tạo lộ trình từ hàm thật và kho bài thật, kiểm tra mục tiêu và sàng lọc
 @pytest.mark.anyio
-async def test_nam_can_create_and_read_plan(auth_case, monkeypatch):
+async def test_nam_can_create_and_read_plan(auth_case):
     client, mail, db = auth_case
     registration, profile_id, headers = await sign_in(client)
+    entries = load_catalog(FIXTURE_DIRECTORY / "exercises.json")
+    catalog = {entry.exercise.id: entry.exercise for entry in entries}
     async with AsyncSession(db, join_transaction_mode="create_savepoint") as seed, seed.begin():
-        await seed_catalog(seed, load_catalog(FIXTURE_DIRECTORY / "exercises.json"))
+        await seed_catalog(seed, entries)
     assert (
         await client.post(
             "/auth/verify-email",
@@ -182,9 +181,13 @@ async def test_nam_can_create_and_read_plan(auth_case, monkeypatch):
             },
         )
     ).status_code == 422
-    assert (await client.put(
-        f"{base}/health", headers=headers, json={**PROFILE, "tech_comfort": "limited"}
-    )).status_code == 204
+    today = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).date()
+    profile = {
+        **PROFILE,
+        "birth_date": date(today.year - 28, 1, 1).isoformat(),
+        "tech_comfort": "limited",
+    }
+    assert (await client.put(f"{base}/health", headers=headers, json=profile)).status_code == 204
     assert (await client.get(f"{base}/health", headers=headers)).json()["recommended_ui_mode"] == (
         "simple"
     )
@@ -193,31 +196,32 @@ async def test_nam_can_create_and_read_plan(auth_case, monkeypatch):
         await client.post(f"{base}/screening", headers=headers, json=asdict(ANSWERS))
     ).status_code == 200
 
-    # nnkienn: bản giả U1 chỉ xác nhận đầu vào và trả đúng dữ liệu đã biết của ca
-    def fake_targets(profile):
-        assert profile.weight_kg == 78 and profile.height_cm == 170
-        return Targets(27.0, 1708, 2348, 1880, 140, 52, 213, False)
-
-    # nnkienn: giả một bài hợp lệ và để trống các ô còn lại
-    def fake_pick(library, constraints, slots):
-        assert constraints.painful_joints == {"knee"}
-        assert constraints.setting == "gym" and constraints.screening == "ok"
-        hinge = next(exercise for exercise in library if exercise.id == "bodyweight-hinge")
-        return [SlotResult(slot, (hinge,) if slot.pattern == "hinge" else ()) for slot in slots]
-
-    monkeypatch.setattr(nutrition, "calc_targets", fake_targets)
-    monkeypatch.setattr(exercises, "select_exercises", fake_pick)
-    assert (await client.get(f"/targets/{profile_id}", headers=headers)).json()["calories"] == 1880
+    target_endpoint = f"/targets/{profile_id}"
+    targets = await client.get(target_endpoint, headers=headers)
+    assert targets.status_code == 200
+    assert targets.json() == {
+        "bmi": 27.0, "bmr": 1708, "tdee": 2348, "calories": 1880,
+        "protein_g": 140, "fat_g": 52, "carb_g": 213, "floor_applied": False,
+    }
     endpoint = f"/plans/{profile_id}"
     generated = await client.post(endpoint, headers=headers)
     assert generated.status_code == 200, generated.text
     plan = generated.json()
     assert len({session["day"] for session in plan["sessions"]}) == 3
-    items = [item for session in plan["sessions"] for item in session["items"]]
-    assert [item["exercise_id"] for item in items if item["exercise_id"]] == ["bodyweight-hinge"]
-    assert any(item["exercise_id"] is None for item in items)
-    today = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).date().isoformat()
-    today_session = next((session for session in plan["sessions"] if session["day"] == today), None)
+    assert any(item["exercise_id"] for session in plan["sessions"] for item in session["items"])
+    for session in plan["sessions"]:
+        selected = [item for item in session["items"] if item["exercise_id"]]
+        assert len({item["exercise_id"] for item in selected}) == len(selected)
+        for item in selected:
+            exercise = catalog[item["exercise_id"]]
+            assert exercise.pattern == item["pattern"]
+            assert "gym" in exercise.settings
+            assert exercise.equipment <= {"wall"}
+            assert exercise.level == 1
+            assert exercise.joint_load["knee"] <= 1
+    today_session = next(
+        (session for session in plan["sessions"] if session["day"] == today.isoformat()), None
+    )
     assert plan["today_session"] == (
         {**today_session, "items": [item for item in today_session["items"] if item["exercise_id"]]}
         if today_session else None
@@ -232,3 +236,13 @@ async def test_nam_can_create_and_read_plan(auth_case, monkeypatch):
     )
     assert (await client.get(endpoint, headers=headers)).json() is None
     assert (await client.post(endpoint, headers=headers)).status_code == 409
+
+    assert (
+        await client.put(f"{base}/health", headers=headers, json={**profile, "weight_kg": 48})
+    ).status_code == 204
+    assert (await client.get(target_endpoint, headers=headers)).status_code == 422
+    assert (
+        await client.post(f"{base}/screening", headers=headers, json=asdict(ANSWERS))
+    ).status_code == 200
+    assert (await client.post(endpoint, headers=headers)).status_code == 422
+    assert (await client.get(endpoint, headers=headers)).json() is None

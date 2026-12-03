@@ -42,10 +42,48 @@ class SlotResult:
     candidates: tuple[Exercise, ...]
 
 
-# nnkienn: phần chọn bài dành cho người dùng tự gõ (§4.2)
+# nnkienn: lọc tải khớp và xếp hạng tối đa ba bài khác nhau cho mỗi ô (§4.2)
 def select_exercises(
     library: Sequence[Exercise],
     constraints: TrainingConstraints,
     slots: Sequence[Slot],
 ) -> list[SlotResult]:
-    raise NotImplementedError
+    caution = constraints.screening == "caution"
+    painful_joint_limit = 0 if caution else 1
+    eligible = sorted(
+        (
+            exercise
+            for exercise in library
+            if constraints.setting in exercise.settings
+            and exercise.equipment <= constraints.equipment
+            and exercise.level <= constraints.level
+            and exercise.id not in constraints.excluded_ids
+            and all(
+                exercise.joint_load.get(joint, 0) <= painful_joint_limit
+                for joint in constraints.painful_joints
+            )
+            and (
+                not caution
+                or (exercise.level == 1 and all(load <= 1 for load in exercise.joint_load.values()))
+            )
+        ),
+        key=lambda exercise: (
+            abs(constraints.level - exercise.level),
+            sum(exercise.joint_load.values()),
+            exercise.id,
+        ),
+    )
+
+    used: set[str] = set()
+    result: list[SlotResult] = []
+    for slot in slots:
+        candidates: list[Exercise] = []
+        for exercise in eligible:
+            if exercise.pattern != slot.pattern or exercise.id in used:
+                continue
+            candidates.append(exercise)
+            used.add(exercise.id)
+            if len(candidates) == 3:
+                break
+        result.append(SlotResult(slot, tuple(candidates)))
+    return result

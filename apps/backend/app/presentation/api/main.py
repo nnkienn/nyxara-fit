@@ -11,7 +11,6 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.config import FIXTURE_DIRECTORY, get_settings
 from app.domain.errors import (
-    CalculationsUnavailable,
     DomainError,
     EmailVerificationRequired,
     Forbidden,
@@ -41,7 +40,6 @@ from app.presentation.api.routes.passkeys import router as passkey_router
 from app.presentation.api.routes.profiles import router as profiles_router
 
 DOMAIN_STATUS = {
-    CalculationsUnavailable: 503,
     EmailVerificationRequired: 403,
     HealthConflict: 409,
     Forbidden: 403,
