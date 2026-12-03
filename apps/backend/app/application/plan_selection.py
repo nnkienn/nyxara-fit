@@ -5,8 +5,9 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.application.prompts.exercise_selection import EXERCISE_SELECTION_V1
+from app.application.prompts.exercise_selection import EXERCISE_SELECTION_V2
 from app.domain.exercises import Exercise, SlotResult, TrainingConstraints
+from app.domain.health import HealthProfile, Setting
 from app.domain.ports.llm import LLMClient, LLMUnavailable
 
 logger = logging.getLogger(__name__)
@@ -36,12 +37,16 @@ class ModelPlan(BaseModel):
 
 
 # nnkienn: chỉ cung cấp lý do có thể xác nhận bằng metadata hiện hành
-def available_reasons(exercise: Exercise, constraints: TrainingConstraints) -> dict[str, str]:
+def available_reasons(
+    exercise: Exercise, constraints: TrainingConstraints, setting: Setting
+) -> dict[str, str]:
     reasons = {
-        "setting": (
-            "Bài này có thể tập tại nhà." if constraints.setting == "home"
-            else "Bài này phù hợp với buổi tập ở phòng gym."
-        )
+        "setting": {
+            "home": "Bài này có thể tập tại nhà.",
+            "gym": "Bài này phù hợp với buổi tập ở phòng gym.",
+            "park": "Bài này có thể tập ngoài trời với dụng cụ bạn đã chọn.",
+            "other": "Bài này phù hợp với dụng cụ bạn đã chọn.",
+        }[setting]
     }
     if not exercise.equipment:
         reasons["no_equipment"] = "Bài này không cần dụng cụ."
@@ -75,11 +80,14 @@ def validate_choices(
 
 # nnkienn: gọi model một lần cho cả tuần, thử lại khi trả sai và giữ đường chạy không AI
 async def recommend_plan(
-    llm: LLMClient, results: tuple[SlotResult, ...], constraints: TrainingConstraints
+    llm: LLMClient,
+    results: tuple[SlotResult, ...],
+    constraints: TrainingConstraints,
+    health: HealthProfile,
 ) -> dict[int, Recommendation]:
     options = {
         index: {
-            exercise.id: (exercise, available_reasons(exercise, constraints))
+            exercise.id: (exercise, available_reasons(exercise, constraints, health.setting))
             for exercise in slot.candidates
         }
         for index, slot in enumerate(results)
@@ -90,6 +98,12 @@ async def recommend_plan(
     prompt = json.dumps(
         {
             "level": constraints.level,
+            "preferences": {
+                "goal": health.goal,
+                "goal_note": health.goal_note,
+                "setting": health.setting,
+                "setting_note": health.setting_note,
+            },
             "slots": [
                 {
                     "slot": index,
@@ -98,6 +112,7 @@ async def recommend_plan(
                             "exercise_id": exercise.id,
                             "level": exercise.level,
                             "load": sum(exercise.joint_load.values()),
+                            "equipment": sorted(exercise.equipment),
                             "reasons": list(reasons),
                         }
                         for exercise, reasons in candidates.values()
@@ -111,7 +126,7 @@ async def recommend_plan(
     try:
         async with asyncio.timeout(25):
             for attempt in range(2):
-                system = EXERCISE_SELECTION_V1
+                system = EXERCISE_SELECTION_V2
                 if attempt:
                     system += " Kết quả trước chưa hợp lệ. Kiểm tra từng ID và mã lý do."
                 raw = await llm.complete_json(system, prompt)
