@@ -56,6 +56,16 @@ thêm luồng "tập theo buổi" ở mức tối thiểu.
 | US11 | Là người quản lý, tôi nhận tóm tắt tuần của mẹ | Thấy số buổi tập, lần báo đau, cân nặng; không thấy nhật ký chat |
 | US12 | Là người dùng, tôi hỏi AI về bài tập | Trả lời dựa trên kho hướng dẫn và nêu tên bài làm nguồn; ngoài phạm vi thì nói không biết |
 
+### 3.1 Sàng lọc trước khi tạo lộ trình
+
+- `stop` khi có đau ngực, khó thở bất thường, chóng mặt mất thăng bằng hoặc ngất, bệnh tim,
+  bệnh chưa kiểm soát, thai kỳ hoặc chấn thương gần đây còn hạn chế vận động. Nếu đang đau ngực,
+  khó thở bất thường hoặc vừa ngất, ứng dụng nhắc gọi 115.
+- `caution` khi tăng huyết áp đã kiểm soát hoặc đang dùng thuốc theo dõi bệnh mạn tính và không
+  có tín hiệu dừng. Chỉ gợi ý bài nhẹ và nhắc hỏi bác sĩ trước khi tăng cường độ.
+- `ok` nếu các câu trả lời còn lại đều là Không. Phân loại này chỉ phục vụ phạm vi P0.
+- Quy tắc tham khảo [sàng lọc trước vận động của ACSM](https://doi.org/10.1249/FIT.0000000000000202).
+
 ## 4. Bốn hàm lõi (học bằng trace)
 
 Các hàm này nằm ở `apps/backend/app/domain/`. Codex tạo **kiểu dữ liệu, stub `raise NotImplementedError` và test** (để đỏ) ở
@@ -407,6 +417,8 @@ thì **không tự gộp**, mà phải đăng nhập bằng cách cũ rồi bấ
 - Vai trò: `user`, `admin`. Quan hệ gia đình: `manager` của một hộ có quyền đọc tóm tắt và quản lý hồ sơ được quản lý trong hộ,
   **không** đọc được nội dung chat.
 - Một hàm duy nhất `authorize(actor, action, profile_id)` ở `application`, mọi use case đều gọi. Không kiểm tra quyền rải rác trong router.
+- Tài khoản có email chưa xác minh nhận 403 khi ghi hồ sơ sức khỏe, sàng lọc, cân nặng hoặc bữa
+  ăn. Luồng ghi cân nặng và bữa ăn sử dụng quyền `write_weight` và `write_meal` khi triển khai.
 - Nhật ký sự kiện bảo mật (`auth_events`): đăng ký, đăng nhập thành công/thất bại, đổi mật khẩu, đổi email, bật/tắt 2FA, thu hồi
   phiên, phát hiện dùng lại refresh token. Chỉ lưu id, loại sự kiện, IP rút gọn, thiết bị; không lưu mật khẩu hay mã.
 - Email báo người dùng khi: đăng nhập từ máy mới, đổi mật khẩu, đổi email, tắt 2FA.
