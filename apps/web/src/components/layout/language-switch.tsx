@@ -1,12 +1,21 @@
-import Link from "next/link";
-import { languageNames, type Locale } from "@nyxara-fit/shared";
+"use client";
 
-// nnkienn: chuyển sang đúng nội dung tương ứng và công bố ngôn ngữ của liên kết
-export function LanguageSwitch({ locale, paths }: { locale: Locale; paths: Record<Locale, string> }) {
-  const next = locale === "vi" ? "en" : "vi";
-  return <Link href={paths[next]} className="language-switch"
-    aria-label={languageNames[next]} hrefLang={next} lang={next}>
-    <span data-active={locale === "vi"} aria-hidden="true">VI</span>
-    <span data-active={locale === "en"} aria-hidden="true">EN</span>
-  </Link>;
+import { languageNames, type Locale } from "@nyxara-fit/shared";
+import { Link, usePathname } from "@/i18n/navigation";
+import { useFitCopy } from "@/i18n/copy";
+import { routing } from "@/i18n/routing";
+
+// nnkienn: hiện hai lựa chọn rõ ràng và giữ cùng trang khi đổi ngôn ngữ
+export function LanguageSwitch({ paths }: { paths?: Record<Locale, string> }) {
+  const { locale } = useFitCopy();
+  const pathname = usePathname();
+  return <div className="language-switch">
+    {routing.locales.map(language => {
+      if (language === locale) return <span key={language} data-active="true" aria-current="true"
+        lang={language} aria-label={languageNames[language]}>{language.toUpperCase()}</span>;
+      const href = paths ? paths[language].replace(/^\/en(?=\/|$)/, "") || "/" : pathname;
+      return <Link key={language} href={href} locale={language} hrefLang={language}
+        lang={language} aria-label={languageNames[language]}>{language.toUpperCase()}</Link>;
+    })}
+  </div>;
 }

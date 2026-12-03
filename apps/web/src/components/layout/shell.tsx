@@ -1,24 +1,27 @@
-import Link from "next/link";
-import { localizedPaths } from "@/app/localized-paths";
+import { Link } from "@/i18n/navigation";
+import { useFitCopy } from "@/i18n/copy";
+import { LanguageSwitch } from "./language-switch";
 import type { ReactNode } from "react";
-import { interfaceCopy, type Locale } from "@nyxara-fit/shared";
 
 // nnkienn: khung trang điều hướng nhẹ cho máy tính và điện thoại
-export function Shell({ children, actions, simple = false, locale = "vi" }: { children: ReactNode; actions?: ReactNode; simple?: boolean; locale?: Locale }) {
-  const { t } = interfaceCopy(locale);
+export function Shell({ children, actions, simple = false, appChrome = false }: {
+  children: ReactNode; actions?: ReactNode; simple?: boolean; appChrome?: boolean;
+}) {
+  const { t } = useFitCopy();
   return (
-    <div className={simple ? "simple-mode" : undefined}>
+    <div className={[simple && "simple-mode", appChrome && "app-shell"].filter(Boolean).join(" ")}>
+      {appChrome && <a className="app-skip" href="#app-main">{t.dashboard.skip}</a>}
       <header className="top">
         <div className="bar">
-          <Link href={localizedPaths.home[locale]} className="brand">
+          <Link href={appChrome ? "/app" : "/"} className="brand">
             {/* nnkienn: biểu tượng nhẹ dùng chung với PWA */}
             <img src="/icon-192.png" width="36" height="36" alt="" />
             {t.brand}
           </Link>
-          {actions && <div className="actions">{actions}</div>}
+          {(actions || (appChrome && !simple)) && <div className="actions">{actions}{appChrome && !simple && <LanguageSwitch />}</div>}
         </div>
       </header>
-      <main className="content">{children}</main>
+      <main className="content" id={appChrome ? "app-main" : undefined} tabIndex={appChrome ? -1 : undefined}>{children}</main>
       <footer className="footer">{t.medicalNote}</footer>
     </div>
   );

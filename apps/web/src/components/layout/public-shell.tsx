@@ -1,9 +1,23 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { interfaceCopy, type Locale } from "@nyxara-fit/shared";
 import { localizedPaths } from "@/app/localized-paths";
+import { getPathname } from "@/i18n/navigation";
+import { useWebSession } from "@/modules/auth/hooks/use-web-session";
 import { LanguageSwitch } from "./language-switch";
+
+const PublicDestination = createContext<string | undefined>(undefined);
+
+// nnkienn: các nút bắt đầu dùng cùng lối vào đã xác thực của trang công khai
+export function PublicEntryLink({ locale, label }: { locale: Locale; label: string }) {
+  const destination = useContext(PublicDestination);
+  return <Link href={destination ? getPathname({ href: destination, locale }) : localizedPaths.register[locale]} className="button">
+    {destination ? interfaceCopy(locale).t.entry.open : label}
+  </Link>;
+}
 
 // nnkienn: nhận diện, ngôn ngữ và điều hướng nhất quán giữa các trang công khai
 export function PublicShell({ children, locale, page = "home" }: {
@@ -12,6 +26,9 @@ export function PublicShell({ children, locale, page = "home" }: {
   const { t } = interfaceCopy(locale);
   const copy = t.entry;
   const home = localizedPaths.home[locale];
+  const destination = useWebSession()?.entry?.destination;
+  const accountHref = destination ? getPathname({ href: destination, locale }) : localizedPaths.login[locale];
+  const accountLabel = destination ? copy.open : t.login;
   const navigation = [
     { label: copy.nutritionNav, href: home + "#nutrition" },
     { label: copy.explore, href: home + "#features" },
@@ -30,14 +47,14 @@ export function PublicShell({ children, locale, page = "home" }: {
           {navigation.map(({ label, href }) => <Link key={href} href={href}>{label}</Link>)}
         </nav>
         <div className="landing-actions">
-          <LanguageSwitch locale={locale} paths={localizedPaths[page]} />
-          <Link href={localizedPaths.login[locale]} className="landing-login">
+          <LanguageSwitch paths={localizedPaths[page]} />
+          <Link href={accountHref} className="landing-login">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
               <circle cx="12" cy="7.5" r="3.5" /><path d="M5 20v-1a7 7 0 0 1 14 0v1" />
             </svg>
-            <span>{t.login}</span>
+            <span>{accountLabel}</span>
           </Link>
-          <Link href={localizedPaths.register[locale]} className="landing-header-cta">{t.register}</Link>
+          {!destination && <Link href={localizedPaths.register[locale]} className="landing-header-cta">{t.register}</Link>}
         </div>
         <details className="landing-menu">
           <summary>
@@ -46,12 +63,15 @@ export function PublicShell({ children, locale, page = "home" }: {
           </summary>
           <nav aria-label={copy.navigation}>
             {navigation.map(({ label, href }) => <Link key={href} href={href}>{label}</Link>)}
-            <Link href={localizedPaths.register[locale]}>{t.register}</Link>
+            {destination ? <Link href={accountHref}>{accountLabel}</Link>
+              : <Link href={localizedPaths.register[locale]}>{t.register}</Link>}
           </nav>
         </details>
       </div>
     </header>
-    <main id="landing-main" tabIndex={-1}>{children}</main>
+    <main id="landing-main" tabIndex={-1}>
+      <PublicDestination.Provider value={destination}>{children}</PublicDestination.Provider>
+    </main>
     <footer className="landing-footer">
       <div className="landing-wrap landing-footer-grid">
         <div className="landing-footer-brand">
@@ -66,14 +86,17 @@ export function PublicShell({ children, locale, page = "home" }: {
         </nav>
         <nav aria-label={copy.footerAccount}>
           <h2>{copy.footerAccount}</h2>
-          <ul><li><Link href={localizedPaths.login[locale]}>{t.login}</Link></li><li><Link href={localizedPaths.register[locale]}>{t.register}</Link></li></ul>
+          <ul>
+            <li><Link href={accountHref}>{accountLabel}</Link></li>
+            {!destination && <li><Link href={localizedPaths.register[locale]}>{t.register}</Link></li>}
+          </ul>
         </nav>
         <nav aria-label={copy.footerAccess}>
           <h2>{copy.footerAccess}</h2>
           <ul>
             <li><Link href={localizedPaths.managed[locale]}>{t.security.managedLogin}</Link></li>
             <li><Link href={localizedPaths.forgot[locale]}>{t.security.forgotPassword}</Link></li>
-            <li><Link href="/delete-account">{t.security.deleteAccount}</Link></li>
+            <li><Link href={getPathname({ href: "/delete-account", locale })}>{t.security.deleteAccount}</Link></li>
           </ul>
         </nav>
       </div>
