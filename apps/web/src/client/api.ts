@@ -1,24 +1,28 @@
 import { apiData, createFitApi, FitApiError } from "@nyxara-fit/shared";
 
 const bare = createFitApi("/api");
-let csrf: Promise<string> | undefined;
+const sessionLock = "nyxara-fit-session";
 let refresh: Promise<boolean> | undefined;
 
-// nnkienn: mã CSRF giữ trong bộ nhớ, cookie phiên do server quản lý
-function csrfToken() {
-  csrf ??= bare.GET("/auth/csrf").then((result) => apiData(result).csrf_token).catch((error: unknown) => {
-    csrf = undefined;
-    throw error;
-  });
-  return csrf;
+// nnkienn: lấy mã CSRF khớp với cookie hiện tại của trình duyệt
+async function csrfToken() {
+  return apiData(await bare.GET("/auth/csrf", { cache: "no-store" })).csrf_token;
 }
 
-// nnkienn: chỉ xoay cookie một lần giữa các request đồng thời
+// nnkienn: kiểm lại phiên trong khóa chung trước khi xoay refresh token giữa các tab
 function renewSession() {
-  refresh ??= csrfToken()
-    .then((token) => bare.POST("/auth/refresh", { headers: { "X-CSRF-Token": token } }))
-    .then((result) => result.response.ok)
-    .finally(() => { refresh = undefined; });
+  refresh ??= Promise.resolve(navigator.locks.request(sessionLock, async () => {
+    const session = await bare.GET("/auth/session", { cache: "no-store" });
+    if (session.response.status !== 401) {
+      apiData(session);
+      return true;
+    }
+    const token = await csrfToken();
+    const result = await bare.POST("/auth/refresh", { headers: { "X-CSRF-Token": token } });
+    if (result.response.status === 401) return false;
+    apiData(result);
+    return true;
+  })).finally(() => { refresh = undefined; });
   return refresh;
 }
 
@@ -26,7 +30,7 @@ function renewSession() {
 async function transport(request: Request): Promise<Response> {
   const headers = new Headers(request.headers);
   if (!["GET", "HEAD", "OPTIONS"].includes(request.method)) {
-    headers.set("X-CSRF-Token", await csrfToken());
+    headers.set("X-CSRF-Token", await navigator.locks.request(sessionLock, csrfToken));
   }
   const path = new URL(request.url).pathname;
   const secured = !path.startsWith("/api/auth/") ||
