@@ -1,11 +1,16 @@
 import type { NextConfig } from "next";
+import createNextIntlPlugin from "next-intl/plugin";
 
 const apiUrl = (process.env.FIT_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
 const config: NextConfig = {
   poweredByHeader: false,
   images: { qualities: [75, 90] },
   agentRules: false,
-  experimental: { agentUpgrade: false },
+  experimental: {
+    agentUpgrade: false,
+    // nnkienn: dùng compiler API của TypeScript 5.9 khi tiến trình CLI không trả --showConfig
+    useTypeScriptCli: false,
+  },
   transpilePackages: ["@nyxara-fit/shared"],
   // nnkienn: giữ cookie HttpOnly và CSRF ở cùng origin với giao diện
   async rewrites() {
@@ -16,4 +21,4 @@ const config: NextConfig = {
     return [{ source: "/api/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] }];
   },
 };
-export default config;
+export default createNextIntlPlugin("./src/i18n/request.ts")(config);
