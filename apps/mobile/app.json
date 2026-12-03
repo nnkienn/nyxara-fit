@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "Nyxara Fit",
+    "slug": "nyxara-fit",
+    "scheme": "nyxara-fit",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "ios": { "bundleIdentifier": "com.nyxara.fit" },
+    "android": { "package": "com.nyxara.fit" },
+    "plugins": ["expo-router", "expo-secure-store"]
+  }
+}

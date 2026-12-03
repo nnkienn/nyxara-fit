@@ -29,3 +29,26 @@ lint:
 audit:
 	$(COMPOSE) run --build --rm --no-deps api sh -ec 'pip freeze --exclude nyxara-fit > /tmp/requirements-audit.txt && pip-audit --strict --disable-pip --no-deps -r /tmp/requirements-audit.txt'
 	pnpm audit --audit-level high
+
+.PHONY: openapi web-dev web-build mobile-dev mobile-export typecheck
+
+openapi:
+	$(COMPOSE) build api
+	@set -e; spec="$$(mktemp)"; trap 'rm -f "$$spec"' EXIT; \
+	  $(COMPOSE) run --rm --no-deps -T api python -m app.presentation.cli.export_openapi > "$$spec"; \
+	  pnpm --filter @nyxara-fit/shared exec openapi-typescript "$$spec" --default-non-nullable=false --output src/api/generated.ts
+
+web-dev:
+	pnpm --filter @nyxara-fit/web dev $(ARGS)
+
+web-build:
+	pnpm --filter @nyxara-fit/web build $(ARGS)
+
+mobile-dev:
+	pnpm --filter @nyxara-fit/mobile dev $(ARGS)
+
+mobile-export:
+	pnpm --filter @nyxara-fit/mobile exec expo export $(ARGS)
+
+typecheck:
+	pnpm -r --if-present typecheck

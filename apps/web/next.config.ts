@@ -1,0 +1,18 @@
+import type { NextConfig } from "next";
+
+const apiUrl = (process.env.FIT_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
+const config: NextConfig = {
+  poweredByHeader: false,
+  agentRules: false,
+  experimental: { agentUpgrade: false },
+  transpilePackages: ["@nyxara-fit/shared"],
+  // nnkienn: giữ cookie HttpOnly và CSRF ở cùng origin với giao diện
+  async rewrites() {
+    return [{ source: "/api/:path*", destination: `${apiUrl}/:path*` }];
+  },
+  // nnkienn: không cache dữ liệu cá nhân qua trình duyệt hoặc proxy
+  async headers() {
+    return [{ source: "/api/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] }];
+  },
+};
+export default config;
