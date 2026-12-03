@@ -3,8 +3,8 @@
 Trợ lý sức khoẻ có AI cho mọi lứa tuổi: tính nhu cầu ăn uống, lên bài tập và chỉ cách tập, nhắc lịch, rồi tự chỉnh lộ trình
 theo dữ liệu thật của từng người. LLM chạy local; mọi con số do code tính và có test.
 
-- Đặc tả sản phẩm: [docs/00-tong-quan.md](docs/00-tong-quan.md)
-- MVP 3 tuần: [docs/01-p0-mvp.md](docs/01-p0-mvp.md)
+- Đặc tả sản phẩm: [docs/product/00-tong-quan.md](docs/product/00-tong-quan.md)
+- MVP 3 tuần: [docs/product/01-p0-mvp.md](docs/product/01-p0-mvp.md)
 - Luật cho coding agent: [AGENTS.md](AGENTS.md)
 
 ## Chạy local

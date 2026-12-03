@@ -14,7 +14,7 @@ x-backend: &backend
 services:
   api:
     <<: *backend
-    build: ./backend
+    build: ./apps/backend
     command: uvicorn app.presentation.api.main:app --host 0.0.0.0 --port 8000
     environment:
       <<: *backend-environment

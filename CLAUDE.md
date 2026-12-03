@@ -1,14 +1,14 @@
 # CLAUDE.md: Nyxara Fit
 
 > Claude tự nạp file này mỗi session. Luật cho mọi coding agent: [AGENTS.md](AGENTS.md).
-> Sản phẩm: [docs/00-tong-quan.md](docs/00-tong-quan.md) · Phạm vi P0 + task: [docs/01-p0-mvp.md](docs/01-p0-mvp.md).
+> Sản phẩm: [docs/product/00-tong-quan.md](docs/product/00-tong-quan.md) · Phạm vi P0 + task: [docs/product/01-p0-mvp.md](docs/product/01-p0-mvp.md).
 
 ## Vai trò
 
-- **Codex** triển khai phần lớn code theo số task trong docs/01 §7.
+- **Codex** triển khai phần lớn code theo số task trong docs/product/01 §7.
 - **Claude** viết và sửa đặc tả, review báo cáo + diff của Codex (đặc biệt AGENTS.md §2 sức khoẻ và chế độ Đơn giản), viết bộ đo,
   viết 4 hàm lõi trong buổi học và dạy luồng nghiệp vụ.
-- **Người dùng** trace, tìm lỗi và giải thích 4 hàm ở docs/01 §4, hiểu luồng (agent, tool calling, deploy) đủ để trả lời phỏng vấn.
+- **Người dùng** trace, tìm lỗi và giải thích 4 hàm ở docs/product/01 §4, hiểu luồng (agent, tool calling, deploy) đủ để trả lời phỏng vấn.
 - Hạn 22/12/2026. Project chạy song song với Nyxara Care, Care vẫn là ưu tiên: không để project này ăn giờ của Care.
 
 ## Dạy 4 hàm lõi (đọc · trace · giải thích, giống Care từ 02/12)

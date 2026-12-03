@@ -8,8 +8,8 @@ importers:
 
   .: {}
 
-  mobile: {}
+  apps/mobile: {}
+
+  apps/web: {}
 
   packages/shared: {}
-
-  web: {}

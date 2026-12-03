@@ -1,12 +1,12 @@
 # AGENTS.md: luật cho mọi coding agent
 
-> Đọc hết file này trước khi viết dòng code đầu tiên. Sản phẩm: [docs/00-tong-quan.md](docs/00-tong-quan.md).
-> Phạm vi + danh sách task: [docs/01-p0-mvp.md](docs/01-p0-mvp.md). Mỗi lần giao việc ghi số task (ví dụ "Làm T3"),
+> Đọc hết file này trước khi viết dòng code đầu tiên. Sản phẩm: [docs/product/00-tong-quan.md](docs/product/00-tong-quan.md).
+> Phạm vi + danh sách task: [docs/product/01-p0-mvp.md](docs/product/01-p0-mvp.md). Mỗi lần giao việc ghi số task (ví dụ "Làm T3"),
 > chỉ làm đúng task đó.
 
 ## 1. Dữ liệu
 
-- **Trong git chỉ có dữ liệu GIẢ.** Nhân vật dùng chung: anh Nam, bác Hoa, chị Lan (docs/00 §2). Không commit tên, ảnh, số đo,
+- **Trong git chỉ có dữ liệu GIẢ.** Nhân vật dùng chung: anh Nam, bác Hoa, chị Lan (docs/product/00 §2). Không commit tên, ảnh, số đo,
   nhật ký ăn hay số điện thoại của người thật.
 - Dữ liệu sức khoẻ là dữ liệu cá nhân nhạy cảm (NĐ 13/2023/NĐ-CP). Không log nội dung chat, món ăn hay cân nặng ở mức INFO;
   log chỉ ghi id và loại sự kiện.
@@ -24,7 +24,7 @@
 - Không chẩn đoán, không kê thuốc, không đưa thực đơn điều trị bệnh. Sàng lọc `stop` thì không tạo lộ trình.
 - App phải chạy được khi không có LLM: lộ trình lấy ứng viên đầu tiên và dùng câu giải thích mẫu.
 
-## 3. Backend (`backend/`)
+## 3. Backend (`apps/backend/`)
 
 - **Python 3.11+ · FastAPI · SQLAlchemy 2 (async, `postgresql+psycopg`) + Alembic · Postgres 16 + pgvector · Pydantic v2 ·
   Celery + Redis · pytest · ruff.**
@@ -37,7 +37,7 @@
 - Thời gian: cột thời điểm dùng `timestamptz`; múi giờ mặc định `Asia/Ho_Chi_Minh` (`zoneinfo`); giờ nhắc lưu theo giờ địa phương
   của hồ sơ.
 - Danh tính người dùng trong tool của agent **lấy từ phiên đăng nhập**, không bao giờ lấy từ tham số do LLM sinh.
-- **Xác thực theo đúng docs/01 §11**, không đơn giản hoá:
+- **Xác thực theo đúng docs/product/01 §11**, không đơn giản hoá:
   - mật khẩu băm Argon2id;
   - refresh token xoay vòng, phát hiện dùng lại;
   - mọi mã dùng 1 lần chỉ lưu hash;
@@ -54,24 +54,24 @@
   Model mặc định đọc từ env: `LLM_CHAT_MODEL`, `LLM_VISION_MODEL`, `EMBEDDING_MODEL`.
 - Gọi Ollama lỗi hoặc quá thời gian thì chuyển sang dự phòng nếu đã cấu hình; nếu không thì rơi về luồng không LLM. Không treo request.
 - Prompt nằm trong `app/application/prompts/`, có tên và phiên bản. Đầu ra kiểm bằng Pydantic; sai thì hỏi lại 1 lần rồi dùng mặc định.
-- Gửi sang API dự phòng: **chỉ khi hồ sơ có đồng ý dùng AI bên thứ ba** (docs/01 §12.2); không kèm tên, email, số điện thoại;
+- Gửi sang API dự phòng: **chỉ khi hồ sơ có đồng ý dùng AI bên thứ ba** (docs/product/01 §12.2); không kèm tên, email, số điện thoại;
   chỉ nội dung cần xử lý.
-- Câu chữ trong app không dùng các từ bị cấm ở docs/01 §12.3 (chẩn đoán, điều trị, bác sĩ AI…).
+- Câu chữ trong app không dùng các từ bị cấm ở docs/product/01 §12.3 (chẩn đoán, điều trị, bác sĩ AI…).
 - Key đọc từ `.env`, **không bao giờ commit key**. Ollama không mở ra internet nếu không có xác thực.
 
-## 5. Frontend (`web/`, `mobile/`, `packages/shared/`)
+## 5. Frontend (`apps/web/`, `apps/mobile/`, `packages/shared/`)
 
 - Monorepo **pnpm workspace**. **TypeScript strict** ở mọi nơi.
-- `web/`: **Next.js (App Router) · Tailwind · PWA** (manifest + service worker + web push).
-- `mobile/`: **Expo (SDK ổn định mới nhất) · Expo Router**, một codebase cho **iPhone và Android**. Mọi tính năng P0 phải chạy được
+- `apps/web/`: **Next.js (App Router) · Tailwind · PWA** (manifest + service worker + web push).
+- `apps/mobile/`: **Expo (SDK ổn định mới nhất) · Expo Router**, một codebase cho **iPhone và Android**. Mọi tính năng P0 phải chạy được
   trong **Expo Go** (chưa có tài khoản Apple Developer). Nhắc tập dùng thông báo cục bộ của `expo-notifications`; không dùng module
   native cần dev build trong P0. Android có thể lệch giờ nhắc vài phút do chế độ tiết kiệm pin: chấp nhận, không xin quyền
   báo thức chính xác.
-- **Nhẹ và an toàn là ràng buộc cứng** (docs/01 §10): dung lượng app, quyền tối thiểu, không có key trong app, phiên đăng nhập
+- **Nhẹ và an toàn là ràng buộc cứng** (docs/product/01 §10): dung lượng app, quyền tối thiểu, không có key trong app, phiên đăng nhập
   lưu trong SecureStore, xoá EXIF ảnh. Task nào làm vượt ngưỡng phải nêu trong báo cáo.
 - `packages/shared/`: client API sinh từ OpenAPI của backend (`make openapi`), chữ giao diện, design token. Web và app **không viết
   tay** kiểu dữ liệu trùng với backend, không chép chữ giao diện sang nhau.
-- Phân vai web và app theo docs/01 §2.1; logic nghiệp vụ nằm ở backend, không lặp lại ở 2 frontend.
+- Phân vai web và app theo docs/product/01 §2.1; logic nghiệp vụ nằm ở backend, không lặp lại ở 2 frontend.
 - Toàn bộ chữ trên giao diện là tiếng Việt, gom ở `packages/shared/src/copy/` theo 2 chế độ `simple` và `standard`.
 - **Chế độ Đơn giản là ràng buộc cứng**, không phải giao diện thu nhỏ: chữ thân ≥ 20pt, nút ≥ 56px, tương phản ≥ 7:1, mỗi màn
   1 việc và tối đa 2 nút, không menu ẩn, không thao tác vuốt, icon luôn có chữ đi kèm, không dùng thuật ngữ (calo, macro, set, rep,
@@ -81,8 +81,8 @@
 
 ## 6. Hàm lõi dành cho buổi học
 
-- 4 hàm ở docs/01 §4 (`calc_targets`, `select_exercises`, `next_load`, `adjust_calories`): agent tạo kiểu dữ liệu, stub
-  `raise NotImplementedError` kèm ghi chú và test trong `backend/tests/hand_coded/`.
+- 4 hàm ở docs/product/01 §4 (`calc_targets`, `select_exercises`, `next_load`, `adjust_calories`): agent tạo kiểu dữ liệu, stub
+  `raise NotImplementedError` kèm ghi chú và test trong `apps/backend/tests/hand_coded/`.
 - **Codex không viết thân các hàm đó**, kể cả khi test đang đỏ (Claude viết trong buổi học). Chỉ nối dây xung quanh. Code gọi tới các hàm này phải có test dùng bản giả
   để phần còn lại vẫn xanh.
 
@@ -95,6 +95,6 @@
 - Kết thúc task, báo cáo đúng 4 mục:
   1. **Đã làm:** file chính đã đổi.
   2. **Cách thử:** lệnh hoặc các bước bấm.
-  3. **Lệch đặc tả:** chỗ làm khác docs/01 và lý do.
+  3. **Lệch đặc tả:** chỗ làm khác docs/product/01 và lý do.
   4. **Câu hỏi treo.**
 - Đặc tả mơ hồ hoặc mâu thuẫn thì dừng và hỏi, không tự đoán ở các chỗ liên quan sức khoẻ (§2).

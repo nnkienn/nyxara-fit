@@ -1,7 +1,7 @@
 # P0: MVP 3 tuần (02/12 – 22/12/2026)
 
-> Tổng quan sản phẩm: [00-tong-quan.md](00-tong-quan.md). Luật cho coding agent: [../AGENTS.md](../AGENTS.md).
-> Mỗi lần giao việc chỉ ghi số task, ví dụ "Làm T3 theo docs/01-p0-mvp.md §7".
+> Tổng quan sản phẩm: [00-tong-quan.md](00-tong-quan.md). Luật cho coding agent: [AGENTS.md](../../AGENTS.md).
+> Mỗi lần giao việc chỉ ghi số task, ví dụ "Làm T3 theo docs/product/01-p0-mvp.md §7".
 
 ## 1. Mục tiêu P0
 
@@ -58,8 +58,8 @@ thêm luồng "tập theo buổi" ở mức tối thiểu.
 
 ## 4. Bốn hàm lõi (học bằng trace)
 
-Các hàm này nằm ở `backend/app/domain/`. Codex tạo **kiểu dữ liệu, stub `raise NotImplementedError` và test** (để đỏ) ở
-`backend/tests/hand_coded/`, rồi nối dây xung quanh. **Codex không viết thân 4 hàm này.** Claude viết thân hàm trong buổi học,
+Các hàm này nằm ở `apps/backend/app/domain/`. Codex tạo **kiểu dữ liệu, stub `raise NotImplementedError` và test** (để đỏ) ở
+`apps/backend/tests/hand_coded/`, rồi nối dây xung quanh. **Codex không viết thân 4 hàm này.** Claude viết thân hàm trong buổi học,
 có cài lỗi; người dùng chạy, trace, tìm lỗi và giải thích (CLAUDE.md). Hàm chỉ được commit khi lỗi đã sửa và test xanh.
 
 Mọi phép làm tròn dùng `round_half_up(x, ndigits=0)` (Codex viết sẵn trong `app/domain/numbers.py`, **không** dùng `round()` của
@@ -269,7 +269,7 @@ Người làm: **CX** = Codex · **CL** = Claude (đặc tả, review, bộ đo)
 
 | Task | Người | Nội dung | Xong khi |
 |---|---|---|---|
-| T1 | CX | Khung monorepo pnpm workspace: `backend/` (hexagonal như Care), `web/`, `mobile/`, `packages/shared/` (để trống); compose (api, worker, beat, postgres+pgvector, redis), Makefile, ruff, pytest, CI | `make up`, `make test`, `make lint` xanh |
+| T1 | CX | Khung monorepo pnpm workspace: `apps/backend/` (hexagonal như Care), `apps/web/`, `apps/mobile/`, `packages/shared/` (để trống); compose (api, worker, beat, postgres+pgvector, redis), Makefile, ruff, pytest, CI | `make up`, `make test`, `make lint` xanh |
 | T2 | CX | Kiểu dữ liệu domain, `round_half_up`, stub 4 hàm, test `tests/hand_coded/` (đỏ), lệnh `make test-hand FILE=…` | Test đỏ đúng chỗ `NotImplementedError` |
 | T3 | CX → CL review | `exercises.json` ~60 bài (gym 25 · tại nhà 20 · nhẹ/thăng bằng 15), nhãn + các bước tiếng Việt; script nạp dữ liệu | CL duyệt nhãn tải khớp từng bài |
 | T18 | CX | Xác thực lõi (§11.1–11.3): đăng ký, xác minh email, đăng nhập, đăng xuất, refresh xoay vòng, quên/đổi mật khẩu, port `EmailSender` (adapter `console` + `smtp`), rate limit, phân quyền theo hồ sơ | Toàn bộ test §11.5 nhóm A xanh |
