@@ -1,8 +1,9 @@
 "use client";
 
-import Link from "next/link";
+import { useFitCopy } from "@/i18n/copy";
+import { Link } from "@/i18n/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { apiData, FitApiError, standard as t, type components } from "@nyxara-fit/shared";
+import { apiData, FitApiError, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { Notice, Shell } from "@/components/layout/shell";
 import { AuthPanel } from "@/modules/auth/components/auth-panel";
@@ -10,6 +11,7 @@ import { OAuthButtons } from "@/modules/auth/components/oauth-buttons";
 
 // nnkienn: người dùng có thể tự xóa tài khoản trên web kể cả khi đã gỡ ứng dụng
 export default function DeleteAccount() {
+  const { t } = useFitCopy();
   const [stage, setStage] = useState<"checking" | "login" | "confirm" | "done">("checking");
   const [busy, setBusy] = useState(false);
   const [requiresCode, setRequiresCode] = useState(false);

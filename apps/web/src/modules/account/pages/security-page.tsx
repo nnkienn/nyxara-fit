@@ -1,8 +1,9 @@
 "use client";
 
-import Link from "next/link";
+import { useFitCopy } from "@/i18n/copy";
+import { Link } from "@/i18n/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { apiData, standard as t, type components } from "@nyxara-fit/shared";
+import { apiData, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { Notice, Shell } from "@/components/layout/shell";
 import { TwoFactorSettings } from "../components/two-factor-settings";
@@ -10,10 +11,11 @@ import { AccountActivity } from "../components/account-activity";
 import { OAuthButtons } from "@/modules/auth/components/oauth-buttons";
 
 type Session = components["schemas"]["SessionDetails"];
-const dateTime = new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short" });
 
 // nnkienn: cho người dùng đổi mật khẩu và thu hồi phiên từ cùng màn bảo mật
 export default function SecurityPage() {
+  const { t, locale } = useFitCopy();
+  const dateTime = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
   const [sessions, setSessions] = useState<Session[]>();
   const [methods, setMethods] = useState<components["schemas"]["SignInMethods"]>();
   const [busy, setBusy] = useState(false);

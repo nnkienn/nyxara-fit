@@ -1,7 +1,8 @@
 "use client";
 
+import { useFitCopy } from "@/i18n/copy";
 import { useEffect, useState, type FormEvent } from "react";
-import { apiData, standard as t, type components } from "@nyxara-fit/shared";
+import { apiData, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { Notice } from "@/components/layout/shell";
 
@@ -9,6 +10,7 @@ type Status = components["schemas"]["TotpStatus"];
 
 // nnkienn: thiết lập TOTP và hiển thị mã dự phòng chỉ trong lần vừa xác nhận
 export function TwoFactorSettings({ onChanged }: { onChanged: () => Promise<void> }) {
+  const { t } = useFitCopy();
   const [status, setStatus] = useState<Status>();
   const [secret, setSecret] = useState<string>();
   const [recovery, setRecovery] = useState<string[]>();

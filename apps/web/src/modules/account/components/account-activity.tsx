@@ -1,7 +1,8 @@
 "use client";
 
+import { useFitCopy } from "@/i18n/copy";
 import { useEffect, useState, type FormEvent } from "react";
-import { apiData, standard as t, type components } from "@nyxara-fit/shared";
+import { apiData, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { Notice } from "@/components/layout/shell";
 
@@ -12,6 +13,7 @@ export function AccountActivity({ onChanged, canChangeEmail }: {
   onChanged: () => Promise<void>;
   canChangeEmail: boolean;
 }) {
+  const { t, locale } = useFitCopy();
   const [events, setEvents] = useState<Event[]>([]);
   const [requiresCode, setRequiresCode] = useState<boolean>();
   const [challenge, setChallenge] = useState<string>();
@@ -85,7 +87,7 @@ export function AccountActivity({ onChanged, canChangeEmail }: {
       <h2>{t.security.events}</h2>
       <ul className="flow">{events.map((item) => <li key={item.id}>
         <strong>{t.security.eventNames[item.kind]}</strong>
-        <p className="muted">{[new Date(item.created_at).toLocaleString("vi-VN"), item.device_name, item.ip_prefix]
+        <p className="muted">{[new Date(item.created_at).toLocaleString(locale), item.device_name, item.ip_prefix]
           .filter(Boolean).join(" · ")}</p>
       </li>)}</ul>
     </section>
