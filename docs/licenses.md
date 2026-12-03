@@ -47,3 +47,10 @@ SOFTWARE.
   [vận động nhẹ](https://www.nhs.uk/live-well/exercise/flexibility-exercises/) của NHS.
 - Tải khớp là nhãn ước lượng của dự án theo động tác và tư thế, cần duyệt từng bài theo T3.
   Video được lưu dưới dạng liên kết và chỉ mở sau khi đã có người xem, xác nhận.
+
+## Homepage Nyxara Fit
+
+- Ảnh `nyxara-fit-nutrition-bowl.webp`, `nyxara-fit-meal-prep.webp`, `nyxara-fit-gym-workout.webp`, `nyxara-fit-gym-portrait.webp` và `nyxara-fit-together.webp` trong `apps/web/public/images/` được tạo riêng bằng OpenAI ImageGen. Nhân vật trong ảnh là hư cấu.
+- Ví dụ 220 và 440 kcal là số minh họa trên [nhãn dinh dưỡng của FDA](https://www.fda.gov/food/nutrition-facts-label/calories-nutrition-facts-label). Đây là ví dụ theo khẩu phần, không phải số đo của món ăn trong ảnh.
+- Font Manrope có nguồn từ [Google Fonts](https://github.com/google/fonts/tree/main/ofl/manrope). Bản tiếng Việt và Latin render từ máy chủ Nyxara Fit theo SIL Open Font License, kèm giấy phép tại `apps/web/public/fonts/manrope-OFL.txt`.
+- Logo đăng nhập Google và Apple tại `packages/shared/assets/sign-in-*.png` dùng nguyên bản cho nút OAuth theo hướng dẫn của [Google Identity](https://developers.google.com/identity/branding-guidelines) và [Sign in with Apple](https://developer.apple.com/design/human-interface-guidelines/sign-in-with-apple).
