@@ -842,6 +842,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workouts/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Today Workout */
+        get: operations["getTodayWorkout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workouts/today/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Update Today Workout */
+        post: operations["updateTodayWorkout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/exercises/{exercise_id}": {
         parameters: {
             query?: never;
@@ -1067,6 +1101,28 @@ export interface components {
             /** Exercise Id */
             exercise_id?: string | null;
         };
+        /** FinishWorkoutInput */
+        FinishWorkoutInput: {
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Revision */
+            revision: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "finish";
+            /** Effort */
+            effort?: (1 | 2 | 3) | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1102,7 +1158,7 @@ export interface components {
              * Setting
              * @enum {string}
              */
-            setting: "gym" | "home";
+            setting: "gym" | "home" | "park" | "other";
             /** Equipment */
             equipment: string[];
             /** Painful Joints */
@@ -1123,6 +1179,10 @@ export interface components {
             timezone?: string;
             /** Tech Comfort */
             tech_comfort?: ("comfortable" | "limited") | null;
+            /** Goal Note */
+            goal_note?: string | null;
+            /** Setting Note */
+            setting_note?: string | null;
         };
         /** HealthProfileInput */
         HealthProfileInput: {
@@ -1154,7 +1214,7 @@ export interface components {
              * Setting
              * @enum {string}
              */
-            setting: "gym" | "home";
+            setting: "gym" | "home" | "park" | "other";
             /** Equipment */
             equipment: string[];
             /** Painful Joints */
@@ -1172,6 +1232,10 @@ export interface components {
             timezone?: string;
             /** Tech Comfort */
             tech_comfort?: ("comfortable" | "limited") | null;
+            /** Goal Note */
+            goal_note?: string | null;
+            /** Setting Note */
+            setting_note?: string | null;
         };
         /** HealthStatus */
         HealthStatus: {
@@ -1563,6 +1627,58 @@ export interface components {
             /** Floor Applied */
             floor_applied: boolean;
         };
+        /** TodayWorkout */
+        TodayWorkout: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "no_plan" | "rest_day" | "no_exercises" | "ready" | "exercise" | "rest" | "effort" | "complete" | "stopped";
+            /** Plan Id */
+            plan_id?: string | null;
+            /**
+             * Revision
+             * @default 0
+             */
+            revision?: number;
+            exercise?: components["schemas"]["WorkoutExercise"] | null;
+            /**
+             * Exercise Number
+             * @default 0
+             */
+            exercise_number?: number;
+            /**
+             * Exercise Count
+             * @default 0
+             */
+            exercise_count?: number;
+            /**
+             * Completed Sets
+             * @default 0
+             */
+            completed_sets?: number;
+            /** Rest Started At */
+            rest_started_at?: string | null;
+            /** Effort */
+            effort?: (1 | 2 | 3) | null;
+            /** Stopped */
+            stopped?: ("urgent" | "pain" | "screening") | null;
+            /**
+             * Swapped
+             * @default false
+             */
+            swapped?: boolean;
+            /**
+             * Skipped
+             * @default false
+             */
+            skipped?: boolean;
+        };
         /** TotpDisableRequest */
         TotpDisableRequest: {
             /**
@@ -1638,6 +1754,70 @@ export interface components {
             video_url: string;
             /** Approved */
             approved: boolean;
+        };
+        /** WorkoutExercise */
+        WorkoutExercise: {
+            /**
+             * Pattern
+             * @enum {string}
+             */
+            pattern: "squat" | "hinge" | "push" | "pull" | "core" | "balance" | "cardio" | "mobility";
+            /** Exercise Id */
+            exercise_id: string;
+            /** Name Vi */
+            name_vi: string;
+            /** Explanation */
+            explanation: string;
+            /**
+             * Sets Completed
+             * @default 0
+             */
+            sets_completed?: number;
+        };
+        /** WorkoutPainInput */
+        WorkoutPainInput: {
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Revision */
+            revision: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "report_pain";
+            /**
+             * Pain
+             * @enum {string}
+             */
+            pain: "urgent" | "ongoing" | "knee" | "back" | "shoulder";
+        };
+        /** WorkoutStepInput */
+        WorkoutStepInput: {
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Revision */
+            revision: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "start" | "record_set" | "resume" | "next";
         };
     };
     responses: never;
@@ -3190,6 +3370,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Plan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getTodayWorkout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayWorkout"];
+                };
+            };
+        };
+    };
+    updateTodayWorkout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkoutStepInput"] | components["schemas"]["FinishWorkoutInput"] | components["schemas"]["WorkoutPainInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayWorkout"];
                 };
             };
             /** @description Validation Error */
