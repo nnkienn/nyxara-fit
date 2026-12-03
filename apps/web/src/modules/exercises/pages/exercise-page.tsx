@@ -6,6 +6,8 @@ import { apiData, standard as t, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { Notice, Shell } from "@/components/layout/shell";
 
+import { ExerciseQuestions } from "./exercise-questions";
+
 type Detail = components["schemas"]["ExerciseDetail"];
 
 // nnkienn: hướng dẫn hiển thị đúng ảnh, nguồn và video đã duyệt của bài
@@ -47,5 +49,6 @@ export function ExercisePage({ id }: { id: string }) {
         {guide.video_url && <a className="button" href={guide.video_url} target="_blank" rel="noreferrer">{t.guide.video}</a>}
       </div>
     </article>}
+    {guide && !simpleMode && <div style={{ marginTop: "1rem" }}><ExerciseQuestions key={id} exerciseId={id} /></div>}
   </Shell>;
 }

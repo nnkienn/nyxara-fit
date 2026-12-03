@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { apiData, FitApiError, simple as easy, standard as t, type components } from "@nyxara-fit/shared";
+import { ExerciseQuestions } from "@/modules/exercises/pages/exercise-questions";
 import { AuthPanel } from "@/modules/auth/components/auth-panel";
 import { browserApi, errorText } from "@/client/api";
 import { ConsentForm, ProfileForm, ScreeningForm } from "@/modules/health/components/health-forms";
@@ -211,6 +212,7 @@ export default function FitPage() {
         <button className="secondary" disabled={busy} onClick={() => setEdit("profile")}>{t.profileForm.edit}</button>
         <button className="secondary" disabled={busy} onClick={() => setEdit("screening")}>{t.screening.repeat}</button>
       </div>}
+      {status.stage === "ready" && <ExerciseQuestions />}
     </div>;
   }
   return <Shell simple={isSimple} actions={id && (isSimple

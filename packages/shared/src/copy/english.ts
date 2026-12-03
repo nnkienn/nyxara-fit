@@ -136,6 +136,10 @@ const english: InterfaceCopy = {
       balance: "Balance", cardio: "Cardio", mobility: "Mobility" },
   },
   guide: {
+    ask: "Ask about exercises",
+    askThis: "Ask about this exercise",
+    question: "Your question",
+    sendQuestion: "Send question",
     steps: "Exercise steps", mistake: "Common mistakes", video: "Open exercise video",
     illustration: "Illustration", license: "License",
   },

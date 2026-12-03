@@ -317,6 +317,10 @@ export const standard = {
     },
   },
   guide: {
+    ask: "Hỏi về bài tập",
+    askThis: "Hỏi về bài này",
+    question: "Câu hỏi của bạn",
+    sendQuestion: "Gửi câu hỏi",
     steps: "Các bước tập",
     mistake: "Lỗi hay gặp",
     video: "Mở video hướng dẫn",
