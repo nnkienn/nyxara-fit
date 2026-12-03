@@ -1,14 +1,16 @@
 "use client";
 
-import Link from "next/link";
+import { useFitCopy } from "@/i18n/copy";
+import { getPathname, Link } from "@/i18n/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { apiData, standard as t, type components } from "@nyxara-fit/shared";
+import { apiData, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { Notice, Shell } from "@/components/layout/shell";
 import { takeOAuthProof, type OAuthProof } from "../services/oauth";
 
 // nnkienn: nhận lại quyền điều khiển sau xác thực mà không chuyền token qua URL
 export default function OAuthReturn() {
+  const { t, locale } = useFitCopy();
   const started = useRef(false);
   const [proof, setProof] = useState<OAuthProof>();
   const [challenge, setChallenge] = useState<string>();
@@ -20,8 +22,7 @@ export default function OAuthReturn() {
   // nnkienn: chuyển vào bước hai khi backend yêu cầu trước khi cấp phiên
   function acceptLogin(result: components["schemas"]["SessionResponse"] | components["schemas"]["MfaLogin"], next: OAuthProof["next"]) {
     if ("mfa_challenge" in result) setChallenge(result.mfa_challenge);
-    else window.location.replace(result.mfa_enrollment_required ? "/account/security"
-      : next === "/delete-account" ? "/delete-account" : "/app");
+    else window.location.replace(getPathname({ locale, href: result.mfa_enrollment_required ? "/account/security" : next }));
   }
 
   useEffect(() => {
@@ -34,7 +35,7 @@ export default function OAuthReturn() {
         const body = { state: state.state, verifier: state.verifier };
         if (state.purpose === "link") {
           apiData(await browserApi.POST("/auth/oauth/complete-link", { body }));
-          window.location.replace("/account/security");
+          window.location.replace(getPathname({ locale, href: "/account/security" }));
         } else if (state.purpose === "delete") {
           setRequiresCode(apiData(await browserApi.GET("/auth/2fa")).enabled);
         } else {

@@ -31,7 +31,7 @@ export default function ForgotPassword({ locale = "vi" }: { locale?: Locale }) {
     }
   }
 
-  return <Shell locale={locale} actions={<LanguageSwitch locale={locale} paths={localizedPaths.forgot} />}>
+  return <Shell actions={<LanguageSwitch paths={localizedPaths.forgot} />}>
     <section className="panel narrow flow">
       <h1>{t.security.forgotPassword}</h1>
       {message ? <Notice>{message}</Notice> : <form method="post" className="flow" onSubmit={submit}>

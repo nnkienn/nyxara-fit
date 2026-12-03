@@ -1,4 +1,4 @@
-import { apiData, standard as t, type components } from "@nyxara-fit/shared";
+import { apiData, type components } from "@nyxara-fit/shared";
 import { browserApi } from "@/client/api";
 
 export type Provider = components["schemas"]["SignInMethods"]["providers"][number];
@@ -11,7 +11,7 @@ export async function startOAuth(provider: Provider, purpose: OAuthPurpose, next
   const path = purpose === "login" ? "/auth/oauth/{provider}/start"
     : purpose === "link" ? "/auth/oauth/{provider}/link" : "/auth/oauth/{provider}/delete";
   const result = apiData(await browserApi.POST(path, { params: { path: { provider } }, body: {} }));
-  if (!result.authorization_url) throw new Error(t.error);
+  if (!result.authorization_url) throw new Error("Missing OAuth authorization URL");
   const proof: OAuthProof = { state: result.state, verifier: result.verifier, purpose, next };
   sessionStorage.setItem(oauthKey, JSON.stringify(proof));
   return result.authorization_url;
@@ -21,6 +21,6 @@ export async function startOAuth(provider: Provider, purpose: OAuthPurpose, next
 export function takeOAuthProof(): OAuthProof {
   const raw = sessionStorage.getItem(oauthKey);
   sessionStorage.removeItem(oauthKey);
-  if (!raw) throw new Error(t.security.providerRetry);
+  if (!raw) throw new Error("Missing OAuth proof");
   return JSON.parse(raw) as OAuthProof;
 }

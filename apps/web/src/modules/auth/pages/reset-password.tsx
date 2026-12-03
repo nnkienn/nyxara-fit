@@ -1,13 +1,15 @@
 "use client";
 
-import Link from "next/link";
+import { useFitCopy } from "@/i18n/copy";
+import { Link } from "@/i18n/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { apiData, standard as t } from "@nyxara-fit/shared";
+import { apiData } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { Notice, Shell } from "@/components/layout/shell";
 
 // nnkienn: giữ mã phục hồi trong bộ nhớ và chỉ gửi nó trong nội dung POST
 export default function ResetPassword() {
+  const { t } = useFitCopy();
   const [token, setToken] = useState<string | null>();
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
