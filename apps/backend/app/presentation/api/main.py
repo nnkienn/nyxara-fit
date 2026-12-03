@@ -19,17 +19,24 @@ from app.domain.errors import (
     InvalidAuthInput,
     InvalidProfile,
     NotFound,
+    OAuthUnavailable,
     RateLimited,
+    TotpUnavailable,
     Unauthenticated,
     UnsafeGoal,
 )
 from app.infrastructure.adapters.auth.crypto import Argon2Passwords, JWTAuthTokens
 from app.infrastructure.adapters.auth.email import create_email_sender
+from app.infrastructure.adapters.auth.oauth import OAuthProviders
+from app.infrastructure.adapters.auth.passkeys import WebAuthnPasskeys
 from app.infrastructure.adapters.auth.rate_limiter import RedisAuthLimiter
+from app.infrastructure.adapters.auth.totp import EncryptedTotp
 from app.infrastructure.database import create_database_engine
 from app.presentation.api.auth_dependencies import enforce_csrf
 from app.presentation.api.routes.auth import router as auth_router
 from app.presentation.api.routes.health_profiles import router as health_router
+from app.presentation.api.routes.oauth import router as oauth_router
+from app.presentation.api.routes.passkeys import router as passkey_router
 from app.presentation.api.routes.profiles import router as profiles_router
 
 DOMAIN_STATUS = {
@@ -40,7 +47,9 @@ DOMAIN_STATUS = {
     InvalidAuthInput: 400,
     InvalidProfile: 422,
     NotFound: 404,
+    OAuthUnavailable: 503,
     RateLimited: 429,
+    TotpUnavailable: 503,
     Unauthenticated: 401,
     UnsafeGoal: 422,
 }
@@ -51,14 +60,18 @@ DOMAIN_STATUS = {
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     passwords = Argon2Passwords()
+    totp = EncryptedTotp(settings.auth_totp_key.get_secret_value())
     engine = create_database_engine(settings)
     redis = Redis.from_url(settings.redis_url)
     try:
         app.state.settings = settings
         app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
         app.state.passwords = passwords
+        app.state.totp = totp
         app.state.tokens = JWTAuthTokens(settings.auth_signing_key.get_secret_value())
         app.state.auth_limiter = RedisAuthLimiter(redis)
+        app.state.oauth = OAuthProviders(settings, redis)
+        app.state.passkeys = WebAuthnPasskeys(str(settings.auth_public_web_url), redis)
         app.state.email_sender = create_email_sender(settings)
         yield
     finally:
@@ -101,6 +114,8 @@ def create_app() -> FastAPI:
     api.add_exception_handler(RequestValidationError, handle_validation_error)
     api.get("/health")(health)
     api.include_router(auth_router)
+    api.include_router(oauth_router)
+    api.include_router(passkey_router)
     api.include_router(profiles_router)
     api.include_router(health_router)
     mimetypes.add_type("image/webp", ".webp")

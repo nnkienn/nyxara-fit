@@ -13,7 +13,9 @@ HealthWrite = Literal[
     "create_plan",
 ]
 ProfileAction = (
-    Literal["read", "update", "family", "weekly_summary", "chat", "session"] | HealthWrite
+    Literal["read", "update", "family", "weekly_summary", "chat", "session", "managed_account"]
+    | Literal["admin"]
+    | HealthWrite
 )
 HEALTH_WRITES = {
     "write_health_consent",
@@ -33,9 +35,19 @@ def needs_health_verification(actor: Actor) -> bool:
 
 # nnkienn: chính chủ và người quản lý chỉ truy cập phần hồ sơ được phép
 def authorize(actor: Actor, action: ProfileAction, profile_id: UUID) -> None:
+    if action == "admin" and actor.role != "admin":
+        raise Forbidden("Trang này chỉ dành cho quản trị viên.")
+    if actor.role == "admin" and action != "session" and not actor.mfa_verified:
+        raise Forbidden("Quản trị viên cần xác thực hai bước trước khi truy cập.")
     own_profile = actor.profile_id == profile_id
     manages_profile = profile_id in actor.managed_profile_ids
-    family_actions = {"read", "update", "family", "weekly_summary"} | HEALTH_WRITES
+    family_actions = {
+        "read",
+        "update",
+        "family",
+        "weekly_summary",
+        "managed_account",
+    } | HEALTH_WRITES
     if not own_profile and not (manages_profile and action in family_actions):
         raise NotFound("Không tìm thấy hồ sơ.")
     if action in HEALTH_WRITES and needs_health_verification(actor):

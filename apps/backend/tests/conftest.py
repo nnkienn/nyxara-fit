@@ -1,9 +1,11 @@
 import re
 
 import pytest
+from cryptography.fernet import Fernet
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from app.infrastructure.adapters.auth.totp import EncryptedTotp
 from app.presentation.api.main import create_app, lifespan
 
 
@@ -38,6 +40,7 @@ class TestMailbox:
 async def auth_case():
     app = create_app()
     async with lifespan(app):
+        app.state.totp = EncryptedTotp(Fernet.generate_key().decode("ascii"))
         engine = app.state.session_factory.kw["bind"]
         async with engine.connect() as connection:
             transaction = await connection.begin()

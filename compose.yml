@@ -15,12 +15,21 @@ services:
   api:
     <<: *backend
     build: ./apps/backend
-    command: uvicorn app.presentation.api.main:app --host 0.0.0.0 --port 8000
+    command: uvicorn app.presentation.api.main:app --host 0.0.0.0 --port 8000 --no-access-log
     volumes:
       - ./data/fixtures:/workspace/data/fixtures:ro,z
     environment:
       <<: *backend-environment
       AUTH_SIGNING_KEY: ${AUTH_SIGNING_KEY:-}
+      AUTH_TOTP_KEY: ${AUTH_TOTP_KEY:-}
+      AUTH_GOOGLE_CLIENT_ID: ${AUTH_GOOGLE_CLIENT_ID:-}
+      AUTH_GOOGLE_CLIENT_SECRET: ${AUTH_GOOGLE_CLIENT_SECRET:-}
+      AUTH_APPLE_SERVICE_ID: ${AUTH_APPLE_SERVICE_ID:-}
+      AUTH_APPLE_APP_ID: ${AUTH_APPLE_APP_ID:-}
+      AUTH_APPLE_TEAM_ID: ${AUTH_APPLE_TEAM_ID:-}
+      AUTH_APPLE_KEY_ID: ${AUTH_APPLE_KEY_ID:-}
+      AUTH_APPLE_PRIVATE_KEY: ${AUTH_APPLE_PRIVATE_KEY:-}
+      AUTH_APPLE_TOKEN_KEY: ${AUTH_APPLE_TOKEN_KEY:-}
       AUTH_PUBLIC_WEB_URL: ${AUTH_PUBLIC_WEB_URL:-http://localhost:3000}
       AUTH_EMAIL_BACKEND: ${AUTH_EMAIL_BACKEND:-console}
       SMTP_HOST: ${SMTP_HOST:-}

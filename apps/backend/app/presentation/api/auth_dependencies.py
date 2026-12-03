@@ -1,13 +1,15 @@
 import logging
 import secrets
 from collections.abc import AsyncIterator
+from ipaddress import ip_address, ip_network
 from typing import Annotated
+from uuid import UUID, uuid4
 
 from fastapi import BackgroundTasks, Depends, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.application.auth import INVALID_SESSION, AuthService
-from app.domain.auth import Actor
+from app.domain.auth import Actor, AuthClient
 from app.domain.errors import Forbidden, Unauthenticated
 from app.domain.ports.auth import EmailSender
 from app.infrastructure.adapters.auth.store import SQLAuthStore
@@ -15,6 +17,7 @@ from app.infrastructure.adapters.auth.store import SQLAuthStore
 ACCESS_COOKIE = "__Host-fit_access"
 REFRESH_COOKIE = "__Host-fit_refresh"
 CSRF_COOKIE = "__Host-fit_csrf"
+DEVICE_COOKIE = "__Host-fit_device"
 CSRF_HEADER = "X-CSRF-Token"
 bearer = HTTPBearer(auto_error=False)
 logger = logging.getLogger(__name__)
@@ -30,18 +33,57 @@ def is_mobile(request: Request) -> bool:
     return not has_auth_cookies(request) and request.headers.get("X-Client") == "mobile"
 
 
+# nnkienn: gom IP đã rút gọn và dấu thiết bị ngẫu nhiên phục vụ cảnh báo bảo mật
+def auth_client(request: Request) -> AuthClient:
+    ip = request.client.host if request.client else "unknown"
+    try:
+        address = ip_address(ip)
+        prefix = str(ip_network((address, 24 if address.version == 4 else 64), strict=False))
+    except ValueError:
+        prefix = None
+    mobile = is_mobile(request)
+    marker = request.headers.get("X-Fit-Device") if mobile else request.cookies.get(DEVICE_COOKIE)
+    try:
+        device_id = UUID(marker) if marker else uuid4()
+    except ValueError:
+        device_id = uuid4()
+    agent = request.headers.get("user-agent", "").lower()
+    client = "Ứng dụng" if mobile else "Trình duyệt"
+    for match, platform in (
+        ("iphone", "iPhone"),
+        ("ipad", "iPad"),
+        ("android", "Android"),
+        ("windows", "Windows"),
+        ("macintosh", "Mac"),
+        ("linux", "Linux"),
+    ):
+        if match in agent:
+            client = f"{client} · {platform}"
+            break
+    return AuthClient(ip, prefix, client, device_id)
+
+
 # nnkienn: mọi request web ghi dữ liệu cần cookie và header CSRF giống nhau
 def enforce_csrf(request: Request) -> None:
     if request.method in {"GET", "HEAD", "OPTIONS"}:
+        return
+    if request.method == "POST" and request.url.path == "/auth/oauth/apple/callback":
+        # Apple gửi form_post từ origin khác. Callback tiêu thụ state một lần.
         return
     if not has_auth_cookies(request) and (
         is_mobile(request) or request.headers.get("Authorization", "").lower().startswith("bearer ")
     ):
         return
+    web_csrf_token(request)
+
+
+# nnkienn: lấy dấu trình duyệt chỉ sau khi xác minh cặp cookie và header CSRF
+def web_csrf_token(request: Request) -> str:
     cookie = request.cookies.get(CSRF_COOKIE, "")
     header = request.headers.get(CSRF_HEADER, "")
     if not cookie or not header or not secrets.compare_digest(cookie.encode(), header.encode()):
         raise Forbidden("Yêu cầu thiếu mã CSRF hợp lệ.")
+    return cookie
 
 
 # nnkienn: giới hạn cookie host hiện tại, chỉ gửi qua HTTPS
@@ -80,6 +122,10 @@ async def auth_service(request: Request, background: BackgroundTasks) -> AsyncIt
             state.auth_limiter,
             DeferredEmailSender(background, state.email_sender),
             str(state.settings.auth_public_web_url),
+            state.totp,
+            auth_client(request),
+            state.oauth,
+            state.passkeys,
         )
 
 

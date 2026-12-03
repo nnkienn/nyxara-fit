@@ -53,3 +53,13 @@ class HealthConflict(DomainError):
 # nnkienn: báo rõ khi hàm tính sức khỏe chưa sẵn sàng
 class CalculationsUnavailable(DomainError):
     pass
+
+
+# nnkienn: đóng luồng TOTP khi không giải mã được khóa đã đăng ký
+class TotpUnavailable(DomainError):
+    pass
+
+
+# nnkienn: báo khi nhà cung cấp xác thực không được cấu hình hoặc đang gián đoạn
+class OAuthUnavailable(DomainError):
+    pass

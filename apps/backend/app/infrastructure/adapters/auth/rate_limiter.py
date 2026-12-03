@@ -68,3 +68,12 @@ class RedisAuthLimiter:
             keys=[f"fit:auth:email:{token_digest(email)}"], args=[3_600_000, 3, uuid4().hex]
         )
         return wait == 0
+
+    # nnkienn: giữ tối đa 30 lượt mỗi bước WebAuthn trong 5 phút cho một IP
+    async def limit_passkey(self, stage: str, ip: str) -> None:
+        digest = token_digest(f"{stage}|{ip}")
+        wait = await self.reserve(
+            keys=[f"fit:auth:passkey-limit:{digest}"], args=[300_000, 30, uuid4().hex]
+        )
+        if wait:
+            raise RateLimited((wait + 999) // 1000)

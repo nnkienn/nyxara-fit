@@ -19,6 +19,15 @@ class ServiceSettings(BaseSettings):
 # nnkienn: khoá ký và kênh gửi thư của API
 class Settings(ServiceSettings):
     auth_signing_key: SecretStr
+    auth_totp_key: SecretStr = SecretStr("")
+    auth_google_client_id: str = ""
+    auth_google_client_secret: SecretStr = SecretStr("")
+    auth_apple_service_id: str = ""
+    auth_apple_app_id: str = ""
+    auth_apple_team_id: str = ""
+    auth_apple_key_id: str = ""
+    auth_apple_private_key: SecretStr = SecretStr("")
+    auth_apple_token_key: SecretStr = SecretStr("")
     auth_public_web_url: AnyHttpUrl = AnyHttpUrl("http://localhost:3000")
     auth_email_backend: Literal["console", "smtp"] = "console"
     smtp_host: str = ""
