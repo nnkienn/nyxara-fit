@@ -50,12 +50,18 @@ apps/
       unit/                             # Hàm thuần và adapter với dịch vụ giả
       hand_coded/                       # Kiểm tra bốn hàm lõi
   web/
-    app/                                # Route, layout và manifest Next.js
-    src/                                # screens/, features/, api/, ui/ và pwa/
+    src/
+      app/                              # Route, layout, CSS toàn cục và manifest Next.js
+      modules/                          # auth, account, family, home, health, exercises
+      client/                           # Transport HTTP, cookie, CSRF và làm mới phiên
+      components/                       # Layout, UI dùng chung và đăng ký service worker
     public/                             # Biểu tượng và service worker
   mobile/
     app/                                # Route và cấu hình điều hướng Expo Router
-    src/                                # screens/, api/ cho phiên native và ui/ dùng chung
+    src/
+      modules/                          # auth, account, family, home, exercises
+      client/                           # Transport HTTP, Bearer token và SecureStore
+      components/                       # UI dùng chung giữa các màn hình native
 packages/shared/src/                    # Client và kiểu OpenAPI, chữ tiếng Việt, theme
 data/fixtures/                          # Danh mục và ảnh công khai có nguồn
 docs/
@@ -71,6 +77,8 @@ Makefile                                # Điểm vào build, migrate, seed, tes
 `presentation` kết nối use case với adapter. `application` phụ thuộc kiểu dữ liệu và `Protocol` trong `domain`. Mỗi nhóm adapter sở hữu các bảng và thao tác dữ liệu của nghiệp vụ mình. `database.py` cung cấp một `Base` cho cả ba nhóm và Alembic đăng ký model của từng nhóm. Quy tắc nghiệp vụ nằm ở `application` và `domain`, cùng một nguồn cho web và mobile.
 
 `make openapi` xuất schema từ app factory và sinh `packages/shared/src/api/generated.ts`. Web và mobile lấy kiểu qua `@nyxara-fit/shared`, với transport riêng cho cookie web và Bearer token trên thiết bị.
+
+Frontend theo cách tổ chức module của Newway. Route nạp `modules/<nghiệp-vụ>/pages` trên web hoặc `modules/<nghiệp-vụ>/screens` trên mobile. Module đặt thành phần, hook hay service cạnh nghiệp vụ dùng chúng. Hai app dùng `@/` cho đường dẫn trong `src/`. `auth` giữ đăng nhập, khôi phục và tích hợp OAuth. `account` giữ bảo mật và xóa tài khoản. `family` giữ ghép và quản lý hồ sơ. Nhóm route `(auth)` của Next.js chỉ tổ chức file, nên các URL công khai vẫn truy cập trực tiếp.
 
 Chạy Make và Compose từ gốc repo. Image backend đặt ứng dụng ở `/workspace/apps/backend` và Compose gắn fixture vào `/workspace/data/fixtures` để đường dẫn tương đối của backend giống khi chạy từ checkout.
 
@@ -93,6 +101,13 @@ Chạy Make và Compose từ gốc repo. Image backend đặt ứng dụng ở `
 
 Đặc tả về an toàn sức khỏe, chế độ Đơn giản và quyền riêng tư áp dụng theo [tổng quan sản phẩm](../product/00-tong-quan.md) và [P0](../product/01-p0-mvp.md).
 
+### Xóa tài khoản
+
+- Người dùng mở **Xóa tài khoản** từ màn chính khi đã đăng nhập app, hoặc mở `/delete-account` trên web. Trang web công khai giải thích dữ liệu bị xóa và cho phép đăng nhập để tự hoàn tất.
+- API xác thực lại bằng mật khẩu hoặc Google/Apple, yêu cầu mã thứ hai nếu tài khoản đã bật 2FA và thu hồi token Apple đã liên kết trước khi xóa. Tài khoản, hồ sơ, sàng lọc, lộ trình, mã dùng một lần và mọi phiên liên quan bị xóa qua khóa ngoại trong một giao dịch Postgres. Hồ sơ phụ thuộc có người quản lý khác tiếp tục thuộc người đó.
+- Dấu băm dùng cho giới hạn chống lạm dụng trong Redis tự hết hạn trong tối đa 24 giờ. Web và app nêu thời hạn này trước khi người dùng xác nhận.
+- Khi khai báo Data safety, điền URL HTTPS trực tiếp của `/delete-account` trên tên miền phát hành. [Chính sách Google Play](https://support.google.com/googleplay/android-developer/answer/13327111) · [Hướng dẫn Apple](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion/)
+
 ## Hướng triển khai P0
 
 T6 đưa Ollama vào qua port `LLMClient`. Use case kiểm tín hiệu khẩn cấp trước khi gọi model. Khi cấu hình API dự phòng, use case kiểm đồng ý của hồ sơ trước khi gửi nội dung cần xử lý. Backend tiếp tục tính chỉ tiêu, kiểm danh sách ứng viên và có lời giải thích mẫu khi thiếu model.
@@ -105,6 +120,6 @@ T9 dùng Celery cho lịch web push. App Expo đặt nhắc tập trên thiết 
 
 **Bối cảnh.** Cả hai client dùng cùng dữ liệu hồ sơ, sàng lọc và lộ trình. Các use case này cần ranh giới giao dịch chung và một hợp đồng API được sinh từ backend.
 
-**Quyết định.** Gom ba ứng dụng có điểm khởi động riêng trong `apps/`. Backend dùng một ứng dụng FastAPI, một schema Postgres và các entry point riêng cho HTTP, CLI và Celery. Backend theo lớp hexagonal, với adapter chia theo nghiệp vụ. Web và mobile khai báo route trong `app/` theo quy ước framework, còn màn hình nằm trong `src/`. Gói TypeScript dùng chung nắm hợp đồng dữ liệu, nội dung và theme.
+**Quyết định.** Gom ba ứng dụng có điểm khởi động riêng trong `apps/`. Backend dùng một ứng dụng FastAPI, một schema Postgres và các entry point riêng cho HTTP, CLI và Celery. Backend theo lớp hexagonal, với adapter chia theo nghiệp vụ. Web và mobile khai báo route theo quy ước framework và đặt màn hình trong `src/modules`. Gói TypeScript dùng chung nắm hợp đồng dữ liệu, nội dung và theme.
 
 **Đánh đổi.** Các use case cùng triển khai và dùng chung năng lực Postgres. Cấu trúc này giữ giao dịch nội bộ và giảm chi phí vận hành P0. Tách service theo nghiệp vụ có thể mở rộng độc lập nhưng cần thêm hợp đồng mạng và cơ chế nhất quán dữ liệu. Chỉ xem xét khi tải đo được hoặc nhu cầu phát hành độc lập tạo ranh giới cụ thể.
