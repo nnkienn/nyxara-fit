@@ -3,6 +3,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     String,
@@ -75,4 +76,17 @@ plan_items = Table(
     Column("exercise_id", ForeignKey(exercises.c.id)),
     Column("pattern", String, nullable=False),
     Column("explanation", String, nullable=False),
+)
+
+# nnkienn: nhật ký bám vào đúng buổi và đi theo vòng đời lộ trình
+workout_logs = Table(
+    "workout_logs",
+    metadata,
+    Column("plan_id", Uuid, primary_key=True),
+    Column("day", Date, primary_key=True),
+    Column("details", JSONB, nullable=False),
+    Column("updated_at", DateTime(timezone=True), nullable=False),
+    ForeignKeyConstraint(
+        ["plan_id", "day"], [plan_sessions.c.plan_id, plan_sessions.c.day], ondelete="CASCADE",
+    ),
 )
