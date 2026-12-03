@@ -2,8 +2,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { interfaceCopy, type Locale } from "@nyxara-fit/shared";
 import { localizedAlternates, localizedPaths } from "@/app/localized-paths";
-import { PublicShell } from "@/components/layout/public-shell";
+import { PublicEntryLink, PublicShell } from "@/components/layout/public-shell";
 import { LandingMotion } from "../landing-motion";
+import { LandingFitDemo } from "../landing-fit-demo";
+import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
 
 // nnkienn: trang công khai trình bày cách tập và trải nghiệm đổi chế độ hiển thị
 export default function LandingPage({ locale }: { locale: Locale }) {
@@ -28,56 +30,32 @@ export default function LandingPage({ locale }: { locale: Locale }) {
           <h1 id="landing-title"><span>{copy.heroTitle}</span> <span>{copy.heroAccent}</span></h1>
           <p className="hero-description">{copy.description}</p>
           <div className="hero-actions">
-            <Link href={localizedPaths.register[locale]} className="button">{t.start}</Link>
-            <Link href="#nutrition" className="landing-text-link">{copy.nutritionNav}</Link>
+            <PublicEntryLink locale={locale} label={copy.startPlan} />
+            <Link href="#fit-demo" className="landing-text-link">{copy.fitDemo.play}<span aria-hidden="true">↘</span></Link>
           </div>
           <p className="hero-age">{copy.age}</p>
         </div>
-        <figure className="energy-figure" data-fit-orbit>
-          <div className="energy-portrait" aria-hidden="true">
+        <figure className="hero-stage" data-fit-orbit>
+          <div className="hero-portrait" aria-hidden="true">
             <Image src="/images/nyxara-fit-gym-portrait.webp" alt="" fill
-              loading="eager" quality={90} sizes="(max-width: 760px) 43vw, 310px" />
+              preload quality={90} sizes="(max-width: 760px) 58vw, 400px" />
           </div>
-          <div className="energy-art">
-            <div className="energy-plate">
-              <Image src="/images/nyxara-fit-nutrition-bowl.webp" alt={nutrition.bowl}
-                fill preload quality={90} sizes="(max-width: 760px) 78vw, 580px" />
-            </div>
-            <div className="energy-device">
-              <p className="energy-brand"><span className="energy-brand-mark" aria-hidden="true" />{t.brand}</p>
-              <div className="energy-meter">
-                <p>{nutrition.daily}</p>
-                <strong>{nutrition.energy}</strong>
-                <span>{t.plan.calorieUnit}</span>
-              </div>
-              <ul className="energy-nutrients">
-                <li>{t.plan.protein}</li><li>{t.plan.carbs}</li><li>{t.plan.fat}</li>
-              </ul>
-              <p className="energy-example">{nutrition.example}</p>
+          <div className="hero-composition">
+            <div className="hero-plate">
+              <Image src="/images/nyxara-fit-nutrition-bowl.webp" alt={nutrition.bowl} fill
+                preload quality={90} sizes="(max-width: 760px) 70vw, 530px" />
             </div>
           </div>
+          <figcaption className="hero-energy">
+            <span>{nutrition.daily}</span>
+            <strong>{nutrition.energy} <small>{t.plan.calorieUnit}</small></strong>
+            <span>{nutrition.example}</span>
+          </figcaption>
         </figure>
       </div>
     </section>
 
-    <section id="nutrition" className="landing-wrap nutrition-section" aria-labelledby="nutrition-title">
-      <div className="nutrition-image">
-        <Image src="/images/nyxara-fit-meal-prep.webp" alt={nutrition.photo}
-          fill quality={90} sizes="(max-width: 760px) 94vw, 620px" />
-      </div>
-      <div className="nutrition-copy" data-fit-reveal>
-        <h2 id="nutrition-title">{nutrition.title}</h2>
-        <p>{nutrition.body}</p>
-        <div className="portion-example">
-          <p>{nutrition.portionSample}</p>
-          <dl>
-            <div><dt>{nutrition.oneServing}</dt><dd>{nutrition.oneCalories} <span>{t.plan.calorieUnit}</span></dd></div>
-            <div><dt>{nutrition.twoServings}</dt><dd>{nutrition.twoCalories} <span>{t.plan.calorieUnit}</span></dd></div>
-          </dl>
-        </div>
-        <Link href={localizedPaths.guide[locale] + "#calo-va-khau-phan"} className="landing-text-link">{nutrition.readGuide}</Link>
-      </div>
-    </section>
+    <LandingFitDemo copy={copy.fitDemo} />
 
     <section id="features" className="landing-wrap product-tour" aria-labelledby="feature-title">
       <div className="tour-copy" data-fit-reveal>
@@ -126,6 +104,25 @@ export default function LandingPage({ locale }: { locale: Locale }) {
       </fieldset>
     </section>
 
+    <section id="nutrition" className="landing-wrap nutrition-section" aria-labelledby="nutrition-title">
+      <div className="nutrition-image" data-fit-reveal>
+        <Image src="/images/nyxara-fit-meal-prep.webp" alt={nutrition.photo}
+          fill quality={90} sizes="(max-width: 760px) 94vw, 620px" />
+      </div>
+      <div className="nutrition-copy" data-fit-reveal>
+        <h2 id="nutrition-title">{nutrition.title}</h2>
+        <p>{nutrition.body}</p>
+        <div className="portion-example">
+          <p>{nutrition.portionSample}</p>
+          <dl>
+            <div><dt>{nutrition.oneServing}</dt><dd>{nutrition.oneCalories} <span>{t.plan.calorieUnit}</span></dd></div>
+            <div><dt>{nutrition.twoServings}</dt><dd>{nutrition.twoCalories} <span>{t.plan.calorieUnit}</span></dd></div>
+          </dl>
+        </div>
+        <Link href={localizedPaths.guide[locale] + "#calo-va-khau-phan"} className="landing-text-link">{nutrition.readGuide}</Link>
+      </div>
+    </section>
+
     <section className="family-section">
       <div className="landing-wrap family-layout">
         <div className="family-image">
@@ -146,9 +143,10 @@ export default function LandingPage({ locale }: { locale: Locale }) {
     </section>
 
     <section className="landing-close">
-      <div className="landing-wrap landing-close-inner">
+      <div className="landing-wrap landing-close-inner" data-fit-reveal>
+        <Image src={fitMascot} alt="" width={112} height={102} />
         <h2>{copy.close}</h2>
-        <Link href={localizedPaths.register[locale]} className="button">{t.register}</Link>
+        <PublicEntryLink locale={locale} label={copy.startPlan} />
       </div>
     </section>
   </PublicShell>;
