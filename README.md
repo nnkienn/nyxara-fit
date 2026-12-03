@@ -41,12 +41,60 @@ Chạy riêng test một hàm lõi bằng `make test-hand FILE=tests/hand_coded/
 - Sau `make up` và `make seed-exercises`, mở web bằng `make web-dev`. Web gọi API qua
   cùng origin. Khi API dùng cổng khác, đặt `FIT_API_URL` cho tiến trình Next.js.
 - Đăng ký trên web, nhập mã xác minh, đồng ý xử lý dữ liệu, nhập hồ sơ rồi trả lời sàng lọc.
-  Sau khi U1 được hoàn tất, bấm **Tạo lộ trình** để tạo tuần hiện tại và mở từng hướng dẫn.
+  Bấm **Tạo lộ trình** để tạo tuần hiện tại và mở từng hướng dẫn.
 - App dùng Expo Go SDK 58. Tạo `apps/mobile/.env` từ `apps/mobile/.env.example` và đặt URL HTTPS
   của API, bao gồm tiền tố nếu có, rồi chạy `make mobile-dev`. App hỗ trợ đăng nhập, tạo tài khoản và xác minh email.
   Hồ sơ sức khỏe và sàng lọc được thiết lập trên web.
 - `make openapi` sinh lại kiểu API trong `packages/shared/src/api/generated.ts`. Chạy
   `make typecheck` để kiểm tra các gói TypeScript.
+
+### Chọn bài bằng Ollama local
+
+- Kiểm tra model đã cài bằng `ollama list`. Với Podman, đặt `LLM_LOCAL_BASE_URL=http://host.containers.internal:11434/v1`
+  và `LLM_CHAT_MODEL=qwen2.5:7b` trong `.env`, rồi khởi động lại API bằng `make up`.
+  Docker Desktop dùng `host.docker.internal`. API chạy trực tiếp trên máy dùng `127.0.0.1`.
+- Model chọn bài và lý do từ thông tin đã được backend xác nhận. Khi Ollama tắt hoặc model trả
+  kết quả không hợp lệ, lộ trình dùng ứng viên đầu tiên. Cấu hình này gọi Ollama trên cùng máy.
+
+### Hỏi đáp kỹ thuật bài tập
+
+- Trên web và app ở chế độ Tiêu chuẩn, mở **Hỏi về bài tập** để tìm trong toàn kho hoặc
+  **Hỏi về bài này** từ trang hướng dẫn. Kết quả kèm tên bài và trích đoạn có trong kho.
+- Backend ghép BM25 với embedding Ollama `bge-m3` bằng RRF. Qwen kiểm độ liên quan của từng nguồn.
+  Khi thiếu bằng chứng, backend thử truy xuất thêm. Câu có tín hiệu khẩn cấp đi qua luật an toàn trước.
+- Tầng cross-encoder dùng `BAAI/bge-reranker-v2-m3` trên mạng nội bộ Compose. Đặt
+  `LLM_RERANK_MODEL_DIR` thành đường dẫn tuyệt đối của thư mục model đã tải, nơi
+  `config.json`, tokenizer và `model.safetensors` đều truy cập được. Từ gốc repo chạy:
+
+  ~~~sh
+  make up COMPOSE='podman compose -f compose.yml -f compose.rerank.yml'
+  make eval COMPOSE='podman compose -f compose.yml -f compose.rerank.yml'
+  ~~~
+
+  `make eval` so Hit@5, MRR@5, NDCG@5 và độ trễ trên cùng bộ câu hỏi. Dùng Compose mặc định
+  để đo BM25 và Hybrid RRF khi chỉ chạy Ollama. Nếu cross-encoder gián đoạn, hệ thống vẫn chấm
+  nguồn sau RRF. Sau lượt thử lại, API báo rõ nếu câu hỏi thiếu bằng chứng.
+
+  Lần đo local trên 10 câu, 120 đoạn:
+
+  | Pipeline | Hit@5 | MRR@5 | NDCG@5 | p50 retrieval |
+  |---|---:|---:|---:|---:|
+  | BM25 | 0,800 | 0,558 | 0,619 | 2 ms |
+  | Hybrid RRF | 0,900 | 0,542 | 0,632 | 24 ms |
+  | RRF + cross-encoder | 1,000 | 0,717 | 0,789 | 3.474 ms |
+
+  p50 đo tầng truy xuất với index đã nạp, chưa tính bước Qwen chấm nguồn.
+
+### Agent và vận hành model
+
+- Agent điều phối công cụ theo phiên đăng nhập. Hỏi lịch hôm nay đi thẳng tới lộ trình đã lưu.
+  Hỏi kỹ thuật dùng kho hướng dẫn. Hỏi so sánh mở rộng theo đồ thị bài, nhóm chuyển động và dụng cụ.
+- Quản trị viên đã qua 2FA có thể đọc `/api/admin/ai-metrics` theo định dạng Prometheus. Số đo gồm
+  số lượt và độ trễ tổng hợp của API tạo lộ trình và hỏi đáp.
+- Thử huấn luyện bộ định tuyến công cụ bằng LoRA và chấm trên câu chưa dùng để huấn luyện theo
+  [hướng dẫn thí nghiệm](experiments/lora/README.md). Cổng duyệt kiểm checksum và ngưỡng đánh giá
+  trước khi cho phép xem xét đổi model. Có thể cài router đã duyệt qua `LLM_ROUTER_MODEL`.
+  `LLM_CHAT_MODEL` tiếp tục chọn model cho lộ trình và chấm nguồn.
 
 ### Homepage và quản trị
 

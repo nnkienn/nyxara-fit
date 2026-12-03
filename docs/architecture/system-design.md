@@ -13,6 +13,8 @@ flowchart LR
     API -->|Giới hạn yêu cầu xác thực| Redis[(Redis)]
     API --> Mail[Gửi thư xác thực]
     API -->|Ảnh hướng dẫn công khai| Fixtures[Fixture bài tập]
+    API -->|Chọn bài, embedding và chấm nguồn| Ollama[Ollama local · Qwen và BGE-M3]
+    API -->|Mạng Compose riêng| Reranker[BGE cross-encoder]
     Seed[Lệnh seed] -->|Đọc danh mục| Fixtures
     Seed -->|Nạp bài tập| DB
     Alembic -->|Migration| DB
@@ -23,7 +25,7 @@ flowchart LR
     Shared -.-> Mobile
 ```
 
-Celery đã có tiến trình worker và beat trong Compose. Lịch nhắc, công việc định kỳ và Ollama thuộc các task tiếp theo trong P0.
+Celery đã có tiến trình worker và beat trong Compose. Lịch nhắc và công việc định kỳ thuộc các task tiếp theo trong P0.
 
 ## Vị trí mã nguồn
 
@@ -86,8 +88,53 @@ Chạy Make và Compose từ gốc repo. Image backend đặt ứng dụng ở `
 
 1. API đọc phiên, lấy danh tính rồi chuyển yêu cầu vào `HealthService`. Use case kiểm quyền trên `profile_id` trong yêu cầu.
 2. Trong giao dịch Postgres, service khóa hồ sơ, kiểm đồng ý xử lý dữ liệu và kết quả sàng lọc gần nhất. Sàng lọc `stop` chặn tạo lộ trình.
-3. Backend lấy danh mục bài tập và dùng các hàm domain để tính mục tiêu, khung buổi và chọn bài. Hai hàm `calc_targets` và `select_exercises` là phần thực hành trace theo [P0 §4](../product/01-p0-mvp.md#4-bốn-hàm-lõi-học-bằng-trace). API trả `503` nếu thiếu phần tính toán này.
-4. Lộ trình gắn với tuần địa phương, phiên bản hồ sơ và lần sàng lọc. Yêu cầu lặp lại với cùng dữ liệu lấy lộ trình đã lưu. Hai client hiển thị kết quả và mở chi tiết bài qua ID do API trả.
+3. Code tính chỉ số và lọc tối đa ba ứng viên mỗi ô theo [P0 §4](../product/01-p0-mvp.md#4-bốn-hàm-lõi-học-bằng-trace). Qwen chạy ngoài giao dịch, chọn trong danh sách và trả mã lý do. Backend kiểm tra mã bài và lý do, hoặc dùng ứng viên đầu tiên nếu quá thời hạn hay kết quả sai.
+4. Service khóa lại hồ sơ và kiểm phiên bản, lần sàng lọc và tuần địa phương trước khi lưu. Yêu cầu lặp lại với cùng dữ liệu lấy lộ trình đã lưu. Hai client hiển thị kết quả và mở chi tiết bài qua ID do API trả.
+
+## Hỏi đáp bài tập theo Nyxara Core
+
+~~~mermaid
+flowchart LR
+    Q[Câu hỏi] --> S{Dấu hiệu khẩn cấp}
+    S -->|Có| Alert[Phản hồi an toàn từ backend]
+    S -->|Không| Agent[Định tuyến công cụ]
+    Agent -->|Hỏi lịch hôm nay| Plan[Lộ trình của phiên hiện tại]
+    Agent -->|Hỏi bài hoặc so sánh| Filter[Lọc theo mã bài nếu có]
+    Filter --> BM25[Từ khóa BM25]
+    Filter --> Dense[BGE-M3 · cosine]
+    BM25 --> Fusion[RRF]
+    Dense --> Fusion
+    Fusion --> Rank[BGE cross-encoder]
+    Rank --> Grade{Qwen kiểm nguồn}
+    Rank -->|Câu so sánh| Graph[Đồ thị bài, nhóm và dụng cụ]
+    Graph --> Grade
+    Grade -->|Nguồn trả lời trực tiếp| Out[Đoạn gốc và tên bài]
+    Grade -->|Lượt đầu thiếu nguồn| Widen[Mở rộng hoặc viết lại truy vấn]
+    Widen --> Fusion
+    Grade -->|Lượt hai thiếu nguồn| Abstain[Báo thiếu bằng chứng]
+~~~
+
+Kho dùng khóa ổn định `exercise_id:mục`, mỗi bài có mục các bước và lỗi thường gặp. Backend đọc
+Postgres, tính embedding theo lô rồi giữ vector của kho hiện tại trong bộ nhớ. Khi nội dung đổi,
+index được thay nguyên tử. Cả BM25 và dense cùng nhận bộ lọc theo mã bài. RRF cộng `1/(60 + rank)`
+từ hai thứ hạng. Cross-encoder chấm lại cặp câu hỏi và đoạn văn trước khi Qwen xét bằng chứng.
+Qwen chỉ chọn ID nguồn trong tập nhận được. Backend lấy nguyên văn đoạn nguồn để trả lời.
+Lượt sửa truy xuất của Fit giới hạn trong kho đã duyệt. [RRF](https://doi.org/10.1145/1571941.1572114) · [CRAG](https://arxiv.org/abs/2401.15884)
+
+`make eval` đo retrieval tách riêng chất lượng câu trả lời. Kiểm tra tích hợp bao phủ cả trường hợp
+model chọn nguồn ngoài kho, embedding gián đoạn và câu hỏi có tín hiệu khẩn cấp.
+
+### Vận hành và thử model
+
+- Dùng một router có danh sách công cụ cố định. Đọc buổi hôm nay dựa vào phiên hiện tại. Với câu
+  hỏi so sánh, truy từ hai bài gốc sang nhóm chuyển động hoặc dụng cụ rồi lấy các bài có quan hệ.
+  Bước chấm nguồn kiểm tra lại đoạn nào trả lời câu hỏi.
+- Cross-encoder là dịch vụ nội bộ và đọc trọng số local ở chế độ chỉ đọc. Các dịch vụ có giới hạn
+  thời gian chờ và có đường chạy khi thiếu model. Điểm đo trong `/admin/ai-metrics` tổng hợp theo
+  loại thao tác và kết quả, chỉ admin đã xác thực hai bước truy cập được.
+- Thí nghiệm LoRA dùng một tập train tổng hợp và một tập riêng. File đánh giá ghi phiên bản base,
+  hash prompt, tập nhãn và adapter. Đổi model phục vụ qua cấu hình sau khi duyệt số đo. Trở về tag
+  model đã dùng trước đó và khởi động lại API để rollback.
 
 ## Vận hành và bảo vệ dữ liệu
 
@@ -110,7 +157,7 @@ Chạy Make và Compose từ gốc repo. Image backend đặt ứng dụng ở `
 
 ## Hướng triển khai P0
 
-T6 đưa Ollama vào qua port `LLMClient`. Use case kiểm tín hiệu khẩn cấp trước khi gọi model. Khi cấu hình API dự phòng, use case kiểm đồng ý của hồ sơ trước khi gửi nội dung cần xử lý. Backend tiếp tục tính chỉ tiêu, kiểm danh sách ứng viên và có lời giải thích mẫu khi thiếu model.
+Luồng model hiện dùng Ollama local qua port `LLMClient`. API dự phòng và công cụ ghi nhật ký của agent thuộc phần triển khai tiếp theo. Khi tích hợp API dự phòng, use case cần kiểm đồng ý của hồ sơ trước khi gửi dữ liệu.
 
 T9 dùng Celery cho lịch web push. App Expo đặt nhắc tập trên thiết bị. T14 triển khai Compose trên Ubuntu, đưa web và API ra qua HTTPS, kết nối từ backend đến Ollama qua tunnel riêng có service token.
 
