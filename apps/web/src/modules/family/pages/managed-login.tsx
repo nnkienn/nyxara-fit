@@ -38,7 +38,7 @@ export default function ManagedLogin({ locale = "vi" }: { locale?: Locale }) {
     }
   }
 
-  return <Shell locale={locale} actions={<LanguageSwitch locale={locale} paths={localizedPaths.managed} />}><section className="panel narrow flow simple-mode">
+  return <Shell actions={<LanguageSwitch paths={localizedPaths.managed} />}><section className="panel narrow flow simple-mode">
     <h1>{t.security.managedLogin}</h1>
     <form method="post" className="flow" onSubmit={submit}>
       {token ? <p>{t.security.useQr}</p> : <label>{t.security.managedCode}<input name="code" inputMode="numeric"

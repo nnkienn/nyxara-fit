@@ -1,9 +1,10 @@
 "use client";
 
-import Link from "next/link";
+import { useFitCopy } from "@/i18n/copy";
+import { Link } from "@/i18n/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import QRCode from "qrcode";
-import { apiData, standard as t, type components } from "@nyxara-fit/shared";
+import { apiData, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { Notice, Shell } from "@/components/layout/shell";
 
@@ -11,6 +12,7 @@ type Member = components["schemas"]["ManagedProfile"];
 
 // nnkienn: quản lý hồ sơ, mã đăng nhập và phiên thiết bị của gia đình
 export default function FamilySettings() {
+  const { t, locale } = useFitCopy();
   const [members, setMembers] = useState<Member[]>();
   const [invite, setInvite] = useState<{ profile: string; code: string; qr: string; expires: string }>();
   const [remove, setRemove] = useState<Member>();
@@ -111,7 +113,7 @@ export default function FamilySettings() {
         {invite?.profile === profile.id && <div className="flow">
           <p>{t.security.managedInviteHelp}</p>
           <img src={invite.qr} alt={t.security.managedQr} width={200} height={200} />
-          <strong>{invite.code} · <time dateTime={invite.expires}>{new Date(invite.expires).toLocaleTimeString("vi-VN")}</time></strong>
+          <strong>{invite.code} · <time dateTime={invite.expires}>{new Date(invite.expires).toLocaleTimeString(locale)}</time></strong>
         </div>}
         {remove?.id === profile.id && <form method="post" className="flow" onSubmit={deleteMember}>
           <label>{t.security.oldPassword}<input name="password" type="password" autoComplete="current-password" required /></label>
