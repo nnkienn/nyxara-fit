@@ -1,4 +1,22 @@
 from app.domain.health import ScreeningAnswers, ScreeningResult
+from app.domain.text import terms
+
+URGENT_SIGNALS = (
+    "dau nguc", "tuc nguc", "kho tho", "tho khong noi", "hut hoi bat thuong",
+    "bat tinh", "ngat xiu", "bi xiu", "sap xiu",
+    "te nua nguoi", "yeu nua nguoi", "liet nua nguoi", "meo mieng", "noi ngong dot ngot",
+    "chest pain", "shortness of breath", "difficulty breathing", "can t breathe",
+    "fainted", "passed out", "one sided numbness", "slurred speech",
+)
+URGENT_ADVICE = "Dừng tập. Nếu đang có triệu chứng này, hãy gọi 115 để được hỗ trợ cấp cứu."
+
+
+# nnkienn: chặn triệu chứng khẩn cấp trước bước embedding và hỏi model
+def has_urgent_signal(text: str) -> bool:
+    normalized = " " + " ".join(terms(text)) + " "
+    if " ngat " in normalized.replace(" ngat quang ", " "):
+        return True
+    return any(f" {signal} " in normalized for signal in URGENT_SIGNALS)
 
 
 # nnkienn: sàng lọc thận trọng trước khi tính lộ trình tập

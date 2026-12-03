@@ -10,6 +10,8 @@ from fastapi.staticfiles import StaticFiles
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from app.application.exercise_questions import ExerciseQuestions
+from app.application.exercise_retrieval import ExerciseRetriever
 from app.config import FIXTURE_DIRECTORY, get_settings
 from app.domain.errors import (
     DomainError,
@@ -31,7 +33,11 @@ from app.infrastructure.adapters.auth.oauth import OAuthProviders
 from app.infrastructure.adapters.auth.passkeys import WebAuthnPasskeys
 from app.infrastructure.adapters.auth.rate_limiter import RedisAuthLimiter
 from app.infrastructure.adapters.auth.totp import EncryptedTotp
-from app.infrastructure.adapters.llm.openai_compatible import OpenAICompatibleLLM
+from app.infrastructure.adapters.llm.openai_compatible import (
+    LocalReranker,
+    OpenAICompatibleEmbedder,
+    OpenAICompatibleLLM,
+)
 from app.infrastructure.database import create_database_engine
 from app.presentation.api.auth_dependencies import enforce_csrf
 from app.presentation.api.routes.admin import router as admin_router
@@ -72,6 +78,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
         if settings.llm_local_base_url else None
     )
+    rerank_http = (
+        httpx.AsyncClient(
+            base_url=str(settings.llm_rerank_url),
+            timeout=httpx.Timeout(6, connect=1),
+            trust_env=False,
+        )
+        if llm_http and settings.llm_rerank_url else None
+    )
     try:
         app.state.settings = settings
         app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
@@ -84,10 +98,22 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.email_sender = create_email_sender(settings)
         llm = OpenAICompatibleLLM(llm_http, settings.llm_chat_model) if llm_http else None
         app.state.llm = llm
+        app.state.exercise_questions = (
+            ExerciseQuestions(
+                llm,
+                ExerciseRetriever(
+                    OpenAICompatibleEmbedder(llm_http, settings.llm_embedding_model),
+                    LocalReranker(rerank_http) if rerank_http else None,
+                ),
+            )
+            if llm_http and llm else None
+        )
         yield
     finally:
         if llm_http:
             await llm_http.aclose()
+        if rerank_http:
+            await rerank_http.aclose()
         await redis.aclose()
         await engine.dispose()
 

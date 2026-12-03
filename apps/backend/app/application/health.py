@@ -1,3 +1,4 @@
+from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from urllib.parse import urlsplit
@@ -5,6 +6,7 @@ from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.application.authorization import authorize, needs_health_verification
+from app.application.exercise_questions import ExerciseAnswer, ExerciseQuestions
 from app.application.plan_selection import recommend_plan
 from app.domain import exercises, nutrition
 from app.domain.auth import Actor, UIMode
@@ -25,7 +27,7 @@ from app.domain.nutrition import BodyProfile, Targets
 from app.domain.planning import build_slots
 from app.domain.ports.health import HealthStore
 from app.domain.ports.llm import LLMClient
-from app.domain.safety import evaluate_screening
+from app.domain.safety import URGENT_ADVICE, evaluate_screening, has_urgent_signal
 
 HEALTH_CONSENT_VERSION = "2026-12-03"
 NO_EXERCISE = "Chưa có bài phù hợp cho phần này."
@@ -275,6 +277,27 @@ class HealthService:
             if entry is None:
                 raise NotFound("Không tìm thấy bài tập.")
             return entry
+
+    # nnkienn: kiểm quyền và dấu hiệu khẩn cấp trước khi cấp lượt hỏi Ollama
+    async def answer_exercise_question(
+        self,
+        actor: Actor,
+        question: str,
+        exercise_id: str | None,
+        knowledge: ExerciseQuestions | None,
+        limit: Callable[[str], Awaitable[None]],
+    ) -> ExerciseAnswer:
+        authorize(actor, "chat", actor.profile_id)
+        if has_urgent_signal(question):
+            return ExerciseAnswer("urgent", URGENT_ADVICE)
+        if knowledge is None:
+            return ExerciseAnswer("unavailable", "Hỏi đáp bài tập tạm thời chưa khả dụng.")
+        await limit(str(actor.profile_id))
+        async with self.store.transaction():
+            catalog = await self.store.catalog()
+        if exercise_id and not any(entry.exercise.id == exercise_id for entry in catalog):
+            raise NotFound("Không tìm thấy bài tập.")
+        return await knowledge.answer(question, catalog, exercise_id)
 
     # nnkienn: xác nhận quyền xử lý dữ liệu ở phiên bản hiện hành
     async def _require_consent(self, profile_id: UUID) -> None:

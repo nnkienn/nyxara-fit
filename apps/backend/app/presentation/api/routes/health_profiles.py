@@ -3,9 +3,10 @@ from datetime import date, time
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel, Field, StrictBool, field_validator
+from fastapi import APIRouter, Depends, Request, Response
+from pydantic import BaseModel, Field, StrictBool, StringConstraints, field_validator
 
+from app.application.exercise_questions import ExerciseAnswer
 from app.application.health import HealthService
 from app.domain.catalog import CatalogExercise, ImageCredit
 from app.domain.exercises import Joint
@@ -96,6 +97,14 @@ class ExerciseDetail(BaseModel):
         )
 
 
+# nnkienn: giới hạn câu hỏi và cho phép thu hẹp kho theo mã bài
+class ExerciseQuestionInput(BaseModel):
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
+    exercise_id: Annotated[
+        str, Field(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$", max_length=80)
+    ] | None = None
+
+
 # nnkienn: tạo use case sức khỏe với kho Postgres theo request
 async def health_service(request: Request) -> AsyncIterator[HealthService]:
     async with request.app.state.session_factory() as session:
@@ -168,3 +177,19 @@ async def create_plan(profile_id: UUID, actor: CurrentActor, service: Health) ->
 @router.get("/exercises/{exercise_id}", operation_id="getExercise")
 async def exercise_detail(exercise_id: str, actor: CurrentActor, service: Health) -> ExerciseDetail:
     return ExerciseDetail.from_catalog(await service.exercise(actor, exercise_id))
+
+
+# nnkienn: trả kết quả hỏi đáp có nguồn và tránh cache nội dung cá nhân
+@router.post("/exercise-questions", operation_id="askExerciseQuestion")
+async def ask_exercise_question(
+    payload: ExerciseQuestionInput,
+    request: Request,
+    response: Response,
+    actor: CurrentActor,
+    service: Health,
+) -> ExerciseAnswer:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.answer_exercise_question(
+        actor, payload.question, payload.exercise_id, request.app.state.exercise_questions,
+        request.app.state.auth_limiter.limit_exercise_questions,
+    )

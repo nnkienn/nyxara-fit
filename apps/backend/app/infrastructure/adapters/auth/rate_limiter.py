@@ -77,3 +77,11 @@ class RedisAuthLimiter:
         )
         if wait:
             raise RateLimited((wait + 999) // 1000)
+
+    # nnkienn: giữ hạn mức hỏi đáp model theo hồ sơ đã xác thực
+    async def limit_exercise_questions(self, profile_id: str) -> None:
+        wait = await self.reserve(
+            keys=[f"fit:exercise-questions:{profile_id}"], args=[60_000, 6, uuid4().hex]
+        )
+        if wait:
+            raise RateLimited((wait + 999) // 1000)

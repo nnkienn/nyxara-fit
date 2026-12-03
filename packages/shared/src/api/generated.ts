@@ -859,6 +859,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/exercise-questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask Exercise Question */
+        post: operations["askExerciseQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/videos": {
         parameters: {
             query?: never;
@@ -1012,6 +1029,21 @@ export interface components {
              */
             email: string;
         };
+        /** ExerciseAnswer */
+        ExerciseAnswer: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "answered" | "insufficient" | "urgent" | "unavailable";
+            /** Message */
+            message: string;
+            /**
+             * Sources
+             * @default []
+             */
+            sources?: components["schemas"]["Passage"][];
+        };
         /** ExerciseDetail */
         ExerciseDetail: {
             /** Id */
@@ -1027,6 +1059,13 @@ export interface components {
             image_credit: components["schemas"]["ImageCredit"] | null;
             /** Video Url */
             video_url: string | null;
+        };
+        /** ExerciseQuestionInput */
+        ExerciseQuestionInput: {
+            /** Question */
+            question: string;
+            /** Exercise Id */
+            exercise_id?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1255,6 +1294,19 @@ export interface components {
              * @default false
              */
             native_apple?: boolean;
+        };
+        /** Passage */
+        Passage: {
+            /** Id */
+            id: string;
+            /** Exercise Id */
+            exercise_id: string;
+            /** Title */
+            title: string;
+            /** Section */
+            section: string;
+            /** Text */
+            text: string;
         };
         /** PasskeyDetails */
         PasskeyDetails: {
@@ -3169,6 +3221,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExerciseDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    askExerciseQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExerciseQuestionInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseAnswer"];
                 };
             };
             /** @description Validation Error */
