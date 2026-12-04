@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from math import ceil
 from typing import Literal
@@ -49,6 +49,31 @@ class Targets:
     floor_applied: bool
 
 
+# nnkienn: dùng cùng BMR chính xác khi tính mục tiêu và sàn chỉnh calo
+def basal_metabolic_rate(profile: BodyProfile) -> Decimal:
+    return (10 * Decimal(str(profile.weight_kg)) + Decimal("6.25")
+            * Decimal(str(profile.height_cm)) - 5 * profile.age
+            + (5 if profile.sex == "male" else -161))
+
+
+# nnkienn: áp cùng sàn an toàn cho khởi tạo và điều chỉnh theo nhật ký
+def calorie_floor(profile: BodyProfile, bmr: Decimal) -> Decimal:
+    return max(bmr, Decimal(1500 if profile.sex == "male" else 1200))
+
+
+# nnkienn: chia chất béo và tinh bột từ chỉ tiêu đạm và calo do domain tính
+def calorie_macros(protein: int, calories: int) -> tuple[int, int]:
+    fat = int(round_half_up(calories * Decimal("0.25") / 9))
+    carbs = int(round_half_up(Decimal(calories - protein * 4 - fat * 9) / 4))
+    return fat, carbs
+
+
+# nnkienn: cập nhật macro theo cùng công thức khi có mục tiêu mới từ nhật ký cân
+def with_calories(targets: Targets, calories: int) -> Targets:
+    fat, carbs = calorie_macros(targets.protein_g, calories)
+    return replace(targets, calories=calories, fat_g=fat, carb_g=carbs)
+
+
 # nnkienn: tính chỉ số và mục tiêu dinh dưỡng theo sàn an toàn (§4.1)
 def calc_targets(profile: BodyProfile) -> Targets:
     if not (
@@ -62,19 +87,17 @@ def calc_targets(profile: BodyProfile) -> Targets:
     if profile.goal == "lose_fat" and bmi < 18.5:
         raise UnsafeGoal("BMI dưới 18,5. Hãy chọn mục tiêu khác thay cho giảm mỡ.")
 
-    bmr = 10 * weight + Decimal("6.25") * height - 5 * profile.age
-    bmr += 5 if profile.sex == "male" else -161
+    bmr = basal_metabolic_rate(profile)
     tdee = bmr * ACTIVITY_FACTORS[profile.activity_level]
     desired = tdee * CALORIE_FACTORS.get(profile.goal, Decimal(1))
-    floor = max(bmr, Decimal(1500 if profile.sex == "male" else 1200))
+    floor = calorie_floor(profile, bmr)
     calories = int(round_half_up(max(desired, floor) / 10)) * 10
     floor_applied = desired < floor or calories < floor
     if calories < floor:
         calories = ceil(floor / 10) * 10
 
     protein = int(round_half_up(weight * PROTEIN_FACTORS[profile.goal]))
-    fat = int(round_half_up(calories * Decimal("0.25") / 9))
-    carbs = int(round_half_up(Decimal(calories - protein * 4 - fat * 9) / 4))
+    fat, carbs = calorie_macros(protein, calories)
     return Targets(
         bmi=float(bmi),
         bmr=int(round_half_up(bmr)),

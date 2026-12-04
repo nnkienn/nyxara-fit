@@ -1,6 +1,7 @@
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
+from decimal import Decimal
 from typing import Literal
 
 
@@ -38,6 +39,44 @@ class LoadDecision:
     reason: str
 
 
-# nnkienn: phần chỉnh tải dành cho người dùng tự gõ (§4.3)
+# nnkienn: chỉnh tải từ hai buổi gần nhất theo cuộc tập và thứ tự luật §4.3
 def next_load(current: Prescription, history: Sequence[SessionLog]) -> LoadDecision:
-    raise NotImplementedError
+    if not history:
+        return LoadDecision("hold", current, "Chưa có buổi tập để so sánh.")
+    last = history[-1]
+    if last.pain:
+        return LoadDecision("swap", current, "Bài này đã được báo đau.")
+    if (
+        len(last.sets) >= current.sets and last.effort <= 2
+        and all(entry.reps >= current.rep_max for entry in last.sets)
+    ):
+        if current.weight_kg is not None:
+            weight = Decimal(str(current.weight_kg)) + Decimal(str(current.weight_step_kg))
+            return LoadDecision("increase", replace(current, weight_kg=float(weight)),
+                                "Bạn đã hoàn thành đủ hiệp và số lần ở mức hiện tại.")
+        if current.rep_max + 2 <= 20:
+            return LoadDecision("increase", replace(
+                current, rep_min=current.rep_min + 2, rep_max=current.rep_max + 2,
+            ), "Bạn đã hoàn thành đủ hiệp và số lần ở mức hiện tại.")
+        return LoadDecision("hold", current, "Có thể đổi sang biến thể khó hơn.")
+    if len(history) >= 2 and all(
+        len(session.sets) < current.sets or session.effort == 3
+        or any(entry.reps < current.rep_min for entry in session.sets)
+        for session in history[-2:]
+    ):
+        if current.weight_kg is not None:
+            weight = Decimal(str(current.weight_kg))
+            step = Decimal(str(current.weight_step_kg))
+            lowered = (weight * Decimal("0.9") // step) * step
+            if 0 < lowered < weight:
+                return LoadDecision("decrease", replace(current, weight_kg=float(lowered)),
+                                    "Hai buổi gần nhất chưa đạt mức hiện tại.")
+        else:
+            lowered_min = max(4, current.rep_min - 2)
+            lowered_max = max(lowered_min, current.rep_max - 2)
+            if lowered_min <= current.rep_min and lowered_max < current.rep_max:
+                return LoadDecision("decrease", replace(
+                    current, rep_min=lowered_min, rep_max=lowered_max,
+                ), "Hai buổi gần nhất chưa đạt mức hiện tại.")
+        return LoadDecision("hold", current, "Đã ở mức nhẹ nhất.")
+    return LoadDecision("hold", current, "Tiếp tục với mức hiện tại.")
