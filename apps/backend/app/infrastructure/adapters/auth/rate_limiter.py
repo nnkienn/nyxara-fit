@@ -85,3 +85,18 @@ class RedisAuthLimiter:
         )
         if wait:
             raise RateLimited((wait + 999) // 1000)
+
+
+    # nnkienn: giữ hạn mức dùng chung thấp hơn giới hạn theo IP của nguồn tra mã
+    async def limit_food_lookup(self) -> None:
+        wait = await self.reserve(keys=["fit:food-lookup"], args=[60_000, 12, uuid4().hex])
+        if wait:
+            raise RateLimited((wait + 999) // 1000)
+
+    # nnkienn: giới hạn chung của đọc ảnh bữa ăn và cân nặng theo hồ sơ
+    async def limit_food_tracking_photos(self, profile_id: str) -> None:
+        wait = await self.reserve(
+            keys=[f"fit:food-tracking-photos:{profile_id}"], args=[60_000, 6, uuid4().hex]
+        )
+        if wait:
+            raise RateLimited((wait + 999) // 1000)
