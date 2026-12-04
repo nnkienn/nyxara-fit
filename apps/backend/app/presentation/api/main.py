@@ -30,6 +30,7 @@ from app.domain.errors import (
     NotFound,
     OAuthUnavailable,
     PhotoUnavailable,
+    PushUnavailable,
     RateLimited,
     TotpUnavailable,
     Unauthenticated,
@@ -60,6 +61,7 @@ from app.presentation.api.routes.oauth import router as oauth_router
 from app.presentation.api.routes.passkeys import router as passkey_router
 from app.presentation.api.routes.plans import router as plans_router
 from app.presentation.api.routes.profiles import router as profiles_router
+from app.presentation.api.routes.push import router as push_router
 from app.presentation.api.routes.tracking import router as tracking_router
 from app.presentation.api.routes.workouts import router as workouts_router
 
@@ -76,6 +78,7 @@ DOMAIN_STATUS = {
     NotFound: 404,
     OAuthUnavailable: 503,
     PhotoUnavailable: 503,
+    PushUnavailable: 503,
     RateLimited: 429,
     TotpUnavailable: 503,
     Unauthenticated: 401,
@@ -133,6 +136,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
         app.state.food_search = food_search
         app.state.settings = settings
+        app.state.vapid_key = settings.vapid_private_key()
         app.state.llm_backup = (
             OpenAICompatibleLLM(backup_http, settings.llm_backup_model) if backup_http else None
         )
@@ -219,6 +223,7 @@ def create_app() -> FastAPI:
     api.include_router(passkey_router)
     api.include_router(profiles_router)
     api.include_router(ai_preferences_router)
+    api.include_router(push_router)
     api.include_router(health_router)
     api.include_router(plans_router)
     api.include_router(workouts_router)

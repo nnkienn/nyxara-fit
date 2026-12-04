@@ -5,6 +5,8 @@ x-backend: &backend
   environment: &backend-environment
     DATABASE_URL: postgresql+psycopg://fit:${POSTGRES_PASSWORD:-fit_dev}@postgres:5432/fit
     REDIS_URL: redis://redis:6379/0
+    PUSH_VAPID_PRIVATE_KEY: ${PUSH_VAPID_PRIVATE_KEY:-}
+    PUSH_VAPID_SUBJECT: ${PUSH_VAPID_SUBJECT:-}
   depends_on:
     postgres:
       condition: service_healthy

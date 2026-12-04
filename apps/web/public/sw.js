@@ -1,5 +1,20 @@
 const CACHE_NAME = "nyxara-fit-static-v3";
 
+// nnkienn: hiển thị nhắc do worker gửi và mở thẳng buổi hôm nay
+self.addEventListener("push", (event) => {
+  if (!event.data) return;
+  const { title, body } = event.data.json();
+  event.waitUntil(self.registration.showNotification(title, {
+    body, icon: "/icon-192.png", tag: "fit-workout",
+  }));
+});
+
+// nnkienn: chỉ mở đường dẫn buổi tập cùng origin từ nhắc tập
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(self.clients.openWindow("/app/workout"));
+});
+
 // nnkienn: chỉ cache trang offline công khai và tài nguyên của bản build
 self.addEventListener("install", (event) => {
   const offlinePages = [

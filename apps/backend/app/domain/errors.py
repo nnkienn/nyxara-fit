@@ -84,3 +84,8 @@ class InvalidPhoto(DomainError):
 # nnkienn: model ảnh chưa cấu hình hoặc đang gián đoạn
 class PhotoUnavailable(DomainError):
     pass
+
+
+# nnkienn: báo trình duyệt khi máy chủ chưa bật kênh Web Push
+class PushUnavailable(DomainError):
+    pass

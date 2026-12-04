@@ -19,6 +19,7 @@ dependencies = [
     "psycopg[binary]>=3.2,<4",
     "pydantic-settings>=2.7,<3",
     "PyJWT>=2.13,<3",
+    "pywebpush>=2.3,<3",
     "pyotp>=2.9,<3",
     "redis>=5.2,<9",
     "sqlalchemy[asyncio]>=2.0,<3",

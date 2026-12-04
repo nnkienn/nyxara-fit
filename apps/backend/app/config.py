@@ -3,8 +3,11 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Literal, Self
 
+from cryptography.hazmat.primitives.asymmetric import ec
 from pydantic import AnyHttpUrl, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from app.domain.push import decode_push_key
 
 FOOD_CATALOG_URL = "https://world.openfoodfacts.org"
 FIXTURE_DIRECTORY = Path(__file__).resolve().parents[3] / "data" / "fixtures"
@@ -16,6 +19,29 @@ class ServiceSettings(BaseSettings):
 
     database_url: str
     redis_url: str
+    push_vapid_private_key: SecretStr = SecretStr("")
+    push_vapid_subject: str = ""
+
+    # nnkienn: kiểm khóa Web Push ở cả API và worker trước khi nhận đăng ký
+    @model_validator(mode="after")
+    def validate_web_push(self) -> Self:
+        key = self.push_vapid_private_key.get_secret_value()
+        subject = self.push_vapid_subject
+        if bool(key) != bool(subject):
+            raise ValueError("Cần cấu hình cả PUSH_VAPID_PRIVATE_KEY và PUSH_VAPID_SUBJECT.")
+        if key:
+            self.vapid_private_key()
+            if not subject.startswith(("mailto:", "https://")) or any(c.isspace() for c in subject):
+                raise ValueError("PUSH_VAPID_SUBJECT phải là địa chỉ mailto hoặc HTTPS.")
+        return self
+
+    # nnkienn: chuyển khóa P-256 lưu ở secret thành khóa ký của worker
+    def vapid_private_key(self) -> ec.EllipticCurvePrivateKey | None:
+        value = self.push_vapid_private_key.get_secret_value()
+        if not value:
+            return None
+        return ec.derive_private_key(int.from_bytes(decode_push_key(value, 32), "big"),
+                                     ec.SECP256R1())
 
 
 # nnkienn: khoá ký và kênh gửi thư của API
