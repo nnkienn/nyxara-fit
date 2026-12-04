@@ -8,6 +8,7 @@ from app.infrastructure.adapters.auth import models as auth_models  # noqa: F401
 from app.infrastructure.adapters.exercises import models as exercise_models  # noqa: F401
 from app.infrastructure.adapters.health import models as health_models  # noqa: F401
 from app.infrastructure.adapters.meals import models as meal_models  # noqa: F401
+from app.infrastructure.adapters.tracking import models as tracking_models  # noqa: F401
 from app.infrastructure.database import Base, create_database_engine
 
 
