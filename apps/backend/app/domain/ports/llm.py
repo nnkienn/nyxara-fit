@@ -11,6 +11,11 @@ class LLMClient(Protocol):
     async def complete_json(self, system: str, prompt: str) -> str: ...
 
 
+# nnkienn: gọi model ảnh với JPEG đã loại metadata
+class VisionClient(Protocol):
+    async def complete_json(self, system: str, prompt: str, *, image: bytes) -> str: ...
+
+
 # nnkienn: tách model embedding khỏi bộ truy xuất
 class Embedder(Protocol):
     async def embed(self, texts: list[str]) -> list[list[float]]: ...

@@ -1,3 +1,4 @@
+from base64 import b64encode
 from math import isfinite
 
 import httpx
@@ -12,7 +13,14 @@ class OpenAICompatibleLLM:
         self.model = model
 
     # nnkienn: giới hạn độ dài và ánh xạ lỗi của dịch vụ model
-    async def complete_json(self, system: str, prompt: str) -> str:
+    async def complete_json(self, system: str, prompt: str, *, image: bytes | None = None) -> str:
+        content = prompt if image is None else [
+            {"type": "text", "text": prompt},
+            {"type": "image_url", "image_url": {
+                "url": "data:image/jpeg;base64," + b64encode(image).decode("ascii"),
+            }},
+        ]
+        options = {} if image is None else {"timeout": httpx.Timeout(45, connect=2)}
         try:
             response = await self.client.post(
                 "chat/completions",
@@ -20,12 +28,13 @@ class OpenAICompatibleLLM:
                     "model": self.model,
                     "messages": [
                         {"role": "system", "content": system},
-                        {"role": "user", "content": prompt},
+                        {"role": "user", "content": content},
                     ],
                     "response_format": {"type": "json_object"},
                     "temperature": 0,
-                    "max_tokens": 1400,
+                    "max_tokens": 1400 if image is None else 256,
                 },
+                **options,
             )
             response.raise_for_status()
             content = response.json()["choices"][0]["message"]["content"]
