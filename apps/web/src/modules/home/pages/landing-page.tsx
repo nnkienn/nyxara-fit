@@ -12,6 +12,7 @@ export default function LandingPage({ locale }: { locale: Locale }) {
   const { t, easy } = interfaceCopy(locale);
   const copy = t.entry;
   const nutrition = copy.nutrition;
+  const coachGuide = copy.coachGuide;
   const url = localizedAlternates("home", locale)?.canonical;
   const schema = url && JSON.stringify({
     "@context": "https://schema.org",
@@ -38,12 +39,12 @@ export default function LandingPage({ locale }: { locale: Locale }) {
         <figure className="hero-stage" data-fit-orbit>
           <div className="hero-portrait" aria-hidden="true">
             <Image src="/images/nyxara-fit-gym-portrait.webp" alt="" fill
-              preload quality={90} sizes="(max-width: 760px) 58vw, 400px" />
+              preload quality={90} sizes="(max-width: 760px) 46vw, 330px" />
           </div>
           <div className="hero-composition">
             <div className="hero-plate">
               <Image src="/images/nyxara-fit-nutrition-bowl.webp" alt={nutrition.bowl} fill
-                preload quality={90} sizes="(max-width: 760px) 70vw, 530px" />
+                preload quality={90} sizes="(max-width: 760px) 43vw, 310px" />
             </div>
           </div>
           <figcaption className="hero-energy">
@@ -63,7 +64,7 @@ export default function LandingPage({ locale }: { locale: Locale }) {
         <p>{copy.fitBody}</p>
         <div className="workout-image">
           <Image src="/images/nyxara-fit-gym-workout.webp" alt={copy.image}
-            fill quality={90} sizes="(max-width: 760px) 94vw, 520px" />
+            width={1440} height={1080} quality={90} sizes="(max-width: 760px) 94vw, 520px" />
         </div>
         <ol className="tour-steps">
           {copy.workflow.map(({ title, text }) => <li key={title}><h3>{title}</h3><p>{text}</p></li>)}
@@ -107,7 +108,7 @@ export default function LandingPage({ locale }: { locale: Locale }) {
     <section id="nutrition" className="landing-wrap nutrition-section" aria-labelledby="nutrition-title">
       <div className="nutrition-image" data-fit-reveal>
         <Image src="/images/nyxara-fit-meal-prep.webp" alt={nutrition.photo}
-          fill quality={90} sizes="(max-width: 760px) 94vw, 620px" />
+          width={1440} height={1080} quality={90} sizes="(max-width: 760px) 94vw, 620px" />
       </div>
       <div className="nutrition-copy" data-fit-reveal>
         <h2 id="nutrition-title">{nutrition.title}</h2>
@@ -123,15 +124,16 @@ export default function LandingPage({ locale }: { locale: Locale }) {
       </div>
     </section>
 
-    <section className="family-section">
-      <div className="landing-wrap family-layout">
-        <div className="family-image">
-          <Image src="/images/nyxara-fit-together.webp" alt={copy.familyImage} fill quality={90} sizes="(max-width: 760px) 94vw, 44vw" />
+    <section className="coach-guide-section" aria-labelledby="coach-guide-title">
+      <div className="landing-wrap coach-guide-layout">
+        <div className="coach-guide-image" data-fit-reveal>
+          <Image src="/images/nyxara-fit-together.webp" alt={coachGuide.image} width={1080} height={1350}
+            quality={90} sizes="(max-width: 450px) 94vw, 420px" />
         </div>
-        <div className="family-copy" data-fit-reveal>
-          <h2>{copy.familyTitle}</h2>
-          <p>{copy.family}</p>
-          <Link href={localizedPaths.managed[locale]} className="secondary">{t.security.managedLogin}</Link>
+        <div className="coach-guide-copy" data-fit-reveal>
+          <h2 id="coach-guide-title">{coachGuide.title}</h2>
+          <p>{coachGuide.body}</p>
+          <Link href={localizedPaths.guide[locale]} className="secondary">{coachGuide.action}</Link>
         </div>
       </div>
     </section>

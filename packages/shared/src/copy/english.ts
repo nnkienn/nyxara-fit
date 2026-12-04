@@ -134,8 +134,8 @@ const english: InterfaceCopy = {
   sendVerification: "Get a verification code",
   entry: {
     home: "Home",
-    seoTitle: "Nyxara Fit | Calories, nutrition and workout plans",
-    seoDescription: "Learn to read calories and serving sizes, preview daily nutrition goals and plan workouts at home or in the gym.",
+    seoTitle: "Nyxara Fit | Workout Plans, Calories and AI Assistant",
+    seoDescription: "Build a workout plan for home or the gym, ask Fit about exercise technique, and see calorie and nutrition targets based on your profile.",
     navigation: "Main navigation", menu: "Menu", open: "Open the app", skip: "Skip to content",
     nutritionNav: "Nutrition", explore: "Training", modes: "Display modes", faq: "Questions",
     guide: "Getting started",
@@ -169,7 +169,6 @@ const english: InterfaceCopy = {
     },
     age: "For adults aged 18 and over",
     image: "Young woman doing a dumbbell lunge at the gym",
-    familyImage: "Two young adults looking at a phone together at the gym",
     fit: "Open your plan and see what’s on today.",
     fitBody: "Build a schedule around your week. When it’s time to train, open each exercise for instructions and record the sets you finish.",
     workflow: [
@@ -180,8 +179,12 @@ const english: InterfaceCopy = {
     preview: "Preview display modes", planPreview: "Weekly plan", todayPreview: "Today’s workout",
     homeSetting: "At home", guideExample: "Chair stand", sampleWeek: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
     sampleSchedule: "Sample schedule",
-    familyTitle: "One code to open a profile",
-    family: "Create a profile for a family member on the web and share a code so they can sign in without typing an email and password.",
+    coachGuide: {
+      title: "Learn the movement from your first session",
+      body: "Open an exercise in your plan for steps, illustrations, and common mistakes. If you are unsure about your form, ask Fit from the exercise guide.",
+      image: "Two people looking at a phone together in a gym",
+      action: "See how to start training",
+    },
     close: "Ready for your first workout?",
     modesTitle: "Choose how you’d like to use the app",
     modesBody: "Change the display mode in Settings. The app saves your choice to your profile.",

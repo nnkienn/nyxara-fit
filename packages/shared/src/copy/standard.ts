@@ -21,8 +21,8 @@ export const standard = {
   email: "Email",
   entry: {
     home: "Trang chủ",
-    seoTitle: "Nyxara Fit | Calo, dinh dưỡng và lộ trình tập luyện",
-    seoDescription: "Hiểu calo và khẩu phần ăn, xem trước mục tiêu dinh dưỡng mỗi ngày và tìm hiểu cách lên lịch tập tại nhà hoặc phòng gym.",
+    seoTitle: "Nyxara Fit | Lộ trình tập, calo và trợ lý AI",
+    seoDescription: "Lên lịch tập tại nhà hoặc phòng gym, hỏi trợ lý Fit về từng động tác và xem mục tiêu dinh dưỡng, calo theo hồ sơ của bạn.",
     navigation: "Điều hướng chính",
     menu: "Menu",
     open: "Vào ứng dụng",
@@ -72,7 +72,6 @@ export const standard = {
     },
     age: "Dành cho người từ 18 tuổi",
     image: "Vận động viên nữ trẻ tập chùng chân với tạ tay trong phòng gym",
-    familyImage: "Hai người trẻ xem điện thoại cùng nhau trong phòng tập",
     fit: "Mở lịch ra, biết ngay hôm nay tập gì.",
     fitBody: "Chọn lịch vừa với tuần của bạn. Đến buổi tập, mở từng bài để xem cách thực hiện và ghi lại những hiệp đã hoàn thành.",
     workflow: [
@@ -87,8 +86,12 @@ export const standard = {
     guideExample: "Đứng lên từ ghế",
     sampleWeek: ["T2", "T3", "T4", "T5", "T6", "T7", "CN"],
     sampleSchedule: "Lịch minh họa",
-    familyTitle: "Một mã, dễ vào hồ sơ",
-    family: "Tạo hồ sơ trên web cho người thân, rồi gửi mã để họ đăng nhập mà không cần gõ email và mật khẩu.",
+    coachGuide: {
+      title: "Tập đúng động tác ngay từ buổi đầu",
+      body: "Mở bài tập trong lịch để xem từng bước, hình minh họa và lỗi thường gặp. Nếu chưa chắc về tư thế, hỏi Fit ngay ở bài đang tập.",
+      image: "Hai người xem hướng dẫn trên điện thoại trong phòng tập",
+      action: "Xem cách bắt đầu tập",
+    },
     close: "Sẵn sàng cho buổi tập đầu tiên?",
     modesTitle: "Giao diện theo cách bạn muốn dùng",
     modesBody: "Đổi cách hiển thị trong Cài đặt. Lựa chọn được lưu theo hồ sơ.",
