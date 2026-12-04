@@ -7,7 +7,7 @@ from app.application.authorization import authorize
 from app.domain.catalog import CatalogExercise
 from app.infrastructure.adapters.llm.metrics import prometheus_text
 from app.presentation.api.auth_dependencies import CurrentActor
-from app.presentation.api.routes.health_profiles import Health
+from app.presentation.api.health_dependencies import Health
 
 router = APIRouter(prefix="/admin", tags=["Quản trị"])
 

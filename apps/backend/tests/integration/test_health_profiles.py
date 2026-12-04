@@ -24,7 +24,7 @@ from app.infrastructure.adapters.health.models import (
     plans,
     screenings,
 )
-from app.presentation.api.routes import health_profiles as health_routes
+from app.presentation.api import health_dependencies
 
 PROFILE = {
     "sex": "male",
@@ -188,7 +188,7 @@ async def test_nam_can_create_and_read_plan(auth_case, monkeypatch, model_mode):
     model = None if model_mode == "default" else PlanModel(model_mode)
     if model is not None:
         monkeypatch.setattr(
-            health_routes, "HealthService", lambda store, _: HealthService(store, model)
+            health_dependencies, "HealthService", lambda store, _: HealthService(store, model)
         )
     registration, profile_id, headers = await sign_in(client)
     entries = load_catalog(FIXTURE_DIRECTORY / "exercises.json")

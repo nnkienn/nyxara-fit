@@ -42,10 +42,13 @@ from app.infrastructure.database import create_database_engine
 from app.presentation.api.auth_dependencies import enforce_csrf
 from app.presentation.api.routes.admin import router as admin_router
 from app.presentation.api.routes.auth import router as auth_router
+from app.presentation.api.routes.exercise_guides import router as exercise_guides_router
 from app.presentation.api.routes.health_profiles import router as health_router
 from app.presentation.api.routes.oauth import router as oauth_router
 from app.presentation.api.routes.passkeys import router as passkey_router
+from app.presentation.api.routes.plans import router as plans_router
 from app.presentation.api.routes.profiles import router as profiles_router
+from app.presentation.api.routes.workouts import router as workouts_router
 
 DOMAIN_STATUS = {
     EmailVerificationRequired: 403,
@@ -159,6 +162,9 @@ def create_app() -> FastAPI:
     api.include_router(passkey_router)
     api.include_router(profiles_router)
     api.include_router(health_router)
+    api.include_router(plans_router)
+    api.include_router(workouts_router)
+    api.include_router(exercise_guides_router)
     api.include_router(admin_router)
     mimetypes.add_type("image/webp", ".webp")
     api.mount(
