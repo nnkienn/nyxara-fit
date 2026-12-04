@@ -5,6 +5,7 @@ from typing import Literal, Self
 from pydantic import AnyHttpUrl, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+FOOD_CATALOG_URL = "https://world.openfoodfacts.org"
 FIXTURE_DIRECTORY = Path(__file__).resolve().parents[3] / "data" / "fixtures"
 
 
