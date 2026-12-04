@@ -56,3 +56,12 @@ SOFTWARE.
 - Logo đăng nhập Google và Apple tại `packages/shared/assets/sign-in-*.png` dùng nguyên bản cho nút OAuth theo hướng dẫn của [Google Identity](https://developers.google.com/identity/branding-guidelines) và [Sign in with Apple](https://developer.apple.com/design/human-interface-guidelines/sign-in-with-apple).
 - Ảnh khởi tạo hồ sơ `packages/shared/assets/fit-onboarding.webp` được tạo riêng bằng OpenAI ImageGen, dùng chung cho web và app. Nhân vật trong ảnh là hư cấu.
 - Linh vật `packages/shared/assets/fit-mascot.png` được tạo và chuyển sang màu đỏ bằng OpenAI ImageGen. Web và app dùng chung tạo hình, vẽ tay và dụng cụ bằng thành phần giao diện.
+
+## Tra mã vạch thực phẩm
+
+- API dùng dữ liệu sản phẩm từ [Open Food Facts](https://world.openfoodfacts.org/) theo [điều kiện sử dụng dữ liệu ODbL](https://world.openfoodfacts.org/terms-of-use). Kết quả mang liên kết nguồn trên từng sản phẩm.
+- Backend chỉ truy vấn mã theo yêu cầu, dùng tên và số liệu khẩu phần để tạo bản ghi riêng của người dùng. Kho mã vạch và hình ảnh sản phẩm không được nhập hàng loạt vào dự án.
+
+## Kho món tham chiếu
+
+`data/fixtures/foods.json` dùng số kcal trên 100 g từ USDA FoodData Central SR Legacy (2018) và FNDDS 2021–2023. Mỗi món lưu `fdc_id` để đối chiếu bản ghi gốc. Tên, biệt danh tiếng Việt và các món gần tương đương do dự án biên tập. Giá trị món chế biến có thể khác tùy công thức. [Giấy phép CC0 1.0](https://fdc.nal.usda.gov/api-guide/#licensing) · [Bộ dữ liệu gốc](https://fdc.nal.usda.gov/download-datasets/)
