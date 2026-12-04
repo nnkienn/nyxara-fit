@@ -39,6 +39,7 @@ class Settings(ServiceSettings):
     llm_local_base_url: AnyHttpUrl | Literal[""] = ""
     llm_chat_model: str = ""
     llm_router_model: str = ""
+    llm_vision_model: str = ""
     llm_embedding_model: str = "bge-m3"
     llm_rerank_url: AnyHttpUrl | Literal[""] = ""
 
@@ -72,6 +73,8 @@ class Settings(ServiceSettings):
         url = self.llm_local_base_url
         if bool(url) != bool(self.llm_chat_model):
             raise ValueError("Cần cấu hình cả LLM_LOCAL_BASE_URL và LLM_CHAT_MODEL.")
+        if self.llm_vision_model and not url:
+            raise ValueError("LLM_VISION_MODEL cần LLM_LOCAL_BASE_URL.")
         local_hosts = {
             "localhost", "127.0.0.1", "[::1]", "host.containers.internal", "host.docker.internal",
         }
@@ -88,7 +91,10 @@ class Settings(ServiceSettings):
             or rerank.username or rerank.password or rerank.query or rerank.fragment
         ):
             raise ValueError("LLM_RERANK_URL phải trỏ đến reranker nội bộ.")
-        for model in (self.llm_chat_model, self.llm_router_model, self.llm_embedding_model):
+        for model in (
+            self.llm_chat_model, self.llm_router_model, self.llm_embedding_model,
+            self.llm_vision_model,
+        ):
             if model.strip().casefold().endswith((":cloud", "-cloud")):
                 raise ValueError("Model Ollama phải được cài trên máy local.")
         return self
