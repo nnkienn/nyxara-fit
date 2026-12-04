@@ -14,6 +14,7 @@ theo dữ liệu thật của từng người. LLM chạy local; mọi con số 
 - Web dùng `apps/web/src/app` cho route Next.js. Mobile dùng `apps/mobile/app` cho route Expo. Mỗi app đặt màn hình và thành phần nghiệp vụ trong `src/modules`, thành phần dùng chung trong `src/components` và transport trong `src/client`.
 - `packages/shared` chứa hợp đồng OpenAPI, client API, chữ giao diện và theme dùng chung.
 - `data/fixtures` chứa danh mục và ảnh bài tập công khai. `docs` chứa đặc tả, kiến trúc và giấy phép dữ liệu.
+- [Bản đồ backend và API nhật ký bữa ăn](docs/backend.md) chỉ đường từ router đến nghiệp vụ và kho dữ liệu.
 - `Makefile`, `compose.yml` và `.github/workflows` điều phối chạy local và CI.
 
 ## Chạy local
