@@ -1,0 +1,79 @@
+from datetime import date, datetime
+from uuid import UUID
+
+from pydantic import TypeAdapter
+from sqlalchemy import delete, func, insert, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.domain.errors import NotFound
+from app.domain.meals import Meal
+from app.infrastructure.adapters.meals.models import meal_logs
+
+meal_schema = TypeAdapter(Meal)
+
+
+# nnkienn: đọc và ghi nhật ký theo hồ sơ trong Postgres
+class SQLMealStore:
+    def __init__(self, db: AsyncSession) -> None:
+        self.db = db
+
+    # nnkienn: dùng cùng giao dịch với truy vấn hồ sơ và khóa chính chủ
+    def transaction(self):
+        return self.db.begin()
+
+    # nnkienn: lưu giá trị đã tính để không tra lại nguồn khi xác nhận
+    async def add(self, profile_id: UUID, meal: Meal) -> None:
+        values = meal_schema.dump_python(meal)
+        values["items"] = meal_schema.dump_python(meal, mode="json", include={"items"})["items"]
+        await self.db.execute(insert(meal_logs).values(profile_id=profile_id, **values))
+
+    # nnkienn: đọc đúng bữa của hồ sơ kể cả khi bữa vẫn là bản nháp
+    async def get(self, profile_id: UUID, meal_id: UUID) -> Meal:
+        row = (await self.db.execute(select(meal_logs).where(
+            meal_logs.c.id == meal_id, meal_logs.c.profile_id == profile_id,
+        ))).mappings().one_or_none()
+        if row is None:
+            raise NotFound("Không tìm thấy bữa ăn.")
+        return meal_schema.validate_python(dict(row))
+
+    # nnkienn: cập nhật khẩu phần và tổng calo, giữ nguyên lần xác nhận
+    async def save_portions(self, profile_id: UUID, meal: Meal) -> None:
+        items = meal_schema.dump_python(meal, mode="json", include={"items"})["items"]
+        await self.db.execute(update(meal_logs).where(
+            meal_logs.c.id == meal.id, meal_logs.c.profile_id == profile_id,
+        ).values(items=items, calories=meal.calories))
+
+    # nnkienn: coalesce giữ lần xác nhận đầu tiên qua mọi lần thử lại
+    async def confirm(self, profile_id: UUID, meal_id: UUID, now: datetime) -> Meal:
+        row = (await self.db.execute(update(meal_logs)
+               .where(meal_logs.c.id == meal_id, meal_logs.c.profile_id == profile_id)
+               .values(confirmed_at=func.coalesce(meal_logs.c.confirmed_at, now))
+               .returning(*meal_logs.c))).mappings().one_or_none()
+        if row is None:
+            raise NotFound("Không tìm thấy bữa ăn.")
+        return meal_schema.validate_python(dict(row))
+
+    # nnkienn: thao tác xóa theo đúng phạm vi hồ sơ và có thể thử lại
+    async def delete(self, profile_id: UUID, meal_id: UUID) -> None:
+        await self.db.execute(delete(meal_logs).where(
+            meal_logs.c.id == meal_id, meal_logs.c.profile_id == profile_id
+        ))
+
+    # nnkienn: chỉ cộng bữa đã xác nhận, kể cả các dòng ngoài trang hiện tại
+    async def confirmed(
+        self, profile_id: UUID, day: date, limit: int, offset: int
+    ) -> tuple[int, int, tuple[Meal, ...]]:
+        conditions = (
+            meal_logs.c.profile_id == profile_id, meal_logs.c.day == day,
+            meal_logs.c.confirmed_at.is_not(None),
+        )
+        total, count = (await self.db.execute(
+            select(func.coalesce(func.sum(meal_logs.c.calories), 0), func.count())
+            .select_from(meal_logs).where(*conditions)
+        )).one()
+        rows = (await self.db.execute(
+            select(meal_logs).where(*conditions)
+            .order_by(meal_logs.c.created_at.desc(), meal_logs.c.id.desc())
+            .limit(limit).offset(offset)
+        )).mappings()
+        return total, count, tuple(meal_schema.validate_python(dict(row)) for row in rows)
