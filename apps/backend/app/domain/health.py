@@ -5,7 +5,7 @@ from uuid import UUID
 
 from app.domain.auth import UIMode
 from app.domain.exercises import Joint, Pattern
-from app.domain.nutrition import ActivityLevel, Goal, Sex
+from app.domain.nutrition import ActivityLevel, BodyProfile, Goal, Sex
 
 Setting = Literal["gym", "home", "park", "other"]
 TechComfort = Literal["comfortable", "limited"]
@@ -96,3 +96,12 @@ class Plan:
     sessions: tuple[PlanSession, ...]
     screening: Literal["ok", "caution"]
     today_session: PlanSession | None = None
+
+
+# nnkienn: tính tuổi tròn từ ngày sinh và ngày địa phương
+def body_profile(health: HealthProfile, today: date) -> BodyProfile:
+    born = health.birth_date
+    age = today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+    return BodyProfile(
+        health.sex, age, health.height_cm, health.weight_kg, health.activity_level, health.goal
+    )

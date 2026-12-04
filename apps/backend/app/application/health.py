@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from app.application.authorization import authorize, needs_health_verification
 from app.application.exercise_agent import select_exercise_tool
 from app.application.exercise_questions import ExerciseAnswer, ExerciseQuestions
+from app.application.health_profile import HEALTH_CONSENT_VERSION, require_consent, require_health
 from app.application.plan_selection import recommend_plan
 from app.application.workout import replace_painful_exercises
 from app.domain import exercises, nutrition
@@ -24,8 +25,9 @@ from app.domain.health import (
     PlanSession,
     Screening,
     ScreeningAnswers,
+    body_profile,
 )
-from app.domain.nutrition import BodyProfile, Targets
+from app.domain.nutrition import Targets
 from app.domain.planning import build_slots
 from app.domain.ports.health import HealthStore
 from app.domain.ports.llm import LLMClient
@@ -41,17 +43,7 @@ from app.domain.workout import (
     workout_view,
 )
 
-HEALTH_CONSENT_VERSION = "2026-12-03"
 NO_EXERCISE = "Chưa có bài phù hợp cho phần này."
-
-
-# nnkienn: tính tuổi tròn từ ngày sinh và ngày địa phương
-def body_profile(health: HealthProfile, today: date) -> BodyProfile:
-    born = health.birth_date
-    age = today.year - born.year - ((today.month, today.day) < (born.month, born.day))
-    return BodyProfile(
-        health.sex, age, health.height_cm, health.weight_kg, health.activity_level, health.goal
-    )
 
 
 # nnkienn: thực thi luồng đồng ý, hồ sơ, sàng lọc và lộ trình
@@ -117,7 +109,7 @@ class HealthService:
             raise InvalidProfile(URGENT_ADVICE)
         async with self.store.transaction():
             await self.store.lock_profile(profile_id)
-            await self._require_consent(profile_id)
+            await require_consent(self.store, profile_id)
             previous = await self.store.health_profile(profile_id)
             if previous is None or previous[0] != health:
                 await self.store.save_health_profile(profile_id, health)
@@ -127,7 +119,7 @@ class HealthService:
         authorize(actor, "write_screening", profile_id)
         async with self.store.transaction():
             await self.store.lock_profile(profile_id)
-            await self._require_health(profile_id)
+            await require_health(self.store, profile_id)
             result, advice = evaluate_screening(answers)
             outcome = Screening(uuid4(), result, advice, datetime.now(UTC))
             await self.store.save_screening(profile_id, outcome, answers)
@@ -137,7 +129,7 @@ class HealthService:
     async def targets(self, actor: Actor, profile_id: UUID) -> Targets:
         authorize(actor, "read", profile_id)
         async with self.store.transaction():
-            health, _ = await self._require_health(profile_id)
+            health, _ = await require_health(self.store, profile_id)
             today = datetime.now(ZoneInfo(health.timezone)).date()
             return nutrition.calc_targets(body_profile(health, today))
 
@@ -170,7 +162,7 @@ class HealthService:
         authorize(actor, "create_plan", profile_id)
         async with self.store.transaction():
             await self.store.lock_profile(profile_id)
-            health, revision = await self._require_health(profile_id)
+            health, revision = await require_health(self.store, profile_id)
             screening = await self.store.latest_screening(profile_id)
             if screening is None:
                 raise HealthConflict("Bạn cần sàng lọc sức khỏe trước khi tạo lộ trình.")
@@ -233,7 +225,7 @@ class HealthService:
 
         async with self.store.transaction():
             await self.store.lock_profile(profile_id)
-            _, latest_revision = await self._require_health(profile_id)
+            _, latest_revision = await require_health(self.store, profile_id)
             latest_screening = await self.store.latest_screening(profile_id)
             if latest_screening is not None and latest_screening.result == "stop":
                 raise HealthConflict(latest_screening.advice)
@@ -422,16 +414,3 @@ class HealthService:
         return await knowledge.answer(
             question, catalog, exercise_id, compare=tool == "compare_guides"
         )
-
-    # nnkienn: xác nhận quyền xử lý dữ liệu ở phiên bản hiện hành
-    async def _require_consent(self, profile_id: UUID) -> None:
-        if await self.store.consent_version(profile_id) != HEALTH_CONSENT_VERSION:
-            raise HealthConflict("Bạn cần đồng ý xử lý dữ liệu sức khỏe trước khi tiếp tục.")
-
-    # nnkienn: kiểm điều kiện đọc dữ liệu sức khỏe cho các luồng tính toán
-    async def _require_health(self, profile_id: UUID) -> tuple[HealthProfile, UUID]:
-        await self._require_consent(profile_id)
-        record = await self.store.health_profile(profile_id)
-        if record is None:
-            raise HealthConflict("Bạn cần hoàn tất hồ sơ sức khỏe trước khi tiếp tục.")
-        return record
