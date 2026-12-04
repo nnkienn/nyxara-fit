@@ -73,7 +73,7 @@ def unit_vector(vector: list[float]) -> list[float]:
 # nnkienn: lưu vector kho nhỏ trong bộ nhớ và nạp lại khi hướng dẫn thay đổi
 class ExerciseRetriever:
     # nnkienn: cấu hình các model retrieval cho một bản chạy backend
-    def __init__(self, embedder: Embedder, reranker: Reranker | None = None) -> None:
+    def __init__(self, embedder: Embedder | None, reranker: Reranker | None = None) -> None:
         self.embedder = embedder
         self.reranker = reranker
         self.lock = asyncio.Lock()
@@ -81,12 +81,14 @@ class ExerciseRetriever:
         self.vectors: dict[str, list[float]] = {}
 
     # nnkienn: gom embedding theo lô, thay index nguyên tử sau khi hoàn thành
-    async def _index(self, passages: tuple[Passage, ...]) -> dict[str, list[float]]:
+    async def _index(
+        self, passages: tuple[Passage, ...], embedder: Embedder,
+    ) -> dict[str, list[float]]:
         async with self.lock:
             if passages != self.indexed:
                 vectors = []
                 for start in range(0, len(passages), 32):
-                    vectors.extend(await self.embedder.embed([
+                    vectors.extend(await embedder.embed([
                         f"{p.title}: {p.text}" for p in passages[start:start + 32]
                     ]))
                 self.vectors = {
@@ -105,18 +107,19 @@ class ExerciseRetriever:
             return []
         lexical = bm25(question, list(allowed.values()))
         dense = []
-        try:
-            async with asyncio.timeout(14):
-                index = await self._index(passages)
-                query = unit_vector((await self.embedder.embed([question]))[0])
-                scores = {
-                    key: sum(a * b for a, b in zip(query, index[key], strict=True))
-                    for key in allowed
-                }
-                dense = sorted(scores, key=lambda key: (-scores[key], key))
-        except (LLMUnavailable, TimeoutError, ValueError):
-            if strict_models:
-                raise
+        if self.embedder is not None:
+            try:
+                async with asyncio.timeout(14):
+                    index = await self._index(passages, self.embedder)
+                    query = unit_vector((await self.embedder.embed([question]))[0])
+                    scores = {
+                        key: sum(a * b for a, b in zip(query, index[key], strict=True))
+                        for key in allowed
+                    }
+                    dense = sorted(scores, key=lambda key: (-scores[key], key))
+            except (LLMUnavailable, TimeoutError, ValueError):
+                if strict_models:
+                    raise
         candidates = [allowed[key] for key in reciprocal_rank_fusion(lexical[:14], dense[:14])[:14]]
         if self.reranker is not None and len(candidates) > 1:
             try:

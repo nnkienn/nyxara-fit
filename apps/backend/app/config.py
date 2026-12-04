@@ -1,4 +1,5 @@
 from functools import lru_cache
+from hashlib import sha256
 from pathlib import Path
 from typing import Literal, Self
 
@@ -42,6 +43,31 @@ class Settings(ServiceSettings):
     llm_vision_model: str = ""
     llm_embedding_model: str = "bge-m3"
     llm_rerank_url: AnyHttpUrl | Literal[""] = ""
+    llm_backup_base_url: AnyHttpUrl | Literal[""] = ""
+    llm_backup_model: str = ""
+    llm_backup_provider: str = Field(default="", max_length=100)
+    llm_backup_api_key: SecretStr = SecretStr("")
+
+    # nnkienn: thay nhà cung cấp hoặc máy đích thì yêu cầu người dùng chọn lại
+    @property
+    def ai_backup_notice(self) -> str | None:
+        if not self.llm_backup_base_url:
+            return None
+        data = f"fit-ai-backup-v1\n{self.llm_backup_provider}\n{self.llm_backup_base_url}"
+        return sha256(data.encode()).hexdigest()
+
+    # nnkienn: cấu hình dự phòng đầy đủ và giới hạn kết nối bên thứ ba qua HTTPS
+    @model_validator(mode="after")
+    def validate_ai_backup(self) -> Self:
+        url = self.llm_backup_base_url
+        fields = (url, self.llm_backup_model.strip(), self.llm_backup_provider.strip(),
+                  self.llm_backup_api_key.get_secret_value().strip())
+        if any(fields) and not all(fields):
+            raise ValueError("Cần đủ LLM_BACKUP_BASE_URL, MODEL, PROVIDER và API_KEY.")
+        if url and (url.scheme != "https" or url.username or url.password or url.query
+                    or url.fragment):
+            raise ValueError("LLM_BACKUP_BASE_URL phải là URL HTTPS không có thông tin đăng nhập.")
+        return self
 
     # nnkienn: kiểm tra khoá, HTTPS và cấu hình email ngay khi khởi động
     @model_validator(mode="after")

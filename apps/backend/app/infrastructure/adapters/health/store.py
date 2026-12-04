@@ -28,6 +28,7 @@ from app.infrastructure.adapters.health.models import (
     plan_sessions,
     plans,
     screenings,
+    third_party_ai_consents,
     workout_logs,
 )
 
@@ -71,6 +72,24 @@ class SQLHealthStore:
                 where=health_consents.c.version != version,
             )
         )
+
+    # nnkienn: chỉ đọc lựa chọn cho đúng nhà cung cấp và phiên bản thông báo
+    async def ai_consent(self, profile_id: UUID, notice: str) -> bool | None:
+        table = third_party_ai_consents
+        return await self.db.scalar(select(table.c.allowed).where(
+            table.c.profile_id == profile_id, table.c.notice == notice,
+        ))
+
+    # nnkienn: lưu cả đồng ý và thu hồi trong phạm vi hồ sơ chính chủ
+    async def save_ai_consent(
+        self, profile_id: UUID, notice: str, allowed: bool, now: datetime,
+    ) -> None:
+        table = third_party_ai_consents
+        values = {"notice": notice, "allowed": allowed, "updated_at": now}
+        statement = insert(table).values(profile_id=profile_id, **values)
+        await self.db.execute(statement.on_conflict_do_update(
+            index_elements=[table.c.profile_id], set_=values,
+        ))
 
     # nnkienn: đọc hồ sơ và định danh nội dung đang có hiệu lực
     async def health_profile(self, profile_id: UUID) -> tuple[HealthProfile, UUID] | None:

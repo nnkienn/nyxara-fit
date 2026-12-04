@@ -17,7 +17,7 @@ HealthWrite = Literal[
 ]
 ProfileAction = (
     Literal["read", "update", "family", "read_report", "chat", "session", "managed_account"]
-    | Literal["admin"]
+    | Literal["admin", "ai_preferences"]
     | HealthWrite
 )
 HEALTH_WRITES = {
@@ -55,7 +55,8 @@ def authorize(actor: Actor, action: ProfileAction, profile_id: UUID) -> None:
     } | HEALTH_WRITES
     if not own_profile and not (manages_profile and action in family_actions):
         raise NotFound("Không tìm thấy hồ sơ.")
-    if action in HEALTH_WRITES and needs_health_verification(actor):
+    if (action in HEALTH_WRITES | {"ai_preferences"}
+            and needs_health_verification(actor)):
         raise EmailVerificationRequired(VERIFY_HEALTH_MESSAGE)
     if (action == "family" or not own_profile) and not actor.email_verified:
         raise Forbidden("Bạn cần xác minh email để dùng tính năng gia đình.")

@@ -51,6 +51,7 @@ from app.infrastructure.adapters.meals.open_food_facts import OpenFoodFacts
 from app.infrastructure.database import create_database_engine
 from app.presentation.api.auth_dependencies import enforce_csrf
 from app.presentation.api.routes.admin import router as admin_router
+from app.presentation.api.routes.ai_preferences import router as ai_preferences_router
 from app.presentation.api.routes.auth import router as auth_router
 from app.presentation.api.routes.exercise_guides import router as exercise_guides_router
 from app.presentation.api.routes.health_profiles import router as health_router
@@ -107,6 +108,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
         if llm_http and settings.llm_rerank_url else None
     )
+    backup_http = (
+        httpx.AsyncClient(
+            base_url=str(settings.llm_backup_base_url), timeout=httpx.Timeout(8, connect=2),
+            headers={"Authorization": f"Bearer {settings.llm_backup_api_key.get_secret_value()}"},
+            trust_env=False,
+        ) if settings.llm_backup_base_url else None
+    )
     food_http = httpx.AsyncClient(
         base_url=FOOD_CATALOG_URL,
         headers={"User-Agent": f"NyxaraFit/0.1 ({settings.auth_public_web_url})"},
@@ -125,6 +133,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
         app.state.food_search = food_search
         app.state.settings = settings
+        app.state.llm_backup = (
+            OpenAICompatibleLLM(backup_http, settings.llm_backup_model) if backup_http else None
+        )
         app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
         app.state.passwords = passwords
         app.state.totp = totp
@@ -147,9 +158,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                     LocalReranker(rerank_http) if rerank_http else None,
                 ),
                 OpenAICompatibleLLM(llm_http, settings.llm_router_model)
-                if settings.llm_router_model else None,
+                if llm_http and settings.llm_router_model else None,
             )
-            if llm_http and llm else None
+            if llm or backup_http else None
         )
         yield
     finally:
@@ -160,6 +171,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             await llm_http.aclose()
         if rerank_http:
             await rerank_http.aclose()
+        if backup_http:
+            await backup_http.aclose()
         await redis.aclose()
         await engine.dispose()
 
@@ -205,6 +218,7 @@ def create_app() -> FastAPI:
     api.include_router(oauth_router)
     api.include_router(passkey_router)
     api.include_router(profiles_router)
+    api.include_router(ai_preferences_router)
     api.include_router(health_router)
     api.include_router(plans_router)
     api.include_router(workouts_router)

@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -80,10 +81,11 @@ def validate_choices(
 
 # nnkienn: gọi model một lần cho cả tuần, thử lại khi trả sai và giữ đường chạy không AI
 async def recommend_plan(
-    llm: LLMClient,
+    llm: LLMClient | None,
     results: tuple[SlotResult, ...],
     constraints: TrainingConstraints,
     health: HealthProfile,
+    backup: Callable[[], Awaitable[LLMClient | None]] | None = None,
 ) -> dict[int, Recommendation]:
     options = {
         index: {
@@ -95,14 +97,11 @@ async def recommend_plan(
     }
     if not options:
         return {}
-    prompt = json.dumps(
-        {
+    shared_input = {
             "level": constraints.level,
             "preferences": {
                 "goal": health.goal,
-                "goal_note": health.goal_note,
                 "setting": health.setting,
-                "setting_note": health.setting_note,
             },
             "slots": [
                 {
@@ -120,21 +119,39 @@ async def recommend_plan(
                 }
                 for index, candidates in options.items()
             ],
-        },
-        separators=(",", ":"),
-    )
-    try:
-        async with asyncio.timeout(25):
-            for attempt in range(2):
-                system = EXERCISE_SELECTION_V2
-                if attempt:
-                    system += " Kết quả trước chưa hợp lệ. Kiểm tra từng ID và mã lý do."
-                raw = await llm.complete_json(system, prompt)
-                try:
-                    return validate_choices(raw, options)
-                except ValueError:
-                    continue
-    except (LLMUnavailable, TimeoutError):
-        pass
+    }
+    local_input = {**shared_input, "preferences": {
+        **shared_input["preferences"], "goal_note": health.goal_note,
+        "setting_note": health.setting_note,
+    }}
+    if llm is not None:
+        try:
+            return await ask_for_plan(llm, local_input, options, timeout=12)
+        except (LLMUnavailable, TimeoutError):
+            pass
+    if backup is not None and (model := await backup()) is not None:
+        try:
+            return await ask_for_plan(model, shared_input, options, timeout=10)
+        except (LLMUnavailable, TimeoutError):
+            pass
     logger.info("plan_selection_fallback")
     return {}
+
+
+# nnkienn: thử lại khi sai hợp đồng và dùng chung bộ kiểm lựa chọn cho cả hai model
+async def ask_for_plan(
+    llm: LLMClient, payload: dict,
+    options: dict[int, dict[str, tuple[Exercise, dict[str, str]]]], *, timeout: int,
+) -> dict[int, Recommendation]:
+    prompt = json.dumps(payload, separators=(",", ":"))
+    async with asyncio.timeout(timeout):
+        for attempt in range(2):
+            system = EXERCISE_SELECTION_V2
+            if attempt:
+                system += " Kết quả trước chưa hợp lệ. Kiểm tra từng ID và mã lý do."
+            raw = await llm.complete_json(system, prompt)
+            try:
+                return validate_choices(raw, options)
+            except ValueError:
+                continue
+    raise LLMUnavailable
