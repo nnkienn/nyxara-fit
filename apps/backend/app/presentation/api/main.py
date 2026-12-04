@@ -54,6 +54,7 @@ from app.presentation.api.auth_dependencies import enforce_csrf
 from app.presentation.api.routes.admin import router as admin_router
 from app.presentation.api.routes.ai_preferences import router as ai_preferences_router
 from app.presentation.api.routes.auth import router as auth_router
+from app.presentation.api.routes.coach import router as coach_router
 from app.presentation.api.routes.exercise_guides import router as exercise_guides_router
 from app.presentation.api.routes.health_profiles import router as health_router
 from app.presentation.api.routes.meals import router as meals_router
@@ -228,6 +229,7 @@ def create_app() -> FastAPI:
     api.include_router(plans_router)
     api.include_router(workouts_router)
     api.include_router(exercise_guides_router)
+    api.include_router(coach_router)
     api.include_router(meals_router)
     api.include_router(tracking_router)
     api.include_router(admin_router)
