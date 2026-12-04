@@ -188,44 +188,46 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
 .hero-energy strong { color: var(--fit-primaryStrong); font-size: clamp(1.3rem, 5.1cqw, 2.05rem); line-height: 1.07; letter-spacing: -.04em; }
 .hero-energy small { font-size: .55em; letter-spacing: 0; }
 
+/* nnkienn: nền lì và đường kẻ mảnh cho khu trợ lý Fit */
 .fit-demo {
-  margin-block-start: clamp(2rem, 5.6vw, 5.2rem); padding: clamp(1.1rem, 3.7vw, 3.2rem);
-  display: grid; grid-template-columns: minmax(0, .81fr) minmax(0, 1.19fr); align-items: center; gap: clamp(1rem, 4vw, 3rem);
-  background: #240f18; color: #fff7f7; border: 1px solid #411925; border-radius: clamp(20px, 3vw, 32px);
+  margin-block-start: clamp(2rem, 5.6vw, 5.2rem); padding: clamp(1.15rem, 3.7vw, 3.2rem);
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr);
+  align-items: center; gap: clamp(1.15rem, 2.4vw, 2rem) clamp(1.25rem, 4vw, 3.5rem);
+  background: #fbf7f3; color: var(--fit-text); border: 1px solid var(--fit-border); border-radius: 24px;
 }
 .fit-demo-copy { display: grid; justify-items: start; gap: .9rem; }
-.fit-demo-copy h2 { font-size: clamp(1.9rem, 4vw, 3.45rem); font-weight: 800; line-height: 1.1; text-wrap: balance; }
-.fit-demo-copy p { color: #f7dce0; }
-.fit-demo-copy .fit-demo-kicker { color: #ffafb9; font-weight: 780; }
+.fit-demo-copy h2 { max-width: 19ch; font-size: clamp(1.9rem, 3.5vw, 3.125rem); font-weight: 800; line-height: 1.1; text-wrap: balance; }
+.fit-demo-copy p { color: var(--fit-muted); }
+.fit-demo-copy .fit-demo-kicker { color: var(--fit-primaryStrong); font-weight: 780; }
 .fit-demo-stage {
   position: relative; display: grid; grid-column: 2; grid-row: 1 / span 2; place-items: center; align-content: center;
-  gap: 1.4rem; min-height: 100%; padding: clamp(1rem, 4vw, 2.5rem); border-radius: 22px;
-  background: radial-gradient(ellipse at 50% 62%, #f6a9aa, #ba4959 59%, #8b233b); overflow: clip; isolation: isolate;
+  gap: 1.4rem; min-height: 100%; padding: clamp(1rem, 4vw, 2.5rem); border-radius: 14px;
+  background: #4b212a; overflow: clip; isolation: isolate;
 }
 .fit-demo-stage::before {
-  content: ""; position: absolute; width: min(76%, 460px); aspect-ratio: 1.7;
-  border: 1px solid #fff5ea69; border-radius: 50%; transform: rotate(-14deg);
-  box-shadow: 0 0 0 18px #fff4ef1e, 0 0 0 39px #fff4ef13;
+  content: ""; position: absolute; inset: 16px; pointer-events: none;
+  border: 1px solid #ffe5db28; border-radius: 9px;
+  background: repeating-linear-gradient(0deg, #ffe5db12 0 1px, transparent 1px 36px);
 }
 .fit-demo-stage .fit-bot-scene { background: transparent; min-height: 175px; }
 .fit-demo-stage .fit-bot { scale: 1.5; }
 .fit-demo-stage .button {
   position: relative; justify-self: center; gap: .6rem; margin-block-start: 1rem;
-  border-radius: 999px; background: #fff7f7; color: var(--fit-primaryStrong);
+  border: 1px solid #eacdc9; border-radius: 8px; background: #fdf4ef; color: var(--fit-primaryStrong);
 }
-.fit-demo-stage .button:hover { background: #fff0ee; }
-.fit-demo :is(button, a):focus-visible { outline-color: #fff7f7; }
+.fit-demo-stage .button:hover { background: #f7e3df; filter: none; }
+.fit-demo-stage .button:focus-visible { outline-color: #fff7f7; }
 .fit-demo-interactive { display: grid; gap: .75rem; min-width: 0; align-self: start; }
 .fit-demo-topics { display: flex; flex-wrap: wrap; gap: .38rem; }
 .fit-demo-topics button {
-  min-height: 44px; padding: .4rem .75rem; border: 1px solid #aa6676; border-radius: 999px;
-  color: #ffe8ec; font-size: .9rem; font-weight: 720;
+  min-height: 44px; padding: .4rem .75rem; border: 1px solid #dcc8c6; border-radius: 8px;
+  color: var(--fit-muted); font-size: .9rem; font-weight: 720;
 }
-.fit-demo-topics button[aria-pressed="true"] { border-color: #ffbdc7; background: #ffbdc7; color: #461522; }
-.fit-demo-example { min-height: 155px; padding: .85rem 1rem; border: 1px solid #79404f; border-radius: 14px; background: #3a1926; }
-.fit-demo-response { display: grid; gap: .35rem; color: #f8dce4; font-size: .94rem; }
-.fit-demo-caption { color: #ffb8c6; font-size: .8rem; font-weight: 720; }
-.fit-demo-question { color: #fff7f7; font-size: 1.015rem; font-weight: 790; }
+.fit-demo-topics button[aria-pressed="true"] { border-color: var(--fit-primaryStrong); background: #f7e5e5; color: var(--fit-primaryStrong); }
+.fit-demo-example { min-height: 145px; padding: .85rem 1rem; border-inline-start: 2px solid var(--fit-primary); background: #f7eeeb; }
+.fit-demo-response { display: grid; gap: .35rem; color: var(--fit-muted); font-size: .94rem; }
+.fit-demo-caption { color: var(--fit-primaryStrong); font-size: .8rem; font-weight: 720; }
+.fit-demo-question { color: var(--fit-text); font-size: 1.015rem; font-weight: 790; }
 
 .nutrition-section { display: grid; grid-template-columns: minmax(0, 1.07fr) minmax(0, .93fr); align-items: center; gap: clamp(1.65rem, 7vw, 6.5rem); padding-block: clamp(3rem, 7vw, 6.2rem); border-top: 1px solid var(--fit-border); }
 .nutrition-image { position: relative; aspect-ratio: 1.37; overflow: clip; border-radius: 25px; background: var(--fit-soft); }
@@ -338,7 +340,6 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
   .hero-composition { transition: transform .35s var(--landing-motion); }
   .hero-plate { animation: hero-plate-arrive .95s .12s var(--landing-motion) both; }
   .hero-energy { animation: fit-rise .7s .36s var(--landing-motion) both; }
-  .fit-demo-stage[data-playing="true"]::before { animation: fit-demo-sweep 2.6s ease-out; }
   .fit-demo-response { animation: fit-rise .35s var(--landing-motion) both; }
   .fit-demo-topics button { transition: background-color .18s ease-out, color .18s ease-out; }
   .hero-copy > * { animation: fit-rise .62s var(--landing-motion) both; }
@@ -360,7 +361,6 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
 @media (prefers-reduced-motion: reduce) { .hero-composition { transform: none; } }
 @keyframes fit-rise { from { transform: translateY(12px); opacity: .75; } to { transform: none; opacity: 1; } }
 @keyframes hero-plate-arrive { from { transform: translate(-16px, 18px) scale(.94); opacity: .55; } }
-@keyframes fit-demo-sweep { from { scale: .78; opacity: .55; } to { scale: 1; opacity: 1; } }
 
 @media (max-width: 1240px) {
   .landing-bar { gap: .75rem; }
