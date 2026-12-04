@@ -1,0 +1,248 @@
+import re
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, replace
+from datetime import UTC, date, datetime
+from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
+
+from app.application.authorization import authorize
+from app.application.health_profile import require_health, tracking_day
+from app.domain.auth import Actor
+from app.domain.errors import HealthConflict, InvalidMeal
+from app.domain.health import body_profile
+from app.domain.meals import DailyMeals, FoodLabel, Meal, MealHistoryDay, MealUnit, meal_item
+from app.domain.nutrition import calc_targets
+from app.domain.ports.health import HealthStore
+from app.domain.ports.meals import FoodCatalog, MealStore
+from app.domain.text import terms
+
+
+# nnkienn: khẩu phần nhập tay mang theo thông tin nhãn do người dùng nhập
+@dataclass(frozen=True)
+class ManualPortion:
+    label: FoodLabel
+    amount: float
+
+
+# nnkienn: khẩu phần quét mã nhận lượng và đơn vị đã hiển thị
+@dataclass(frozen=True)
+class BarcodePortion:
+    barcode: str
+    unit: MealUnit
+    amount: float
+
+
+# nnkienn: món đã đối chiếu với mã nguồn dinh dưỡng của kho
+@dataclass(frozen=True)
+class CatalogPortion:
+    food_id: str
+    amount: float
+
+
+# nnkienn: nhãn nguồn và tên gọi tiếng Việt đã được biên tập
+@dataclass(frozen=True)
+class CatalogFood:
+    id: str
+    label: FoodLabel
+    aliases: tuple[str, ...]
+
+
+# nnkienn: bản xem trước chỉ có calo khi khớp nguồn và có số gram rõ ràng
+@dataclass(frozen=True)
+class MealSuggestion:
+    name: str
+    food_id: str | None = None
+    food: FoodLabel | None = None
+    amount_g: float | None = None
+    calories: int | None = None
+    portion_text: str | None = None
+
+
+GRAMS = r"(?P<amount>[0-9]+(?:[.,][0-9]+)?)\s*(?:gram|gam|g)"
+MEAL_SEPARATOR = re.compile(r"(?<!\d),|,(?!\d)|[;\n]|\s+và\s+", re.IGNORECASE)
+COUNTED_PORTION = re.compile(
+    r"(?P<portion>(?:\d+(?:[.,]\d+)?|nửa|một|hai|ba|bốn|năm)\s+"
+    r"(?:bát|chén|tô|đĩa|dĩa|miếng|quả|trái|cái|phần|suất))\s+(?P<name>.+)",
+    re.IGNORECASE,
+)
+
+
+# nnkienn: tên tiếng Việt được khớp chính xác sau khi chuẩn hóa dấu
+def food_suggestion(
+    name: str, foods: dict[str, CatalogFood], amount_g: float | None = None,
+) -> MealSuggestion:
+    key = terms(name)
+    matches = [food for food in foods.values() if any(
+        key == terms(alias) for alias in (food.label.name, *food.aliases)
+    )]
+    if len(matches) != 1:
+        return MealSuggestion(name, amount_g=amount_g)
+    food = matches[0]
+    calories = meal_item(food.label, amount_g).calories if amount_g is not None else None
+    return MealSuggestion(name, food.id, food.label, amount_g, calories)
+
+
+# nnkienn: đọc lượng gram nói hoặc gõ rõ ràng, giữ lại cả đoạn chưa nhận dạng
+def text_suggestions(text: str, foods: dict[str, CatalogFood]) -> tuple[MealSuggestion, ...]:
+    text = re.sub(r"^(?:(?:tôi|mình|em)\s+)?(?:đã\s+)?ăn\s+", "", text, flags=re.IGNORECASE)
+    parts = [part.strip(" .") for part in MEAL_SEPARATOR.split(text) if part.strip(" .")]
+    if not 1 <= len(parts) <= 12:
+        raise InvalidMeal("Nhập từ 1 đến 12 món, ngăn cách bằng dấu phẩy.")
+    result = []
+    for part in parts:
+        match = re.fullmatch(rf"{GRAMS}\s*(?P<name>[^\d].*)", part, re.IGNORECASE)
+        if match is None:
+            match = re.fullmatch(rf"(?P<name>.+?)\s+{GRAMS}", part, re.IGNORECASE)
+        if match is None:
+            counted = COUNTED_PORTION.fullmatch(part)
+            if counted:
+                result.append(replace(
+                    food_suggestion(counted["name"], foods), portion_text=counted["portion"],
+                ))
+            else:
+                result.append(food_suggestion(part, foods))
+        else:
+            amount = float(match["amount"].replace(",", "."))
+            if not 0 < amount <= 3000:
+                raise InvalidMeal("Khẩu phần phải lớn hơn 0 và tối đa 3.000 g.")
+            result.append(food_suggestion(match["name"].strip(), foods, amount))
+    return tuple(result)
+
+
+# nnkienn: tạo bản nháp, xác nhận và trả tổng ngày theo quyền của phiên
+class MealService:
+    # nnkienn: kết nối nguồn nhãn mã vạch và kho món đã kiểm chứng
+    def __init__(
+        self, meals: MealStore, health: HealthStore, catalog: FoodCatalog,
+        limit_lookup: Callable[[], Awaitable[None]], foods: dict[str, CatalogFood],
+    ) -> None:
+        self.meals = meals
+        self.health = health
+        self.catalog = catalog
+        self.limit_lookup = limit_lookup
+        self.foods = foods
+
+    # nnkienn: tra sản phẩm trước khi người dùng xác nhận khẩu phần
+    async def product(self, actor: Actor, barcode: str) -> FoodLabel:
+        authorize(actor, "read", actor.profile_id)
+        await self.limit_lookup()
+        return await self.catalog.by_barcode(barcode)
+
+    # nnkienn: tra tên và biệt danh để sửa món chưa khớp sau khi nhận dạng
+    def find_foods(self, actor: Actor, query: str, limit: int, offset: int) -> list[CatalogFood]:
+        authorize(actor, "read", actor.profile_id)
+        needle = " ".join(terms(query))
+        if not needle:
+            return []
+        matches = [food for food in self.foods.values() if any(
+            needle in " ".join(terms(alias)) for alias in (food.label.name, *food.aliases)
+        )]
+        return matches[offset:offset + limit]
+
+    # nnkienn: chỉ trích nội dung cho người dùng đã có quyền ghi nhật ký
+    async def require_recognition(self, actor: Actor) -> None:
+        authorize(actor, "write_meal", actor.profile_id)
+        async with self.meals.transaction():
+            await require_health(self.health, actor.profile_id)
+
+    # nnkienn: ngày và thông tin khẩu phần được chốt tại thời điểm tạo bản nháp
+    async def draft(
+        self, actor: Actor, portions: list[ManualPortion | BarcodePortion | CatalogPortion],
+        day: date | None = None,
+    ) -> Meal:
+        profile_id = actor.profile_id
+        authorize(actor, "write_meal", profile_id)
+        async with self.meals.transaction():
+            await require_health(self.health, profile_id)
+
+        labels: dict[str, FoodLabel] = {}
+        items = []
+        for portion in portions:
+            if isinstance(portion, BarcodePortion):
+                if portion.barcode not in labels:
+                    await self.limit_lookup()
+                    labels[portion.barcode] = await self.catalog.by_barcode(portion.barcode)
+                label = labels[portion.barcode]
+                if label.unit != portion.unit:
+                    raise InvalidMeal("Đơn vị không khớp với nhãn. Hãy tra lại mã vạch.")
+            elif isinstance(portion, CatalogPortion):
+                food = self.foods.get(portion.food_id)
+                if food is None:
+                    raise InvalidMeal("Món đã chọn không có trong kho.")
+                label = food.label
+            else:
+                label = portion.label
+            items.append(meal_item(label, portion.amount))
+
+        async with self.meals.transaction():
+            await self.health.lock_profile(profile_id)
+            profile, _ = await require_health(self.health, profile_id)
+            now = datetime.now(UTC)
+            day = tracking_day(day, now.astimezone(ZoneInfo(profile.timezone)).date())
+            meal = Meal(uuid4(), day,
+                        now, tuple(items), sum(item.calories for item in items))
+            await self.meals.add(profile_id, meal)
+        return meal
+
+    # nnkienn: đọc chi tiết bữa theo phiên để chỉnh sửa hoặc xem lại
+    async def get(self, actor: Actor, meal_id: UUID) -> Meal:
+        authorize(actor, "read", actor.profile_id)
+        async with self.meals.transaction():
+            await require_health(self.health, actor.profile_id)
+            return await self.meals.get(actor.profile_id, meal_id)
+
+    # nnkienn: tính lại khẩu phần từ nhãn đã chốt trong bữa, không lấy calo từ client
+    async def edit_portions(self, actor: Actor, meal_id: UUID, amounts: list[float]) -> Meal:
+        profile_id = actor.profile_id
+        authorize(actor, "write_meal", profile_id)
+        async with self.meals.transaction():
+            await self.health.lock_profile(profile_id)
+            await require_health(self.health, profile_id)
+            meal = await self.meals.get(profile_id, meal_id)
+            if meal.confirmed_at is None:
+                raise HealthConflict("Chỉ chỉnh khẩu phần của bữa đã xác nhận.")
+            if len(amounts) != len(meal.items):
+                raise InvalidMeal("Cần gửi đúng số khẩu phần của bữa ăn.")
+            items = tuple(meal_item(item.food, amount) for item, amount in zip(meal.items, amounts))
+            updated = replace(meal, items=items, calories=sum(item.calories for item in items))
+            await self.meals.save_portions(profile_id, updated)
+            return updated
+
+    # nnkienn: xác nhận lặp lại vẫn giữ nguyên bản ghi và thời điểm xác nhận đầu tiên
+    async def confirm(self, actor: Actor, meal_id: UUID) -> Meal:
+        profile_id = actor.profile_id
+        authorize(actor, "write_meal", profile_id)
+        async with self.meals.transaction():
+            await self.health.lock_profile(profile_id)
+            await require_health(self.health, profile_id)
+            return await self.meals.confirm(profile_id, meal_id, datetime.now(UTC))
+
+    # nnkienn: xóa bản ghi của chính chủ để loại phần đã ghi khỏi tổng ngày
+    async def delete(self, actor: Actor, meal_id: UUID) -> None:
+        authorize(actor, "write_meal", actor.profile_id)
+        async with self.meals.transaction():
+            await self.health.lock_profile(actor.profile_id)
+            await self.meals.delete(actor.profile_id, meal_id)
+
+    # nnkienn: dùng mục tiêu đã có và lấy tổng cùng danh sách trong một giao dịch
+    async def today(self, actor: Actor, limit: int, offset: int) -> DailyMeals:
+        profile_id = actor.profile_id
+        authorize(actor, "read", profile_id)
+        async with self.meals.transaction():
+            await self.health.lock_profile(profile_id)
+            profile, _ = await require_health(self.health, profile_id)
+            day = datetime.now(ZoneInfo(profile.timezone)).date()
+            goal = calc_targets(body_profile(profile, day)).calories
+            calories, count, meals = await self.meals.confirmed(profile_id, day, limit, offset)
+        return DailyMeals(day, goal, calories, goal - calories, count, meals)
+
+    # nnkienn: trả lịch sử bữa đã xác nhận theo ngày địa phương và phân trang
+    async def history(self, actor: Actor, day: date, limit: int, offset: int) -> MealHistoryDay:
+        profile_id = actor.profile_id
+        authorize(actor, "read", profile_id)
+        async with self.meals.transaction():
+            await self.health.lock_profile(profile_id)
+            profile, _ = await require_health(self.health, profile_id)
+            tracking_day(day, datetime.now(ZoneInfo(profile.timezone)).date())
+            calories, count, meals = await self.meals.confirmed(profile_id, day, limit, offset)
+        return MealHistoryDay(day, calories, count, meals)
