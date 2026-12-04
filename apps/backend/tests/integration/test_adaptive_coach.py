@@ -1,0 +1,297 @@
+import json
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+import httpx
+import pytest
+from cryptography.hazmat.primitives.asymmetric import ec
+from pydantic import SecretStr
+from sqlalchemy import insert
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from test_health_profiles import PROFILE
+from test_meals import prepare_health, sign_in
+from test_plan_edits import MONDAY, WORKOUT, make_plan, step
+
+from app.application import health
+from app.application.food_search import FoodSearch
+from app.application.tracking import TrackingService
+from app.domain.ports.llm import LLMUnavailable
+from app.domain.push import encode_push_key
+from app.infrastructure.adapters.health.push import public_push_key, send_reminder
+from app.infrastructure.adapters.health.store import SQLHealthStore
+from app.infrastructure.adapters.tracking.models import weigh_ins
+from app.infrastructure.adapters.tracking.store import SQLTrackingStore
+from app.presentation import worker
+
+
+# nnkienn: hiệp đã ghi đủ đi từ API buổi tập qua Postgres đến kê mức của tuần sau
+@pytest.mark.anyio
+async def test_plan_carries_progress_from_real_sets(auth_case, monkeypatch):
+    date_now = MONDAY
+
+    # nnkienn: cho phép dịch đồng hồ sang tuần tiếp theo trong cùng phiên
+    class WorkoutClock(datetime):
+        # nnkienn: cố định cả UTC và múi giờ địa phương trong ca kiểm thử
+        @classmethod
+        def now(cls, tz=None):
+            return date_now.astimezone(tz)
+
+    monkeypatch.setattr(health, "datetime", WorkoutClock)
+    client, _, headers, plan_url, _ = await make_plan(auth_case)
+    ready = (await client.get(WORKOUT, headers=headers)).json()
+    started = await step(client, headers, ready, "start")
+    assert started.status_code == 200, started.text
+    exercise_id = started.json()["exercise"]["exercise_id"]
+    recorded = await step(client, headers, started.json(), "record_set", reps=8,
+                          initial_load={"sets": 1, "rep_min": 6, "rep_max": 8})
+    assert recorded.status_code == 200, recorded.text
+    assert recorded.json()["exercise"]["sets"] == [{"reps": 8, "weight_kg": None}]
+    progress = recorded.json()
+    while progress["status"] in ("exercise", "rest"):
+        next_item = await step(client, headers, progress, "next")
+        assert next_item.status_code == 200, next_item.text
+        progress = next_item.json()
+    finished = await step(client, headers, progress, "finish", effort=2)
+    assert finished.json()["status"] == "complete"
+    date_now += timedelta(days=7)
+    new = await client.post(plan_url, headers=headers)
+    assert new.status_code == 200, new.text
+    captured = [item for session in new.json()["sessions"] for item in session["items"]
+                if item["exercise_id"] == exercise_id]
+    assert captured and captured[0]["prescription"]["rep_max"] == 10
+    assert captured[0]["load_reason"]
+
+    current = (await client.get(WORKOUT, headers=headers)).json()
+    active = (await step(client, headers, current, "start")).json()
+    preview = await client.post("/coach/messages", headers=headers,
+                                json={"message": "Tôi đau vai"})
+    assert preview.json()["status"] == "review", preview.text
+    pain = preview.json()["pain"]
+    assert pain["exercise_id"] == active["exercise"]["exercise_id"] and pain["pain"] == "shoulder"
+    stale = await step(client, headers, pain, "report_pain", pain=pain["pain"],
+                       exercise_id="some-other-exercise")
+    assert stale.status_code == 409
+    accepted = await client.post(WORKOUT + "/actions", headers=headers,
+                                 json={**pain, "action": "report_pain"})
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()["revision"] == active["revision"] + 1
+
+
+# nnkienn: job xét đúng hai cửa sổ cân, không cộng lặp, mục tiêu dùng chung hai API
+@pytest.mark.anyio
+async def test_weekly_calorie_review_updates_existing_targets(auth_case):
+    client, mail, db = auth_case
+    profile, headers = await sign_in(client, mail)
+    await prepare_health(client, profile, headers)
+    now = datetime.now(UTC)
+    today = now.astimezone(ZoneInfo("Asia/Ho_Chi_Minh")).date()
+    sunday = today - timedelta(days=today.weekday() + 1)
+    await db.execute(insert(weigh_ins), [
+        {"profile_id": UUID(profile), "day": sunday - timedelta(days=delta), "weight_kg": kg}
+        for delta, kg in ((0, 79), (3, 79), (6, 79), (7, 78), (10, 78), (13, 78))
+    ])
+    async with AsyncSession(db, join_transaction_mode="create_savepoint") as session:
+        service = TrackingService(SQLTrackingStore(session), SQLHealthStore(session))
+        assert await service.review_calories(UUID(profile), now)
+        assert not await service.review_calories(UUID(profile), now)
+    review = await client.get("/profiles/me/calorie-review", headers=headers)
+    assert review.status_code == 200, review.text
+    decision = review.json()["decision"]
+    assert decision["action"] == "decrease" and decision["weekly_change_pct"] == 1.28
+    targets = await client.get(f"/targets/{profile}", headers=headers)
+    meals = await client.get("/meals/today", headers=headers)
+    assert decision["new_calories"] == targets.json()["calories"] == meals.json()["calorie_target"]
+    summary = await client.get(f"/profiles/{profile}/weekly-summary", headers=headers)
+    assert summary.status_code == 200 and summary.json()["calorie_review"] == review.json()
+
+
+# nnkienn: chat áp luật khẩn cấp và không lưu bữa hay cân trước bước xác nhận
+@pytest.mark.anyio
+async def test_coach_previews_and_confirms_through_existing_apis(auth_case):
+    client, mail, _ = auth_case
+    profile, headers = await sign_in(client, mail)
+    await prepare_health(client, profile, headers)
+    url = "/coach/messages"
+    urgent = await client.post(url, headers=headers, json={"message": "Tôi đau ngực khi tập"})
+    assert urgent.json()["status"] == "urgent" and "115" in urgent.json()["message"]
+    meal = await client.post(url, headers=headers, json={"message": "Mình ăn 150g cơm trắng"})
+    assert meal.status_code == 200, meal.text
+    draft = meal.json()["meal"]
+    assert meal.json()["status"] == "review" and draft["calories"] == 195
+    assert (await client.get("/meals/today", headers=headers)).json()["consumed_calories"] == 0
+    confirmed = await client.put(f"/meals/{draft['id']}/confirmation", headers=headers)
+    assert confirmed.status_code == 200
+    preview = await client.post(url, headers=headers, json={"message": "Tôi cân 77,4 kg"})
+    weight = preview.json()["weight"]["reading"]
+    assert weight["weight_kg"] == 77.4
+    assert (await client.get("/weight-logs", headers=headers)).json() == []
+    response = await client.put(f"/weight-logs/{weight['day']}", headers=headers,
+                                json={"weight_kg": weight["weight_kg"]})
+    assert response.status_code == 201, response.text
+    summary = await client.post(url, headers=headers, json={"message": "Tóm tắt tuần"})
+    assert summary.json()["summary"]["report"]["profile_id"] == profile
+
+
+# nnkienn: cổng đồng ý chặn gọi dự phòng trước khi chọn và sau khi thu hồi
+@pytest.mark.anyio
+async def test_ai_backup_sends_only_bounded_payload_when_opted_in(auth_case):
+    client, _, headers, plan_url, _ = await make_plan(auth_case)
+    app = client._transport.app
+    app.state.settings = app.state.settings.model_copy(update={
+        "llm_backup_base_url": "https://backup.example.org/v1",
+        "llm_backup_provider": "Nhà cung cấp thử nghiệm",
+    })
+    calls = []
+
+    # nnkienn: mô phỏng Ollama lỗi để đi đúng nhánh dự phòng
+    class LocalUnavailable:
+        # nnkienn: không tạo kết quả thay cho model đang gián đoạn
+        async def complete_json(self, system, prompt):
+            raise LLMUnavailable
+
+    # nnkienn: ghi payload thực sự được chuyển cho nhà cung cấp sau khi kiểm đồng ý
+    class Backup:
+        # nnkienn: trả mã bài và mã lý do thuộc chính tập ứng viên nhận được
+        async def complete_json(self, system, prompt):
+            calls.append(prompt)
+            slots = json.loads(prompt)["slots"]
+            return json.dumps({"choices": [{
+                "slot": slot["slot"], "exercise_id": slot["candidates"][0]["exercise_id"],
+                "reason": slot["candidates"][0]["reasons"][0],
+            } for slot in slots]})
+
+    app.state.llm = LocalUnavailable()
+    app.state.llm_backup = Backup()
+    settings_url = "/profiles/me/ai-preferences"
+    before = (await client.get(settings_url, headers=headers)).json()
+    assert before["allowed"] is None
+    health_url = "/profiles/" + plan_url.split("/")[-1] + "/health"
+    for allowed, revision in ((None, "một"), (True, "hai"), (False, "ba")):
+        if allowed is not None:
+            updated = await client.put(settings_url, headers=headers,
+                                       json={"notice": before["notice"], "allowed": allowed})
+            assert updated.json()["allowed"] is allowed
+        health_record = await client.put(health_url, headers=headers, json={
+            **PROFILE, "goal_note": f"Ghi chú {revision} fit-private@example.org",
+        })
+        assert health_record.status_code == 204
+        plan = await client.post(plan_url, headers=headers)
+        assert plan.status_code == 200, plan.text
+        assert len(calls) == (0 if allowed is None else 1)
+    assert "fit-private" not in calls[0] and "goal_note" not in calls[0]
+
+
+# nnkienn: đăng ký được cách ly theo hồ sơ và transport thực dùng VAPID + mã hóa
+@pytest.mark.anyio
+async def test_web_push_registration_ownership_and_encryption(auth_case):
+    client, mail, _ = auth_case
+    _, headers = await sign_in(client, mail)
+    _, other = await sign_in(client, mail)
+    signing = ec.generate_private_key(ec.SECP256R1())
+    client._transport.app.state.vapid_key = signing
+    endpoint = "https://fcm.googleapis.com/fcm/send/fixture-token"
+    keys = {"p256dh": public_push_key(ec.generate_private_key(ec.SECP256R1())),
+            "auth": encode_push_key(bytes(range(16)))}
+    url = "/push-subscriptions"
+    assert (await client.get(url, headers=headers)).json()["public_key"] == public_push_key(signing)
+    rejected = await client.put(url, headers=headers,
+                                json={"endpoint": "https://localhost/private", "keys": keys})
+    assert rejected.status_code == 422
+    sub = {"endpoint": endpoint, "keys": keys}
+    saved = await client.put(url, headers=headers, json=sub)
+    assert saved.status_code == 200, saved.text
+    assert (await client.put(url, headers=headers, json=sub)).json() == saved.json()
+    assert (await client.put(url, headers=other, json=sub)).status_code == 409
+    item_url = f"{url}/{saved.json()['id']}"
+    assert (await client.delete(item_url, headers=other)).status_code == 204
+    assert len((await client.get(url, headers=headers)).json()["subscriptions"]) == 1
+
+    # nnkienn: khẳng định payload đã mã hóa và chữ ký gửi đúng URL mà không gọi nhà cung cấp
+    def intercept(request):
+        assert str(request.url) == endpoint
+        assert request.headers["Authorization"].startswith("vapid t=")
+        assert request.headers["Content-Encoding"] == "aes128gcm"
+        assert request.content and b"Nyxara Fit" not in request.content
+        return httpx.Response(201)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(intercept)) as push:
+        assert await send_reminder(push, endpoint, **keys, key=signing,
+                                   subject="mailto:fit@example.org") == 201
+    assert (await client.delete(item_url, headers=headers)).status_code == 204
+    assert not (await client.get(url, headers=headers)).json()["subscriptions"]
+
+
+# nnkienn: beat chỉ đẩy khi đến giờ và lặp task không gửi lại cùng ngày
+@pytest.mark.anyio
+async def test_reminder_job_checks_live_schedule_and_deduplicates(auth_case, monkeypatch):
+    # nnkienn: giữ giờ hồ sơ ở đúng thứ Hai để có buổi tập cần nhắc
+    class ReminderClock(datetime):
+        # nnkienn: trùng thời điểm chạy worker và lúc tạo lịch
+        @classmethod
+        def now(cls, tz=None):
+            return MONDAY.astimezone(tz)
+
+    monkeypatch.setattr(health, "datetime", ReminderClock)
+    client, _, headers, plan_url, _ = await make_plan(auth_case)
+    _, _, db = auth_case
+    profile = plan_url.rsplit("/", 1)[-1]
+    local = MONDAY.astimezone(ZoneInfo("Asia/Ho_Chi_Minh"))
+    response = await client.put(f"/profiles/{profile}/health", headers=headers, json={
+        **PROFILE, "setting": "home", "equipment": ["wall", "chair", "mat"],
+        "preferred_time": local.strftime("%H:%M"),
+    })
+    assert response.status_code == 204, response.text
+    assert (await client.post(plan_url, headers=headers)).status_code == 200
+    key = ec.generate_private_key(ec.SECP256R1())
+    app = client._transport.app
+    app.state.vapid_key = key
+    registered = await client.put("/push-subscriptions", headers=headers, json={
+        "endpoint": "https://web.push.apple.com/fit-test-subscription",
+        "keys": {"p256dh": public_push_key(key), "auth": encode_push_key(bytes(16))},
+    })
+    assert registered.status_code == 200, registered.text
+    secret = int(key.private_numbers().private_value).to_bytes(32, "big")
+    monkeypatch.setattr(worker, "settings", app.state.settings.model_copy(update={
+        "push_vapid_private_key": SecretStr(encode_push_key(secret)),
+        "push_vapid_subject": "mailto:fit@example.org",
+    }))
+
+    # nnkienn: giữ dữ liệu test trong giao dịch rollback thay vì kết nối database bên ngoài
+    class TestEngine:
+        # nnkienn: fixture kiểm thử chịu trách nhiệm đóng kết nối thật
+        async def dispose(self):
+            return None
+
+    monkeypatch.setattr(worker, "create_database_engine", lambda _: TestEngine())
+    monkeypatch.setattr(worker, "async_sessionmaker", lambda _, **kw: async_sessionmaker(
+        db, join_transaction_mode="create_savepoint", **kw,
+    ))
+    sent_endpoints = []
+
+    # nnkienn: thay riêng việc gửi qua mạng để đếm lệnh worker phát ra
+    async def send(_, endpoint, *_args):
+        sent_endpoints.append(endpoint)
+        return 201
+
+    monkeypatch.setattr(worker, "send_reminder", send)
+    assert await worker.run_workout_reminders(MONDAY - timedelta(minutes=1)) == 0
+    assert await worker.run_workout_reminders(MONDAY) == 1
+    assert await worker.run_workout_reminders(MONDAY + timedelta(minutes=1)) == 0
+    assert sent_endpoints == ["https://web.push.apple.com/fit-test-subscription"]
+
+
+# nnkienn: từ đồng nghĩa không khớp chữ nhận gợi ý qua vector cục bộ
+@pytest.mark.anyio
+async def test_food_search_preserves_exact_before_semantic():
+    # nnkienn: hai món trực giao để phát hiện lỗi xếp hạng vector
+    class FakeEmbedding:
+        # nnkienn: giả lập BGE-M3 nhận tên chuẩn và từ đồng nghĩa
+        async def embed(self, texts):
+            return [[1, 0] if text in ("Gạo tẻ đã nấu", "gạo đã nấu") else [0, 1]
+                    for text in texts]
+
+    labels = {"rice": ("Cơm trắng", "Gạo tẻ đã nấu"), "apple": ("Táo",)}
+    search = FoodSearch(labels, FakeEmbedding())
+    assert await search.search("gạo đã nấu", 1) == ["rice"]
+    assert await search.search("Táo", 1) == ["apple"]
