@@ -58,3 +58,29 @@ class TotpUnavailable(DomainError):
 # nnkienn: báo khi nhà cung cấp xác thực không được cấu hình hoặc đang gián đoạn
 class OAuthUnavailable(DomainError):
     pass
+
+
+
+# nnkienn: thiếu dữ liệu nhãn hợp lệ để tính khẩu phần
+class InvalidMeal(DomainError):
+    pass
+
+
+# nnkienn: nguồn tra mã vạch tạm thời không dùng được
+class FoodLookupUnavailable(DomainError):
+    pass
+
+
+# nnkienn: báo ngày nhật ký hoặc báo cáo nằm ngoài lịch có thể đọc
+class InvalidTrackingDate(DomainError):
+    pass
+
+
+# nnkienn: ảnh sai định dạng, kích thước hoặc không đọc được
+class InvalidPhoto(DomainError):
+    pass
+
+
+# nnkienn: model ảnh chưa cấu hình hoặc đang gián đoạn
+class PhotoUnavailable(DomainError):
+    pass
