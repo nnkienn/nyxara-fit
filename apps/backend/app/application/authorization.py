@@ -10,11 +10,12 @@ HealthWrite = Literal[
     "write_screening",
     "write_weight",
     "write_meal",
+    "write_water",
     "create_plan",
     "write_workout",
 ]
 ProfileAction = (
-    Literal["read", "update", "family", "weekly_summary", "chat", "session", "managed_account"]
+    Literal["read", "update", "family", "read_report", "chat", "session", "managed_account"]
     | Literal["admin"]
     | HealthWrite
 )
@@ -24,6 +25,7 @@ HEALTH_WRITES = {
     "write_screening",
     "write_weight",
     "write_meal",
+    "write_water",
     "create_plan",
 }
 VERIFY_HEALTH_MESSAGE = "Bạn cần xác minh email trước khi ghi dữ liệu sức khỏe."
@@ -46,7 +48,7 @@ def authorize(actor: Actor, action: ProfileAction, profile_id: UUID) -> None:
         "read",
         "update",
         "family",
-        "weekly_summary",
+        "read_report",
         "managed_account",
     } | HEALTH_WRITES
     if not own_profile and not (manages_profile and action in family_actions):
