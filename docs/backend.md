@@ -13,6 +13,21 @@ Các endpoint chia theo nghiệp vụ như các router con của Newway. Mỗi n
 
 Router tập luyện dùng chung `presentation/api/health_dependencies.py`. Điều kiện hồ sơ đã hoàn tất và đồng ý xử lý dữ liệu nằm ở `application/health_profile.py`. Router nhật ký nối `application/meals.py` với `domain/meals.py`, `domain/ports/meals.py` và `infrastructure/adapters/meals/`. Migration nằm trong `alembic/versions/`.
 
+## API dời lịch và đổi bài tập
+
+| Endpoint | Kết quả |
+|---|---|
+| `GET /plans/{profile_id}/sessions/{session_id}/schedule` | Ngày của buổi và `available_days` do backend tính. |
+| `PUT /plans/{profile_id}/sessions/{session_id}/schedule` | Nhận `{"day":"2026-12-08","revision":0}` và trả lộ trình sau khi dời. |
+| `GET /plans/{profile_id}/sessions/{session_id}/exercises/{position}/alternatives` | Tối đa ba phương án cùng nhóm động tác theo hồ sơ. |
+| `PUT /plans/{profile_id}/sessions/{session_id}/exercises/{position}` | Nhận `{"exercise_id":"wall-push-up","revision":0}` và trả lộ trình đã đổi bài. |
+| `GET /workouts/today/alternatives` | Danh sách thay thế cho bài đang tập hoặc đang nghỉ giữa hiệp. |
+| `POST /workouts/today/actions` | Gửi `action: "swap_exercise"` cùng `plan_id`, `day`, `revision` và `exercise_id` để xác nhận đổi trong buổi đang tập. |
+
+Lấy `session_id` và `position` từ lộ trình. Khi dời, `session_id` giữ nguyên. Chỉ dời buổi chưa tập sang ngày còn trống trong tuần hiện tại theo múi giờ hồ sơ. Người quản lý đã xác minh có thể chỉnh lộ trình của hồ sơ được quản lý. Đổi bài trong buổi đang tập dùng phiên của người tập.
+
+Bài thay thế phải qua bộ lọc nhóm động tác, trình độ, dụng cụ, sàng lọc và lịch sử báo đau. Khi đổi giữa buổi, backend giữ số hiệp đã ghi và thời gian nghỉ hiện hành. Dùng `revision` của phản hồi xem trước khi gửi lệnh cập nhật. Backend trả `409` nếu lộ trình đã đổi, ngày không hợp lệ hoặc bài thay thế không còn phù hợp.
+
 ## API nhật ký bữa ăn
 
 | Endpoint | Kết quả |

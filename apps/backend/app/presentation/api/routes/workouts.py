@@ -2,10 +2,10 @@ from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Response
+from pydantic import BaseModel, Field, StringConstraints
 
-from app.domain.workout import Effort, Pain, TodayWorkout
+from app.domain.workout import Effort, ExerciseAlternatives, Pain, TodayWorkout
 from app.presentation.api.auth_dependencies import CurrentActor
 from app.presentation.api.health_dependencies import Health
 
@@ -36,17 +36,34 @@ class WorkoutPainInput(WorkoutActionInput):
     pain: Pain
 
 
+# nnkienn: khách xác nhận bài muốn dùng khi đang tập hoặc đang nghỉ giữa hiệp
+class WorkoutSwapInput(WorkoutActionInput):
+    action: Literal["swap_exercise"]
+    exercise_id: Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                                                  max_length=80)]
+
+
 # nnkienn: đọc buổi hôm nay của phiên đang đăng nhập
 @router.get("/workouts/today", operation_id="getTodayWorkout")
 async def get_today_workout(actor: CurrentActor, service: Health) -> TodayWorkout:
     return await service.today_workout(actor)
 
 
+# nnkienn: đọc danh sách thay thế cho bài đang mở ở buổi tập hôm nay
+@router.get("/workouts/today/alternatives", operation_id="listWorkoutExerciseAlternatives")
+async def list_workout_exercise_alternatives(
+    actor: CurrentActor, service: Health, response: Response,
+) -> ExerciseAlternatives:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.workout_exercise_options(actor)
+
+
 # nnkienn: ghi một thao tác trong buổi tập và trả bước tiếp theo từ backend
 @router.post("/workouts/today/actions", operation_id="updateTodayWorkout")
 async def update_today_workout(
     payload: Annotated[
-        WorkoutStepInput | FinishWorkoutInput | WorkoutPainInput, Field(discriminator="action")
+        WorkoutStepInput | FinishWorkoutInput | WorkoutPainInput | WorkoutSwapInput,
+        Field(discriminator="action"),
     ],
     actor: CurrentActor,
     service: Health,
@@ -55,4 +72,5 @@ async def update_today_workout(
         actor, payload.plan_id, payload.day, payload.revision, payload.action,
         effort=payload.effort if isinstance(payload, FinishWorkoutInput) else None,
         pain=payload.pain if isinstance(payload, WorkoutPainInput) else None,
+        exercise_id=payload.exercise_id if isinstance(payload, WorkoutSwapInput) else None,
     )

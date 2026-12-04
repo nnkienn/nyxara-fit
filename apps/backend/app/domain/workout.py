@@ -8,7 +8,7 @@ from app.domain.exercises import Joint, Pattern
 
 Effort = Literal[1, 2, 3]
 Pain = Literal["urgent", "ongoing", "knee", "back", "shoulder"]
-Action = Literal["start", "record_set", "resume", "next", "finish", "report_pain"]
+Action = Literal["start", "record_set", "resume", "next", "finish", "report_pain", "swap_exercise"]
 Phase = Literal[
     "no_plan", "rest_day", "no_exercises", "ready", "exercise", "rest", "effort", "complete",
     "stopped",
@@ -41,6 +41,7 @@ class Workout:
     previous_sets: int = 0
     swapped: bool = False
     skipped: bool = False
+    initial_plan_revision: int = 0
 
     # nnkienn: xác định bước theo nhật ký thay vì yêu cầu frontend suy luận
     def phase(self) -> Phase:
@@ -79,12 +80,30 @@ class TodayWorkout:
     skipped: bool = False
 
 
+# nnkienn: lựa chọn thay cùng nhóm động tác để frontend hiện danh sách đã lọc
+@dataclass(frozen=True)
+class ExerciseAlternative:
+    exercise_id: str
+    name_vi: str
+    pattern: Pattern
+    equipment: tuple[str, ...]
+
+
+# nnkienn: mang theo phiên bản để chỉ áp dụng lựa chọn cho đúng bài đã xem
+@dataclass(frozen=True)
+class ExerciseAlternatives:
+    plan_id: UUID
+    revision: int
+    day: date
+    alternatives: tuple[ExerciseAlternative, ...]
+
+
 # nnkienn: chiếu trạng thái đã lưu thành dữ liệu cho cả web và app
 def workout_view(day: date, plan_id: UUID, state: Workout) -> TodayWorkout:
     status = state.phase()
     exercise = state.items[state.position] if status in ("exercise", "rest") else None
     return TodayWorkout(
-        day, status, plan_id, state.revision, exercise,
+        day, status, plan_id, state.initial_plan_revision + state.revision, exercise,
         state.position + 1 if exercise else 0, len(state.items), state.completed_sets(),
         state.rest_started_at, state.effort, state.stopped, state.swapped, state.skipped,
     )

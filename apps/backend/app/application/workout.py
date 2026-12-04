@@ -2,9 +2,40 @@ from dataclasses import replace
 from typing import Literal
 
 from app.domain.catalog import CatalogExercise
-from app.domain.exercises import Joint, Slot, TrainingConstraints, select_exercises
+from app.domain.exercises import Joint, Pattern, Slot, TrainingConstraints, select_exercises
 from app.domain.health import HealthProfile
-from app.domain.workout import Workout, WorkoutExercise
+from app.domain.workout import ExerciseAlternative, Workout, WorkoutExercise
+
+CHANGE_EXPLANATION = "Bài thay thế cùng nhóm động tác, phù hợp hồ sơ và dụng cụ bạn đã chọn."
+
+
+# nnkienn: lọc bài thay theo cùng luật lập lộ trình và tải thấp trên vùng vừa báo đau
+def exercise_alternatives(
+    health: HealthProfile, screening: Literal["ok", "caution"], catalog: list[CatalogExercise],
+    pattern: Pattern, excluded: frozenset[str], recent_pain: frozenset[Joint] = frozenset(),
+) -> tuple[ExerciseAlternative, ...]:
+    library = [entry.exercise for entry in catalog if all(
+        entry.exercise.joint_load.get(joint, 0) == 0 for joint in recent_pain
+    )]
+    constraints = TrainingConstraints(
+        health.catalog_setting, health.equipment, health.level,
+        health.painful_joints | recent_pain, screening, excluded,
+    )
+    result = select_exercises(library, constraints, (Slot(pattern),))[0]
+    return tuple(ExerciseAlternative(
+        item.id, item.name_vi, item.pattern, tuple(sorted(item.equipment)),
+    ) for item in result.candidates)
+
+
+# nnkienn: chuyển số hiệp đã ghi sang tổng giữ lại và giữ nguyên thời gian nghỉ
+def swap_current_exercise(workout: Workout, choice: ExerciseAlternative) -> Workout:
+    current = workout.items[workout.position]
+    item = WorkoutExercise(choice.pattern, choice.exercise_id, choice.name_vi, CHANGE_EXPLANATION)
+    items = workout.items[:workout.position] + (item,) + workout.items[workout.position + 1:]
+    return replace(
+        workout, items=items, previous_sets=workout.previous_sets + current.sets_completed,
+        swapped=True, skipped=False,
+    )
 
 
 # nnkienn: thay bài đau và rà các bài còn lại theo cùng quy tắc chọn bài

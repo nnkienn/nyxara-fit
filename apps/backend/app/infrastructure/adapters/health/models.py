@@ -52,6 +52,7 @@ plans = Table(
     Column("profile_revision", Uuid, nullable=False),
     Column("screening_id", ForeignKey(screenings.c.id, ondelete="CASCADE"), nullable=False),
     Column("week_start", Date, nullable=False),
+    Column("revision", Integer, nullable=False, server_default="0"),
     UniqueConstraint(
         "profile_id",
         "week_start",

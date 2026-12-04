@@ -4,7 +4,7 @@ from typing import Protocol
 from uuid import UUID
 
 from app.domain.catalog import CatalogExercise
-from app.domain.health import HealthProfile, Plan, Screening, ScreeningAnswers
+from app.domain.health import HealthProfile, Plan, PlanItem, Screening, ScreeningAnswers
 from app.domain.workout import StopReason, Workout
 
 
@@ -31,6 +31,9 @@ class HealthStore(Protocol):
     async def save_plan(
         self, profile_id: UUID, revision: UUID, screening_id: UUID, plan: Plan
     ) -> None: ...
+    async def workout_days(self, profile_id: UUID, start: date, end: date) -> frozenset[date]: ...
+    async def reschedule(self, plan_id: UUID, session_id: UUID, new_day: date) -> None: ...
+    async def replace_plan_item(self, plan_id: UUID, session_id: UUID, item: PlanItem) -> None: ...
     async def workout(self, plan_id: UUID, day: date) -> Workout | None: ...
     async def save_workout(
         self, plan_id: UUID, day: date, workout: Workout, now: datetime

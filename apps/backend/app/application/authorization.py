@@ -12,6 +12,7 @@ HealthWrite = Literal[
     "write_meal",
     "write_water",
     "create_plan",
+    "edit_plan",
     "write_workout",
 ]
 ProfileAction = (
@@ -27,6 +28,7 @@ HEALTH_WRITES = {
     "write_meal",
     "write_water",
     "create_plan",
+    "edit_plan",
 }
 VERIFY_HEALTH_MESSAGE = "Bạn cần xác minh email trước khi ghi dữ liệu sức khỏe."
 

@@ -79,6 +79,7 @@ class PlanItem:
     exercise_id: str | None
     name_vi: str | None
     explanation: str
+    position: int
 
 
 # nnkienn: buổi tập vào ngày địa phương của hồ sơ
@@ -86,6 +87,7 @@ class PlanItem:
 class PlanSession:
     day: date
     items: tuple[PlanItem, ...]
+    id: UUID
 
 
 # nnkienn: lộ trình thuộc tuần và dữ liệu sàng lọc đang có hiệu lực
@@ -96,6 +98,17 @@ class Plan:
     sessions: tuple[PlanSession, ...]
     screening: Literal["ok", "caution"]
     today_session: PlanSession | None = None
+    revision: int = 0
+
+
+# nnkienn: trả những ngày còn trống có thể dời buổi trong tuần
+@dataclass(frozen=True)
+class SessionSchedule:
+    plan_id: UUID
+    revision: int
+    session_id: UUID
+    day: date
+    available_days: tuple[date, ...]
 
 
 # nnkienn: tính tuổi tròn từ ngày sinh và ngày địa phương

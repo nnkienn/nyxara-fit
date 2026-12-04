@@ -144,19 +144,21 @@ class SQLHealthStore:
     async def plan(
         self, profile_id: UUID, week: date, revision: UUID, screening: Screening
     ) -> Plan | None:
-        plan_id = await self.db.scalar(
-            select(plans.c.id).where(
+        row = (await self.db.execute(
+            select(plans.c.id, plans.c.revision).where(
                 plans.c.profile_id == profile_id,
                 plans.c.week_start == week,
                 plans.c.profile_revision == revision,
                 plans.c.screening_id == screening.id,
             )
-        )
-        if plan_id is None or screening.result == "stop":
+        )).one_or_none()
+        if row is None or screening.result == "stop":
             return None
+        plan_id, edit_revision = row
         rows = (
             await self.db.execute(
                 select(
+                    plan_sessions.c.id,
                     plan_sessions.c.day,
                     plan_items.c.position,
                     plan_items.c.pattern,
@@ -169,16 +171,20 @@ class SQLHealthStore:
                 .order_by(plan_sessions.c.day, plan_items.c.position)
             )
         ).all()
-        sessions: dict[date, list[PlanItem]] = {}
+        sessions: dict[tuple[UUID, date], list[PlanItem]] = {}
         for row in rows:
-            items = sessions.setdefault(row.day, [])
+            items = sessions.setdefault((row.id, row.day), [])
             if row.position is not None:
-                items.append(PlanItem(row.pattern, row.exercise_id, row.name_vi, row.explanation))
+                items.append(PlanItem(
+                    row.pattern, row.exercise_id, row.name_vi, row.explanation, row.position,
+                ))
         return Plan(
             plan_id,
             week,
-            tuple(PlanSession(day, tuple(items)) for day, items in sessions.items()),
+            tuple(PlanSession(day, tuple(items), session_id)
+                  for (session_id, day), items in sessions.items()),
             screening.result,
+            revision=edit_revision,
         )
 
     # nnkienn: ghi toàn bộ buổi và ô tập dưới một lộ trình
@@ -194,27 +200,53 @@ class SQLHealthStore:
                 week_start=plan.week_start,
             )
         )
-        sessions = [(uuid4(), session) for session in plan.sessions]
         await self.db.execute(
             insert(plan_sessions),
             [
-                {"id": session_id, "plan_id": plan.id, "day": session.day}
-                for session_id, session in sessions
+                {"id": session.id, "plan_id": plan.id, "day": session.day}
+                for session in plan.sessions
             ],
         )
         items = [
             {
-                "session_id": session_id,
-                "position": position,
+                "session_id": session.id,
+                "position": item.position,
                 "exercise_id": item.exercise_id,
                 "pattern": item.pattern,
                 "explanation": item.explanation,
             }
-            for session_id, session in sessions
-            for position, item in enumerate(session.items)
+            for session in plan.sessions
+            for item in session.items
         ]
         if items:
             await self.db.execute(insert(plan_items), items)
+
+    # nnkienn: giữ cả ngày có tiến độ ở lộ trình trước cùng hồ sơ khi xét dời buổi
+    async def workout_days(self, profile_id: UUID, start: date, end: date) -> frozenset[date]:
+        days = await self.db.scalars(
+            select(workout_logs.c.day).join(plans, workout_logs.c.plan_id == plans.c.id)
+            .where(plans.c.profile_id == profile_id, workout_logs.c.day.between(start, end))
+        )
+        return frozenset(days)
+
+    # nnkienn: đổi ngày của buổi chưa tập và giữ nguyên mã cùng các bài trong buổi
+    async def reschedule(self, plan_id: UUID, session_id: UUID, new_day: date) -> None:
+        await self.db.execute(update(plan_sessions).where(
+            plan_sessions.c.id == session_id, plan_sessions.c.plan_id == plan_id,
+        ).values(day=new_day))
+        await self._bump_plan_revision(plan_id)
+
+    # nnkienn: cập nhật đúng ô và tăng phiên bản để từ chối yêu cầu cũ
+    async def replace_plan_item(self, plan_id: UUID, session_id: UUID, item: PlanItem) -> None:
+        await self.db.execute(update(plan_items).where(
+            plan_items.c.session_id == session_id, plan_items.c.position == item.position,
+        ).values(exercise_id=item.exercise_id, explanation=item.explanation))
+        await self._bump_plan_revision(plan_id)
+
+    # nnkienn: tăng phiên bản kế hoạch trong cùng giao dịch cập nhật buổi hoặc bài tập
+    async def _bump_plan_revision(self, plan_id: UUID) -> None:
+        await self.db.execute(update(plans).where(plans.c.id == plan_id)
+                              .values(revision=plans.c.revision + 1))
 
     # nnkienn: khôi phục buổi tập từ bản ghi Postgres của đúng ngày
     async def workout(self, plan_id: UUID, day: date) -> Workout | None:
