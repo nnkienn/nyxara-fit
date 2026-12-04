@@ -1,0 +1,112 @@
+from calendar import monthrange
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from typing import Literal
+from uuid import UUID
+
+from app.domain.numbers import round_half_up
+
+Period = Literal["day", "week", "month"]
+MAX_WATER_ENTRY_ML = 3000
+
+
+# nnkienn: một lần ghi nước thuộc ngày địa phương được người dùng chọn
+@dataclass(frozen=True)
+class WaterEntry:
+    id: UUID
+    day: date
+    amount_ml: int
+    created_at: datetime
+
+
+# nnkienn: tổng cả ngày độc lập với trang nhật ký được trả về
+@dataclass(frozen=True)
+class WaterDay:
+    day: date
+    total_ml: int
+    total: int
+    entries: tuple[WaterEntry, ...]
+
+
+# nnkienn: số liệu dinh dưỡng từ nhật ký nước và bữa ăn đã xác nhận
+@dataclass(frozen=True)
+class NutritionTotals:
+    water_ml: int = 0
+    water_entries: int = 0
+    consumed_calories: int = 0
+    confirmed_meals: int = 0
+
+
+# nnkienn: dữ liệu biểu đồ theo ngày, để trống cân nặng khi chưa cân
+@dataclass(frozen=True)
+class ReportDay:
+    day: date
+    nutrition: NutritionTotals | None
+    completed_workouts: int
+    completed_sets: int
+    had_pain: bool
+    weight_kg: float | None
+
+
+# nnkienn: tính biến động cân từ lần ghi đầu và cuối trong kỳ
+@dataclass(frozen=True)
+class ReportTotals:
+    nutrition: NutritionTotals | None
+    completed_workouts: int
+    completed_sets: int
+    days_with_pain: int
+    weigh_ins: int
+    first_weight_kg: float | None
+    last_weight_kg: float | None
+    weight_change_kg: float | None
+
+
+# nnkienn: phân biệt ngày kết thúc theo lịch và ngày cuối thực sự được tổng hợp
+@dataclass(frozen=True)
+class ReportWindow:
+    start_day: date
+    end_day: date
+    through_day: date
+    totals: ReportTotals
+
+
+# nnkienn: hợp đồng dùng chung cho báo cáo ngày, tuần và tháng
+@dataclass(frozen=True)
+class ActivityReport:
+    profile_id: UUID
+    timezone: str
+    period: Period
+    current: ReportWindow
+    previous: ReportWindow
+    days: tuple[ReportDay, ...]
+
+
+# nnkienn: tuần bắt đầu thứ Hai, tháng bám theo lịch địa phương
+def period_bounds(anchor: date, period: Period) -> tuple[date, date]:
+    if period == "week":
+        monday = anchor - timedelta(days=anchor.weekday())
+        return monday, monday + timedelta(days=6)
+    if period == "month":
+        return anchor.replace(day=1), anchor.replace(day=monthrange(anchor.year, anchor.month)[1])
+    return anchor, anchor
+
+
+# nnkienn: tổng hợp điểm biểu đồ và chỉ tính chênh lệch khi có hai lần cân
+def summarize(days: tuple[ReportDay, ...]) -> ReportTotals:
+    nutrition = [day.nutrition for day in days if day.nutrition is not None]
+    weights = [day.weight_kg for day in days if day.weight_kg is not None]
+    return ReportTotals(
+        nutrition=NutritionTotals(
+            water_ml=sum(day.water_ml for day in nutrition),
+            water_entries=sum(day.water_entries for day in nutrition),
+            consumed_calories=sum(day.consumed_calories for day in nutrition),
+            confirmed_meals=sum(day.confirmed_meals for day in nutrition),
+        ) if nutrition else None,
+        completed_workouts=sum(day.completed_workouts for day in days),
+        completed_sets=sum(day.completed_sets for day in days),
+        days_with_pain=sum(day.had_pain for day in days),
+        weigh_ins=len(weights),
+        first_weight_kg=weights[0] if weights else None,
+        last_weight_kg=weights[-1] if weights else None,
+        weight_change_kg=round_half_up(weights[-1] - weights[0], 2) if len(weights) > 1 else None,
+    )
