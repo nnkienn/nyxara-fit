@@ -51,8 +51,11 @@ const english: InterfaceCopy = {
     targetError: "Your nutrition targets couldn’t be loaded.", cancelEdit: "Back to your plan",
   },
   dashboard: {
-    skip: "Skip to main content", title: "Training overview", todayHint: "Open today’s workout to see instructions and track each set.",
+    skip: "Skip to main content", title: "Today’s overview", todayHint: "Open today’s workout to see instructions and track each set.",
+    training: "Training", nutrition: "Nutrition", calorieGoal: "Calorie target", askFit: "Ask Fit",
     viewWeek: "View this week", exerciseCount: "{count} exercises",
+    workoutInProgress: "Your workout is in progress.", continueWorkout: "Continue workout",
+    viewWorkout: "View workout", workoutLoadError: "Today’s workout status could not be loaded.",
   },
   profileForm: {
     title: "Set up your health profile",

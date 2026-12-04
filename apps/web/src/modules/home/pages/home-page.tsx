@@ -1,6 +1,7 @@
 "use client";
 
 import { useFitCopy } from "@/i18n/copy";
+import { localizedPaths } from "@/app/localized-paths";
 import Image from "next/image";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -17,14 +18,13 @@ import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
 type HealthStatus = components["schemas"]["HealthStatus"];
 type Plan = components["schemas"]["Plan"];
 type Targets = components["schemas"]["Targets"];
+type TodayWorkout = components["schemas"]["TodayWorkout"];
 type Profile = components["schemas"]["ProfileResponse"];
 type Snapshot = {
   profile: Profile;
   health: HealthStatus;
   plan: Plan | null;
-  targets?: Targets;
   planError?: string;
-  targetError?: string;
 };
 
 const setupStep = { consent: 0, profile: 1, screening: 2 } as const;
@@ -61,41 +61,107 @@ function PlanSetup({ step, children }: { step: number; children: ReactNode }) {
   </div>;
 }
 
-// nnkienn: ưu tiên buổi hôm nay, giữ lịch và mục tiêu dinh dưỡng trong các nhóm riêng
-function Dashboard({ plan, targets, targetError }: { plan: Plan; targets?: Targets; targetError?: string }) {
+// nnkienn: đặt trạng thái buổi tập và mục tiêu dinh dưỡng thật lên đầu tổng quan
+function Dashboard({ plan, profileId }: { plan: Plan; profileId: string }) {
   const { t, locale } = useFitCopy();
   const questions = useRef<HTMLDetailsElement>(null);
-  const today = plan.today_session;
-  const hasWorkout = !!today?.items.length;
+  const [today, setToday] = useState<TodayWorkout>();
+  const [targets, setTargets] = useState<Targets>();
+  const [workoutError, setWorkoutError] = useState("");
+  const [targetError, setTargetError] = useState("");
+  const number = new Intl.NumberFormat(locale);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    void browserApi.GET("/workouts/today", { signal }).then(apiData).then(workout => {
+      if (!signal.aborted) setToday(workout);
+    }).catch((failure: unknown) => {
+      if (!signal.aborted) setWorkoutError(errorText(failure, t.dashboard.workoutLoadError));
+    });
+    void browserApi.GET("/targets/{profile_id}", { params: { path: { profile_id: profileId } }, signal })
+      .then(apiData).then(goals => {
+        if (!signal.aborted) setTargets(goals);
+      }).catch((failure: unknown) => {
+        if (!signal.aborted) setTargetError(errorText(failure, t.setup.targetError));
+      });
+    return () => controller.abort();
+  }, [profileId, t]);
+
+  const workoutCopy: Record<TodayWorkout["status"], { hint: string; action: string; href: string }> = {
+    no_plan: { hint: t.workout.noPlan, action: t.dashboard.viewWeek, href: "#fit-week" },
+    rest_day: { hint: t.workout.restDay, action: t.dashboard.viewWeek, href: "#fit-week" },
+    no_exercises: { hint: t.workout.noExercises, action: t.dashboard.viewWeek, href: "#fit-week" },
+    ready: { hint: t.dashboard.todayHint, action: t.workout.open, href: "/app/workout" },
+    exercise: { hint: t.dashboard.workoutInProgress, action: t.dashboard.continueWorkout, href: "/app/workout" },
+    rest: { hint: t.workout.rest, action: t.dashboard.continueWorkout, href: "/app/workout" },
+    effort: { hint: t.workout.effortTitle, action: t.dashboard.continueWorkout, href: "/app/workout" },
+    complete: { hint: t.workout.done, action: t.dashboard.viewWorkout, href: "/app/workout" },
+    stopped: { hint: t.workout.stopped, action: t.dashboard.viewWorkout, href: "/app/workout" },
+  };
+  const activity = today && workoutCopy[today.status];
+
   return <div className="fit-dashboard">
-    <CoachIntro title={t.dashboard.title} hint={t.coach.dashboard} />
-    <section className="dashboard-today">
-      <div className="dashboard-today-copy">
-        <h2>{t.workout.title}</h2>
+    <header className="dashboard-header">
+      <h1 tabIndex={-1}>{t.dashboard.title}</h1>
+      <nav aria-label={t.dashboard.title} className="dashboard-shortcuts">
+        <a href="#fit-today">{t.dashboard.training}</a>
+        <a href="#fit-nutrition">{t.dashboard.nutrition}</a>
+        <a href="#fit-week">{t.dashboard.viewWeek}</a>
+        <a href="#fit-assistant" onClick={() => {
+          if (questions.current) questions.current.open = true;
+        }}>{t.dashboard.askFit}</a>
+      </nav>
+    </header>
+    <div className="dashboard-columns dashboard-overview">
+      <section className="dashboard-today" id="fit-today" aria-labelledby="fit-today-title">
+        <h2 id="fit-today-title">{t.workout.title}</h2>
         {today && <time dateTime={today.day}>{labelDate(today.day, locale)}</time>}
-        <p>{hasWorkout ? t.dashboard.todayHint : today ? t.workout.noExercises : t.workout.restDay}</p>
-        <div className="actions">
-          {hasWorkout ? <Link className="button" href="/app/workout">{t.workout.open}</Link>
-            : <a className="secondary" href="#fit-week">{t.dashboard.viewWeek}</a>}
-          <a className="dashboard-assistant-link" href="#fit-assistant" onClick={() => {
-            if (questions.current) questions.current.open = true;
-          }}>{t.coach.askAi}</a>
-        </div>
-      </div>
-      <div className="dashboard-today-photo">
-        <Image src="/images/nyxara-fit-gym-workout.webp" alt="" fill sizes="(min-width: 760px) 42vw, 100vw" />
-      </div>
-    </section>
-    <div className="dashboard-columns">
-      <section className="panel dashboard-week" id="fit-week">
+        {activity && <>
+          <p>{activity.hint}</p>
+          {today?.exercise && <p className="dashboard-current-exercise">{today.exercise.name_vi}</p>}
+          {today?.status === "ready" && today.exercise_count !== undefined &&
+            <p>{t.dashboard.exerciseCount.replace("{count}", number.format(today.exercise_count))}</p>}
+          {today?.status === "complete" && today.completed_sets !== undefined &&
+            <p>{t.workout.totalSets} · {number.format(today.completed_sets)}</p>}
+        </>}
+        {workoutError && <Notice status="alert">{workoutError}</Notice>}
+        {!activity && !workoutError && <p role="status">{t.loading}</p>}
+        {(activity || workoutError) && <div className="dashboard-today-actions">
+          {activity?.href === "#fit-week"
+            ? <a className="button" href="#fit-week">{activity.action}</a>
+            : <Link className="button" href={activity?.href ?? "/app/workout"}>{activity?.action ?? t.workout.open}</Link>}
+        </div>}
+      </section>
+      <section className="panel dashboard-targets" id="fit-nutrition" aria-labelledby="fit-nutrition-title">
         <header className="dashboard-section-header">
-          <h2>{t.plan.title}</h2>
+          <h2 id="fit-nutrition-title">{t.dashboard.nutrition}</h2>
+          <p>{t.plan.targets}</p>
+        </header>
+        {targets && <dl className="dashboard-metrics">
+          <div><dt>{t.dashboard.calorieGoal}</dt><dd>{number.format(targets.calories)} <small>{t.plan.calorieUnit}</small></dd></div>
+          <div><dt>{t.plan.protein}</dt><dd>{number.format(targets.protein_g)} <small>{t.plan.gram}</small></dd></div>
+          <div><dt>{t.plan.carbs}</dt><dd>{number.format(targets.carb_g)} <small>{t.plan.gram}</small></dd></div>
+          <div><dt>{t.plan.fat}</dt><dd>{number.format(targets.fat_g)} <small>{t.plan.gram}</small></dd></div>
+        </dl>}
+        {targetError && <Notice status="alert">{targetError}</Notice>}
+        {!targets && !targetError && <p className="muted" role="status">{t.loading}</p>}
+        <a className="dashboard-guide-link" href={localizedPaths.guide[locale] + "#calo-va-khau-phan"}>{t.entry.nutrition.readGuide}</a>
+      </section>
+    </div>
+
+    <div className="dashboard-columns">
+      <section className="panel dashboard-week" id="fit-week" aria-labelledby="fit-week-title">
+        <header className="dashboard-section-header">
+          <h2 id="fit-week-title">{t.plan.title}</h2>
           <p>{t.plan.from} <time dateTime={plan.week_start}>{labelDate(plan.week_start, locale)}</time></p>
         </header>
-        {plan.sessions.map((session) => <details className="dashboard-session" key={session.day}>
+        {plan.sessions.map((session) => <details className="dashboard-session" key={session.day} data-today={session.day === today?.day}>
           <summary>
-            <time dateTime={session.day}>{labelDate(session.day, locale)}</time>
-            <span>{t.dashboard.exerciseCount.replace("{count}", String(session.items.filter(item => item.exercise_id).length))}</span>
+            <time dateTime={session.day}>{labelDate(session.day, locale)}</time>{" "}
+            <span className="dashboard-session-count">
+              {t.dashboard.exerciseCount.replace("{count}", number.format(session.items.filter(item => item.exercise_id).length))}
+            </span>
           </summary>
           <ul>{session.items.map((item, index) => <li key={`${item.pattern}-${index}`}>
             <p className="dashboard-pattern">{t.plan.patterns[item.pattern]}</p>
@@ -104,23 +170,11 @@ function Dashboard({ plan, targets, targetError }: { plan: Plan; targets?: Targe
           </li>)}</ul>
         </details>)}
       </section>
-      <aside className="dashboard-side">
-        {(targets || targetError) && <section className="panel dashboard-targets">
-          <h2>{t.plan.targets}</h2>
-          {targets && <dl className="metrics">
-            <div><dt>{t.plan.calories}</dt><dd>{targets.calories} <small>{t.plan.calorieUnit}</small></dd></div>
-            <div><dt>{t.plan.protein}</dt><dd>{targets.protein_g} <small>{t.plan.gram}</small></dd></div>
-            <div><dt>{t.plan.fat}</dt><dd>{targets.fat_g} <small>{t.plan.gram}</small></dd></div>
-            <div><dt>{t.plan.carbs}</dt><dd>{targets.carb_g} <small>{t.plan.gram}</small></dd></div>
-          </dl>}
-          {targetError && <Notice status="alert">{targetError}</Notice>}
-        </section>}
-        <details className="panel dashboard-questions" id="fit-assistant" ref={questions} tabIndex={-1}>
-          <summary>{t.coach.askAi}</summary>
-          <p className="muted">{t.coach.askHint}</p>
-          <ExerciseQuestions embedded />
-        </details>
-      </aside>
+      <details className="panel dashboard-questions" id="fit-assistant" ref={questions} tabIndex={-1}>
+        <summary><Image src={fitMascot} alt="" width={36} height={36} />{t.coach.askAi}</summary>
+        <p className="muted">{t.coach.askHint}</p>
+        <ExerciseQuestions embedded />
+      </details>
     </div>
   </div>;
 }
@@ -167,13 +221,6 @@ export default function FitPage() {
           if (failure instanceof FitApiError && failure.status === 401) throw failure;
           next.planError = errorText(failure, t.setup.loadError);
         }
-        if (next.plan && me.ui_mode === "standard") {
-          try {
-            next.targets = apiData(await browserApi.GET("/targets/{profile_id}", { params }));
-          } catch (failure) {
-            next.targetError = errorText(failure, t.setup.targetError);
-          }
-        }
       }
       setSnapshot(next);
       setEdit(undefined);
@@ -193,7 +240,7 @@ export default function FitPage() {
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { content.current?.querySelector("h1")?.focus(); }, [screen]);
 
-  // nnkienn: lưu kết quả tạo lộ trình trước, tải mục tiêu dinh dưỡng riêng sau đó
+  // nnkienn: mở màn xác nhận ngay khi API đã lưu lộ trình
   async function generate() {
     if (!profile || writing.current) return;
     writing.current = true;
@@ -204,15 +251,6 @@ export default function FitPage() {
       const saved = apiData(await browserApi.POST("/plans/{profile_id}", { params }));
       setSnapshot(current => current && { ...current, plan: saved });
       setPlanReady(true);
-      if (!simple) {
-        try {
-          const targets = apiData(await browserApi.GET("/targets/{profile_id}", { params }));
-          setSnapshot(current => current && { ...current, targets, targetError: undefined });
-        } catch (failure) {
-          const targetError = errorText(failure, t.setup.targetError);
-          setSnapshot(current => current && { ...current, targetError });
-        }
-      }
     } catch (failure) {
       if (failure instanceof FitApiError && failure.status === 401) router.replace("/login");
       setError(errorText(failure, t.setup.createError));
@@ -327,7 +365,7 @@ export default function FitPage() {
     body = <div className="flow">
       {status.screening?.result === "caution" && <Notice>{status.screening.advice}</Notice>}
       {error && <Notice status="alert">{error}</Notice>}
-      <Dashboard plan={plan} targets={snapshot?.targets} targetError={snapshot?.targetError} />
+      <Dashboard key={plan.id} plan={plan} profileId={profile.id} />
       <div className="actions">
         <button className="secondary" disabled={busy} onClick={() => setEdit("profile")}>{t.profileForm.edit}</button>
         <button className="secondary" disabled={busy} onClick={() => setEdit("screening")}>{t.screening.repeat}</button>
