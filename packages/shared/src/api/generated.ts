@@ -910,6 +910,282 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/foods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search Foods */
+        get: operations["searchFoods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/meals/recognition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recognize Meal Text */
+        post: operations["recognizeMealText"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/meals/recognition/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recognize Meal Photo */
+        post: operations["recognizeMealPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/foods/barcodes/{barcode}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Barcode Product */
+        get: operations["getFoodByBarcode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/meals/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Draft Meal */
+        post: operations["createMealDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/meals/{meal_id}/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Confirm Meal */
+        put: operations["confirmMeal"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/meals/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Today Meals */
+        get: operations["getTodayMeals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/meals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Meals */
+        get: operations["listMealsByDay"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/meals/{meal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Meal */
+        get: operations["getMeal"];
+        put?: never;
+        post?: never;
+        /** Delete Meal */
+        delete: operations["deleteMeal"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/meals/{meal_id}/portions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Meal Portions */
+        put: operations["updateMealPortions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/water-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Water Logs */
+        get: operations["listWaterLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/water-logs/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Water Log */
+        get: operations["getWaterLog"];
+        /** Put Water Log */
+        put: operations["putWaterLog"];
+        post?: never;
+        /** Delete Water Log */
+        delete: operations["deleteWaterLog"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/weight-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Weight Logs */
+        get: operations["listWeightLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/weight-logs/recognition/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recognize Weight Photo */
+        post: operations["recognizeWeightPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/weight-logs/{day}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Weight Log */
+        put: operations["putWeightLog"];
+        post?: never;
+        /** Delete Weight Log */
+        delete: operations["deleteWeightLog"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profiles/{profile_id}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Activity Report */
+        get: operations["getActivityReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/videos": {
         parameters: {
             query?: never;
@@ -948,6 +1224,25 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActivityReport */
+        ActivityReport: {
+            /**
+             * Profile Id
+             * Format: uuid
+             */
+            profile_id: string;
+            /** Timezone */
+            timezone: string;
+            /**
+             * Period
+             * @enum {string}
+             */
+            period: "day" | "week" | "month";
+            current: components["schemas"]["ReportWindow"];
+            previous: components["schemas"]["ReportWindow"];
+            /** Days */
+            days: components["schemas"]["ReportDay"][];
+        };
         /** AssertionCredential */
         AssertionCredential: {
             /** Id */
@@ -994,10 +1289,47 @@ export interface components {
             /** Device Name */
             device_name: string | null;
         };
+        /** BarcodeItemInput */
+        BarcodeItemInput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            source: "barcode";
+            /** Barcode */
+            barcode: string;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "g" | "ml" | "serving";
+            /** Amount */
+            amount: number;
+        };
         /** CSRFResponse */
         CSRFResponse: {
             /** Csrf Token */
             csrf_token: string;
+        };
+        /** CatalogFood */
+        CatalogFood: {
+            /** Id */
+            id: string;
+            label: components["schemas"]["FoodLabel"];
+            /** Aliases */
+            aliases: string[];
+        };
+        /** CatalogItemInput */
+        CatalogItemInput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            source: "catalog";
+            /** Food Id */
+            food_id: string;
+            /** Amount */
+            amount: number;
         };
         /** ChangeEmailRequest */
         ChangeEmailRequest: {
@@ -1045,6 +1377,24 @@ export interface components {
              */
             password: string;
         };
+        /** DailyMeals */
+        DailyMeals: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Calorie Target */
+            calorie_target: number;
+            /** Consumed Calories */
+            consumed_calories: number;
+            /** Remaining Calories */
+            remaining_calories: number;
+            /** Total */
+            total: number;
+            /** Meals */
+            meals: components["schemas"]["Meal"][];
+        };
         /** DeleteAccountRequest */
         DeleteAccountRequest: {
             /**
@@ -1054,6 +1404,13 @@ export interface components {
             password: string;
             /** Code */
             code?: string | null;
+        };
+        /** DraftInput */
+        DraftInput: {
+            /** Items */
+            items: (components["schemas"]["ManualItemInput"] | components["schemas"]["BarcodeItemInput"] | components["schemas"]["CatalogItemInput"])[];
+            /** Day */
+            day?: string | null;
         };
         /** EmailRequest */
         EmailRequest: {
@@ -1122,6 +1479,26 @@ export interface components {
             action: "finish";
             /** Effort */
             effort?: (1 | 2 | 3) | null;
+        };
+        /** FoodLabel */
+        FoodLabel: {
+            /** Name */
+            name: string;
+            /** Kcal */
+            kcal: number;
+            /** Reference Amount */
+            reference_amount: number;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "g" | "ml" | "serving";
+            /** Serving Description */
+            serving_description?: string | null;
+            /** Barcode */
+            barcode?: string | null;
+            /** Source Url */
+            source_url?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1292,6 +1669,95 @@ export interface components {
             /** Display Name */
             display_name: string;
         };
+        /** ManualItemInput */
+        ManualItemInput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            source: "manual";
+            /** Name */
+            name: string;
+            /** Reference Kcal */
+            reference_kcal: number;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "g" | "ml" | "serving";
+            /** Amount */
+            amount: number;
+        };
+        /** Meal */
+        Meal: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Items */
+            items: components["schemas"]["MealItem"][];
+            /** Calories */
+            calories: number;
+            /** Confirmed At */
+            confirmed_at?: string | null;
+        };
+        /** MealHistoryDay */
+        MealHistoryDay: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Consumed Calories */
+            consumed_calories: number;
+            /** Total */
+            total: number;
+            /** Meals */
+            meals: components["schemas"]["Meal"][];
+        };
+        /** MealItem */
+        MealItem: {
+            food: components["schemas"]["FoodLabel"];
+            /** Amount */
+            amount: number;
+            /** Calories */
+            calories: number;
+        };
+        /** MealPortionsInput */
+        MealPortionsInput: {
+            /** Amounts */
+            amounts: number[];
+        };
+        /** MealSuggestion */
+        MealSuggestion: {
+            /** Name */
+            name: string;
+            /** Food Id */
+            food_id?: string | null;
+            food?: components["schemas"]["FoodLabel"] | null;
+            /** Amount G */
+            amount_g?: number | null;
+            /** Calories */
+            calories?: number | null;
+            /** Portion Text */
+            portion_text?: string | null;
+        };
+        /** MealTextInput */
+        MealTextInput: {
+            /** Text */
+            text: string;
+        };
         /** MessageResponse */
         MessageResponse: {
             /** Message */
@@ -1319,6 +1785,29 @@ export interface components {
             code: string;
             /** Challenge */
             challenge: string;
+        };
+        /** NutritionTotals */
+        NutritionTotals: {
+            /**
+             * Water Ml
+             * @default 0
+             */
+            water_ml?: number;
+            /**
+             * Water Entries
+             * @default 0
+             */
+            water_entries?: number;
+            /**
+             * Consumed Calories
+             * @default 0
+             */
+            consumed_calories?: number;
+            /**
+             * Confirmed Meals
+             * @default 0
+             */
+            confirmed_meals?: number;
         };
         /** OAuthCompleteRequest */
         OAuthCompleteRequest: {
@@ -1434,6 +1923,16 @@ export interface components {
             /** Items */
             items: components["schemas"]["PlanItem"][];
         };
+        /** PreviousWeightInput */
+        PreviousWeightInput: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Weight Kg */
+            weight_kg: number | string;
+        };
         /** ProfileResponse */
         ProfileResponse: {
             /**
@@ -1500,6 +1999,60 @@ export interface components {
              * Format: uuid
              */
             registration_id: string;
+        };
+        /** ReportDay */
+        ReportDay: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            nutrition: components["schemas"]["NutritionTotals"] | null;
+            /** Completed Workouts */
+            completed_workouts: number;
+            /** Completed Sets */
+            completed_sets: number;
+            /** Had Pain */
+            had_pain: boolean;
+            /** Weight Kg */
+            weight_kg: number | null;
+        };
+        /** ReportTotals */
+        ReportTotals: {
+            nutrition: components["schemas"]["NutritionTotals"] | null;
+            /** Completed Workouts */
+            completed_workouts: number;
+            /** Completed Sets */
+            completed_sets: number;
+            /** Days With Pain */
+            days_with_pain: number;
+            /** Weigh Ins */
+            weigh_ins: number;
+            /** First Weight Kg */
+            first_weight_kg: number | null;
+            /** Last Weight Kg */
+            last_weight_kg: number | null;
+            /** Weight Change Kg */
+            weight_change_kg: number | null;
+        };
+        /** ReportWindow */
+        ReportWindow: {
+            /**
+             * Start Day
+             * Format: date
+             */
+            start_day: string;
+            /**
+             * End Day
+             * Format: date
+             */
+            end_day: string;
+            /**
+             * Through Day
+             * Format: date
+             */
+            through_day: string;
+            totals: components["schemas"]["ReportTotals"];
         };
         /** ResetPasswordRequest */
         ResetPasswordRequest: {
@@ -1754,6 +2307,82 @@ export interface components {
             video_url: string;
             /** Approved */
             approved: boolean;
+        };
+        /** WaterDay */
+        WaterDay: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Total Ml */
+            total_ml: number;
+            /** Total */
+            total: number;
+            /** Entries */
+            entries: components["schemas"]["WaterEntry"][];
+        };
+        /** WaterEntry */
+        WaterEntry: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Amount Ml */
+            amount_ml: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** WaterInput */
+        WaterInput: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Amount Ml */
+            amount_ml: number;
+        };
+        /** WeighIn */
+        WeighIn: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Weight Kg */
+            weight_kg: number;
+        };
+        /** WeightConfirmationResponse */
+        WeightConfirmationResponse: {
+            /** Detail */
+            detail: string;
+            /**
+             * Code
+             * @constant
+             */
+            code: "weight_confirmation_required";
+            previous: components["schemas"]["WeighIn"];
+        };
+        /** WeightInput */
+        WeightInput: {
+            /** Weight Kg */
+            weight_kg: number | string;
+            confirmed_previous?: components["schemas"]["PreviousWeightInput"] | null;
+        };
+        /** WeightPhotoReading */
+        WeightPhotoReading: {
+            /** Weight Kg */
+            weight_kg: number | null;
         };
         /** WorkoutExercise */
         WorkoutExercise: {
@@ -3487,6 +4116,665 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExerciseAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    searchFoods: {
+        parameters: {
+            query: {
+                q: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogFood"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recognizeMealText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MealTextInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealSuggestion"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recognizeMealPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": string;
+                "image/png": string;
+                "image/webp": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealSuggestion"][];
+                };
+            };
+        };
+    };
+    getFoodByBarcode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                barcode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoodLabel"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createMealDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Meal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirmMeal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Meal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getTodayMeals: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyMeals"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listMealsByDay: {
+        parameters: {
+            query: {
+                day: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealHistoryDay"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getMeal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Meal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteMeal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateMealPortions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MealPortionsInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Meal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listWaterLogs: {
+        parameters: {
+            query?: {
+                day?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaterDay"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getWaterLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaterEntry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    putWaterLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WaterInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaterEntry"];
+                };
+            };
+            /** @description Đã tạo lần ghi nước. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaterEntry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteWaterLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listWeightLogs: {
+        parameters: {
+            query?: {
+                through?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeighIn"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recognizeWeightPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": string;
+                "image/png": string;
+                "image/webp": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeightPhotoReading"];
+                };
+            };
+        };
+    };
+    putWeightLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WeightInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeighIn"];
+                };
+            };
+            /** @description Đã tạo số cân trong ngày. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeighIn"];
+                };
+            };
+            /** @description Kiểm tra hồ sơ hoặc xác nhận mốc cân trước khi lưu. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeightConfirmationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteWeightLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getActivityReport: {
+        parameters: {
+            query?: {
+                period?: "day" | "week" | "month";
+                day?: string | null;
+            };
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityReport"];
                 };
             };
             /** @description Validation Error */
