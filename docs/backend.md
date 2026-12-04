@@ -28,6 +28,12 @@ Lấy `session_id` và `position` từ lộ trình. Khi dời, `session_id` gi�
 
 Bài thay thế phải qua bộ lọc nhóm động tác, trình độ, dụng cụ, sàng lọc và lịch sử báo đau. Khi đổi giữa buổi, backend giữ số hiệp đã ghi và thời gian nghỉ hiện hành. Dùng `revision` của phản hồi xem trước khi gửi lệnh cập nhật. Backend trả `409` nếu lộ trình đã đổi, ngày không hợp lệ hoặc bài thay thế không còn phù hợp.
 
+## API ghi mức tập và điều chỉnh tuần sau
+
+Trong `POST /workouts/today/actions`, gửi `action: "record_set"`, `plan_id`, `day` và `revision` như trước. Để tập theo mốc cá nhân, gửi thêm `reps` thực tế và `weight_kg` nếu có tạ. Khi bài chưa có mốc, gửi `initial_load` cùng hiệp đầu. Ví dụ mốc không tạ `{"sets":2,"rep_min":6,"rep_max":8}`. Với bài dùng tạ, mốc cần cả `weight_kg` và `weight_step_kg` do người tập chọn. Ghi hiệp không có `reps` tiếp tục hoạt động cho client cũ.
+
+Khi tạo tuần mới, backend xét buổi đã hoàn thành trước tuần đó, có mức mệt và có số lần của tất cả các hiệp dùng để so sánh. Người dùng có kết quả sàng lọc `ok` nhận `prescription` và `load_reason` nếu cùng bài có lịch sử đủ dữ liệu. Đổi bài chủ động bỏ mốc của bài cũ để mốc không bị áp sang bài khác.
+
 ## API nhật ký bữa ăn
 
 | Endpoint | Kết quả |
@@ -63,6 +69,8 @@ Mã GTIN sai hoặc sản phẩm thiếu kcal hoặc thiếu đơn vị rõ ràn
 
 Ví dụ nhập văn bản `{"text":"Mình ăn 150g cơm trắng và một tô phở bò"}`. Cơm có `amount_g` và `calories`. Phở có `portion_text` để người dùng kiểm tra và nhập gram. Món chưa khớp có `food_id: null`. Chọn lại qua tìm kiếm hoặc nhập tay. Gửi `{"source":"catalog","food_id":"com-trang","amount":150}` trong danh sách `items` để lập nháp từ mã kho. Có thể gửi thêm `day` để ghi bữa cho ngày trước đó. Khi sửa khẩu phần bữa đã xác nhận, gửi `{"amounts":[150,25]}` theo đúng thứ tự món và đơn vị trong chi tiết bữa.
 
+API `/foods` ưu tiên tên và bí danh trong 149 mục tham chiếu USDA. Khi có `LLM_EMBEDDING_MODEL=bge-m3`, API tìm thêm món gần nghĩa bằng vector giữ trong bộ nhớ. Món gợi ý trong `candidates` cần được người dùng chọn trước khi backend áp nhãn calo. Nếu Ollama gián đoạn, tìm theo chữ vẫn hoạt động.
+
 API ảnh nhận **byte ảnh trực tiếp** với `Content-Type` là `image/jpeg`, `image/png` hoặc `image/webp`. Backend kiểm tối đa 5 MB và 16 megapixel, xóa metadata trước khi gửi đến Ollama nội bộ và không lưu ảnh. `LLM_VISION_MODEL` là tên model đọc ảnh đã cài ở `LLM_LOCAL_BASE_URL`. API trả `503` nếu model chưa cấu hình hoặc không trả được dữ liệu hợp lệ. Ảnh chỉ phục vụ xem trước. Thực hiện các API lập nháp và xác nhận để lưu.
 
 ## API theo dõi nước và cân nặng
@@ -89,5 +97,32 @@ Nếu cân nặng lệch hơn 3 kg so với số cân gần nhất tính đến 
 - `current` và `previous` chứa `start_day`, `end_day`, `through_day` và `totals`. Kỳ đang diễn ra tính đến hôm nay và so với cùng số ngày đầu của kỳ trước, tối đa đến hết kỳ trước. Khi chọn kỳ đã kết thúc, cả hai kỳ được tính đầy đủ.
 - `days` chứa các điểm từ đầu kỳ được chọn đến `through_day`, kể cả ngày chưa có hoạt động. Backend cộng số ml nước, số lần ghi nước, kcal và số bữa đã xác nhận, buổi tập hoàn tất, hiệp đã ghi, ngày có báo đau và số lần cân. Cân nặng là `null` vào ngày chưa cân. Chênh lệch cân nặng trong kỳ được tính khi có ít nhất hai lần cân.
 - Chính chủ nhận phần `nutrition`. Người quản lý đã xác minh nhận số liệu tập luyện, báo đau và cân nặng của hồ sơ được quản lý, với `nutrition: null`.
+- `pain_reports` là số lượt báo đau đã được backend ghi. Kỳ chứa nhật ký báo đau trước thời điểm có bộ đếm trả `pain_reports: null` và vẫn trả `days_with_pain`.
 
 Các API yêu cầu phiên đăng nhập (`401` nếu thiếu). Quyền ghi hoặc quyền gia đình có thể trả `403`. Tài nguyên ngoài quyền hoặc lần ghi không tồn tại trả `404` khi đọc. Hồ sơ thiếu đồng ý hoặc chưa hoàn tất trả `409`. Ngày tương lai, kỳ sai hoặc số đo ngoài phạm vi trả `422`.
+
+`GET /profiles/{profile_id}/weekly-summary` trả `report`, lời nhắn tiếng Việt, `workout_streak_weeks` và kết quả `calorie_review` cho chính chủ. Mỗi tuần có ít nhất một buổi tập hoàn tất được tính vào chuỗi. Tuần đang diễn ra chưa có buổi hoàn tất vẫn giữ chuỗi tính đến tuần trước. Có thể gửi `?day=2026-12-04` để xem tuần chứa ngày đó.
+
+`GET /profiles/me/calorie-review` trả lần xét gần nhất của phiên. Worker xét hai cửa sổ cân kết thúc vào Chủ nhật theo múi giờ hồ sơ. Hai cửa sổ cần ít nhất ba lần cân mỗi tuần. Mục tiêu đã thay đổi tự áp dụng vào `/targets/{profile_id}` và `/meals/today`. Worker chạy lại cùng tuần giữ nguyên quyết định đã đủ dữ liệu. Mức calo vẫn áp dụng sàn của công thức mục tiêu.
+
+## API coach và xác nhận AI dự phòng
+
+Gửi `{"message":"Mình ăn 150g cơm trắng"}` qua `POST /coach/messages`. API trả lời về lộ trình hôm nay, kỹ thuật bài, tóm tắt tuần và các đề xuất xác nhận từ dữ liệu phiên. Tín hiệu khẩn cấp dừng xử lý trước khi gọi model.
+
+| Dữ liệu xem trước | API xác nhận hiện có |
+|---|---|
+| `meal.id` | `PUT /meals/{meal_id}/confirmation` |
+| `weight.reading`, `weight.confirmed_previous` | `PUT /weight-logs/{day}` với `weight_kg` và `confirmed_previous` nếu được trả về |
+| `pain` | `POST /workouts/today/actions` với `action: "report_pain"` cùng các trường trong `pain` |
+
+Đặt `LLM_BACKUP_BASE_URL`, `LLM_BACKUP_MODEL`, `LLM_BACKUP_PROVIDER` và `LLM_BACKUP_API_KEY` để bật hãng dự phòng. `GET /profiles/me/ai-preferences` trả tên hãng và `notice`. Sau khi người dùng đọc thông báo, gửi `PUT` cùng đường dẫn với `{"notice":"…","allowed":true}`. Đặt `allowed: false` để thu hồi. Backend kiểm đúng phiên chính chủ và đúng thông báo trước khi gọi hãng. Lộ trình dự phòng chỉ nhận các ứng viên và lựa chọn có kiểu cố định. Hỏi đáp dự phòng nhận đoạn hướng dẫn công khai và loại câu hỏi. Tóm tắt nhận tín hiệu tổng hợp. Văn bản gốc, ghi chú tự do và ảnh được xử lý nội bộ.
+
+## API đăng ký nhắc tập trên web
+
+| Endpoint | Kết quả |
+|---|---|
+| `GET /push-subscriptions` | Khóa VAPID công khai và mã đăng ký của phiên. `public_key: null` khi chưa bật. |
+| `PUT /push-subscriptions` | Nhận `{endpoint, keys: {p256dh, auth}}` từ trình duyệt. Trả mã đăng ký dùng lại khi gửi lại cùng endpoint. |
+| `DELETE /push-subscriptions/{subscription_id}` | Hủy đăng ký trong phạm vi phiên. |
+
+Đặt `PUSH_VAPID_PRIVATE_KEY` là khóa riêng P-256 dạng base64url 32 byte và `PUSH_VAPID_SUBJECT` là địa chỉ liên hệ `mailto:` hoặc HTTPS. Worker kiểm lịch, giờ nhắc địa phương và trạng thái buổi mỗi phút. Chỉ gửi nếu buổi hôm nay còn chưa bắt đầu. Đăng ký hết hạn được gỡ khi dịch vụ trả `404` hoặc `410`. Service worker mở `/app/workout` khi bấm thông báo. [PyWebPush](https://pypi.org/project/pywebpush/) · [RFC 8292](https://www.rfc-editor.org/rfc/rfc8292)
