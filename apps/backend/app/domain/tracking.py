@@ -46,6 +46,7 @@ class ReportDay:
     completed_sets: int
     had_pain: bool
     weight_kg: float | None
+    pain_reports: int | None = 0
 
 
 # nnkienn: tính biến động cân từ lần ghi đầu và cuối trong kỳ
@@ -59,6 +60,7 @@ class ReportTotals:
     first_weight_kg: float | None
     last_weight_kg: float | None
     weight_change_kg: float | None
+    pain_reports: int | None = 0
 
 
 # nnkienn: phân biệt ngày kết thúc theo lịch và ngày cuối thực sự được tổng hợp
@@ -109,4 +111,6 @@ def summarize(days: tuple[ReportDay, ...]) -> ReportTotals:
         first_weight_kg=weights[0] if weights else None,
         last_weight_kg=weights[-1] if weights else None,
         weight_change_kg=round_half_up(weights[-1] - weights[0], 2) if len(weights) > 1 else None,
+        pain_reports=(None if any(day.pain_reports is None for day in days)
+                      else sum(day.pain_reports or 0 for day in days)),
     )

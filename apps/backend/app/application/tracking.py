@@ -1,16 +1,22 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from math import ceil
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from app.application.authorization import ProfileAction, authorize
-from app.application.health_profile import require_health, tracking_day
+from app.application.health_profile import HEALTH_CONSENT_VERSION, require_health, tracking_day
+from app.application.weekly_summary import WeeklySummary, weekly_message, weekly_streak
 from app.domain.auth import Actor
-from app.domain.calories import WeighIn, WeightConfirmationRequired
-from app.domain.errors import InvalidTrackingDate
+from app.domain.calories import CalorieReview, WeighIn, WeightConfirmationRequired, adjust_calories
+from app.domain.errors import InvalidTrackingDate, UnsafeGoal
+from app.domain.health import body_profile
+from app.domain.nutrition import basal_metabolic_rate, calc_targets, calorie_floor
 from app.domain.ports.health import HealthStore
+from app.domain.ports.llm import LLMClient
 from app.domain.ports.tracking import TrackingStore
 from app.domain.tracking import (
     ActivityReport,
@@ -73,12 +79,27 @@ class TrackingService:
     ) -> bool:
         async with self._profile(actor, "write_weight", actor.profile_id) as (timezone, now):
             tracking_day(reading.day, now.astimezone(ZoneInfo(timezone)).date())
-            previous = await self.store.weights(actor.profile_id, reading.day, 1, 0)
-            if previous and confirmed_previous != previous[0]:
-                change = Decimal(str(reading.weight_kg)) - Decimal(str(previous[0].weight_kg))
-                if abs(change) > 3:
-                    raise WeightConfirmationRequired(previous[0])
+            previous = await self._previous_weight(actor.profile_id, reading)
+            if previous is not None and confirmed_previous != previous:
+                raise WeightConfirmationRequired(previous)
             return await self.store.save_weight(actor.profile_id, reading)
+
+    # nnkienn: tra cùng mốc xác nhận cho xem trước và lần ghi cân thực tế
+    async def _previous_weight(self, profile_id: UUID, reading: WeighIn) -> WeighIn | None:
+        previous = await self.store.weights(profile_id, reading.day, 1, 0)
+        if previous:
+            change = Decimal(str(reading.weight_kg)) - Decimal(str(previous[0].weight_kg))
+            if abs(change) > 3:
+                return previous[0]
+        return None
+
+    # nnkienn: chuẩn bị giá trị và mốc xác nhận cân nặng cho chat mà chưa lưu
+    async def preview_weight(
+        self, actor: Actor, weight_kg: float,
+    ) -> tuple[WeighIn, WeighIn | None]:
+        async with self._profile(actor, "write_weight", actor.profile_id) as (timezone, now):
+            reading = WeighIn(now.astimezone(ZoneInfo(timezone)).date(), weight_kg)
+            return reading, await self._previous_weight(actor.profile_id, reading)
 
     # nnkienn: trả số cân lịch sử theo thứ tự gần nhất trước
     async def weight_history(
@@ -125,3 +146,75 @@ class TrackingService:
             ReportWindow(previous_start, previous_end, previous_through, summarize(previous)),
             current,
         )
+
+    # nnkienn: không đưa mục tiêu riêng của người tập vào báo cáo của người quản lý
+    async def calorie_status(
+        self, actor: Actor, through: date | None = None,
+    ) -> CalorieReview | None:
+        profile_id = actor.profile_id
+        authorize(actor, "read_report", profile_id)
+        async with self.health.transaction():
+            profile, revision = await require_health(self.health, profile_id)
+            today = datetime.now(ZoneInfo(profile.timezone)).date()
+            return await self.health.calorie_review(
+                profile_id, revision, tracking_day(through, today),
+            )
+
+    # nnkienn: dùng cùng tóm tắt và quyền truy cập cho chat, hồ sơ và gia đình
+    async def weekly_summary(
+        self, actor: Actor, profile_id: UUID, day: date | None, llm: LLMClient | None,
+        backup: Callable[[], Awaitable[LLMClient | None]],
+    ) -> WeeklySummary:
+        report = await self.report(actor, profile_id, "week", day)
+        review = (await self.calorie_status(actor, report.current.through_day)
+                  if profile_id == actor.profile_id else None)
+        async with self.health.transaction():
+            days = await self.store.completed_workout_days(profile_id, report.current.through_day)
+        streak = weekly_streak(
+            days, report.current.start_day,
+            datetime.now(ZoneInfo(report.timezone)).date() <= report.current.end_day,
+        )
+        message = await weekly_message(report.current.totals, llm, backup)
+        return WeeklySummary(report, review, message, streak)
+
+    # nnkienn: xét một lần cho tuần vừa kết thúc, giữ khóa cùng luồng sửa số cân
+    async def review_calories(self, profile_id: UUID, now: datetime) -> bool:
+        async with self.health.transaction():
+            await self.health.lock_profile(profile_id)
+            if await self.health.consent_version(profile_id) != HEALTH_CONSENT_VERSION:
+                return False
+            record = await self.health.health_profile(profile_id)
+            if record is None:
+                return False
+            profile, revision = record
+            screening = await self.health.latest_screening(profile_id)
+            if screening is not None and screening.result == "stop":
+                return False
+            today = now.astimezone(ZoneInfo(profile.timezone)).date()
+            day = today - timedelta(days=today.weekday() + 1)
+            previous_review = await self.health.calorie_review(profile_id, revision, day)
+            if (previous_review is not None and previous_review.day == day
+                    and previous_review.decision.action != "insufficient_data"):
+                return False
+            readings = await self.store.weights(profile_id, day, 14, 0)
+            if not readings or readings[0].day < day - timedelta(days=6):
+                return False
+            body = replace(body_profile(profile, day), weight_kg=readings[0].weight_kg)
+            try:
+                base = calc_targets(body)
+            except UnsafeGoal:
+                return False
+            floor = ceil(calorie_floor(body, basal_metabolic_rate(body)))
+            changed = await self.health.calorie_review(
+                profile_id, revision, day, changed_only=True,
+            )
+            current = max(floor, changed.decision.new_calories) if changed else base.calories
+            decision = adjust_calories(
+                readings, day, current, profile.goal, floor, changed.day if changed else None,
+            )
+            if previous_review == CalorieReview(day, decision):
+                return False
+            await self.health.save_calorie_review(
+                profile_id, revision, CalorieReview(day, decision),
+            )
+            return True

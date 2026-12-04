@@ -89,7 +89,8 @@ async def test_report_periods_and_totals(auth_case):
     ])
     exercise = WorkoutExercise("push", "demo", "Bài mẫu", "", sets_completed=2)
     workouts = (
-        (TODAY, Workout((exercise,), finished_at=NOW)),
+        (TODAY, Workout((exercise,), finished_at=NOW, pain_reports=2,
+                         pain_exercise_ids=frozenset({"demo"}))),
         (yesterday, Workout((exercise,), finished_at=NOW, stopped="pain")),
     )
     await db.execute(insert(workout_logs), [
@@ -125,7 +126,9 @@ async def test_report_periods_and_totals(auth_case):
     assert current["totals"]["nutrition"] == {
         "water_ml": 700, "water_entries": 1, "consumed_calories": 320, "confirmed_meals": 1,
     }
-    assert current["totals"]["days_with_pain"] == 1
+    assert current["totals"]["days_with_pain"] == 2
+    assert current["totals"]["pain_reports"] is None
+    assert [point["pain_reports"] for point in report["days"]] == [None, 2]
     assert current["totals"]["completed_workouts"] == 1
     assert current["totals"]["completed_sets"] == 4
     assert current["totals"]["weight_change_kg"] == -0.20

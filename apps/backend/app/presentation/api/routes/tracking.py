@@ -10,12 +10,14 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.application.food_tracking_photos import WeightPhotoReading, read_photo
 from app.application.prompts.food_tracking import SCALE_PHOTO_V1
 from app.application.tracking import TrackingService
-from app.domain.calories import WeighIn
+from app.application.weekly_summary import WeeklySummary
+from app.domain.calories import CalorieReview, WeighIn
 from app.domain.tracking import MAX_WATER_ENTRY_ML, ActivityReport, Period, WaterDay, WaterEntry
 from app.infrastructure.adapters.health.store import SQLHealthStore
 from app.infrastructure.adapters.tracking.store import SQLTrackingStore
 from app.presentation.api.auth_dependencies import CurrentActor
 from app.presentation.api.food_tracking_photos import PHOTO_REQUEST, local_photo
+from app.presentation.api.health_dependencies import Health
 
 router = APIRouter()
 
@@ -162,3 +164,24 @@ async def get_activity_report(
 ) -> ActivityReport:
     response.headers["Cache-Control"] = "no-store"
     return await service.report(actor, profile_id, period, day)
+
+
+# nnkienn: trả kết quả xét calo mới nhất của chính người đăng nhập
+@router.get("/profiles/me/calorie-review", tags=["Báo cáo"], operation_id="getCalorieReview")
+async def get_calorie_review(actor: CurrentActor, service: Tracking, response: Response
+                             ) -> CalorieReview | None:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.calorie_status(actor)
+
+
+# nnkienn: tóm tắt tuần theo cùng phân quyền với báo cáo, chỉ chính chủ xem chỉnh calo
+@router.get("/profiles/{profile_id}/weekly-summary", tags=["Báo cáo"],
+            operation_id="getWeeklySummary")
+async def get_weekly_summary(
+    profile_id: UUID, actor: CurrentActor, service: Tracking, health: Health, response: Response,
+    day: date | None = None,
+) -> WeeklySummary:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.weekly_summary(
+        actor, profile_id, day, health.llm, lambda: health.backup_for(actor, profile_id),
+    )

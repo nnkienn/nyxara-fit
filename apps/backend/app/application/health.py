@@ -9,13 +9,19 @@ from app.application.ai_preferences import AIBackup
 from app.application.authorization import authorize, needs_health_verification
 from app.application.exercise_agent import select_exercise_tool
 from app.application.exercise_questions import ExerciseAnswer, ExerciseQuestions
-from app.application.health_profile import HEALTH_CONSENT_VERSION, require_consent, require_health
+from app.application.health_profile import (
+    HEALTH_CONSENT_VERSION,
+    effective_targets,
+    require_consent,
+    require_health,
+)
 from app.application.plan_selection import recommend_plan
 from app.application.workout import (
     CHANGE_EXPLANATION,
     exercise_alternatives,
     replace_painful_exercises,
     swap_current_exercise,
+    training_progress,
 )
 from app.domain import exercises, nutrition
 from app.domain.auth import Actor, UIMode
@@ -39,6 +45,7 @@ from app.domain.planning import build_slots
 from app.domain.ports.health import HealthStore
 from app.domain.ports.llm import LLMClient
 from app.domain.safety import URGENT_ADVICE, evaluate_screening, has_urgent_signal
+from app.domain.training import Prescription, SetLog
 from app.domain.workout import (
     Action,
     Effort,
@@ -148,9 +155,9 @@ class HealthService:
     async def targets(self, actor: Actor, profile_id: UUID) -> Targets:
         authorize(actor, "read", profile_id)
         async with self.store.transaction():
-            health, _ = await require_health(self.store, profile_id)
+            health, revision = await require_health(self.store, profile_id)
             today = datetime.now(ZoneInfo(health.timezone)).date()
-            return nutrition.calc_targets(body_profile(health, today))
+            return await effective_targets(self.store, profile_id, health, revision, today)
 
     # nnkienn: chỉ trả lộ trình của dữ liệu và kết quả sàng lọc hiện tại
     async def current_plan(self, actor: Actor, profile_id: UUID) -> Plan | None:
@@ -196,6 +203,8 @@ class HealthService:
             catalog = await self.store.catalog()
             if not catalog:
                 raise HealthConflict("Kho bài tập chưa có dữ liệu.")
+            history = await self.store.training_workouts(profile_id, week)
+            progress = training_progress(history) if screening.result == "ok" else {}
             constraints = TrainingConstraints(
                 health.catalog_setting,
                 health.equipment,
@@ -236,8 +245,10 @@ class HealthService:
                 choice = choices.get(position + offset)
                 exercise = choice.exercise if choice else slot.candidates[0]
                 explanation = choice.explanation if choice else default_explanation
+                load = progress.get(exercise.id)
                 items.append(PlanItem(
                     slot.slot.pattern, exercise.id, exercise.name_vi, explanation, position,
+                    load.next if load else None, load.reason if load else None,
                 ))
             day = week + timedelta(days=index * 7 // len(slots))
             sessions.append(PlanSession(day, tuple(items), uuid4()))
@@ -384,7 +395,7 @@ class HealthService:
             if choice is None:
                 raise HealthConflict("Bài thay thế không còn phù hợp với buổi tập.")
             updated = replace(current, exercise_id=choice.exercise_id, name_vi=choice.name_vi,
-                              explanation=CHANGE_EXPLANATION)
+                              explanation=CHANGE_EXPLANATION, prescription=None, load_reason=None)
             await self.store.replace_plan_item(plan.id, session.id, updated)
             changed = replace(session, items=tuple(
                 updated if item.position == position else item for item in session.items
@@ -438,6 +449,9 @@ class HealthService:
         effort: Effort | None = None,
         pain: Pain | None = None,
         exercise_id: str | None = None,
+        set_log: SetLog | None = None,
+        initial_load: Prescription | None = None,
+        expected_pain_exercise_id: str | None = None,
     ) -> TodayWorkout:
         profile_id = actor.profile_id
         authorize(actor, "write_workout", profile_id)
@@ -456,8 +470,11 @@ class HealthService:
             if action == "report_pain":
                 if pain is None or view.status not in ("exercise", "rest"):
                     raise HealthConflict("Hãy mở bài đang tập trước khi báo đau.")
+                affected = workout.items[workout.position].exercise_id
+                if expected_pain_exercise_id is not None and affected != expected_pain_exercise_id:
+                    raise HealthConflict("Bài đang tập đã thay đổi. Hãy tải lại để tiếp tục.")
+                report_count = workout.pain_report_count()
                 if pain in ("urgent", "ongoing"):
-                    affected = workout.items[workout.position].exercise_id
                     workout = replace(
                         workout, stopped="urgent" if pain == "urgent" else "pain",
                         rest_started_at=None, finished_at=now,
@@ -468,6 +485,9 @@ class HealthService:
                         workout, pain, health, plan.screening, await self.store.catalog(),
                         await self.store.pain_exercise_ids(profile_id),
                     )
+                workout = replace(
+                    workout, pain_reports=None if report_count is None else report_count + 1,
+                )
             elif action == "swap_exercise":
                 choices = await self._workout_alternatives(profile_id, workout, health, plan)
                 choice = next((item for item in choices if item.exercise_id == exercise_id), None)
@@ -476,7 +496,8 @@ class HealthService:
                 workout = swap_current_exercise(workout, choice)
             else:
                 workout = advance_workout(
-                    replace(workout, swapped=False, skipped=False), action, now, effort
+                    replace(workout, swapped=False, skipped=False), action, now, effort,
+                    set_log, initial_load,
                 )
             workout = replace(workout, revision=workout.revision + 1)
             await self.store.save_workout(plan.id, day, workout, now)
@@ -498,7 +519,8 @@ class HealthService:
         if workout is None:
             excluded = await self.store.pain_exercise_ids(profile_id)
             items = tuple(
-                WorkoutExercise(item.pattern, item.exercise_id, item.name_vi, item.explanation)
+                WorkoutExercise(item.pattern, item.exercise_id, item.name_vi, item.explanation,
+                                prescription=item.prescription)
                 for item in plan.today_session.items
                 if item.exercise_id and item.name_vi and item.exercise_id not in excluded
             )

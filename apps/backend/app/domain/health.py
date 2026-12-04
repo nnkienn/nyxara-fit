@@ -6,6 +6,7 @@ from uuid import UUID
 from app.domain.auth import UIMode
 from app.domain.exercises import Joint, Pattern
 from app.domain.nutrition import ActivityLevel, BodyProfile, Goal, Sex
+from app.domain.training import Prescription
 
 Setting = Literal["gym", "home", "park", "other"]
 TechComfort = Literal["comfortable", "limited"]
@@ -80,6 +81,8 @@ class PlanItem:
     name_vi: str | None
     explanation: str
     position: int
+    prescription: Prescription | None = None
+    load_reason: str | None = None
 
 
 # nnkienn: buổi tập vào ngày địa phương của hồ sơ

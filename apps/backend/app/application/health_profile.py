@@ -1,8 +1,17 @@
+from dataclasses import replace
 from datetime import date
+from math import ceil
 from uuid import UUID
 
 from app.domain.errors import HealthConflict, InvalidTrackingDate
-from app.domain.health import HealthProfile
+from app.domain.health import HealthProfile, body_profile
+from app.domain.nutrition import (
+    Targets,
+    basal_metabolic_rate,
+    calc_targets,
+    calorie_floor,
+    with_calories,
+)
 from app.domain.ports.health import HealthStore
 
 HEALTH_CONSENT_VERSION = "2026-12-03"
@@ -28,3 +37,20 @@ async def require_health(store: HealthStore, profile_id: UUID) -> tuple[HealthPr
     if record is None:
         raise HealthConflict("Bạn cần hoàn tất hồ sơ sức khỏe trước khi tiếp tục.")
     return record
+
+
+# nnkienn: mục tiêu hiệu lực dùng chung cho trang chỉ số và tổng nhật ký bữa ăn
+async def effective_targets(
+    store: HealthStore, profile_id: UUID, profile: HealthProfile, revision: UUID, today: date,
+) -> Targets:
+    body = body_profile(profile, today)
+    last_weight = await store.latest_weight(profile_id, today)
+    if last_weight is not None:
+        body = replace(body, weight_kg=last_weight)
+    targets = calc_targets(body)
+    changed = await store.calorie_review(profile_id, revision, today, changed_only=True)
+    if changed is None:
+        return targets
+    floor = ceil(calorie_floor(body, basal_metabolic_rate(body)))
+    requested = changed.decision.new_calories
+    return with_calories(replace(targets, floor_applied=requested <= floor), max(floor, requested))

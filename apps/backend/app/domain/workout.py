@@ -5,6 +5,7 @@ from uuid import UUID
 
 from app.domain.errors import HealthConflict
 from app.domain.exercises import Joint, Pattern
+from app.domain.training import Prescription, SetLog
 
 Effort = Literal[1, 2, 3]
 Pain = Literal["urgent", "ongoing", "knee", "back", "shoulder"]
@@ -24,6 +25,8 @@ class WorkoutExercise:
     name_vi: str
     explanation: str
     sets_completed: int = 0
+    prescription: Prescription | None = None
+    sets: tuple[SetLog, ...] = ()
 
 
 # nnkienn: nhật ký buổi tập có revision để chặn thao tác trùng lặp từ nhiều thiết bị
@@ -42,6 +45,8 @@ class Workout:
     swapped: bool = False
     skipped: bool = False
     initial_plan_revision: int = 0
+    past_exercises: tuple[WorkoutExercise, ...] = ()
+    pain_reports: int | None = None
 
     # nnkienn: xác định bước theo nhật ký thay vì yêu cầu frontend suy luận
     def phase(self) -> Phase:
@@ -60,6 +65,14 @@ class Workout:
     # nnkienn: tổng các hiệp trước và sau đổi bài
     def completed_sets(self) -> int:
         return self.previous_sets + sum(item.sets_completed for item in self.items)
+
+    # nnkienn: không suy ra số lần chính xác từ các bản ghi đau trước khi có bộ đếm
+    def pain_report_count(self) -> int | None:
+        if self.pain_reports is not None:
+            return self.pain_reports
+        return None if self.pain_exercise_ids or self.painful_joints or self.stopped in (
+            "pain", "urgent",
+        ) else 0
 
 
 # nnkienn: hợp đồng chỉ trả ô hiện tại và dữ liệu UI cần hiển thị
@@ -112,6 +125,7 @@ def workout_view(day: date, plan_id: UUID, state: Workout) -> TodayWorkout:
 # nnkienn: xác thực chuyển bước, ghi hiệp và kết thúc buổi theo thao tác thực
 def advance_workout(
     workout: Workout, action: Action, now: datetime, effort: Effort | None,
+    set_log: SetLog | None = None, initial_load: Prescription | None = None,
 ) -> Workout:
     phase = workout.phase()
     match action, phase:
@@ -119,7 +133,15 @@ def advance_workout(
             return workout
         case "record_set", "exercise":
             item = workout.items[workout.position]
-            updated = replace(item, sets_completed=item.sets_completed + 1)
+            if initial_load is not None and item.prescription is not None:
+                raise HealthConflict("Bài này đã có mức tập cho buổi hiện tại.")
+            if set_log is not None and item.prescription is None and initial_load is None:
+                raise HealthConflict("Hãy nhập mức tập ban đầu để ghi số lần và mức tạ.")
+            updated = replace(
+                item, sets_completed=item.sets_completed + 1,
+                prescription=item.prescription or initial_load,
+                sets=item.sets + (set_log,) if set_log is not None else item.sets,
+            )
             items = list(workout.items)
             items[workout.position] = updated
             return replace(workout, items=tuple(items), rest_started_at=now)

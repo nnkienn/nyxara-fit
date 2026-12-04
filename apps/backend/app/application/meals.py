@@ -8,12 +8,10 @@ from zoneinfo import ZoneInfo
 
 from app.application.authorization import authorize
 from app.application.food_search import FoodSearch
-from app.application.health_profile import require_health, tracking_day
+from app.application.health_profile import effective_targets, require_health, tracking_day
 from app.domain.auth import Actor
 from app.domain.errors import HealthConflict, InvalidMeal
-from app.domain.health import body_profile
 from app.domain.meals import DailyMeals, FoodLabel, Meal, MealHistoryDay, MealUnit, meal_item
-from app.domain.nutrition import calc_targets
 from app.domain.ports.health import HealthStore
 from app.domain.ports.meals import FoodCatalog, MealStore
 from app.domain.text import terms
@@ -247,9 +245,10 @@ class MealService:
         authorize(actor, "read", profile_id)
         async with self.meals.transaction():
             await self.health.lock_profile(profile_id)
-            profile, _ = await require_health(self.health, profile_id)
+            profile, revision = await require_health(self.health, profile_id)
             day = datetime.now(ZoneInfo(profile.timezone)).date()
-            goal = calc_targets(body_profile(profile, day)).calories
+            targets = await effective_targets(self.health, profile_id, profile, revision, day)
+            goal = targets.calories
             calories, count, meals = await self.meals.confirmed(profile_id, day, limit, offset)
         return DailyMeals(day, goal, calories, goal - calories, count, meals)
 

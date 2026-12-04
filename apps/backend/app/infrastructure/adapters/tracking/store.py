@@ -106,6 +106,18 @@ class SQLTrackingStore:
             weigh_ins.c.profile_id == profile_id, weigh_ins.c.day == day,
         ))
 
+    # nnkienn: đọc ngày đã hoàn thành từ nhật ký, không lấy buổi dừng vì đau
+    async def completed_workout_days(self, profile_id: UUID, through: date) -> tuple[date, ...]:
+        row = workout_logs.c
+        result = await self.db.scalars(select(row.day).join(
+            plans, row.plan_id == plans.c.id,
+        ).where(
+            plans.c.profile_id == profile_id, row.day <= through,
+            row.details["finished_at"].as_string().is_not(None),
+            row.details["stopped"].as_string().is_(None),
+        ).distinct())
+        return tuple(result)
+
     # nnkienn: chỉ cộng bữa đã xác nhận cùng các lần ghi nước trong khoảng báo cáo
     async def _nutrition_by_day(
         self, profile_id: UUID, start: date, end: date,
@@ -154,6 +166,7 @@ class SQLTrackingStore:
         for offset in range((end - start).days + 1):
             day = start + timedelta(days=offset)
             sessions = workouts[day]
+            pain_counts = [session.pain_report_count() for session in sessions]
             points.append(ReportDay(
                 day, nutrition.get(day, empty_nutrition),
                 sum(session.phase() == "complete" for session in sessions),
@@ -161,5 +174,6 @@ class SQLTrackingStore:
                 any(session.pain_exercise_ids or session.painful_joints
                     or session.stopped in ("pain", "urgent") for session in sessions),
                 weights.get(day),
+                None if None in pain_counts else sum(count or 0 for count in pain_counts),
             ))
         return tuple(points)

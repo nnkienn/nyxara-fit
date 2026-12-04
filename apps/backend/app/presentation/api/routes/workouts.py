@@ -3,8 +3,9 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Response
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from app.domain.training import Prescription, SetLog
 from app.domain.workout import Effort, ExerciseAlternatives, Pain, TodayWorkout
 from app.presentation.api.auth_dependencies import CurrentActor
 from app.presentation.api.health_dependencies import Health
@@ -19,9 +20,43 @@ class WorkoutActionInput(BaseModel):
     revision: Annotated[int, Field(ge=0, strict=True)]
 
 
-# nnkienn: hành động chuyển bước không nhận dữ liệu sức khỏe tự khai khác
+# nnkienn: mốc tập đầu do chính người tập khai báo, dùng cho lần điều chỉnh sau
+class InitialLoadInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    sets: Annotated[int, Field(strict=True, ge=1, le=30)]
+    rep_min: Annotated[int, Field(strict=True, ge=4, le=100)]
+    rep_max: Annotated[int, Field(strict=True, ge=4, le=100)]
+    weight_kg: Annotated[float, Field(strict=True, gt=0, le=1000)] | None = None
+    weight_step_kg: Annotated[float, Field(strict=True, gt=0, le=1000)] | None = None
+
+    # nnkienn: bước tạ bắt buộc với bài dùng tạ và giới hạn số lần của bài không tạ
+    @model_validator(mode="after")
+    def validate_load(self):
+        if self.rep_min > self.rep_max:
+            raise ValueError("Số lần tối đa phải từ số lần tối thiểu trở lên.")
+        if (self.weight_kg is None) != (self.weight_step_kg is None):
+            raise ValueError("Nhập cả mức tạ và bước tạ, hoặc để trống cả hai.")
+        if self.weight_kg is None and self.rep_max > 20:
+            raise ValueError("Mốc tập không tạ tối đa 20 lần mỗi hiệp.")
+        return self
+
+
+# nnkienn: cho cả client cũ ghi hiệp và client mới ghi số lần, số kg thực tế
 class WorkoutStepInput(WorkoutActionInput):
     action: Literal["start", "record_set", "resume", "next"]
+    reps: Annotated[int, Field(strict=True, ge=1, le=300)] | None = None
+    weight_kg: Annotated[float, Field(strict=True, gt=0, le=1000)] | None = None
+    initial_load: InitialLoadInput | None = None
+
+    # nnkienn: nhận số lần cùng mốc tải ban đầu hoặc số kg của hiệp
+    @model_validator(mode="after")
+    def validate_set(self):
+        if self.reps is None and (self.weight_kg is not None or self.initial_load is not None):
+            raise ValueError("Nhập số lần thực tế của hiệp tập.")
+        if self.reps is not None and self.action != "record_set":
+            raise ValueError("Chỉ gửi thông tin hiệp khi xác nhận đã tập hiệp đó.")
+        return self
 
 
 # nnkienn: mức mệt tự chấm khi hoàn thành buổi
@@ -34,6 +69,8 @@ class FinishWorkoutInput(WorkoutActionInput):
 class WorkoutPainInput(WorkoutActionInput):
     action: Literal["report_pain"]
     pain: Pain
+    exercise_id: Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                                                  max_length=80)] | None = None
 
 
 # nnkienn: khách xác nhận bài muốn dùng khi đang tập hoặc đang nghỉ giữa hiệp
@@ -68,9 +105,18 @@ async def update_today_workout(
     actor: CurrentActor,
     service: Health,
 ) -> TodayWorkout:
+    recorded = payload if isinstance(payload, WorkoutStepInput) else None
+    initial = recorded.initial_load if recorded else None
     return await service.update_workout(
         actor, payload.plan_id, payload.day, payload.revision, payload.action,
         effort=payload.effort if isinstance(payload, FinishWorkoutInput) else None,
         pain=payload.pain if isinstance(payload, WorkoutPainInput) else None,
         exercise_id=payload.exercise_id if isinstance(payload, WorkoutSwapInput) else None,
+        set_log=SetLog(recorded.reps, recorded.weight_kg) if recorded and recorded.reps else None,
+        initial_load=Prescription(
+            initial.sets, initial.rep_min, initial.rep_max, initial.weight_kg,
+            initial.weight_step_kg or 0,
+        ) if initial else None,
+        expected_pain_exercise_id=(payload.exercise_id
+                                   if isinstance(payload, WorkoutPainInput) else None),
     )

@@ -7,6 +7,7 @@ from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.domain.calories import CalorieAdjustment, CalorieReview
 from app.domain.catalog import CatalogExercise
 from app.domain.errors import NotFound
 from app.domain.health import (
@@ -17,11 +18,13 @@ from app.domain.health import (
     Screening,
     ScreeningAnswers,
 )
+from app.domain.training import Prescription
 from app.domain.workout import StopReason, Workout
 from app.infrastructure.adapters.auth.models import profiles
 from app.infrastructure.adapters.exercises.catalog import query_catalog
 from app.infrastructure.adapters.exercises.models import exercise_guides, exercises
 from app.infrastructure.adapters.health.models import (
+    calorie_adjustments,
     health_consents,
     health_profiles,
     plan_items,
@@ -31,9 +34,11 @@ from app.infrastructure.adapters.health.models import (
     third_party_ai_consents,
     workout_logs,
 )
+from app.infrastructure.adapters.tracking.models import weigh_ins
 
 health_schema = TypeAdapter(HealthProfile)
 workout_schema = TypeAdapter(Workout)
+prescription_schema = TypeAdapter(Prescription)
 stop_schema = TypeAdapter(StopReason)
 
 
@@ -89,6 +94,43 @@ class SQLHealthStore:
         statement = insert(table).values(profile_id=profile_id, **values)
         await self.db.execute(statement.on_conflict_do_update(
             index_elements=[table.c.profile_id], set_=values,
+        ))
+
+    # nnkienn: lấy lần xét hoặc lần đổi mức cuối cùng cho mốc ngày được yêu cầu
+    async def calorie_review(
+        self, profile_id: UUID, revision: UUID, through: date, *, changed_only: bool = False,
+    ) -> CalorieReview | None:
+        table = calorie_adjustments
+        query = select(table).where(
+            table.c.profile_id == profile_id, table.c.profile_revision == revision,
+            table.c.day <= through,
+        )
+        if changed_only:
+            query = query.where(table.c.action.in_(("increase", "decrease")))
+        row = (await self.db.execute(query.order_by(table.c.day.desc()).limit(1))).one_or_none()
+        return CalorieReview(row.day, CalorieAdjustment(
+            row.action, row.new_calories, row.weekly_change_pct, row.reason,
+        )) if row else None
+
+    # nnkienn: dùng lần cân thực tế mới nhất để tính các chỉ số và sàn calo
+    async def latest_weight(self, profile_id: UUID, through: date) -> float | None:
+        result = await self.db.scalar(select(weigh_ins.c.weight_kg).where(
+            weigh_ins.c.profile_id == profile_id, weigh_ins.c.day <= through,
+        ).order_by(weigh_ins.c.day.desc()).limit(1))
+        return float(result) if result is not None else None
+
+    # nnkienn: một kết quả cho mỗi tuần đã khép dù worker chạy lại
+    async def save_calorie_review(
+        self, profile_id: UUID, revision: UUID, review: CalorieReview,
+    ) -> None:
+        table = calorie_adjustments
+        statement = insert(table).values(
+            profile_id=profile_id, profile_revision=revision, day=review.day,
+            **asdict(review.decision),
+        )
+        await self.db.execute(statement.on_conflict_do_update(
+            index_elements=list(table.primary_key), set_=asdict(review.decision),
+            where=table.c.action == "insufficient_data",
         ))
 
     # nnkienn: đọc hồ sơ và định danh nội dung đang có hiệu lực
@@ -184,6 +226,8 @@ class SQLHealthStore:
                     plan_items.c.exercise_id,
                     exercises.c.name_vi,
                     plan_items.c.explanation,
+                    plan_items.c.prescription,
+                    plan_items.c.load_reason,
                 )
                 .select_from(plan_sessions.outerjoin(plan_items).outerjoin(exercises))
                 .where(plan_sessions.c.plan_id == plan_id)
@@ -196,6 +240,8 @@ class SQLHealthStore:
             if row.position is not None:
                 items.append(PlanItem(
                     row.pattern, row.exercise_id, row.name_vi, row.explanation, row.position,
+                    prescription_schema.validate_python(row.prescription)
+                    if row.prescription else None, row.load_reason,
                 ))
         return Plan(
             plan_id,
@@ -233,6 +279,8 @@ class SQLHealthStore:
                 "exercise_id": item.exercise_id,
                 "pattern": item.pattern,
                 "explanation": item.explanation,
+                "prescription": asdict(item.prescription) if item.prescription else None,
+                "load_reason": item.load_reason,
             }
             for session in plan.sessions
             for item in session.items
@@ -259,7 +307,8 @@ class SQLHealthStore:
     async def replace_plan_item(self, plan_id: UUID, session_id: UUID, item: PlanItem) -> None:
         await self.db.execute(update(plan_items).where(
             plan_items.c.session_id == session_id, plan_items.c.position == item.position,
-        ).values(exercise_id=item.exercise_id, explanation=item.explanation))
+        ).values(exercise_id=item.exercise_id, explanation=item.explanation,
+                 prescription=None, load_reason=None))
         await self._bump_plan_revision(plan_id)
 
     # nnkienn: tăng phiên bản kế hoạch trong cùng giao dịch cập nhật buổi hoặc bài tập
@@ -274,6 +323,17 @@ class SQLHealthStore:
             .where(workout_logs.c.plan_id == plan_id, workout_logs.c.day == day)
         )
         return workout_schema.validate_python(details) if details else None
+
+    # nnkienn: chỉ lấy buổi hoàn tất trước tuần mới, theo thứ tự cũ tới mới
+    async def training_workouts(self, profile_id: UUID, before: date) -> list[tuple[date, Workout]]:
+        rows = await self.db.execute(
+            select(workout_logs.c.day, workout_logs.c.details)
+            .join(plans, workout_logs.c.plan_id == plans.c.id)
+            .where(plans.c.profile_id == profile_id, workout_logs.c.day < before,
+                   workout_logs.c.details["effort"].as_integer().is_not(None))
+            .order_by(workout_logs.c.day, workout_logs.c.updated_at.desc())
+        )
+        return [(day, workout_schema.validate_python(details)) for day, details in rows]
 
     # nnkienn: ghi nguyên tử tiến độ, hiệp, kết quả và báo đau trong một bản ghi
     async def save_workout(
