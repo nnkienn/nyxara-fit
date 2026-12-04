@@ -15,7 +15,6 @@ from app.application.meals import (
     MealService,
     MealSuggestion,
     food_suggestion,
-    text_suggestions,
 )
 from app.application.prompts.food_tracking import MEAL_PHOTO_V1
 from app.domain.meals import (
@@ -114,6 +113,7 @@ async def meal_service(request: Request) -> AsyncIterator[MealService]:
         yield MealService(
             SQLMealStore(session), SQLHealthStore(session), state.food_catalog,
             state.auth_limiter.limit_food_lookup, state.foods,
+            state.food_search, state.auth_limiter.limit_food_search,
         )
 
 
@@ -128,7 +128,7 @@ async def search_foods(
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[CatalogFood]:
-    return service.find_foods(actor, q, limit, offset)
+    return await service.find_foods(actor, q, limit, offset)
 
 
 # nnkienn: xem trước từng món trong câu nhập và số gram nếu người dùng đã nói rõ
@@ -136,9 +136,8 @@ async def search_foods(
 async def recognize_meal_text(
     payload: MealTextInput, actor: CurrentActor, service: Meals, response: Response,
 ) -> tuple[MealSuggestion, ...]:
-    await service.require_recognition(actor)
     response.headers["Cache-Control"] = "no-store"
-    return text_suggestions(payload.text, service.foods)
+    return await service.recognize_text(actor, payload.text)
 
 
 # nnkienn: nhận dạng tên món từ ảnh, để người dùng chọn món và nhập gram trước khi lưu

@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.application.exercise_questions import ExerciseQuestions
 from app.application.exercise_retrieval import ExerciseRetriever
+from app.application.food_search import FoodSearch
 from app.config import FIXTURE_DIRECTORY, FOOD_CATALOG_URL, get_settings
 from app.domain.calories import WeightConfirmationRequired
 from app.domain.errors import (
@@ -112,9 +113,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         timeout=httpx.Timeout(4, connect=2),
         trust_env=False,
     )
+    food_search: FoodSearch | None = None
     try:
         app.state.food_catalog = OpenFoodFacts(food_http)
         app.state.foods = load_foods(FIXTURE_DIRECTORY / "foods.json")
+        embedder = (OpenAICompatibleEmbedder(llm_http, settings.llm_embedding_model)
+                    if llm_http else None)
+        food_search = FoodSearch(
+            {key: (food.label.name, *food.aliases) for key, food in app.state.foods.items()},
+            embedder,
+        )
+        app.state.food_search = food_search
         app.state.settings = settings
         app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
         app.state.passwords = passwords
@@ -134,7 +143,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             ExerciseQuestions(
                 llm,
                 ExerciseRetriever(
-                    OpenAICompatibleEmbedder(llm_http, settings.llm_embedding_model),
+                    embedder,
                     LocalReranker(rerank_http) if rerank_http else None,
                 ),
                 OpenAICompatibleLLM(llm_http, settings.llm_router_model)
@@ -144,6 +153,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
         yield
     finally:
+        if food_search is not None:
+            await food_search.close()
         await food_http.aclose()
         if llm_http:
             await llm_http.aclose()

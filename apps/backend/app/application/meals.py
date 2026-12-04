@@ -1,4 +1,5 @@
 import re
+from asyncio import gather
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
@@ -6,6 +7,7 @@ from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 from app.application.authorization import authorize
+from app.application.food_search import FoodSearch
 from app.application.health_profile import require_health, tracking_day
 from app.domain.auth import Actor
 from app.domain.errors import HealthConflict, InvalidMeal
@@ -56,6 +58,7 @@ class MealSuggestion:
     amount_g: float | None = None
     calories: int | None = None
     portion_text: str | None = None
+    candidates: tuple[CatalogFood, ...] = ()
 
 
 GRAMS = r"(?P<amount>[0-9]+(?:[.,][0-9]+)?)\s*(?:gram|gam|g)"
@@ -115,12 +118,15 @@ class MealService:
     def __init__(
         self, meals: MealStore, health: HealthStore, catalog: FoodCatalog,
         limit_lookup: Callable[[], Awaitable[None]], foods: dict[str, CatalogFood],
+        search: FoodSearch, limit_search: Callable[[str], Awaitable[None]],
     ) -> None:
         self.meals = meals
         self.health = health
         self.catalog = catalog
         self.limit_lookup = limit_lookup
         self.foods = foods
+        self.search = search
+        self.limit_search = limit_search
 
     # nnkienn: tra sản phẩm trước khi người dùng xác nhận khẩu phần
     async def product(self, actor: Actor, barcode: str) -> FoodLabel:
@@ -129,15 +135,26 @@ class MealService:
         return await self.catalog.by_barcode(barcode)
 
     # nnkienn: tra tên và biệt danh để sửa món chưa khớp sau khi nhận dạng
-    def find_foods(self, actor: Actor, query: str, limit: int, offset: int) -> list[CatalogFood]:
+    async def find_foods(
+        self, actor: Actor, query: str, limit: int, offset: int,
+    ) -> list[CatalogFood]:
         authorize(actor, "read", actor.profile_id)
-        needle = " ".join(terms(query))
-        if not needle:
-            return []
-        matches = [food for food in self.foods.values() if any(
-            needle in " ".join(terms(alias)) for alias in (food.label.name, *food.aliases)
-        )]
-        return matches[offset:offset + limit]
+        await self.limit_search(str(actor.profile_id))
+        return [self.foods[key] for key in await self.search.search(query, limit, offset)]
+
+    # nnkienn: mở rộng gợi ý cho món chưa khớp tên mà không tự gán mã hay calo
+    async def recognize_text(self, actor: Actor, text: str) -> tuple[MealSuggestion, ...]:
+        await self.require_recognition(actor)
+        suggestions = text_suggestions(text, self.foods)
+        unmatched = {item.name for item in suggestions if item.food_id is None}
+        if not unmatched:
+            return suggestions
+        await self.limit_search(str(actor.profile_id))
+        names = tuple(sorted(unmatched))
+        matches = dict(zip(names, await gather(*(self.search.search(name, 3) for name in names)),
+                           strict=True))
+        return tuple(replace(item, candidates=tuple(self.foods[key] for key in matches[item.name]))
+                     if item.food_id is None else item for item in suggestions)
 
     # nnkienn: chỉ trích nội dung cho người dùng đã có quyền ghi nhật ký
     async def require_recognition(self, actor: Actor) -> None:
