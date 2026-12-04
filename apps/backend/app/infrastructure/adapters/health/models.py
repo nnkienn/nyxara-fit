@@ -1,7 +1,9 @@
 from sqlalchemy import (
+    Boolean,
     Column,
     Date,
     DateTime,
+    Float,
     ForeignKey,
     ForeignKeyConstraint,
     Index,
@@ -32,6 +34,38 @@ health_profiles = Table(
     Column("profile_id", ForeignKey(profiles.c.id, ondelete="CASCADE"), primary_key=True),
     Column("revision", Uuid, nullable=False),
     Column("details", JSONB, nullable=False),
+)
+
+# nnkienn: lưu lựa chọn của chính chủ và phiên bản thông báo đã đọc
+third_party_ai_consents = Table(
+    "third_party_ai_consents", metadata,
+    Column("profile_id", ForeignKey(profiles.c.id, ondelete="CASCADE"), primary_key=True),
+    Column("notice", String, nullable=False),
+    Column("allowed", Boolean, nullable=False),
+    Column("updated_at", DateTime(timezone=True), nullable=False),
+)
+
+# nnkienn: mỗi hồ sơ và phiên bản dữ liệu có một kết quả xét cho mỗi tuần
+calorie_adjustments = Table(
+    "calorie_adjustments", metadata,
+    Column("profile_id", ForeignKey(profiles.c.id, ondelete="CASCADE"), primary_key=True),
+    Column("profile_revision", Uuid, primary_key=True),
+    Column("day", Date, primary_key=True),
+    Column("action", String, nullable=False),
+    Column("new_calories", Integer, nullable=False),
+    Column("weekly_change_pct", Float),
+    Column("reason", String, nullable=False),
+)
+
+# nnkienn: đăng ký theo trình duyệt và chống gửi trùng mỗi ngày địa phương
+push_subscriptions = Table(
+    "push_subscriptions", metadata,
+    Column("id", Uuid, primary_key=True),
+    Column("profile_id", ForeignKey(profiles.c.id, ondelete="CASCADE"), nullable=False, index=True),
+    Column("endpoint", String(2048), nullable=False, unique=True),
+    Column("p256dh", String(90), nullable=False),
+    Column("auth", String(24), nullable=False),
+    Column("last_sent_day", Date),
 )
 screenings = Table(
     "screenings",
@@ -77,6 +111,8 @@ plan_items = Table(
     Column("exercise_id", ForeignKey(exercises.c.id)),
     Column("pattern", String, nullable=False),
     Column("explanation", String, nullable=False),
+    Column("prescription", JSONB),
+    Column("load_reason", String),
 )
 
 # nnkienn: nhật ký bám vào đúng buổi và đi theo vòng đời lộ trình
