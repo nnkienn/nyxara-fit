@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import Depends, FastAPI, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -12,16 +13,22 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.application.exercise_questions import ExerciseQuestions
 from app.application.exercise_retrieval import ExerciseRetriever
-from app.config import FIXTURE_DIRECTORY, get_settings
+from app.config import FIXTURE_DIRECTORY, FOOD_CATALOG_URL, get_settings
+from app.domain.calories import WeightConfirmationRequired
 from app.domain.errors import (
     DomainError,
     EmailVerificationRequired,
+    FoodLookupUnavailable,
     Forbidden,
     HealthConflict,
     InvalidAuthInput,
+    InvalidMeal,
+    InvalidPhoto,
     InvalidProfile,
+    InvalidTrackingDate,
     NotFound,
     OAuthUnavailable,
+    PhotoUnavailable,
     RateLimited,
     TotpUnavailable,
     Unauthenticated,
@@ -38,30 +45,40 @@ from app.infrastructure.adapters.llm.openai_compatible import (
     OpenAICompatibleEmbedder,
     OpenAICompatibleLLM,
 )
+from app.infrastructure.adapters.meals.catalog import load_foods
+from app.infrastructure.adapters.meals.open_food_facts import OpenFoodFacts
 from app.infrastructure.database import create_database_engine
 from app.presentation.api.auth_dependencies import enforce_csrf
 from app.presentation.api.routes.admin import router as admin_router
 from app.presentation.api.routes.auth import router as auth_router
 from app.presentation.api.routes.exercise_guides import router as exercise_guides_router
 from app.presentation.api.routes.health_profiles import router as health_router
+from app.presentation.api.routes.meals import router as meals_router
 from app.presentation.api.routes.oauth import router as oauth_router
 from app.presentation.api.routes.passkeys import router as passkey_router
 from app.presentation.api.routes.plans import router as plans_router
 from app.presentation.api.routes.profiles import router as profiles_router
+from app.presentation.api.routes.tracking import router as tracking_router
 from app.presentation.api.routes.workouts import router as workouts_router
 
 DOMAIN_STATUS = {
     EmailVerificationRequired: 403,
     HealthConflict: 409,
+    FoodLookupUnavailable: 503,
     Forbidden: 403,
     InvalidAuthInput: 400,
+    InvalidMeal: 422,
+    InvalidPhoto: 422,
     InvalidProfile: 422,
+    InvalidTrackingDate: 422,
     NotFound: 404,
     OAuthUnavailable: 503,
+    PhotoUnavailable: 503,
     RateLimited: 429,
     TotpUnavailable: 503,
     Unauthenticated: 401,
     UnsafeGoal: 422,
+    WeightConfirmationRequired: 409,
 }
 
 
@@ -89,7 +106,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
         if llm_http and settings.llm_rerank_url else None
     )
+    food_http = httpx.AsyncClient(
+        base_url=FOOD_CATALOG_URL,
+        headers={"User-Agent": f"NyxaraFit/0.1 ({settings.auth_public_web_url})"},
+        timeout=httpx.Timeout(4, connect=2),
+        trust_env=False,
+    )
     try:
+        app.state.food_catalog = OpenFoodFacts(food_http)
+        app.state.foods = load_foods(FIXTURE_DIRECTORY / "foods.json")
         app.state.settings = settings
         app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
         app.state.passwords = passwords
@@ -101,6 +126,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.email_sender = create_email_sender(settings)
         llm = OpenAICompatibleLLM(llm_http, settings.llm_chat_model) if llm_http else None
         app.state.llm = llm
+        app.state.food_tracking_vision = (
+            OpenAICompatibleLLM(llm_http, settings.llm_vision_model)
+            if llm_http and settings.llm_vision_model else None
+        )
         app.state.exercise_questions = (
             ExerciseQuestions(
                 llm,
@@ -115,6 +144,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
         yield
     finally:
+        await food_http.aclose()
         if llm_http:
             await llm_http.aclose()
         if rerank_http:
@@ -133,6 +163,9 @@ async def handle_domain_error(request: Request, error: DomainError) -> JSONRespo
     payload = {"detail": str(error)}
     if isinstance(error, EmailVerificationRequired):
         payload["code"] = "email_verification_required"
+    if isinstance(error, WeightConfirmationRequired):
+        payload["code"] = "weight_confirmation_required"
+        payload["previous"] = jsonable_encoder(error.previous)
     return JSONResponse(status_code=DOMAIN_STATUS[type(error)], content=payload, headers=headers)
 
 
@@ -165,6 +198,8 @@ def create_app() -> FastAPI:
     api.include_router(plans_router)
     api.include_router(workouts_router)
     api.include_router(exercise_guides_router)
+    api.include_router(meals_router)
+    api.include_router(tracking_router)
     api.include_router(admin_router)
     mimetypes.add_type("image/webp", ".webp")
     api.mount(
