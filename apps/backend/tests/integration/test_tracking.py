@@ -1,0 +1,174 @@
+from datetime import UTC, date, datetime, timedelta
+from uuid import UUID, uuid4
+
+import pytest
+from sqlalchemy import insert
+from test_meals import MOBILE, prepare_health, sign_in
+
+from app.application import tracking
+from app.domain.workout import Workout, WorkoutExercise
+from app.infrastructure.adapters.health.models import plan_sessions, plans, screenings, workout_logs
+from app.infrastructure.adapters.health.store import workout_schema
+from app.infrastructure.adapters.meals.models import meal_logs
+
+NOW = datetime(2026, 3, 1, 17, 30, tzinfo=UTC)
+TODAY = date(2026, 3, 2)
+
+
+# nnkienn: cố định giờ UTC qua nửa đêm địa phương để kiểm ngày của hồ sơ
+@pytest.fixture(autouse=True)
+def local_midnight(monkeypatch):
+    # nnkienn: cung cấp giờ cố định riêng cho luồng theo dõi
+    class FrozenDatetime(datetime):
+        # nnkienn: luôn trả mốc kiểm thử đúng múi giờ được hỏi
+        @classmethod
+        def now(cls, tz=None):
+            return NOW.astimezone(tz)
+
+    monkeypatch.setattr(tracking, "datetime", FrozenDatetime)
+
+
+# nnkienn: kiểm ghi, sửa, gửi lại, xem theo ngày, xóa và tách riêng từng hồ sơ
+@pytest.mark.anyio
+async def test_water_log_crud_and_local_day(auth_case):
+    client, mail, _ = auth_case
+    profile_id, headers = await sign_in(client, mail)
+    _, unverified = await sign_in(client, mail, verify=False)
+    other_id, other = await sign_in(client, mail)
+    endpoint = f"/water-logs/{uuid4()}"
+    entry = {"day": str(TODAY), "amount_ml": 250}
+    assert (await client.put(endpoint, headers=unverified, json=entry)).status_code == 403
+    assert (await client.put(endpoint, headers=headers, json=entry)).status_code == 409
+    await prepare_health(client, profile_id, headers)
+    await prepare_health(client, other_id, other)
+
+    created = await client.put(endpoint, headers=headers, json=entry)
+    assert created.status_code == 201, created.text
+    retry = await client.put(endpoint, headers=headers, json=entry)
+    assert retry.status_code == 200 and retry.json() == created.json()
+    assert (await client.get(endpoint, headers=headers)).json() == created.json()
+    assert (await client.get(endpoint, headers=other)).status_code == 404
+    assert (await client.delete(endpoint, headers=other)).status_code == 204
+    invalid = await client.put(endpoint, headers=headers, json={**entry, "amount_ml": 0})
+    assert invalid.status_code == 422
+    future = await client.put(endpoint, headers=headers, json={**entry, "day": "2026-03-03"})
+    assert future.status_code == 422
+
+    updated = await client.put(endpoint, headers=headers, json={**entry, "amount_ml": 400})
+    assert updated.json() == {**created.json(), "amount_ml": 400}
+    page = await client.get("/water-logs?offset=1", headers=headers)
+    assert page.headers["cache-control"] == "no-store"
+    assert page.json() == {"day": str(TODAY), "total_ml": 400, "total": 1, "entries": []}
+    yesterday = await client.put(endpoint, headers=headers, json={**entry, "day": "2026-03-01"})
+    assert yesterday.status_code == 200
+    assert (await client.get("/water-logs", headers=headers)).json()["total_ml"] == 0
+    previous_day = "/water-logs?day=2026-03-01"
+    assert (await client.get(previous_day, headers=headers)).json()["total_ml"] == 250
+    assert (await client.delete(endpoint, headers=headers)).status_code == 204
+    assert (await client.get(previous_day, headers=headers)).json()["total_ml"] == 0
+
+
+# nnkienn: tổng hợp bữa đã xác nhận, nước, buổi tập, đau và số cân đúng kỳ
+@pytest.mark.anyio
+async def test_report_periods_and_totals(auth_case):
+    client, mail, db = auth_case
+    profile_id, headers = await sign_in(client, mail)
+    await prepare_health(client, profile_id, headers)
+    profile_uuid, screening_id, plan_id = UUID(profile_id), uuid4(), uuid4()
+    yesterday = TODAY - timedelta(days=1)
+    await db.execute(insert(screenings).values(
+        id=screening_id, profile_id=profile_uuid, answers={},
+        result="ok", advice="", created_at=NOW,
+    ))
+    await db.execute(insert(plans).values(
+        id=plan_id, profile_id=profile_uuid, profile_revision=uuid4(), screening_id=screening_id,
+        week_start=yesterday - timedelta(days=6),
+    ))
+    await db.execute(insert(plan_sessions), [
+        {"id": uuid4(), "plan_id": plan_id, "day": day} for day in (TODAY, yesterday)
+    ])
+    exercise = WorkoutExercise("push", "demo", "Bài mẫu", "", sets_completed=2)
+    workouts = (
+        (TODAY, Workout((exercise,), finished_at=NOW)),
+        (yesterday, Workout((exercise,), finished_at=NOW, stopped="pain")),
+    )
+    await db.execute(insert(workout_logs), [
+        {"plan_id": plan_id, "day": day, "updated_at": NOW,
+         "details": workout_schema.dump_python(workout, mode="json")}
+        for day, workout in workouts
+    ])
+    await db.execute(insert(meal_logs), [
+        {"profile_id": profile_uuid, "id": uuid4(), "day": TODAY, "created_at": NOW,
+         "confirmed_at": confirmed_at, "items": [], "calories": calories}
+        for confirmed_at, calories in ((NOW, 320), (None, 500))
+    ])
+    for day, ml in (("2026-02-01", 100), ("2026-02-28", 999), ("2026-03-02", 700)):
+        created = await client.put(
+            f"/water-logs/{uuid4()}", headers=headers, json={"day": day, "amount_ml": ml},
+        )
+        assert created.status_code == 201
+    for day, kg in (("2026-03-01", 80.15), ("2026-03-02", 79.95)):
+        created = await client.put(f"/weight-logs/{day}", headers=headers, json={"weight_kg": kg})
+        assert created.status_code == 201
+
+    url = f"/profiles/{profile_id}/reports"
+    res = await client.get(url, headers=headers, params={"period": "month"})
+    assert res.status_code == 200 and res.headers["cache-control"] == "no-store"
+    report = res.json()
+    assert report["timezone"] == "Asia/Ho_Chi_Minh"
+    current, previous = report["current"], report["previous"]
+    assert (current["start_day"], current["end_day"], current["through_day"]) == (
+        "2026-03-01", "2026-03-31", "2026-03-02",
+    )
+    assert previous["through_day"] == "2026-02-02"
+    assert previous["totals"]["nutrition"]["water_ml"] == 100
+    assert current["totals"]["nutrition"] == {
+        "water_ml": 700, "water_entries": 1, "consumed_calories": 320, "confirmed_meals": 1,
+    }
+    assert current["totals"]["days_with_pain"] == 1
+    assert current["totals"]["completed_workouts"] == 1
+    assert current["totals"]["completed_sets"] == 4
+    assert current["totals"]["weight_change_kg"] == -0.20
+    assert [point["day"] for point in report["days"]] == ["2026-03-01", "2026-03-02"]
+
+    assert (await client.delete("/weight-logs/2026-03-02", headers=headers)).status_code == 204
+    daily = (await client.get(url, headers=headers, params={"period": "day"})).json()
+    assert daily["days"][0]["weight_kg"] is None
+    weekly = (await client.get(url, headers=headers)).json()
+    assert weekly["current"]["start_day"] == "2026-03-02"
+    assert weekly["current"]["end_day"] == "2026-03-08"
+    leap = (await client.get(url, headers=headers, params={"period": "month", "day": "2024-02-20"}))
+    assert leap.json()["current"]["end_day"] == "2024-02-29" and len(leap.json()["days"]) == 29
+    assert (await client.get(url, headers=headers, params={"day": "2026-03-03"})).status_code == 422
+
+
+# nnkienn: người quản lý đã xác minh chỉ nhận số liệu được chia sẻ, người lạ nhận 404
+@pytest.mark.anyio
+async def test_managed_report_hides_private_nutrition(auth_case):
+    client, mail, _ = auth_case
+    _, manager = await sign_in(client, mail)
+    _, stranger = await sign_in(client, mail)
+    root = "/auth/managed-profiles"
+    created = await client.post(root, headers=manager, json={"display_name": "Bác Hoa"})
+    assert created.status_code == 201
+    profile_id = created.json()["id"]
+    await prepare_health(client, profile_id, manager)
+    invite = await client.post(f"{root}/{profile_id}/invite", headers=manager)
+    session = await client.post(
+        "/auth/managed-login", headers=MOBILE, json={"code": invite.json()["qr_token"]},
+    )
+    owner = {"Authorization": f"Bearer {session.json()['access_token']}"}
+    saved = await client.put(f"/water-logs/{uuid4()}", headers=owner, json={
+        "day": str(TODAY), "amount_ml": 250,
+    })
+    assert saved.status_code == 201
+    weighed = await client.put("/weight-logs/2026-03-02", headers=owner, json={"weight_kg": 71})
+    assert weighed.status_code == 201
+    url = f"/profiles/{profile_id}/reports?period=day"
+    managed = (await client.get(url, headers=manager)).json()
+    assert managed["current"]["totals"]["nutrition"] is None
+    assert managed["previous"]["totals"]["nutrition"] is None
+    assert managed["days"][0]["nutrition"] is None and managed["days"][0]["weight_kg"] == 71
+    own = (await client.get(url, headers=owner)).json()
+    assert own["current"]["totals"]["nutrition"]["water_ml"] == 250
+    assert (await client.get(url, headers=stranger)).status_code == 404

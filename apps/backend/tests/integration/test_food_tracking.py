@@ -1,0 +1,134 @@
+from datetime import datetime, timedelta
+from io import BytesIO
+from zoneinfo import ZoneInfo
+
+import pytest
+from PIL import Image
+from test_meals import prepare_health, sign_in
+
+
+# nnkienn: kiểm tên tiếng Việt, calo có nguồn, lịch sử và sửa khẩu phần trong báo cáo
+@pytest.mark.anyio
+async def test_text_food_history_and_portion_edit(auth_case):
+    client, mail, _ = auth_case
+    profile, headers = await sign_in(client, mail)
+    other_profile, other = await sign_in(client, mail)
+    await prepare_health(client, profile, headers)
+    await prepare_health(client, other_profile, other)
+    response = await client.post("/meals/recognition", headers=headers, json={
+        "text": "Mình ăn 150g cơm trắng và chuối 80,5 g, món nhà làm, một tô phở bò",
+    })
+    assert response.status_code == 200, response.text
+    rice, banana, unknown, pho = response.json()
+    assert (rice["food_id"], rice["calories"]) == ("com-trang", 195)
+    assert (banana["amount_g"], banana["calories"]) == (80.5, 72)
+    assert unknown["food_id"] is None and unknown["calories"] is None
+    assert pho["food_id"] == "pho-thit" and pho["portion_text"] == "một tô"
+    assert pho["amount_g"] is None and pho["calories"] is None
+    found = await client.get("/foods", headers=headers, params={"q": "pho bo", "limit": 1})
+    assert found.json()[0]["id"] == "pho-thit"
+
+    day = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).date() - timedelta(days=1)
+    draft = await client.post("/meals/drafts", headers=headers, json={
+        "day": str(day), "items": [{"source": "catalog", "food_id": "com-trang", "amount": 150}],
+    })
+    assert draft.status_code == 201, draft.text
+    meal = f"/meals/{draft.json()['id']}"
+    history = f"/meals?day={day}"
+    assert (await client.get(history, headers=headers)).json()["total"] == 0
+    assert (await client.get(meal, headers=other)).status_code == 404
+    assert (await client.put(meal + "/portions", headers=headers, json={
+        "amounts": [200],
+    })).status_code == 409
+    confirmed = await client.put(meal + "/confirmation", headers=headers)
+    assert confirmed.status_code == 200
+    assert (await client.put(meal + "/portions", headers=other, json={
+        "amounts": [200],
+    })).status_code == 404
+    edited = await client.put(meal + "/portions", headers=headers, json={"amounts": [200]})
+    assert edited.status_code == 200 and edited.json()["calories"] == 260
+    assert edited.json()["confirmed_at"] == confirmed.json()["confirmed_at"]
+    assert (await client.get(meal, headers=headers)).json() == edited.json()
+    history_page = await client.get(history + "&offset=1", headers=headers)
+    assert history_page.json() == {
+        "day": str(day), "consumed_calories": 260, "total": 1, "meals": [],
+    }
+    report = await client.get(f"/profiles/{profile}/reports?period=day&day={day}", headers=headers)
+    assert report.json()["current"]["totals"]["nutrition"]["consumed_calories"] == 260
+
+
+# nnkienn: kiểm số cân bất thường giữ nguyên kho cho tới khi chấp nhận đúng mốc
+@pytest.mark.anyio
+async def test_weight_history_and_confirmation(auth_case):
+    client, mail, _ = auth_case
+    profile, headers = await sign_in(client, mail)
+    await prepare_health(client, profile, headers)
+    old_day, new_day = "2025-09-10", "2025-09-11"
+    old = {"day": old_day, "weight_kg": 75.1}
+    endpoint = f"/weight-logs/{new_day}"
+    assert (await client.put(f"/weight-logs/{old_day}", headers=headers, json={
+        "weight_kg": old["weight_kg"],
+    })).status_code == 201
+    rejected = await client.put(endpoint, headers=headers, json={"weight_kg": 78.11})
+    assert rejected.status_code == 409
+    assert rejected.json()["code"] == "weight_confirmation_required"
+    assert rejected.json()["previous"] == old
+    assert (await client.get("/weight-logs", headers=headers)).json() == [old]
+    stale = await client.put(endpoint, headers=headers, json={
+        "weight_kg": 78.11, "confirmed_previous": {**old, "weight_kg": 75.2},
+    })
+    assert stale.status_code == 409
+    accepted = await client.put(endpoint, headers=headers, json={
+        "weight_kg": 78.11, "confirmed_previous": old,
+    })
+    assert accepted.status_code == 201
+    retry = await client.put(endpoint, headers=headers, json={"weight_kg": 78.11})
+    assert retry.status_code == 200 and retry.json() == accepted.json()
+    assert (await client.get("/weight-logs?offset=1", headers=headers)).json() == [old]
+    exactly_three = await client.put(endpoint, headers=headers, json={"weight_kg": 75.11})
+    assert exactly_three.status_code == 200
+
+
+# nnkienn: kiểm ảnh loại metadata, đầu ra model qua schema và không tự ghi nhật ký
+@pytest.mark.anyio
+async def test_photo_recognition_requires_review(auth_case):
+    client, mail, _ = auth_case
+    profile, headers = await sign_in(client, mail)
+    await prepare_health(client, profile, headers)
+    image = Image.new("RGB", (16, 16))
+    exif = image.getexif()
+    exif[270] = "private test metadata"
+    data = BytesIO()
+    image.save(data, format="JPEG", exif=exif)
+    headers = {**headers, "Content-Type": "image/jpeg"}
+    state = client._transport.app.state
+    weight_url = "/weight-logs/recognition/photo"
+    meal_url = "/meals/recognition/photo"
+    unavailable = await client.post(weight_url, headers=headers, content=data.getvalue())
+    assert unavailable.status_code == 503
+
+    # nnkienn: giả model với JSON đầu ra thật và bắt ảnh JPEG sạch metadata
+    class Vision:
+        invalid = False
+
+        # nnkienn: kiểm dữ liệu được chuyển vào model và trả theo tác vụ
+        async def complete_json(self, system, prompt, *, image):
+            with Image.open(BytesIO(image)) as cleaned:
+                assert cleaned.format == "JPEG" and not cleaned.getexif()
+            if self.invalid:
+                return '{"names":["chuối"],"calories":90}'
+            return '{"weight_kg":77.4}' if "mặt cân" in system else '{"names":["chuối","món lạ"]}'
+
+    state.food_tracking_vision = Vision()
+    assert (await client.post(meal_url, headers=headers, content=b"bad image")).status_code == 422
+    meal = await client.post(meal_url, headers=headers, content=data.getvalue())
+    banana, unknown = meal.json()
+    assert banana["food_id"] == "chuoi" and banana["calories"] is None
+    assert unknown["food_id"] is None
+    weight = await client.post(weight_url, headers=headers, content=data.getvalue())
+    assert weight.json() == {"weight_kg": 77.4}
+    assert (await client.get("/weight-logs", headers=headers)).json() == []
+    assert (await client.get("/meals/today", headers=headers)).json()["total"] == 0
+    state.food_tracking_vision.invalid = True
+    malformed = await client.post(meal_url, headers=headers, content=data.getvalue())
+    assert malformed.status_code == 503
