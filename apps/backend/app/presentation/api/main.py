@@ -67,6 +67,7 @@ from app.presentation.api.routes.tracking import router as tracking_router
 from app.presentation.api.routes.workouts import router as workouts_router
 
 DOMAIN_STATUS = {
+    DomainError: 400,
     EmailVerificationRequired: 403,
     HealthConflict: 409,
     FoodLookupUnavailable: 503,
@@ -195,7 +196,8 @@ async def handle_domain_error(request: Request, error: DomainError) -> JSONRespo
     if isinstance(error, WeightConfirmationRequired):
         payload["code"] = "weight_confirmation_required"
         payload["previous"] = jsonable_encoder(error.previous)
-    return JSONResponse(status_code=DOMAIN_STATUS[type(error)], content=payload, headers=headers)
+    status = next(DOMAIN_STATUS[base] for base in type(error).__mro__ if base in DOMAIN_STATUS)
+    return JSONResponse(status_code=status, content=payload, headers=headers)
 
 
 # nnkienn: báo vị trí dữ liệu lỗi mà không phản chiếu mật khẩu, mã hoặc token
