@@ -16,8 +16,21 @@ x-backend: &backend
 services:
   api:
     <<: *backend
-    build: ./apps/backend
-    command: uvicorn app.presentation.api.main:app --host 0.0.0.0 --port 8000 --no-access-log
+    build:
+      context: ./apps/backend
+      args:
+        INSTALL_DEV: ${BACKEND_INSTALL_DEV:-1}
+    command:
+      - uvicorn
+      - app.presentation.api.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --no-access-log
+      - --proxy-headers
+      - --forwarded-allow-ips
+      - "${FORWARDED_ALLOW_IPS:-127.0.0.1,::1}"
     volumes:
       - ./data/fixtures:/workspace/data/fixtures:ro,z
     environment:
