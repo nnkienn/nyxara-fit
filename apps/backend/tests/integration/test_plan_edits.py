@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
-from test_health_profiles import ANSWERS, PROFILE
+from test_health_profiles import ANSWERS, MOBILE, PROFILE
 from test_meals import prepare_health, sign_in
 
 from app.application import health_profile, today_workout, training_plan
@@ -145,3 +145,46 @@ async def test_replace_planned_and_active_exercises(auth_case, monday):
     assert stale.status_code == 409
     assert (await client.get(WORKOUT, headers=owner)).json() == state
     assert (await client.get(slot + "/alternatives", headers=owner)).status_code == 409
+
+
+# nnkienn: phiên ghép thiết bị của hồ sơ không có email vẫn ghi và đọc lại được hiệp tập
+@pytest.mark.anyio
+async def test_managed_profile_session_can_record_set(auth_case, monday):
+    client, mail, db = auth_case
+    async with AsyncSession(db, join_transaction_mode="create_savepoint") as seed, seed.begin():
+        await seed_catalog(seed, load_catalog(FIXTURE_DIRECTORY / "exercises.json"))
+    _, manager = await sign_in(client, mail)
+    root = "/auth/managed-profiles"
+    created = await client.post(root, headers=manager, json={"display_name": "Bác Hoa"})
+    assert created.status_code == 201
+    profile_id = created.json()["id"]
+
+    base = f"/profiles/{profile_id}"
+    status = (await client.get(f"{base}/health", headers=manager)).json()
+    consent = await client.put(f"{base}/health-consent", headers=manager, json={
+        "version": status["consent_version"],
+    })
+    assert consent.status_code == 204
+    saved = await client.put(f"{base}/health", headers=manager, json={
+        **PROFILE, "setting": "home", "equipment": ["wall", "chair", "mat"],
+    })
+    assert saved.status_code == 204
+    screened = await client.post(f"{base}/screening", headers=manager, json=asdict(ANSWERS))
+    assert screened.status_code == 200
+    assert (await client.post(f"/plans/{profile_id}", headers=manager)).status_code == 200
+
+    invite = await client.post(f"{root}/{profile_id}/invite", headers=manager)
+    assert invite.status_code == 200
+    login = await client.post("/auth/managed-login", headers=MOBILE, json={
+        "code": invite.json()["qr_token"],
+    })
+    assert login.status_code == 200
+    session = login.json()
+    assert session["managed_profile"] is True and session["profile_id"] == profile_id
+    headers = {"Authorization": f"Bearer {session['access_token']}"}
+    ready = (await client.get(WORKOUT, headers=headers)).json()
+    started = await step(client, headers, ready, "start")
+    assert started.status_code == 200
+    recorded = await step(client, headers, started.json(), "record_set")
+    assert recorded.status_code == 200 and recorded.json()["completed_sets"] == 1
+    assert (await client.get(WORKOUT, headers=headers)).json() == recorded.json()

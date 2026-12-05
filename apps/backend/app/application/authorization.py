@@ -4,7 +4,17 @@ from uuid import UUID
 from app.domain.auth import Actor
 from app.domain.errors import EmailVerificationRequired, Forbidden, NotFound
 
-HealthWrite = Literal[
+ProfileAction = Literal[
+    "read",
+    "update",
+    "family",
+    "read_report",
+    "chat",
+    "session",
+    "managed_account",
+    "admin",
+    "ai_preferences",
+    "push_preferences",
     "write_health_consent",
     "write_health_profile",
     "write_screening",
@@ -15,18 +25,28 @@ HealthWrite = Literal[
     "edit_plan",
     "write_workout",
 ]
-ProfileAction = (
-    Literal["read", "update", "family", "read_report", "chat", "session", "managed_account"]
-    | Literal["admin", "ai_preferences", "push_preferences"]
-    | HealthWrite
-)
-HEALTH_WRITES = {
+EMAIL_VERIFICATION_ACTIONS: set[ProfileAction] = {
     "write_health_consent",
     "write_health_profile",
     "write_screening",
     "write_weight",
     "write_meal",
     "write_water",
+    "create_plan",
+    "edit_plan",
+    "write_workout",
+    "ai_preferences",
+    "push_preferences",
+}
+MANAGED_PROFILE_ACTIONS: set[ProfileAction] = {
+    "read",
+    "update",
+    "family",
+    "read_report",
+    "managed_account",
+    "write_health_consent",
+    "write_health_profile",
+    "write_screening",
     "create_plan",
     "edit_plan",
 }
@@ -46,17 +66,9 @@ def authorize(actor: Actor, action: ProfileAction, profile_id: UUID) -> None:
         raise Forbidden("Quản trị viên cần xác thực hai bước trước khi truy cập.")
     own_profile = actor.profile_id == profile_id
     manages_profile = profile_id in actor.managed_profile_ids
-    family_actions = {
-        "read",
-        "update",
-        "family",
-        "read_report",
-        "managed_account",
-    } | HEALTH_WRITES
-    if not own_profile and not (manages_profile and action in family_actions):
+    if not own_profile and not (manages_profile and action in MANAGED_PROFILE_ACTIONS):
         raise NotFound("Không tìm thấy hồ sơ.")
-    if (action in HEALTH_WRITES | {"ai_preferences", "push_preferences"}
-            and needs_health_verification(actor)):
+    if action in EMAIL_VERIFICATION_ACTIONS and needs_health_verification(actor):
         raise EmailVerificationRequired(VERIFY_HEALTH_MESSAGE)
     if (action == "family" or not own_profile) and not actor.email_verified:
         raise Forbidden("Bạn cần xác minh email để dùng tính năng gia đình.")

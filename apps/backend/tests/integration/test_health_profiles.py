@@ -9,11 +9,8 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.application.authorization import authorize
 from app.application.training_plan import TrainingPlanService
 from app.config import FIXTURE_DIRECTORY
-from app.domain.auth import Actor
-from app.domain.errors import EmailVerificationRequired
 from app.domain.health import ScreeningAnswers
 from app.domain.planning import build_slots
 from app.domain.ports.llm import LLMUnavailable
@@ -105,19 +102,6 @@ def test_build_slots_for_caution():
     assert build_slots(3, 1, "ok") != build_slots(3, 2, "ok")
 
 
-# nnkienn: cân và bữa ăn dùng cùng cổng quyền, hồ sơ không email có thể ghi
-@pytest.mark.parametrize(
-    "action", ["write_health_profile", "write_screening", "write_weight", "write_meal"]
-)
-def test_email_health_write_policy(action):
-    profile_id = uuid4()
-    actor = Actor(uuid4(), uuid4(), profile_id, False, frozenset(), True)
-    with pytest.raises(EmailVerificationRequired, match="xác minh email"):
-        authorize(actor, action, profile_id)
-    authorize(replace(actor, email_verified=True), action, profile_id)
-    authorize(replace(actor, has_email=False), action, profile_id)
-
-
 # nnkienn: API trả 403 cho tài khoản chưa xác minh và không lưu gì
 @pytest.mark.anyio
 async def test_unverified_account_cannot_write_health(auth_case):
@@ -132,6 +116,10 @@ async def test_unverified_account_cannot_write_health(auth_case):
         ("PUT", f"{base}/health-consent", consent),
         ("POST", f"{base}/screening", asdict(ANSWERS)),
         ("POST", f"/plans/{profile_id}", None),
+        ("POST", "/workouts/today/actions", {
+            "action": "start", "plan_id": str(uuid4()), "day": date.today().isoformat(),
+            "revision": 0,
+        }),
     ]:
         response = await client.request(method, path, headers=headers, json=data)
         assert response.status_code == 403
