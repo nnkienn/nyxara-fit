@@ -5,13 +5,14 @@ import { localizedPaths } from "@/app/localized-paths";
 import Image from "next/image";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { apiData, FitApiError, planReviewDetails, type components, type Locale } from "@nyxara-fit/shared";
+import { apiData, FitApiError, formatPlanDate, planReviewDetails, type components } from "@nyxara-fit/shared";
 import { ExerciseQuestions } from "@/modules/exercises/pages/exercise-questions";
 import { AuthPanel } from "@/modules/auth/components/auth-panel";
 import { browserApi, errorText } from "@/client/api";
 import { CoachIntro } from "@/modules/health/components/coach-chat";
 import { ConsentForm, ProfileForm, ScreeningForm } from "@/modules/health/components/health-forms";
 import { PlanBuildStatus } from "@/modules/health/components/plan-build-status";
+import { WeekPlan } from "@/modules/workout/components/week-plan";
 import { Notice, Shell } from "@/components/layout/shell";
 import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
 
@@ -28,13 +29,6 @@ type Snapshot = {
 };
 
 const setupStep = { consent: 0, profile: 1, screening: 2 } as const;
-
-// nnkienn: giữ ngày lịch đúng với giá trị từ backend
-function labelDate(value: string, locale: Locale) {
-  return new Intl.DateTimeFormat(locale, {
-    weekday: "long", day: "2-digit", month: "2-digit", timeZone: "UTC",
-  }).format(new Date(value + "T00:00:00Z"));
-}
 
 // nnkienn: chỉ rõ bước thiết lập hiện tại và số bước còn lại
 function PlanSetup({ step, children }: { step: number; children: ReactNode }) {
@@ -62,7 +56,9 @@ function PlanSetup({ step, children }: { step: number; children: ReactNode }) {
 }
 
 // nnkienn: đặt trạng thái buổi tập và mục tiêu dinh dưỡng thật lên đầu tổng quan
-function Dashboard({ plan, profileId }: { plan: Plan; profileId: string }) {
+function Dashboard({ plan, profileId, onPlanChange }: {
+  plan: Plan; profileId: string; onPlanChange: (plan: Plan | null) => void;
+}) {
   const { t, locale } = useFitCopy();
   const questions = useRef<HTMLDetailsElement>(null);
   const [today, setToday] = useState<TodayWorkout>();
@@ -74,11 +70,19 @@ function Dashboard({ plan, profileId }: { plan: Plan; profileId: string }) {
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
+    setToday(undefined);
+    setWorkoutError("");
     void browserApi.GET("/workouts/today", { signal }).then(apiData).then(workout => {
       if (!signal.aborted) setToday(workout);
     }).catch((failure: unknown) => {
       if (!signal.aborted) setWorkoutError(errorText(failure, t.dashboard.workoutLoadError));
     });
+    return () => controller.abort();
+  }, [plan.id, plan.revision, t]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
     void browserApi.GET("/targets/{profile_id}", { params: { path: { profile_id: profileId } }, signal })
       .then(apiData).then(goals => {
         if (!signal.aborted) setTargets(goals);
@@ -116,7 +120,7 @@ function Dashboard({ plan, profileId }: { plan: Plan; profileId: string }) {
     <div className="dashboard-columns dashboard-overview">
       <section className="dashboard-today" id="fit-today" aria-labelledby="fit-today-title">
         <h2 id="fit-today-title">{t.workout.title}</h2>
-        {today && <time dateTime={today.day}>{labelDate(today.day, locale)}</time>}
+        {today && <time dateTime={today.day}>{formatPlanDate(today.day, locale)}</time>}
         {activity && <>
           <p>{activity.hint}</p>
           {today?.exercise && <p className="dashboard-current-exercise">{today.exercise.name_vi}</p>}
@@ -151,25 +155,7 @@ function Dashboard({ plan, profileId }: { plan: Plan; profileId: string }) {
     </div>
 
     <div className="dashboard-columns">
-      <section className="panel dashboard-week" id="fit-week" aria-labelledby="fit-week-title">
-        <header className="dashboard-section-header">
-          <h2 id="fit-week-title">{t.plan.title}</h2>
-          <p>{t.plan.from} <time dateTime={plan.week_start}>{labelDate(plan.week_start, locale)}</time></p>
-        </header>
-        {plan.sessions.map((session) => <details className="dashboard-session" key={session.day} data-today={session.day === today?.day}>
-          <summary>
-            <time dateTime={session.day}>{labelDate(session.day, locale)}</time>{" "}
-            <span className="dashboard-session-count">
-              {t.dashboard.exerciseCount.replace("{count}", number.format(session.items.filter(item => item.exercise_id).length))}
-            </span>
-          </summary>
-          <ul>{session.items.map((item, index) => <li key={`${item.pattern}-${index}`}>
-            <p className="dashboard-pattern">{t.plan.patterns[item.pattern]}</p>
-            {item.exercise_id && <Link href={`/exercises/${encodeURIComponent(item.exercise_id)}`}>{item.name_vi}</Link>}
-            <p>{item.explanation}</p>
-          </li>)}</ul>
-        </details>)}
-      </section>
+      <WeekPlan plan={plan} profileId={profileId} today={today?.day} onChange={onPlanChange} />
       <details className="panel dashboard-questions" id="fit-assistant" ref={questions} tabIndex={-1}>
         <summary><Image src={fitMascot} alt="" width={36} height={36} />{t.coach.askAi}</summary>
         <p className="muted">{t.coach.askHint}</p>
@@ -365,7 +351,9 @@ export default function FitPage() {
     body = <div className="flow">
       {status.screening?.result === "caution" && <Notice>{status.screening.advice}</Notice>}
       {error && <Notice status="alert">{error}</Notice>}
-      <Dashboard key={plan.id} plan={plan} profileId={profile.id} />
+      <Dashboard key={plan.id} plan={plan} profileId={profile.id}
+        onPlanChange={updated => setSnapshot(current => current?.profile.id === profile.id
+          ? { ...current, plan: updated } : current)} />
       <div className="actions">
         <button className="secondary" disabled={busy} onClick={() => setEdit("profile")}>{t.profileForm.edit}</button>
         <button className="secondary" disabled={busy} onClick={() => setEdit("screening")}>{t.screening.repeat}</button>

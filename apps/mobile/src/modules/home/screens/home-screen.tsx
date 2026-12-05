@@ -2,29 +2,23 @@ import { useLanguage } from "@/components/localization/language";
 import { router, useFocusEffect, useNavigation } from "expo-router";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Alert, Text, View, Pressable } from "react-native";
-import { apiData, FitApiError, theme, type components, type Locale } from "@nyxara-fit/shared";
+import { apiData, FitApiError, type components } from "@nyxara-fit/shared";
 import { apiUrl, nativeApi, nativeError, storedSession } from "@/client/api";
 import { logout } from "@/modules/auth/services/auth";
 import { useLocalLock } from "@/modules/auth/components/local-lock";
 import { SignInForm } from "@/modules/auth/components/sign-in-form";
 import { CoachConsent, CoachHeader, CoachProfile, CoachScreening, PlanBuildStatus, PlanReview } from "@/modules/health/components/coach-setup";
 import { ExerciseQuestions } from "@/modules/exercises/components/exercise-questions";
+import { WeekPlan } from "@/modules/workout/components/week-plan";
 import { Button, Notice, Screen, styles } from "@/components/ui/primitives";
 
 type Mode = components["schemas"]["ProfileResponse"]["ui_mode"];
 type Status = components["schemas"]["HealthStatus"];
 type Plan = components["schemas"]["Plan"];
 
-// nnkienn: định dạng ngày lộ trình đã tính theo hồ sơ
-function formatDay(date: string, locale: Locale) {
-  return new Intl.DateTimeFormat(locale === "vi" ? "vi-VN" : "en-US", {
-    day: "2-digit", month: "2-digit", timeZone: "UTC",
-  }).format(new Date(date + "T00:00:00Z"));
-}
-
 // nnkienn: mở phiên native rồi hiển thị tuần và bài tập từ API chung
 export default function Home() {
-  const { t, easy, locale } = useLanguage();
+  const { t, easy } = useLanguage();
   const lock = useLocalLock();
   const navigation = useNavigation();
   const [mode, setMode] = useState<Mode>("standard");
@@ -37,7 +31,6 @@ export default function Home() {
   const [planReady, setPlanReady] = useState(false);
   const [verify, setVerify] = useState(false);
   const [edit, setEdit] = useState<"profile" | "screening">();
-  const [openDay, setOpenDay] = useState<string>();
   const [showQuestions, setShowQuestions] = useState(false);
   const creatingRef = useRef(false);
   const [busy, setBusy] = useState(true);
@@ -121,7 +114,7 @@ export default function Home() {
       await logout();
       setId(undefined); setStatus(undefined); setPlan(null);
       setPlanReady(false);
-      setVerify(false); setEdit(undefined); setOpenDay(undefined); setShowQuestions(false);
+      setVerify(false); setEdit(undefined); setShowQuestions(false);
       setView("home");
     } catch (failure) {
       setError(nativeError(failure, t));
@@ -273,29 +266,7 @@ export default function Home() {
         <Text style={styles.body}>{t.coach.askHint}</Text><ExerciseQuestions embedded />
       </View>
     </View>
-    <View style={styles.panel}>
-      <Text accessibilityRole="header" style={styles.header}>{t.plan.title}</Text>
-      <Text style={styles.muted}>{t.plan.from} {formatDay(plan.week_start, locale)}</Text>
-      {plan.sessions.map((session) => <View style={styles.divider} key={session.day}>
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded: openDay === session.day }}
-          onPress={() => setOpenDay(openDay === session.day ? undefined : session.day)}
-          style={{ minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <Text style={styles.header}>{t.plan.session} {formatDay(session.day, locale)}</Text>
-          <Text accessible={false} style={styles.link}>{openDay === session.day ? "−" : "+"}</Text>
-        </Pressable>
-        {openDay === session.day && session.items.map((item, index) => <View key={`${item.pattern}-${index}`} style={styles.row}>
-          <Text style={[styles.muted, { color: theme.primaryStrong }]}>{t.plan.patterns[item.pattern]}</Text>
-          {item.exercise_id && <Pressable accessibilityRole="link"
-            onPress={() => {
-              if (item.exercise_id) router.push({ pathname: "/exercise/[exerciseId]", params: { exerciseId: item.exercise_id } });
-            }}
-            style={{ minHeight: 44, justifyContent: "center" }}>
-            <Text style={styles.link}>{item.name_vi}</Text>
-          </Pressable>}
-          <Text style={styles.body}>{item.explanation}</Text>
-        </View>)}
-      </View>)}
-    </View>
+    <WeekPlan key={plan.id} plan={plan} profileId={id} onChange={setPlan} />
     <Button title={t.profileForm.edit} onPress={() => setEdit("profile")} secondary />
     <Button title={easy.settings} onPress={() => setView("settings")} secondary />
     <Text style={styles.muted}>{t.medicalNote}</Text>

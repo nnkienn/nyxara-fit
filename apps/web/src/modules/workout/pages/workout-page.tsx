@@ -3,15 +3,18 @@
 import { useFitCopy } from "@/i18n/copy";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { apiData, FitApiError, formatRestTime, type components } from "@nyxara-fit/shared";
+import { apiData, FitApiError, formatRestTime, previewWorkoutSwap, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { Notice, Shell } from "@/components/layout/shell";
+import { ChangeOptions } from "../components/change-options";
 
 type Workout = components["schemas"]["TodayWorkout"];
 type Action = components["schemas"]["WorkoutStepInput"]["action"];
 type Effort = NonNullable<components["schemas"]["FinishWorkoutInput"]["effort"]>;
 type Pain = components["schemas"]["WorkoutPainInput"]["pain"];
-type Command = { action: Action } | { action: "finish"; effort?: Effort } | { action: "report_pain"; pain: Pain };
+type Command = { action: Action } | { action: "finish"; effort?: Effort } | { action: "report_pain"; pain: Pain }
+  | Pick<components["schemas"]["WorkoutSwapInput"], "action" | "exercise_id">;
+type WorkoutVersion = Pick<Workout, "plan_id" | "day" | "revision">;
 const efforts = [1, 2, 3] as const;
 
 // nnkienn: buổi tập theo từng bước, dùng trạng thái và revision do backend cấp
@@ -30,6 +33,7 @@ export function WorkoutPage() {
   const [urgent, setUrgent] = useState(false);
   const [now, setNow] = useState(Date.now);
   const [steps, setSteps] = useState<string[]>();
+  const [alternatives, setAlternatives] = useState<components["schemas"]["ExerciseAlternatives"]>();
   const sending = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -42,16 +46,17 @@ export function WorkoutPage() {
       ]);
       setSimple(apiData(profile).ui_mode === "simple");
       setWorkout(apiData(today));
+      setAlternatives(undefined);
     } catch (failure) {
       if (failure instanceof FitApiError && failure.status === 401) router.replace("/login");
       setError(errorText(failure, t.error));
     }
-  }, [router]);
+  }, [router, t.error]);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
     if (workout) heading.current?.focus();
-  }, [workout?.status, workout?.exercise?.exercise_id, painStep, urgent]);
+  }, [workout?.status, workout?.exercise?.exercise_id, painStep, urgent, alternatives]);
 
   const resting = workout?.status === "rest" && !painStep && !urgent;
   useEffect(() => {
@@ -72,24 +77,48 @@ export function WorkoutPage() {
     return () => { active = false; };
   }, [activeExercise, simple]);
 
+  // nnkienn: tải lựa chọn từ đúng bài đang tập hoặc đang nghỉ
+  async function openSwap() {
+    if (!workout || sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      setAlternatives(await previewWorkoutSwap(browserApi, workout));
+    } catch (failure) {
+      if (failure instanceof FitApiError && failure.status === 409) {
+        await load();
+        setNotice(errorText(failure, copy.changed));
+      } else {
+        setError(errorText(failure, t.error));
+      }
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  }
+
   // nnkienn: gửi một thao tác, đồng bộ lại khi thiết bị khác đã cập nhật buổi tập
-  async function send(command: Command) {
-    if (!workout?.plan_id || sending.current) return;
+  async function send(command: Command, version: WorkoutVersion | undefined = workout) {
+    if (!version?.plan_id || sending.current) return;
     sending.current = true;
     setBusy(true);
     setError("");
     setNotice("");
     try {
       const next = apiData(await browserApi.POST("/workouts/today/actions", {
-        body: { ...command, plan_id: workout.plan_id, day: workout.day, revision: workout.revision ?? 0 },
+        body: { ...command, plan_id: version.plan_id, day: version.day, revision: version.revision ?? 0 },
       }));
       setWorkout(next);
+      setAlternatives(undefined);
       setPainStep(undefined);
       setPain(undefined);
       if (next.swapped) setNotice(copy.swapped);
       if (next.skipped) setNotice(copy.skipped);
     } catch (failure) {
       if (failure instanceof FitApiError && failure.status === 409) {
+        setAlternatives(undefined);
         setPainStep(undefined);
         setPain(undefined);
         await load();
@@ -110,12 +139,16 @@ export function WorkoutPage() {
   const back = <Link className="secondary" href="/app">{copy.back}</Link>;
   const title = urgent || status === "stopped" ? copy.stopped
     : painStep === "screen" ? copy.safetyQuestion : painStep === "location" ? copy.painPrompt
+    : alternatives ? t.planEdit.replace
     : status === "rest" ? copy.rest : status === "exercise" && current ? current.name_vi
     : status === "effort" ? copy.effortTitle : status === "complete" ? copy.done : copy.title;
   const progress = <p className="workout-progress">
     {copy.exercise} {workout?.exercise_number} {copy.of} {workout?.exercise_count}
   </p>;
   const nextLabel = workout?.exercise_number === workout?.exercise_count ? copy.endExercises : copy.next;
+  const swapButton = !simple && <button className="secondary" disabled={busy} onClick={openSwap}>
+    {t.planEdit.replace}
+  </button>;
   let actions;
 
   if (urgent || status === "stopped") {
@@ -161,6 +194,15 @@ export function WorkoutPage() {
         }}>{t.back}</button>
       </div>
     </form>;
+  } else if (alternatives) {
+    actions = <>
+      {resting && workout?.rest_started_at &&
+        <p className="workout-clock">{formatRestTime(workout.rest_started_at, now)}</p>}
+      <ChangeOptions label={t.planEdit.chooseExercise} empty={t.planEdit.noExercises} busy={busy}
+        options={alternatives.alternatives.map(item => ({ value: item.exercise_id, label: item.name_vi }))}
+        onConfirm={exercise_id => send({ action: "swap_exercise", exercise_id }, alternatives)}
+        onCancel={() => { setAlternatives(undefined); setError(""); }} />
+    </>;
   } else if (status === "exercise" && current) {
     actions = <>
       {progress}
@@ -172,6 +214,7 @@ export function WorkoutPage() {
           {simple ? copy.recordRound : copy.recordSet}
         </button>
         <button className="secondary" disabled={busy} onClick={() => setPainStep("screen")}>{copy.pain}</button>
+        {swapButton}
         {!simple && <button className="secondary" disabled={busy} onClick={() => send({ action: "next" })}>{nextLabel}</button>}
       </div>
       {!simple && <Link className="back" href={`/exercises/${encodeURIComponent(current.exercise_id)}`}>{t.exercise}</Link>}
@@ -185,6 +228,7 @@ export function WorkoutPage() {
       <div className="workout-actions">
         <button className="button" disabled={busy} onClick={() => send({ action: "resume" })}>{copy.resume}</button>
         <button className="secondary" disabled={busy} onClick={() => send({ action: "next" })}>{nextLabel}</button>
+        {swapButton}
       </div>
     </>;
   } else if (status === "effort") {
@@ -223,6 +267,6 @@ export function WorkoutPage() {
     {error && <Notice status="alert">{error}</Notice>}
     <div className={notice ? "notice" : "sr-only"} role="status">{notice}</div>
     {actions}
-    {!simple && (status === "exercise" || status === "rest") && !urgent && !painStep && back}
+    {!simple && (status === "exercise" || status === "rest") && !urgent && !painStep && !alternatives && back}
   </section></Shell>;
 }

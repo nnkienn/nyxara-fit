@@ -1,16 +1,19 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Pressable, Text, View } from "react-native";
-import { apiData, FitApiError, formatRestTime, theme, type components } from "@nyxara-fit/shared";
+import { apiData, FitApiError, formatRestTime, previewWorkoutSwap, theme, type components } from "@nyxara-fit/shared";
 import { nativeApi, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
 import { Button, Notice, Screen, styles } from "@/components/ui/primitives";
+import { ChangeOptions } from "../components/change-options";
 
 type Workout = components["schemas"]["TodayWorkout"];
 type Action = components["schemas"]["WorkoutStepInput"]["action"];
 type Effort = NonNullable<components["schemas"]["FinishWorkoutInput"]["effort"]>;
 type Pain = components["schemas"]["WorkoutPainInput"]["pain"];
-type Command = { action: Action } | { action: "finish"; effort?: Effort } | { action: "report_pain"; pain: Pain };
+type Command = { action: Action } | { action: "finish"; effort?: Effort } | { action: "report_pain"; pain: Pain }
+  | Pick<components["schemas"]["WorkoutSwapInput"], "action" | "exercise_id">;
+type WorkoutVersion = Pick<Workout, "plan_id" | "day" | "revision">;
 const efforts = [1, 2, 3] as const;
 
 // nnkienn: ứng dụng khôi phục đúng buổi, hiệp và thời điểm nghỉ đã lưu
@@ -28,6 +31,7 @@ export function WorkoutScreen() {
   const [urgent, setUrgent] = useState(false);
   const [now, setNow] = useState(Date.now);
   const [steps, setSteps] = useState<string[]>();
+  const [alternatives, setAlternatives] = useState<components["schemas"]["ExerciseAlternatives"]>();
   const sending = useRef(false);
 
   // nnkienn: lấy lại tiến độ khi chuyển ứng dụng hoặc quay về từ màn hướng dẫn
@@ -39,6 +43,7 @@ export function WorkoutScreen() {
       ]);
       setSimple(apiData(profile).ui_mode === "simple");
       setWorkout(apiData(today));
+      setAlternatives(undefined);
     } catch (failure) {
       if (failure instanceof FitApiError && failure.status === 401) router.replace("/");
       setError(nativeError(failure, t));
@@ -65,24 +70,48 @@ export function WorkoutScreen() {
     return () => { active = false; };
   }, [activeExercise, simple, t]);
 
+  // nnkienn: xem bài do backend lọc cho tiến độ hiện hành của buổi tập
+  async function openSwap() {
+    if (!workout || sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      setAlternatives(await previewWorkoutSwap(nativeApi, workout));
+    } catch (failure) {
+      if (failure instanceof FitApiError && failure.status === 409) {
+        await load();
+        setNotice(nativeError(failure, { error: copy.changed, sessionExpired: t.sessionExpired }));
+      } else {
+        setError(nativeError(failure, t));
+      }
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  }
+
   // nnkienn: lưu một thao tác và đọc lại khi buổi đã đổi trên thiết bị khác
-  async function send(command: Command) {
-    if (!workout?.plan_id || sending.current) return;
+  async function send(command: Command, version: WorkoutVersion | undefined = workout) {
+    if (!version?.plan_id || sending.current) return;
     sending.current = true;
     setBusy(true);
     setError("");
     setNotice("");
     try {
       const next = apiData(await nativeApi.POST("/workouts/today/actions", {
-        body: { ...command, plan_id: workout.plan_id, day: workout.day, revision: workout.revision ?? 0 },
+        body: { ...command, plan_id: version.plan_id, day: version.day, revision: version.revision ?? 0 },
       }));
       setWorkout(next);
+      setAlternatives(undefined);
       setPainStep(undefined);
       setPain(undefined);
       if (next.swapped) setNotice(copy.swapped);
       if (next.skipped) setNotice(copy.skipped);
     } catch (failure) {
       if (failure instanceof FitApiError && failure.status === 409) {
+        setAlternatives(undefined);
         setPainStep(undefined);
         setPain(undefined);
         await load();
@@ -102,11 +131,13 @@ export function WorkoutScreen() {
   const back = <Button title={copy.back} large={simple} secondary onPress={() => router.dismissTo("/")} />;
   const title = urgent || status === "stopped" ? copy.stopped
     : painStep === "screen" ? copy.safetyQuestion : painStep === "location" ? copy.painPrompt
+    : alternatives ? t.planEdit.replace
     : status === "rest" ? copy.rest : status === "exercise" && current ? current.name_vi
     : status === "effort" ? copy.effortTitle : status === "complete" ? copy.done : copy.title;
   const progress = <Text style={body}>{copy.exercise} {workout?.exercise_number} {copy.of} {workout?.exercise_count}</Text>;
   const sets = <Text style={body}>{simple ? copy.roundCount : copy.setCount} {current?.sets_completed ?? 0}</Text>;
   const nextLabel = workout?.exercise_number === workout?.exercise_count ? copy.endExercises : copy.next;
+  const swapButton = !simple && <Button title={t.planEdit.replace} secondary disabled={busy} onPress={openSwap} />;
   let actions;
 
   if (urgent || status === "stopped") {
@@ -146,6 +177,17 @@ export function WorkoutScreen() {
         setPainStep(undefined); setPain(undefined); setError("");
       }} />
     </>;
+  } else if (alternatives) {
+    actions = <>
+      {resting && workout?.rest_started_at &&
+        <Text style={[styles.title, { fontVariant: ["tabular-nums"] }]}>
+          {formatRestTime(workout.rest_started_at, now)}
+        </Text>}
+      <ChangeOptions label={t.planEdit.chooseExercise} empty={t.planEdit.noExercises} busy={busy}
+        options={alternatives.alternatives.map(item => ({ value: item.exercise_id, label: item.name_vi }))}
+        onConfirm={exercise_id => send({ action: "swap_exercise", exercise_id }, alternatives)}
+        onCancel={() => { setAlternatives(undefined); setError(""); }} />
+    </>;
   } else if (status === "exercise" && current) {
     actions = <>
       {progress}
@@ -155,6 +197,7 @@ export function WorkoutScreen() {
       <Button title={simple ? copy.recordRound : copy.recordSet} large={simple} disabled={busy}
         onPress={() => send({ action: "record_set" })} />
       <Button title={copy.pain} large={simple} secondary disabled={busy} onPress={() => setPainStep("screen")} />
+      {swapButton}
       {!simple && <>
         <Button title={nextLabel} secondary disabled={busy} onPress={() => send({ action: "next" })} />
         <Button title={t.exercise} secondary onPress={() => router.push({
@@ -170,6 +213,7 @@ export function WorkoutScreen() {
       {sets}
       <Button title={copy.resume} large={simple} disabled={busy} onPress={() => send({ action: "resume" })} />
       <Button title={nextLabel} large={simple} secondary disabled={busy} onPress={() => send({ action: "next" })} />
+      {swapButton}
     </>;
   } else if (status === "effort") {
     actions = <>

@@ -7,8 +7,36 @@ import QRCode from "qrcode";
 import { apiData, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { Notice, Shell } from "@/components/layout/shell";
+import { WeekPlan } from "@/modules/workout/components/week-plan";
 
 type Member = components["schemas"]["ManagedProfile"];
+type Plan = components["schemas"]["Plan"];
+
+// nnkienn: đọc lộ trình của thành viên bằng quyền người quản lý hiện tại
+function ManagedWeekPlan({ profileId }: { profileId: string }) {
+  const { t } = useFitCopy();
+  const [plan, setPlan] = useState<Plan | null>();
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    setError("");
+    void browserApi.GET("/plans/{profile_id}", { params: { path: { profile_id: profileId } }, signal })
+      .then(apiData).then(result => { if (!signal.aborted) setPlan(result); })
+      .catch((failure: unknown) => { if (!signal.aborted) setError(errorText(failure, t.setup.loadError)); });
+    return () => controller.abort();
+  }, [attempt, profileId, t]);
+
+  if (error) return <>
+    <Notice status="alert">{error}</Notice>
+    <button className="secondary" onClick={() => setAttempt(attempt + 1)}>{t.retry}</button>
+  </>;
+  if (plan === undefined) return <Notice>{t.loading}</Notice>;
+  if (!plan) return <Notice>{t.plan.empty}</Notice>;
+  return <WeekPlan plan={plan} profileId={profileId} onChange={setPlan} />;
+}
 
 // nnkienn: quản lý hồ sơ, mã đăng nhập và phiên thiết bị của gia đình
 export default function FamilySettings() {
@@ -16,6 +44,7 @@ export default function FamilySettings() {
   const [members, setMembers] = useState<Member[]>();
   const [invite, setInvite] = useState<{ profile: string; code: string; qr: string; expires: string }>();
   const [remove, setRemove] = useState<Member>();
+  const [planProfile, setPlanProfile] = useState<string>();
   const [requiresCode, setRequiresCode] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -106,10 +135,15 @@ export default function FamilySettings() {
       {members.map((profile) => <section className="panel flow" key={profile.id}>
         <h2>{profile.display_name ?? t.profile}</h2>
         <div className="actions">
+          <button className="secondary" disabled={busy} aria-expanded={planProfile === profile.id}
+            onClick={() => setPlanProfile(current => current === profile.id ? undefined : profile.id)}>
+            {t.planEdit.manage}
+          </button>
           <button className="secondary" disabled={busy} onClick={() => createInvite(profile)}>{t.security.managedInvite}</button>
           <button className="secondary" disabled={busy} onClick={() => revoke(profile)}>{t.security.revokeAll}</button>
           <button className="secondary" disabled={busy} onClick={() => setRemove(profile)}>{t.security.deleteManaged}</button>
         </div>
+        {planProfile === profile.id && <ManagedWeekPlan profileId={profile.id} />}
         {invite?.profile === profile.id && <div className="flow">
           <p>{t.security.managedInviteHelp}</p>
           <img src={invite.qr} alt={t.security.managedQr} width={200} height={200} />
