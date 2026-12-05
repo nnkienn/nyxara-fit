@@ -152,3 +152,57 @@ async def test_barcode_adapter_uses_serving(auth_case):
         assert by_volume.status_code == 200
         assert by_volume.json()["unit"] == "ml" and by_volume.json()["reference_amount"] == 100
         assert by_volume.json()["macros"] == {"protein_g": 8, "fat_g": 34, "carb_g": 54}
+
+
+# nnkienn: một hồ sơ hết lượt riêng không lấy mất hạn mức chung của hồ sơ khác
+@pytest.mark.anyio
+async def test_barcode_limits_profile_before_shared_quota(auth_case, monkeypatch):
+    client, mailbox, _ = auth_case
+    profile, first = await sign_in(client, mailbox)
+    _, second = await sign_in(client, mailbox)
+    _, third = await sign_in(client, mailbox)
+    await prepare_health(client, profile, first)
+    state = client._transport.app.state
+    limiter = state.auth_limiter
+    reserve = limiter.reserve
+    namespace = uuid4().hex
+    test_keys = set()
+
+    # nnkienn: chạy Lua thật trên các khóa Redis dành riêng cho ca kiểm thử
+    async def isolated_reserve(*, keys, args):
+        isolated_keys = [f"{namespace}:{key}" for key in keys]
+        test_keys.update(isolated_keys)
+        return await reserve(keys=isolated_keys, args=args)
+
+    monkeypatch.setattr(limiter, "reserve", isolated_reserve)
+    calls = []
+
+    # nnkienn: đếm lượt thực sự đi ra nguồn mã vạch
+    def lookup(request):
+        calls.append(request)
+        return httpx.Response(200, json={"status": 1, "product": {
+            "product_name": "Nhãn mẫu", "product_quantity_unit": "g",
+            "nutriments": {"energy-kcal_100g": 100},
+        }})
+
+    barcode_url = f"/foods/barcodes/{BARCODE}"
+    try:
+        async with httpx.AsyncClient(
+            base_url="https://example.org", transport=httpx.MockTransport(lookup),
+        ) as off:
+            state.food_catalog = OpenFoodFacts(off)
+            for _ in range(6):
+                assert (await client.get(barcode_url, headers=first)).status_code == 200
+            limited = await client.get(barcode_url, headers=first)
+            assert limited.status_code == 429 and limited.headers["Retry-After"] == "60"
+            draft = await client.post("/meals/drafts", headers=first, json={
+                "items": [{"source": "barcode", "barcode": BARCODE, "unit": "g", "amount": 100}],
+            })
+            assert draft.status_code == 429
+            for _ in range(6):
+                assert (await client.get(barcode_url, headers=second)).status_code == 200
+            assert (await client.get(barcode_url, headers=third)).status_code == 429
+            assert len(calls) == 12
+    finally:
+        if test_keys:
+            await limiter.redis.delete(*test_keys)

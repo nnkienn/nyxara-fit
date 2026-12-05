@@ -129,7 +129,7 @@ class MealService:
     # nnkienn: kết nối nguồn nhãn mã vạch và kho món đã kiểm chứng
     def __init__(
         self, meals: MealStore, health: HealthStore, catalog: FoodCatalog,
-        limit_lookup: Callable[[], Awaitable[None]], foods: dict[str, CatalogFood],
+        limit_lookup: Callable[[str], Awaitable[None]], foods: dict[str, CatalogFood],
         search: FoodSearch, limit_search: Callable[[str], Awaitable[None]],
     ) -> None:
         self.meals = meals
@@ -143,7 +143,7 @@ class MealService:
     # nnkienn: tra sản phẩm trước khi người dùng xác nhận khẩu phần
     async def product(self, actor: Actor, barcode: str) -> FoodLabel:
         authorize(actor, "read", actor.profile_id)
-        await self.limit_lookup()
+        await self.limit_lookup(str(actor.profile_id))
         return await self.catalog.by_barcode(barcode)
 
     # nnkienn: tra tên và biệt danh để sửa món chưa khớp sau khi nhận dạng
@@ -189,7 +189,7 @@ class MealService:
         for portion in portions:
             if isinstance(portion, BarcodePortion):
                 if portion.barcode not in labels:
-                    await self.limit_lookup()
+                    await self.limit_lookup(str(actor.profile_id))
                     labels[portion.barcode] = await self.catalog.by_barcode(portion.barcode)
                 label = labels[portion.barcode]
                 if label.unit != portion.unit:

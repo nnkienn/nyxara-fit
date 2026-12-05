@@ -86,12 +86,12 @@ class RedisAuthLimiter:
         if wait:
             raise RateLimited((wait + 999) // 1000)
 
-
-    # nnkienn: giữ hạn mức dùng chung thấp hơn giới hạn theo IP của nguồn tra mã
-    async def limit_food_lookup(self) -> None:
-        wait = await self.reserve(keys=["fit:food-lookup"], args=[60_000, 12, uuid4().hex])
-        if wait:
-            raise RateLimited((wait + 999) // 1000)
+    # nnkienn: kiểm hạn mức hồ sơ trước khi dùng lượt chung của nguồn mã vạch
+    async def limit_food_lookup(self, profile_id: str) -> None:
+        for key, limit in ((f"fit:food-lookup:{profile_id}", 6), ("fit:food-lookup", 12)):
+            wait = await self.reserve(keys=[key], args=[60_000, limit, uuid4().hex])
+            if wait:
+                raise RateLimited((wait + 999) // 1000)
 
     # nnkienn: giới hạn tìm món theo phiên trước khi truy vấn model embedding cục bộ
     async def limit_food_search(self, profile_id: str) -> None:
