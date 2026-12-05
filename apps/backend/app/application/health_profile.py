@@ -1,10 +1,20 @@
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime
 from math import ceil
-from uuid import UUID
+from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from app.domain.errors import HealthConflict, InvalidTrackingDate
-from app.domain.health import HealthProfile, body_profile
+from app.application.authorization import authorize, needs_health_verification
+from app.domain.auth import Actor, UIMode
+from app.domain.errors import HealthConflict, InvalidProfile, InvalidTrackingDate
+from app.domain.health import (
+    HealthProfile,
+    HealthStatus,
+    OnboardingStage,
+    Screening,
+    ScreeningAnswers,
+    body_profile,
+)
 from app.domain.nutrition import (
     Targets,
     basal_metabolic_rate,
@@ -13,6 +23,7 @@ from app.domain.nutrition import (
     with_calories,
 )
 from app.domain.ports.health import HealthStore
+from app.domain.safety import URGENT_ADVICE, evaluate_screening, has_urgent_signal
 
 HEALTH_CONSENT_VERSION = "2026-12-03"
 
@@ -54,3 +65,91 @@ async def effective_targets(
     floor = ceil(calorie_floor(body, basal_metabolic_rate(body)))
     requested = changed.decision.new_calories
     return with_calories(replace(targets, floor_applied=requested <= floor), max(floor, requested))
+
+
+# nnkienn: điều phối đồng ý, hồ sơ, sàng lọc và mục tiêu sức khỏe
+class HealthProfileService:
+    # nnkienn: dùng kho hồ sơ cho các bước sức khỏe
+    def __init__(self, store: HealthStore) -> None:
+        self.store = store
+
+    # nnkienn: trả bước tiếp theo và dữ liệu sức khỏe đã lưu theo quyền phiên
+    async def status(self, actor: Actor, profile_id: UUID) -> HealthStatus:
+        authorize(actor, "read", profile_id)
+        async with self.store.transaction():
+            health = await self.store.health_profile(profile_id)
+            screening = await self.store.latest_screening(profile_id)
+            stage: OnboardingStage = "ready"
+            if needs_health_verification(actor):
+                stage = "verify_email"
+            elif await self.store.consent_version(profile_id) != HEALTH_CONSENT_VERSION:
+                stage = "consent"
+            elif health is None:
+                stage = "profile"
+            elif screening is None:
+                stage = "screening"
+            elif screening.result == "stop":
+                stage = "stopped"
+            profile = health[0] if health else None
+            return HealthStatus(
+                stage, HEALTH_CONSENT_VERSION, profile, screening,
+                self._recommended_ui_mode(profile) if profile else None,
+            )
+
+    # nnkienn: gợi ý từ mức quen dùng điện thoại, dùng tuổi khi người dùng bỏ qua câu hỏi
+    @staticmethod
+    def _recommended_ui_mode(profile: HealthProfile) -> UIMode:
+        if profile.tech_comfort is not None:
+            return "simple" if profile.tech_comfort == "limited" else "standard"
+        today = datetime.now(ZoneInfo(profile.timezone)).date()
+        return "simple" if body_profile(profile, today).age >= 55 else "standard"
+
+    # nnkienn: lưu phiên bản và thời điểm đồng ý trước khi ghi dữ liệu sức khỏe
+    async def accept_consent(self, actor: Actor, profile_id: UUID, version: str) -> None:
+        authorize(actor, "write_health_consent", profile_id)
+        if version != HEALTH_CONSENT_VERSION:
+            raise HealthConflict(
+                "Phiên bản đồng ý đã thay đổi. Vui lòng đọc lại trước khi tiếp tục."
+            )
+        async with self.store.transaction():
+            await self.store.lock_profile(profile_id)
+            await self.store.save_consent(profile_id, version, datetime.now(UTC))
+
+    # nnkienn: chỉ lưu hồ sơ hợp lệ, đủ tuổi và đã đồng ý
+    async def save_profile(self, actor: Actor, profile_id: UUID, health: HealthProfile) -> None:
+        authorize(actor, "write_health_profile", profile_id)
+        try:
+            today = datetime.now(ZoneInfo(health.timezone)).date()
+        except (ZoneInfoNotFoundError, ValueError) as error:
+            raise InvalidProfile("Múi giờ không hợp lệ.") from error
+        if body_profile(health, today).age < 18:
+            raise InvalidProfile("Nyxara Fit dành cho người từ 18 tuổi.")
+        if health.setting == "other" and not health.setting_note:
+            raise InvalidProfile("Hãy mô tả nơi bạn thường tập.")
+        if any(has_urgent_signal(note) for note in (health.goal_note, health.setting_note) if note):
+            raise InvalidProfile(URGENT_ADVICE)
+        async with self.store.transaction():
+            await self.store.lock_profile(profile_id)
+            await require_consent(self.store, profile_id)
+            previous = await self.store.health_profile(profile_id)
+            if previous is None or previous[0] != health:
+                await self.store.save_health_profile(profile_id, health)
+
+    # nnkienn: thay kết quả hiện hành bằng lần sàng lọc mới nhất
+    async def screen(self, actor: Actor, profile_id: UUID, answers: ScreeningAnswers) -> Screening:
+        authorize(actor, "write_screening", profile_id)
+        async with self.store.transaction():
+            await self.store.lock_profile(profile_id)
+            await require_health(self.store, profile_id)
+            result, advice = evaluate_screening(answers)
+            outcome = Screening(uuid4(), result, advice, datetime.now(UTC))
+            await self.store.save_screening(profile_id, outcome, answers)
+            return outcome
+
+    # nnkienn: tính mục tiêu từ hồ sơ đã lưu và ngày địa phương
+    async def targets(self, actor: Actor, profile_id: UUID) -> Targets:
+        authorize(actor, "read", profile_id)
+        async with self.store.transaction():
+            health, revision = await require_health(self.store, profile_id)
+            today = datetime.now(ZoneInfo(health.timezone)).date()
+            return await effective_targets(self.store, profile_id, health, revision, today)

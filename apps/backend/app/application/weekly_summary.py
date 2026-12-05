@@ -49,7 +49,7 @@ class SummaryChoice(BaseModel):
 # nnkienn: gửi tín hiệu tổng hợp thay cho tên, nội dung nhật ký và số đo
 async def weekly_message(
     totals: ReportTotals, local: LLMClient | None,
-    backup: Callable[[], Awaitable[LLMClient | None]],
+    backup: Callable[[], Awaitable[LLMClient | None]] | None,
 ) -> str:
     choices = (
         ["consistent", "started"] if totals.completed_workouts >= 2 else
@@ -61,7 +61,7 @@ async def weekly_message(
         "Trả JSON {\"message\": <một khóa có trong choices>}."
     )
     for attempt in range(2):
-        model = local if attempt == 0 else await backup()
+        model = local if attempt == 0 else (await backup() if backup else None)
         if model is None:
             continue
         try:

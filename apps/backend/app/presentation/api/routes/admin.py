@@ -7,7 +7,7 @@ from app.application.authorization import authorize
 from app.domain.catalog import CatalogExercise
 from app.infrastructure.adapters.llm.metrics import prometheus_text
 from app.presentation.api.auth_dependencies import CurrentActor
-from app.presentation.api.health_dependencies import Health
+from app.presentation.api.dependencies import VideoReviews
 
 router = APIRouter(prefix="/admin", tags=["Quản trị"])
 
@@ -50,7 +50,7 @@ class VideoReviewInput(BaseModel):
 # nnkienn: lấy hàng đợi duyệt sau kiểm quyền ở use case
 @router.get("/videos", operation_id="listVideoReviews")
 async def list_videos(
-    response: Response, actor: CurrentActor, service: Health
+    response: Response, actor: CurrentActor, service: VideoReviews
 ) -> list[VideoReview]:
     response.headers["Cache-Control"] = "no-store"
     return [VideoReview.from_catalog(entry) for entry in await service.review_catalog(actor)]
@@ -63,7 +63,7 @@ async def update_video(
     payload: VideoReviewInput,
     response: Response,
     actor: CurrentActor,
-    service: Health,
+    service: VideoReviews,
 ) -> VideoReview:
     response.headers["Cache-Control"] = "no-store"
     entry = await service.review_video(

@@ -1,6 +1,7 @@
 import json
 from dataclasses import asdict, replace
 from datetime import date, datetime
+from functools import partial
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
@@ -9,7 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.authorization import authorize
-from app.application.health import HealthService
+from app.application.training_plan import TrainingPlanService
 from app.config import FIXTURE_DIRECTORY
 from app.domain.auth import Actor
 from app.domain.errors import EmailVerificationRequired
@@ -24,7 +25,8 @@ from app.infrastructure.adapters.health.models import (
     plans,
     screenings,
 )
-from app.presentation.api import health_dependencies
+from app.infrastructure.adapters.llm.fake import FakeLLM
+from app.presentation.api import dependencies
 
 PROFILE = {
     "sex": "male",
@@ -48,33 +50,15 @@ DEFAULT_EXPLANATION = "Bài phù hợp với nơi tập, dụng cụ và mức t
 GYM_EXPLANATION = "Bài này phù hợp với buổi tập ở phòng gym."
 
 
-# nnkienn: model giả thử chọn bài cuối và ép thử lại nếu kết quả lần đầu sai
-class PlanModel:
-    def __init__(self, mode: str) -> None:
-        self.mode = mode
-        self.calls = 0
-        self.selected: dict[int, str] = {}
-        self.preferences: dict[str, str | None] = {}
-
-    # nnkienn: mô phỏng kết quả hợp lệ, ID sai, lý do sai và lỗi kết nối
-    async def complete_json(self, system: str, prompt: str) -> str:
-        self.calls += 1
-        if self.mode == "offline":
-            raise LLMUnavailable
-        choices = []
-        payload = json.loads(prompt)
-        self.preferences = payload["preferences"]
-        for slot in payload["slots"]:
-            candidate = slot["candidates"][-1]
-            self.selected[slot["slot"]] = candidate["exercise_id"]
-            choices.append({
-                "slot": slot["slot"], "exercise_id": candidate["exercise_id"], "reason": "setting"
-            })
-        if self.calls == 1 and self.mode != "park":
-            choices[0]["exercise_id"] = "outside-catalog"
-        elif self.mode == "invalid":
-            choices[0]["reason"] = "outside-allowed-reasons"
-        return json.dumps({"choices": choices})
+# nnkienn: chọn bài cuối hoặc làm sai có chủ ý một trường để kiểm đường thử lại
+def choose_plan(call, **invalid_choice):
+    choices = [
+        {"slot": slot["slot"], "exercise_id": slot["candidates"][-1]["exercise_id"],
+         "reason": "setting"}
+        for slot in json.loads(call.prompt)["slots"]
+    ]
+    choices[0].update(invalid_choice)
+    return json.dumps({"choices": choices})
 
 
 # nnkienn: một hồ sơ giả có phiên đăng nhập để thử luồng HTTP thật
@@ -185,11 +169,18 @@ async def test_unverified_account_cannot_write_health(auth_case):
 @pytest.mark.parametrize("model_mode", ["default", "retry", "invalid", "offline", "park"])
 async def test_nam_can_create_and_read_plan(auth_case, monkeypatch, model_mode):
     client, mail, db = auth_case
-    model = None if model_mode == "default" else PlanModel(model_mode)
+    outside_catalog = partial(choose_plan, exercise_id="outside-catalog")
+    scripts = {
+        "retry": (outside_catalog, choose_plan),
+        "invalid": (outside_catalog, partial(choose_plan, reason="outside-allowed-reasons")),
+        "offline": (LLMUnavailable(),),
+        "park": (choose_plan,),
+    }
+    model = FakeLLM(*scripts[model_mode]) if model_mode in scripts else None
     if model is not None:
         monkeypatch.setattr(
-            health_dependencies, "HealthService",
-            lambda store, _, backup: HealthService(store, model, backup),
+            dependencies, "TrainingPlanService",
+            lambda store, _, backup: TrainingPlanService(store, model, backup),
         )
     registration, profile_id, headers = await sign_in(client)
     entries = load_catalog(FIXTURE_DIRECTORY / "exercises.json")
@@ -269,14 +260,17 @@ async def test_nam_can_create_and_read_plan(auth_case, monkeypatch, model_mode):
         if item["exercise_id"]
     }
     if model is not None:
-        assert model.calls == (1 if model_mode in ("offline", "park") else 2)
+        assert len(model.calls) == (1 if model_mode in ("offline", "park") else 2)
         if model_mode in ("retry", "park"):
             selected_ids = {slot: item["exercise_id"] for slot, item in selected_by_slot.items()}
-            assert selected_ids == model.selected
+            payload = json.loads(model.calls[-1].prompt)
+            assert selected_ids == {
+                slot["slot"]: slot["candidates"][-1]["exercise_id"] for slot in payload["slots"]
+            }
             explanation = GYM_EXPLANATION
             if model_mode == "park":
                 explanation = "Bài này có thể tập ngoài trời với dụng cụ bạn đã chọn."
-                assert model.preferences == {
+                assert payload["preferences"] == {
                     "goal": profile["goal"], "goal_note": "Leo cầu thang",
                     "setting": "park", "setting_note": "Công viên có tường chắc",
                 }
@@ -325,7 +319,7 @@ async def test_nam_can_create_and_read_plan(auth_case, monkeypatch, model_mode):
     assert (await client.post(endpoint, headers=headers)).status_code == 422
     assert (await client.get(endpoint, headers=headers)).json() is None
     if model is not None:
-        assert model.calls == (1 if model_mode in ("offline", "park") else 2)
+        assert len(model.calls) == (1 if model_mode in ("offline", "park") else 2)
 
 
 # nnkienn: lưu hiệp, khôi phục nghỉ, thay bài và giữ chặn an toàn qua lần tạo lộ trình mới

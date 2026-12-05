@@ -1,0 +1,290 @@
+from dataclasses import replace
+from datetime import date, datetime, timedelta
+from functools import partial
+from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
+
+from app.application.ai_preferences import AIBackup
+from app.application.authorization import authorize
+from app.application.exercise_swaps import (
+    CHANGE_EXPLANATION,
+    exercise_alternatives,
+    training_progress,
+)
+from app.application.health_profile import HEALTH_CONSENT_VERSION, require_health
+from app.application.plan_selection import recommend_plan
+from app.domain import exercises, nutrition
+from app.domain.auth import Actor
+from app.domain.errors import HealthConflict, NotFound
+from app.domain.exercises import TrainingConstraints
+from app.domain.health import (
+    HealthProfile,
+    Plan,
+    PlanItem,
+    PlanSession,
+    Screening,
+    SessionSchedule,
+    body_profile,
+)
+from app.domain.planning import build_slots
+from app.domain.ports.health import HealthStore
+from app.domain.ports.llm import LLMClient
+from app.domain.workout import ExerciseAlternative, ExerciseAlternatives
+
+NO_EXERCISE = "Chưa có bài phù hợp cho phần này."
+
+
+# nnkienn: chọn buổi hôm nay theo múi giờ đã lưu của hồ sơ
+def with_today(plan: Plan, today: date) -> Plan:
+    session = next((session for session in plan.sessions if session.day == today), None)
+    if session is not None:
+        session = replace(
+            session, items=tuple(item for item in session.items if item.exercise_id is not None)
+        )
+    return replace(plan, today_session=session)
+
+
+# nnkienn: dùng cùng hồ sơ, sàng lọc và tuần địa phương cho lộ trình và nhật ký
+async def active_plan_locked(
+    store: HealthStore, profile_id: UUID
+) -> tuple[HealthProfile | None, Screening | None, date, Plan | None]:
+    saved = await store.health_profile(profile_id)
+    health = saved[0] if saved else None
+    today = datetime.now(ZoneInfo(health.timezone if health else "Asia/Ho_Chi_Minh")).date()
+    if await store.consent_version(profile_id) != HEALTH_CONSENT_VERSION:
+        return None, None, today, None
+    screening = await store.latest_screening(profile_id)
+    if not saved or screening is None or screening.result == "stop":
+        return health, screening, today, None
+    week = today - timedelta(days=today.weekday())
+    plan = await store.plan(profile_id, week, saved[1], screening)
+    return health, screening, today, with_today(plan, today) if plan else None
+
+
+# nnkienn: đọc, tạo và chỉnh sửa lộ trình tập theo tuần
+class TrainingPlanService:
+    # nnkienn: dùng kho lộ trình và model khi được cấu hình
+    def __init__(
+        self, store: HealthStore, llm: LLMClient | None = None, ai_backup: AIBackup | None = None,
+    ) -> None:
+        self.store = store
+        self.llm = llm
+        self.ai_backup = ai_backup
+
+    # nnkienn: chỉ trả lộ trình của dữ liệu và kết quả sàng lọc hiện tại
+    async def current_plan(self, actor: Actor, profile_id: UUID) -> Plan | None:
+        authorize(actor, "read", profile_id)
+        async with self.store.transaction():
+            await self.store.lock_profile(profile_id)
+            _, _, _, plan = await active_plan_locked(self.store, profile_id)
+            return plan
+
+    # nnkienn: sàng lọc trước khi gọi AI và kiểm tra lại hồ sơ trước khi lưu lộ trình
+    async def create_plan(self, actor: Actor, profile_id: UUID) -> Plan:
+        authorize(actor, "create_plan", profile_id)
+        async with self.store.transaction():
+            await self.store.lock_profile(profile_id)
+            health, revision = await require_health(self.store, profile_id)
+            screening = await self.store.latest_screening(profile_id)
+            if screening is None:
+                raise HealthConflict("Bạn cần sàng lọc sức khỏe trước khi tạo lộ trình.")
+            if screening.result == "stop":
+                raise HealthConflict(screening.advice)
+            today = datetime.now(ZoneInfo(health.timezone)).date()
+            week = today - timedelta(days=today.weekday())
+            existing = await self.store.plan(profile_id, week, revision, screening)
+            if existing is not None:
+                return with_today(existing, today)
+            nutrition.calc_targets(body_profile(health, today))
+            catalog = await self.store.catalog()
+            if not catalog:
+                raise HealthConflict("Kho bài tập chưa có dữ liệu.")
+            history = await self.store.training_workouts(profile_id, week)
+            progress = training_progress(history) if screening.result == "ok" else {}
+            constraints = TrainingConstraints(
+                health.catalog_setting,
+                health.equipment,
+                health.level,
+                health.painful_joints,
+                screening.result,
+                await self.store.pain_exercise_ids(profile_id),
+            )
+            library = [entry.exercise for entry in catalog]
+            slots = build_slots(health.sessions_per_week, health.level, screening.result)
+            candidates = tuple(
+                exercises.select_exercises(library, constraints, template) for template in slots
+            )
+
+        choices = (
+            await recommend_plan(
+                self.llm,
+                tuple(slot for group in candidates for slot in group),
+                constraints,
+                health,
+                partial(self.ai_backup.backup_for, actor, profile_id) if self.ai_backup else None,
+            )
+            if self.llm or self.ai_backup else {}
+        )
+        default_explanation = (
+            "Bài nhẹ phù hợp với kết quả sàng lọc và dụng cụ bạn có."
+            if screening.result == "caution"
+            else "Bài phù hợp với nơi tập, dụng cụ và mức tập bạn đã chọn."
+        )
+        sessions = []
+        offset = 0
+        for index, results in enumerate(candidates):
+            items = []
+            for position, slot in enumerate(results):
+                if not slot.candidates:
+                    items.append(PlanItem(slot.slot.pattern, None, None, NO_EXERCISE, position))
+                    continue
+                choice = choices.get(position + offset)
+                exercise = choice.exercise if choice else slot.candidates[0]
+                explanation = choice.explanation if choice else default_explanation
+                load = progress.get(exercise.id)
+                items.append(PlanItem(
+                    slot.slot.pattern, exercise.id, exercise.name_vi, explanation, position,
+                    load.next if load else None, load.reason if load else None,
+                ))
+            day = week + timedelta(days=index * 7 // len(slots))
+            sessions.append(PlanSession(day, tuple(items), uuid4()))
+            offset += len(results)
+
+        async with self.store.transaction():
+            await self.store.lock_profile(profile_id)
+            _, latest_revision = await require_health(self.store, profile_id)
+            latest_screening = await self.store.latest_screening(profile_id)
+            if latest_screening is not None and latest_screening.result == "stop":
+                raise HealthConflict(latest_screening.advice)
+            today = datetime.now(ZoneInfo(health.timezone)).date()
+            if (
+                latest_revision != revision
+                or latest_screening is None
+                or latest_screening.id != screening.id
+                or today - timedelta(days=today.weekday()) != week
+                or await self.store.pain_exercise_ids(profile_id) != constraints.excluded_ids
+            ):
+                raise HealthConflict("Thông tin tạo lộ trình đã thay đổi. Vui lòng thử lại.")
+            existing = await self.store.plan(profile_id, week, revision, screening)
+            if existing is not None:
+                return with_today(existing, today)
+            plan = Plan(uuid4(), week, tuple(sessions), screening.result)
+            await self.store.save_plan(profile_id, revision, screening.id, plan)
+            return with_today(plan, today)
+
+    # nnkienn: tìm đúng buổi hiện hành của hồ sơ và giữ nguyên buổi đã có hoạt động
+    async def _editable_session(
+        self, profile_id: UUID, session_id: UUID,
+    ) -> tuple[HealthProfile, date, Plan, PlanSession, frozenset[date]]:
+        await self.store.lock_profile(profile_id)
+        health, screening, today, plan = await active_plan_locked(self.store, profile_id)
+        if health is None or plan is None:
+            if screening is not None and screening.result == "stop":
+                raise HealthConflict(screening.advice)
+            raise HealthConflict("Chưa có lộ trình hiện hành để chỉnh sửa.")
+        session = next((session for session in plan.sessions if session.id == session_id), None)
+        if session is None:
+            raise NotFound("Không tìm thấy buổi tập trong lộ trình hiện hành.")
+        logged_days = await self.store.workout_days(
+            profile_id, today, plan.week_start + timedelta(days=6),
+        )
+        if session.day < today or session.day in logged_days:
+            raise HealthConflict("Chỉ chỉnh được buổi sắp tới hoặc buổi hôm nay chưa bắt đầu.")
+        return health, today, plan, session, logged_days
+
+    # nnkienn: tính cửa sổ dời buổi từ lịch hiện hành và mọi nhật ký của hồ sơ
+    @staticmethod
+    def _session_schedule(
+        today: date, plan: Plan, session: PlanSession, logged_days: frozenset[date],
+    ) -> SessionSchedule:
+        busy = logged_days | {item.day for item in plan.sessions}
+        dates = (plan.week_start + timedelta(days=offset) for offset in range(7))
+        available = tuple(day for day in dates if day >= today and day not in busy)
+        return SessionSchedule(plan.id, plan.revision, session.id, session.day, available)
+
+    # nnkienn: trả danh sách ngày đích hợp lệ để người dùng xem trước khi dời
+    async def schedule_options(
+        self, actor: Actor, profile_id: UUID, session_id: UUID,
+    ) -> SessionSchedule:
+        authorize(actor, "edit_plan", profile_id)
+        async with self.store.transaction():
+            _, today, plan, session, logged_days = await self._editable_session(
+                profile_id, session_id,
+            )
+            return self._session_schedule(today, plan, session, logged_days)
+
+    # nnkienn: dời buổi chưa bắt đầu trong cùng tuần và từ chối thay đổi từ bản xem cũ
+    async def reschedule_session(
+        self, actor: Actor, profile_id: UUID, session_id: UUID, revision: int, new_day: date,
+    ) -> Plan:
+        authorize(actor, "edit_plan", profile_id)
+        async with self.store.transaction():
+            _, today, plan, session, logged_days = await self._editable_session(
+                profile_id, session_id,
+            )
+            if plan.revision != revision:
+                raise HealthConflict("Lộ trình vừa thay đổi. Hãy tải lại để tiếp tục.")
+            if session.day == new_day:
+                return plan
+            schedule = self._session_schedule(today, plan, session, logged_days)
+            if new_day not in schedule.available_days:
+                raise HealthConflict("Hãy chọn một ngày còn trống trong tuần hiện tại.")
+            await self.store.reschedule(plan.id, session.id, new_day)
+            sessions = tuple(sorted((
+                replace(item, day=new_day) if item.id == session.id else item
+                for item in plan.sessions
+            ), key=lambda item: item.day))
+            return with_today(replace(plan, sessions=sessions, revision=revision + 1), today)
+
+    # nnkienn: đọc ô chính xác của lịch và trả danh sách thay thế an toàn theo hồ sơ
+    async def _planned_alternatives(
+        self, profile_id: UUID, health: HealthProfile, plan: Plan, session: PlanSession,
+        position: int,
+    ) -> tuple[PlanItem, tuple[ExerciseAlternative, ...]]:
+        current = next((item for item in session.items if item.position == position), None)
+        if current is None:
+            raise NotFound("Không tìm thấy vị trí bài tập.")
+        excluded = await self.store.pain_exercise_ids(profile_id) | frozenset(
+            item.exercise_id for item in session.items if item.exercise_id is not None
+        )
+        choices = exercise_alternatives(
+            health, plan.screening, await self.store.catalog(), current.pattern, excluded,
+        )
+        return current, choices
+
+    # nnkienn: trả phương án an toàn cho bài trong buổi chưa tập
+    async def plan_exercise_options(
+        self, actor: Actor, profile_id: UUID, session_id: UUID, position: int,
+    ) -> ExerciseAlternatives:
+        authorize(actor, "edit_plan", profile_id)
+        async with self.store.transaction():
+            health, _, plan, session, _ = await self._editable_session(profile_id, session_id)
+            _, choices = await self._planned_alternatives(
+                profile_id, health, plan, session, position,
+            )
+            return ExerciseAlternatives(plan.id, plan.revision, session.day, choices)
+
+    # nnkienn: tính lại ứng viên tại lúc xác nhận, cập nhật đúng bài được chọn
+    async def replace_planned_exercise(
+        self, actor: Actor, profile_id: UUID, session_id: UUID, position: int,
+        revision: int, exercise_id: str,
+    ) -> Plan:
+        authorize(actor, "edit_plan", profile_id)
+        async with self.store.transaction():
+            health, today, plan, session, _ = await self._editable_session(profile_id, session_id)
+            if plan.revision != revision:
+                raise HealthConflict("Lộ trình vừa thay đổi. Hãy tải lại để tiếp tục.")
+            current, choices = await self._planned_alternatives(
+                profile_id, health, plan, session, position,
+            )
+            choice = next((item for item in choices if item.exercise_id == exercise_id), None)
+            if choice is None:
+                raise HealthConflict("Bài thay thế không còn phù hợp với buổi tập.")
+            updated = replace(current, exercise_id=choice.exercise_id, name_vi=choice.name_vi,
+                              explanation=CHANGE_EXPLANATION, prescription=None, load_reason=None)
+            await self.store.replace_plan_item(plan.id, session.id, updated)
+            changed = replace(session, items=tuple(
+                updated if item.position == position else item for item in session.items
+            ))
+            sessions = tuple(changed if item.id == session.id else item for item in plan.sessions)
+            return with_today(replace(plan, sessions=sessions, revision=revision + 1), today)

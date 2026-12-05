@@ -1,12 +1,14 @@
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from functools import partial
 from math import ceil
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from app.application.ai_preferences import AIBackup
 from app.application.authorization import ProfileAction, authorize
 from app.application.food_tracking_photos import WeightPhotoReading, read_photo
 from app.application.health_profile import HEALTH_CONSENT_VERSION, require_health, tracking_day
@@ -34,9 +36,14 @@ from app.domain.tracking import (
 # nnkienn: dùng chung quyền hồ sơ, đồng ý sức khỏe và chuẩn ngày cho các luồng theo dõi
 class TrackingService:
     # nnkienn: nhận nhật ký và hồ sơ dùng chung một giao dịch
-    def __init__(self, store: TrackingStore, health: HealthStore) -> None:
+    def __init__(
+        self, store: TrackingStore, health: HealthStore,
+        llm: LLMClient | None = None, ai_backup: AIBackup | None = None,
+    ) -> None:
         self.store = store
         self.health = health
+        self.llm = llm
+        self.ai_backup = ai_backup
 
     # nnkienn: giữ các lần đọc tổng và ghi nhật ký nhất quán với bữa ăn và buổi tập
     @asynccontextmanager
@@ -168,8 +175,7 @@ class TrackingService:
 
     # nnkienn: dùng cùng tóm tắt và quyền truy cập cho chat, hồ sơ và gia đình
     async def weekly_summary(
-        self, actor: Actor, profile_id: UUID, day: date | None, llm: LLMClient | None,
-        backup: Callable[[], Awaitable[LLMClient | None]],
+        self, actor: Actor, profile_id: UUID, day: date | None,
     ) -> WeeklySummary:
         report = await self.report(actor, profile_id, "week", day)
         review = (await self.calorie_status(actor, report.current.through_day)
@@ -180,7 +186,8 @@ class TrackingService:
             days, report.current.start_day,
             datetime.now(ZoneInfo(report.timezone)).date() <= report.current.end_day,
         )
-        message = await weekly_message(report.current.totals, llm, backup)
+        backup = partial(self.ai_backup.backup_for, actor, profile_id) if self.ai_backup else None
+        message = await weekly_message(report.current.totals, self.llm, backup)
         return WeeklySummary(report, review, message, streak)
 
     # nnkienn: xét một lần cho tuần vừa kết thúc, giữ khóa cùng luồng sửa số cân

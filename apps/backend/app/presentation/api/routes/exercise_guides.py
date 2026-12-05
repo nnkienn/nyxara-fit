@@ -8,7 +8,7 @@ from app.application.exercise_questions import ExerciseAnswer
 from app.domain.catalog import CatalogExercise, ImageCredit
 from app.infrastructure.adapters.llm.metrics import observe
 from app.presentation.api.auth_dependencies import CurrentActor
-from app.presentation.api.health_dependencies import Health
+from app.presentation.api.dependencies import ExerciseGuidance
 
 router = APIRouter(tags=["Sức khỏe"])
 
@@ -48,7 +48,9 @@ class ExerciseQuestionInput(BaseModel):
 
 # nnkienn: trả hướng dẫn bài với ảnh và video được duyệt
 @router.get("/exercises/{exercise_id}", operation_id="getExercise")
-async def exercise_detail(exercise_id: str, actor: CurrentActor, service: Health) -> ExerciseDetail:
+async def exercise_detail(
+    exercise_id: str, actor: CurrentActor, service: ExerciseGuidance,
+) -> ExerciseDetail:
     return ExerciseDetail.from_catalog(await service.exercise(actor, exercise_id))
 
 
@@ -59,7 +61,7 @@ async def ask_exercise_question(
     request: Request,
     response: Response,
     actor: CurrentActor,
-    service: Health,
+    service: ExerciseGuidance,
 ) -> ExerciseAnswer:
     response.headers["Cache-Control"] = "no-store"
     started = perf_counter()

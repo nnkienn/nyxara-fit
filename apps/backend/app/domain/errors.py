@@ -33,6 +33,11 @@ class InvalidAuthInput(DomainError):
     pass
 
 
+# nnkienn: liên kết video thiếu hoặc sai định dạng khi duyệt
+class InvalidVideoURL(DomainError):
+    pass
+
+
 # nnkienn: trả thời gian chờ cho client bị giới hạn đăng nhập
 class RateLimited(DomainError):
     def __init__(self, retry_after: int) -> None:

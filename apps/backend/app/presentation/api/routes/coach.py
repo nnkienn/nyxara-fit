@@ -5,9 +5,7 @@ from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from app.application.coach import CoachAnswer, coach_answer
 from app.presentation.api.auth_dependencies import CurrentActor
-from app.presentation.api.health_dependencies import Health
-from app.presentation.api.routes.meals import Meals
-from app.presentation.api.routes.tracking import Tracking
+from app.presentation.api.dependencies import ExerciseGuidance, Meals, TodayWorkouts, Tracking
 
 router = APIRouter(prefix="/coach", tags=["AI coach"])
 
@@ -24,12 +22,12 @@ class CoachMessageInput(BaseModel):
 # nnkienn: điều phối chat có quyền theo hồ sơ và dùng chung API ghi xác nhận
 @router.post("/messages", operation_id="sendCoachMessage")
 async def send_message(
-    payload: CoachMessageInput, actor: CurrentActor, health: Health, meals: Meals,
-    tracking: Tracking, request: Request, response: Response,
+    payload: CoachMessageInput, actor: CurrentActor, guidance: ExerciseGuidance,
+    workouts: TodayWorkouts, meals: Meals, tracking: Tracking, request: Request, response: Response,
 ) -> CoachAnswer:
     state = request.app.state
     response.headers["Cache-Control"] = "no-store"
     return await coach_answer(
-        actor, payload.message, payload.exercise_id, health, meals, tracking,
-        state.exercise_questions, state.auth_limiter.limit_exercise_questions,
+        actor, payload.message, payload.exercise_id, guidance, workouts, meals, tracking,
+        state.llm, state.exercise_questions, state.auth_limiter.limit_exercise_questions,
     )

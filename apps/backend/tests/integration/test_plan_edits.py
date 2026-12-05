@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from test_health_profiles import ANSWERS, PROFILE
 from test_meals import prepare_health, sign_in
 
-from app.application import health
+from app.application import health_profile, today_workout, training_plan
 from app.config import FIXTURE_DIRECTORY
 from app.infrastructure.adapters.exercises.catalog import load_catalog, seed_catalog
 
@@ -24,7 +24,8 @@ def monday(monkeypatch):
         def now(cls, tz=None):
             return MONDAY.astimezone(tz)
 
-    monkeypatch.setattr(health, "datetime", Monday)
+    for module in (health_profile, today_workout, training_plan):
+        monkeypatch.setattr(module, "datetime", Monday)
 
 
 # nnkienn: tạo lộ trình từ kho thật và dữ liệu người tập giả

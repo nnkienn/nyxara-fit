@@ -10,7 +10,7 @@ from app.domain.health import Plan, SessionSchedule
 from app.domain.workout import ExerciseAlternatives
 from app.infrastructure.adapters.llm.metrics import observe
 from app.presentation.api.auth_dependencies import CurrentActor
-from app.presentation.api.health_dependencies import Health
+from app.presentation.api.dependencies import TrainingPlans
 
 router = APIRouter(tags=["Sức khỏe"])
 PlanPosition = Annotated[int, Path(ge=0)]
@@ -36,13 +36,15 @@ class PlanExerciseInput(BaseModel):
 
 # nnkienn: lấy lộ trình hợp lệ của tuần hiện tại
 @router.get("/plans/{profile_id}", operation_id="getPlan")
-async def current_plan(profile_id: UUID, actor: CurrentActor, service: Health) -> Plan | None:
+async def current_plan(
+    profile_id: UUID, actor: CurrentActor, service: TrainingPlans,
+) -> Plan | None:
     return await service.current_plan(actor, profile_id)
 
 
 # nnkienn: sinh lộ trình từ hồ sơ và kết quả sàng lọc hiện hành
 @router.post("/plans/{profile_id}", operation_id="createPlan")
-async def create_plan(profile_id: UUID, actor: CurrentActor, service: Health) -> Plan:
+async def create_plan(profile_id: UUID, actor: CurrentActor, service: TrainingPlans) -> Plan:
     started = perf_counter()
     plan = await service.create_plan(actor, profile_id)
     observe("create_plan", "served", perf_counter() - started)
@@ -52,7 +54,8 @@ async def create_plan(profile_id: UUID, actor: CurrentActor, service: Health) ->
 # nnkienn: trả các ngày có thể dời buổi theo dữ liệu backend
 @router.get("/plans/{profile_id}/sessions/{session_id}/schedule", operation_id="getSessionSchedule")
 async def get_session_schedule(
-    profile_id: UUID, session_id: UUID, actor: CurrentActor, service: Health, response: Response,
+    profile_id: UUID, session_id: UUID, actor: CurrentActor,
+    service: TrainingPlans, response: Response,
 ) -> SessionSchedule:
     response.headers["Cache-Control"] = "no-store"
     return await service.schedule_options(actor, profile_id, session_id)
@@ -62,7 +65,7 @@ async def get_session_schedule(
 @router.put("/plans/{profile_id}/sessions/{session_id}/schedule", operation_id="rescheduleSession")
 async def reschedule_session(
     profile_id: UUID, session_id: UUID, payload: SessionScheduleInput,
-    actor: CurrentActor, service: Health, response: Response,
+    actor: CurrentActor, service: TrainingPlans, response: Response,
 ) -> Plan:
     response.headers["Cache-Control"] = "no-store"
     return await service.reschedule_session(
@@ -75,7 +78,7 @@ async def reschedule_session(
             operation_id="listPlanExerciseAlternatives")
 async def list_plan_exercise_alternatives(
     profile_id: UUID, session_id: UUID, position: PlanPosition,
-    actor: CurrentActor, service: Health, response: Response,
+    actor: CurrentActor, service: TrainingPlans, response: Response,
 ) -> ExerciseAlternatives:
     response.headers["Cache-Control"] = "no-store"
     return await service.plan_exercise_options(actor, profile_id, session_id, position)
@@ -86,7 +89,7 @@ async def list_plan_exercise_alternatives(
             operation_id="replacePlanExercise")
 async def replace_plan_exercise(
     profile_id: UUID, session_id: UUID, position: PlanPosition, payload: PlanExerciseInput,
-    actor: CurrentActor, service: Health, response: Response,
+    actor: CurrentActor, service: TrainingPlans, response: Response,
 ) -> Plan:
     response.headers["Cache-Control"] = "no-store"
     return await service.replace_planned_exercise(

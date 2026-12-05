@@ -16,7 +16,7 @@ from app.domain.health import (
 )
 from app.domain.nutrition import ActivityLevel, Goal, Sex, Targets
 from app.presentation.api.auth_dependencies import CurrentActor
-from app.presentation.api.health_dependencies import Health
+from app.presentation.api.dependencies import HealthProfiles
 
 router = APIRouter(tags=["Sức khỏe"])
 
@@ -75,7 +75,9 @@ class ScreeningInput(BaseModel):
 
 # nnkienn: đọc bước tiếp theo cho màn hình sức khỏe
 @router.get("/profiles/{profile_id}/health", operation_id="getHealthStatus")
-async def get_health(profile_id: UUID, actor: CurrentActor, service: Health) -> HealthStatus:
+async def get_health(
+    profile_id: UUID, actor: CurrentActor, service: HealthProfiles,
+) -> HealthStatus:
     return await service.status(actor, profile_id)
 
 
@@ -87,7 +89,7 @@ async def accept_consent(
     profile_id: UUID,
     payload: ConsentInput,
     actor: CurrentActor,
-    service: Health,
+    service: HealthProfiles,
 ) -> None:
     await service.accept_consent(actor, profile_id, payload.version)
 
@@ -98,7 +100,7 @@ async def save_health(
     profile_id: UUID,
     payload: HealthProfileInput,
     actor: CurrentActor,
-    service: Health,
+    service: HealthProfiles,
 ) -> None:
     await service.save_profile(actor, profile_id, HealthProfile(**payload.model_dump()))
 
@@ -109,12 +111,12 @@ async def submit_screening(
     profile_id: UUID,
     payload: ScreeningInput,
     actor: CurrentActor,
-    service: Health,
+    service: HealthProfiles,
 ) -> Screening:
     return await service.screen(actor, profile_id, ScreeningAnswers(**payload.model_dump()))
 
 
 # nnkienn: đọc chỉ số đã tính trong domain
 @router.get("/targets/{profile_id}", operation_id="getTargets")
-async def targets(profile_id: UUID, actor: CurrentActor, service: Health) -> Targets:
+async def targets(profile_id: UUID, actor: CurrentActor, service: HealthProfiles) -> Targets:
     return await service.targets(actor, profile_id)

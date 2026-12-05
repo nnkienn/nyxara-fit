@@ -11,11 +11,12 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.application.authorization import authorize
+from app.application.exercise_guidance import ExerciseGuidanceService
 from app.application.exercise_questions import ExerciseQuestions
 from app.application.exercise_retrieval import Passage
-from app.application.health import HealthService
 from app.application.meals import CatalogPortion, MealService, MealSuggestion
 from app.application.prompts.coach import COACH_TOOL_V2
+from app.application.today_workout import TodayWorkoutService
 from app.application.tracking import TrackingService
 from app.application.weekly_summary import WeeklySummary
 from app.domain.auth import Actor
@@ -186,8 +187,9 @@ def reported_pain(message: str) -> Pain | None:
 
 # nnkienn: chặn tín hiệu khẩn cấp trước AI, lấy hồ sơ từ phiên và giữ xác nhận người dùng
 async def coach_answer(
-    actor: Actor, message: str, exercise_id: str | None, health: HealthService,
-    meals: MealService, tracking: TrackingService, knowledge: ExerciseQuestions | None,
+    actor: Actor, message: str, exercise_id: str | None,
+    guidance: ExerciseGuidanceService, workouts: TodayWorkoutService, meals: MealService,
+    tracking: TrackingService, llm: LLMClient | None, knowledge: ExerciseQuestions | None,
     limit: Callable[[str], Awaitable[None]],
 ) -> CoachAnswer:
     authorize(actor, "chat", actor.profile_id)
@@ -204,23 +206,23 @@ async def coach_answer(
     # nnkienn: dùng chung ngữ cảnh phiên cho mỗi công cụ được chọn
     async def run(call: CoachCall) -> None:
         completed[call.tool] = await run_coach_call(
-            actor, call, exercise_id, health, meals, tracking, knowledge,
+            actor, call, exercise_id, guidance, workouts, meals, tracking, knowledge,
         )
 
     for call in calls:
         await run(call)
         if len(completed) == MAX_COACH_TOOLS:
             break
-    if unresolved and health.llm is not None:
+    if unresolved and llm is not None:
         while len(completed) < MAX_COACH_TOOLS:
-            call = await next_coach_call(message, health.llm, completed)
+            call = await next_coach_call(message, llm, completed)
             if call is None:
                 break
             await run(call)
             if call.tool == "abstain":
                 break
     can_guide = "guide" not in completed and len(completed) < MAX_COACH_TOOLS
-    if not completed or (unresolved and health.llm is None and can_guide):
+    if not completed or (unresolved and llm is None and can_guide):
         await run(CoachCall("guide", unresolved[0] if unresolved else message))
 
     meal = completed.get("meal")
@@ -248,19 +250,17 @@ async def coach_answer(
 
 # nnkienn: chạy công cụ có quyền theo phiên và chỉ chuẩn bị dữ liệu cho bước xác nhận
 async def run_coach_call(
-    actor: Actor, call: CoachCall, exercise_id: str | None, health: HealthService,
-    meals: MealService, tracking: TrackingService, knowledge: ExerciseQuestions | None,
+    actor: Actor, call: CoachCall, exercise_id: str | None,
+    guidance: ExerciseGuidanceService, workouts: TodayWorkoutService, meals: MealService,
+    tracking: TrackingService, knowledge: ExerciseQuestions | None,
 ) -> CoachAnswer:
     message = call.text
     match call.tool:
         case "today":
-            answer = await health.today_plan_answer(actor)
+            answer = await guidance.today_plan_answer(actor)
             return CoachAnswer(answer.status, answer.message)
         case "week":
-            summary = await tracking.weekly_summary(
-                actor, actor.profile_id, None, health.llm,
-                lambda: health.backup_for(actor, actor.profile_id),
-            )
+            summary = await tracking.weekly_summary(actor, actor.profile_id, None)
             return CoachAnswer("answered", summary.message, summary=summary)
         case "meal":
             text = MEAL_COMMAND.sub("", message)
@@ -284,7 +284,7 @@ async def run_coach_call(
             pain = reported_pain(" ".join(terms(message)))
             if pain is None:
                 return CoachAnswer("insufficient", "Bạn đang đau ở đầu gối, lưng hay vai?")
-            workout = await health.today_workout(actor)
+            workout = await workouts.today_workout(actor)
             if workout.plan_id is None or workout.exercise is None:
                 return CoachAnswer("insufficient", "Hãy mở bài đang tập để ghi báo đau.")
             draft = CoachPainDraft(
@@ -294,7 +294,7 @@ async def run_coach_call(
         case "abstain":
             return CoachAnswer("insufficient", "Mình có thể hỗ trợ tập luyện và ghi nhật ký Fit.")
         case "guide":
-            answer = await health.answer_exercise_question(
+            answer = await guidance.answer_exercise_question(
                 actor, message, exercise_id, knowledge, None,
             )
             return CoachAnswer(answer.status, answer.message, sources=answer.sources)

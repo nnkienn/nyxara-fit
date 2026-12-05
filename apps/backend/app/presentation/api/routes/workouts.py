@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from app.domain.training import Prescription, SetLog
 from app.domain.workout import Effort, ExerciseAlternatives, Pain, TodayWorkout
 from app.presentation.api.auth_dependencies import CurrentActor
-from app.presentation.api.health_dependencies import Health
+from app.presentation.api.dependencies import TodayWorkouts
 
 router = APIRouter(tags=["Sức khỏe"])
 
@@ -82,14 +82,14 @@ class WorkoutSwapInput(WorkoutActionInput):
 
 # nnkienn: đọc buổi hôm nay của phiên đang đăng nhập
 @router.get("/workouts/today", operation_id="getTodayWorkout")
-async def get_today_workout(actor: CurrentActor, service: Health) -> TodayWorkout:
+async def get_today_workout(actor: CurrentActor, service: TodayWorkouts) -> TodayWorkout:
     return await service.today_workout(actor)
 
 
 # nnkienn: đọc danh sách thay thế cho bài đang mở ở buổi tập hôm nay
 @router.get("/workouts/today/alternatives", operation_id="listWorkoutExerciseAlternatives")
 async def list_workout_exercise_alternatives(
-    actor: CurrentActor, service: Health, response: Response,
+    actor: CurrentActor, service: TodayWorkouts, response: Response,
 ) -> ExerciseAlternatives:
     response.headers["Cache-Control"] = "no-store"
     return await service.workout_exercise_options(actor)
@@ -103,7 +103,7 @@ async def update_today_workout(
         Field(discriminator="action"),
     ],
     actor: CurrentActor,
-    service: Health,
+    service: TodayWorkouts,
 ) -> TodayWorkout:
     recorded = payload if isinstance(payload, WorkoutStepInput) else None
     initial = recorded.initial_load if recorded else None

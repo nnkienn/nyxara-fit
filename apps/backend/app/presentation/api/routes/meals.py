@@ -1,9 +1,8 @@
-from collections.abc import AsyncIterator
 from datetime import date
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Path, Query, Request, Response
+from fastapi import APIRouter, Path, Query, Request, Response
 from pydantic import (
     AfterValidator,
     BaseModel,
@@ -18,7 +17,6 @@ from app.application.meals import (
     CatalogFood,
     CatalogPortion,
     ManualPortion,
-    MealService,
     MealSuggestion,
 )
 from app.domain.meals import (
@@ -30,9 +28,8 @@ from app.domain.meals import (
     MealUnit,
     normalize_barcode,
 )
-from app.infrastructure.adapters.health.store import SQLHealthStore
-from app.infrastructure.adapters.meals.store import SQLMealStore
 from app.presentation.api.auth_dependencies import CurrentActor
+from app.presentation.api.dependencies import Meals
 from app.presentation.api.photo_upload import PHOTO_REQUEST, local_photo
 
 router = APIRouter(tags=["Nhật ký bữa ăn"])
@@ -134,20 +131,6 @@ class MealPortionsInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     amounts: Annotated[list[Amount], Field(min_length=1, max_length=12)]
-
-
-# nnkienn: tạo service và dùng một kết nối cho quyền hồ sơ cùng nhật ký
-async def meal_service(request: Request) -> AsyncIterator[MealService]:
-    state = request.app.state
-    async with state.session_factory() as session:
-        yield MealService(
-            SQLMealStore(session), SQLHealthStore(session), state.food_catalog,
-            state.auth_limiter.limit_food_lookup, state.foods,
-            state.food_search, state.auth_limiter.limit_food_search,
-        )
-
-
-Meals = Annotated[MealService, Depends(meal_service)]
 
 
 # nnkienn: tìm món xác nhận được theo tên hoặc cách gọi địa phương

@@ -1,0 +1,131 @@
+# nnkienn: nối các use case với adapter theo request
+from collections.abc import AsyncIterator
+from typing import Annotated
+
+from fastapi import Depends, Request
+
+from app.application.ai_preferences import AIBackup, AIPreferences
+from app.application.exercise_guidance import ExerciseGuidanceService
+from app.application.health_profile import HealthProfileService
+from app.application.meals import MealService
+from app.application.push import PushService
+from app.application.today_workout import TodayWorkoutService
+from app.application.tracking import TrackingService
+from app.application.training_plan import TrainingPlanService
+from app.application.video_review import VideoReviewService
+from app.domain.ports.health import HealthStore
+from app.infrastructure.adapters.health.store import SQLHealthStore
+from app.infrastructure.adapters.meals.store import SQLMealStore
+from app.infrastructure.adapters.push.push import public_push_key
+from app.infrastructure.adapters.push.push_store import SQLPushStore
+from app.infrastructure.adapters.tracking.store import SQLTrackingStore
+
+
+# nnkienn: chia sẻ kho sức khỏe giữa các service trong cùng request
+async def health_store(request: Request) -> AsyncIterator[HealthStore]:
+    async with request.app.state.session_factory() as session:
+        yield SQLHealthStore(session)
+
+
+HealthStorage = Annotated[HealthStore, Depends(health_store)]
+
+
+# nnkienn: đọc cấu hình model dự phòng cho các luồng cần kiểm đồng ý
+def ai_backup(request: Request, store: HealthStorage) -> AIBackup | None:
+    state = request.app.state
+    notice = state.settings.ai_backup_notice
+    if state.llm_backup is None or not notice:
+        return None
+    return AIBackup(store, state.llm_backup, state.settings.llm_backup_provider, notice)
+
+
+BackupAI = Annotated[AIBackup | None, Depends(ai_backup)]
+
+
+# nnkienn: nối các bước hồ sơ và sàng lọc vào kho sức khỏe
+def health_profile_service(store: HealthStorage) -> HealthProfileService:
+    return HealthProfileService(store)
+
+
+HealthProfiles = Annotated[HealthProfileService, Depends(health_profile_service)]
+
+
+# nnkienn: nối kho lộ trình và các model theo cấu hình của API
+def training_plan_service(
+    request: Request, store: HealthStorage, backup: BackupAI,
+) -> TrainingPlanService:
+    return TrainingPlanService(store, request.app.state.llm, backup)
+
+
+TrainingPlans = Annotated[TrainingPlanService, Depends(training_plan_service)]
+
+
+# nnkienn: nối luồng buổi tập vào kho dùng chung theo request
+def today_workout_service(store: HealthStorage) -> TodayWorkoutService:
+    return TodayWorkoutService(store)
+
+
+TodayWorkouts = Annotated[TodayWorkoutService, Depends(today_workout_service)]
+
+
+# nnkienn: dùng lộ trình hiện hành và cùng cấu hình đồng ý cho hỏi đáp
+def exercise_guidance_service(
+    store: HealthStorage, plans: TrainingPlans, backup: BackupAI,
+) -> ExerciseGuidanceService:
+    return ExerciseGuidanceService(store, plans, backup)
+
+
+ExerciseGuidance = Annotated[ExerciseGuidanceService, Depends(exercise_guidance_service)]
+
+
+# nnkienn: nối kho danh mục vào luồng duyệt video
+def video_review_service(store: HealthStorage) -> VideoReviewService:
+    return VideoReviewService(store)
+
+
+VideoReviews = Annotated[VideoReviewService, Depends(video_review_service)]
+
+
+# nnkienn: tạo service và dùng một kết nối cho quyền hồ sơ cùng nhật ký
+async def meal_service(request: Request) -> AsyncIterator[MealService]:
+    state = request.app.state
+    async with state.session_factory() as session:
+        yield MealService(
+            SQLMealStore(session), SQLHealthStore(session), state.food_catalog,
+            state.auth_limiter.limit_food_lookup, state.foods,
+            state.food_search, state.auth_limiter.limit_food_search,
+        )
+
+
+Meals = Annotated[MealService, Depends(meal_service)]
+
+
+# nnkienn: nối quyền hồ sơ và nhật ký vào một kết nối Postgres
+async def tracking_service(
+    request: Request, backup: BackupAI,
+) -> AsyncIterator[TrackingService]:
+    state = request.app.state
+    async with state.session_factory() as session:
+        yield TrackingService(SQLTrackingStore(session), SQLHealthStore(session), state.llm, backup)
+
+
+Tracking = Annotated[TrackingService, Depends(tracking_service)]
+
+
+# nnkienn: dùng cùng cấu hình dự phòng với luồng gợi ý sức khỏe
+def ai_preferences_service(backup: BackupAI) -> AIPreferences:
+    return AIPreferences(backup)
+
+
+Preferences = Annotated[AIPreferences, Depends(ai_preferences_service)]
+
+
+# nnkienn: nạp kho đăng ký và khóa VAPID công khai cho use case thông báo
+async def push_service(request: Request) -> AsyncIterator[PushService]:
+    state = request.app.state
+    async with state.session_factory() as session:
+        key = state.vapid_key
+        yield PushService(SQLPushStore(session), public_push_key(key) if key else None)
+
+
+Push = Annotated[PushService, Depends(push_service)]

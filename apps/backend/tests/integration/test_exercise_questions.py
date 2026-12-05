@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.exercise_agent import select_exercise_tool
 from app.application.exercise_graph import related_passages
+from app.application.exercise_guidance import ExerciseGuidanceService
 from app.application.exercise_questions import ExerciseQuestions
 from app.application.exercise_retrieval import (
     ExerciseRetriever,
@@ -14,7 +15,6 @@ from app.application.exercise_retrieval import (
     guide_passages,
     reciprocal_rank_fusion,
 )
-from app.application.health import HealthService
 from app.config import FIXTURE_DIRECTORY
 from app.domain.ports.llm import Embedder, LLMUnavailable
 from app.domain.safety import has_urgent_signal
@@ -87,13 +87,13 @@ async def test_exercise_question_crag_and_safety(auth_case, monkeypatch):
     embedder = AsyncMock(spec=Embedder)
     embedder.embed.side_effect = LLMUnavailable
     knowledge = ExerciseQuestions(model, ExerciseRetriever(embedder))
-    answer = HealthService.answer_exercise_question
+    answer = ExerciseGuidanceService.answer_exercise_question
 
     # nnkienn: dùng model giả trong luồng HTTP, còn kho dữ liệu là Postgres thật
     async def inject_model(service, actor, question, exercise_id, _, limit):
         return await answer(service, actor, question, exercise_id, knowledge, limit)
 
-    monkeypatch.setattr(HealthService, "answer_exercise_question", inject_model)
+    monkeypatch.setattr(ExerciseGuidanceService, "answer_exercise_question", inject_model)
     credentials = {
         "email": f"qa-{uuid4().hex}@example.org", "password": "Mat-khau-thu-hoi-dap-2030"
     }

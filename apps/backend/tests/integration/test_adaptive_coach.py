@@ -13,7 +13,7 @@ from test_health_profiles import PROFILE
 from test_meals import prepare_health, sign_in
 from test_plan_edits import MONDAY, WORKOUT, make_plan, step
 
-from app.application import health
+from app.application import health_profile, today_workout, training_plan
 from app.application.food_search import FoodSearch
 from app.application.prompts.coach import COACH_TOOL_V2
 from app.application.tracking import TrackingService
@@ -39,7 +39,8 @@ async def test_plan_carries_progress_from_real_sets(auth_case, monkeypatch):
         def now(cls, tz=None):
             return date_now.astimezone(tz)
 
-    monkeypatch.setattr(health, "datetime", WorkoutClock)
+    for module in (health_profile, today_workout, training_plan):
+        monkeypatch.setattr(module, "datetime", WorkoutClock)
     client, _, headers, plan_url, _ = await make_plan(auth_case)
     ready = (await client.get(WORKOUT, headers=headers)).json()
     started = await step(client, headers, ready, "start")
@@ -278,7 +279,8 @@ async def test_reminder_job_checks_live_schedule_and_deduplicates(
         def now(cls, tz=None):
             return MONDAY.astimezone(tz)
 
-    monkeypatch.setattr(health, "datetime", ReminderClock)
+    for module in (health_profile, today_workout, training_plan):
+        monkeypatch.setattr(module, "datetime", ReminderClock)
     client, _, headers, plan_url, _ = await make_plan(auth_case)
     _, _, db = auth_case
     profile = plan_url.rsplit("/", 1)[-1]

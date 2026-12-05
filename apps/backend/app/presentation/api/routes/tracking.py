@@ -1,21 +1,17 @@
-from collections.abc import AsyncIterator
 from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.application.food_tracking_photos import WeightPhotoReading
-from app.application.tracking import TrackingService
 from app.application.weekly_summary import WeeklySummary
 from app.domain.calories import CalorieReview, WeighIn
 from app.domain.tracking import MAX_WATER_ENTRY_ML, ActivityReport, Period, WaterDay, WaterEntry
-from app.infrastructure.adapters.health.store import SQLHealthStore
-from app.infrastructure.adapters.tracking.store import SQLTrackingStore
 from app.presentation.api.auth_dependencies import CurrentActor
-from app.presentation.api.health_dependencies import Health
+from app.presentation.api.dependencies import Tracking
 from app.presentation.api.photo_upload import PHOTO_REQUEST, local_photo
 
 router = APIRouter()
@@ -53,15 +49,6 @@ class WeightConfirmationResponse(BaseModel):
     detail: str
     code: Literal["weight_confirmation_required"]
     previous: WeighIn
-
-
-# nnkienn: nối quyền hồ sơ và nhật ký vào một kết nối Postgres
-async def tracking_service(request: Request) -> AsyncIterator[TrackingService]:
-    async with request.app.state.session_factory() as session:
-        yield TrackingService(SQLTrackingStore(session), SQLHealthStore(session))
-
-
-Tracking = Annotated[TrackingService, Depends(tracking_service)]
 
 
 # nnkienn: đặt tổng cả ngày và trang lần uống trong cùng phản hồi
@@ -177,10 +164,8 @@ async def get_calorie_review(actor: CurrentActor, service: Tracking, response: R
 @router.get("/profiles/{profile_id}/weekly-summary", tags=["Báo cáo"],
             operation_id="getWeeklySummary")
 async def get_weekly_summary(
-    profile_id: UUID, actor: CurrentActor, service: Tracking, health: Health, response: Response,
+    profile_id: UUID, actor: CurrentActor, service: Tracking, response: Response,
     day: date | None = None,
 ) -> WeeklySummary:
     response.headers["Cache-Control"] = "no-store"
-    return await service.weekly_summary(
-        actor, profile_id, day, health.llm, lambda: health.backup_for(actor, profile_id),
-    )
+    return await service.weekly_summary(actor, profile_id, day)
