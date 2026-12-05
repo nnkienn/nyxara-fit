@@ -73,6 +73,8 @@ class Settings(ServiceSettings):
     llm_backup_model: str = ""
     llm_backup_provider: str = Field(default="", max_length=100)
     llm_backup_api_key: SecretStr = SecretStr("")
+    demo_account_email: SecretStr = SecretStr("")
+    demo_account_password: SecretStr = SecretStr("")
 
     # nnkienn: thay nhà cung cấp hoặc máy đích thì yêu cầu người dùng chọn lại
     @property
