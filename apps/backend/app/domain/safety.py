@@ -3,8 +3,10 @@ from app.domain.text import terms
 
 URGENT_SIGNALS = (
     "dau nguc", "tuc nguc", "kho tho", "tho khong noi", "hut hoi bat thuong",
+    "khong tho duoc", "ko tho dc",
     "bat tinh", "ngat xiu", "bi xiu", "sap xiu",
     "te nua nguoi", "yeu nua nguoi", "liet nua nguoi", "meo mieng", "noi ngong dot ngot",
+    "dot ngot noi liu luoi",
     "chest pain", "shortness of breath", "difficulty breathing", "can t breathe",
     "fainted", "passed out", "one sided numbness", "slurred speech",
 )
