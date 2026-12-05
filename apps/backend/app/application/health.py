@@ -9,6 +9,13 @@ from app.application.ai_preferences import AIBackup
 from app.application.authorization import authorize, needs_health_verification
 from app.application.exercise_agent import select_exercise_tool
 from app.application.exercise_questions import ExerciseAnswer, ExerciseQuestions
+from app.application.exercise_swaps import (
+    CHANGE_EXPLANATION,
+    exercise_alternatives,
+    replace_painful_exercises,
+    swap_current_exercise,
+    training_progress,
+)
 from app.application.health_profile import (
     HEALTH_CONSENT_VERSION,
     effective_targets,
@@ -16,13 +23,6 @@ from app.application.health_profile import (
     require_health,
 )
 from app.application.plan_selection import recommend_plan
-from app.application.workout import (
-    CHANGE_EXPLANATION,
-    exercise_alternatives,
-    replace_painful_exercises,
-    swap_current_exercise,
-    training_progress,
-)
 from app.domain import exercises, nutrition
 from app.domain.auth import Actor, UIMode
 from app.domain.catalog import CatalogExercise
