@@ -8,7 +8,9 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from app.application.authorization import ProfileAction, authorize
+from app.application.food_tracking_photos import WeightPhotoReading, read_photo
 from app.application.health_profile import HEALTH_CONSENT_VERSION, require_health, tracking_day
+from app.application.prompts.food_tracking import SCALE_PHOTO_V1
 from app.application.weekly_summary import WeeklySummary, weekly_message, weekly_streak
 from app.domain.auth import Actor
 from app.domain.calories import CalorieReview, WeighIn, WeightConfirmationRequired, adjust_calories
@@ -16,7 +18,7 @@ from app.domain.errors import InvalidTrackingDate, UnsafeGoal
 from app.domain.health import body_profile
 from app.domain.nutrition import basal_metabolic_rate, calc_targets, calorie_floor
 from app.domain.ports.health import HealthStore
-from app.domain.ports.llm import LLMClient
+from app.domain.ports.llm import LLMClient, VisionClient
 from app.domain.ports.tracking import TrackingStore
 from app.domain.tracking import (
     ActivityReport,
@@ -114,6 +116,10 @@ class TrackingService:
         authorize(actor, "write_weight", actor.profile_id)
         async with self.health.transaction():
             await require_health(self.health, actor.profile_id)
+
+    # nnkienn: đọc số cân từ ảnh đã xử lý để người dùng xem trước khi lưu
+    async def recognize_photo(self, vision: VisionClient, image: bytes) -> WeightPhotoReading:
+        return await read_photo(vision, image, SCALE_PHOTO_V1, WeightPhotoReading)
 
     # nnkienn: gỡ số cân nhập nhầm khỏi báo cáo của chính chủ
     async def delete_weight(self, actor: Actor, day: date) -> None:

@@ -7,8 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.application.food_tracking_photos import WeightPhotoReading, read_photo
-from app.application.prompts.food_tracking import SCALE_PHOTO_V1
+from app.application.food_tracking_photos import WeightPhotoReading
 from app.application.tracking import TrackingService
 from app.application.weekly_summary import WeeklySummary
 from app.domain.calories import CalorieReview, WeighIn
@@ -125,7 +124,7 @@ async def recognize_weight_photo(
     await service.weight_photo_access(actor)
     vision, image = await local_photo(request, str(actor.profile_id))
     response.headers["Cache-Control"] = "no-store"
-    return await read_photo(vision, image, SCALE_PHOTO_V1, WeightPhotoReading)
+    return await service.recognize_photo(vision, image)
 
 
 # nnkienn: ghi hoặc sửa số cân dùng cho báo cáo của ngày được chọn

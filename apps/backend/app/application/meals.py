@@ -9,7 +9,9 @@ from zoneinfo import ZoneInfo
 
 from app.application.authorization import authorize
 from app.application.food_search import FoodSearch
+from app.application.food_tracking_photos import MealPhotoNames, read_photo
 from app.application.health_profile import effective_targets, require_health, tracking_day
+from app.application.prompts.food_tracking import MEAL_PHOTO_V1
 from app.domain.auth import Actor
 from app.domain.errors import HealthConflict, InvalidMeal
 from app.domain.meals import (
@@ -24,6 +26,7 @@ from app.domain.meals import (
 )
 from app.domain.numbers import round_half_up
 from app.domain.ports.health import HealthStore
+from app.domain.ports.llm import VisionClient
 from app.domain.ports.meals import FoodCatalog, MealStore
 from app.domain.text import terms
 
@@ -173,6 +176,16 @@ class MealService:
         authorize(actor, "write_meal", actor.profile_id)
         async with self.meals.transaction():
             await require_health(self.health, actor.profile_id)
+
+    # nnkienn: đối chiếu tên món trong ảnh với kho sau khi đã kiểm quyền tải lên
+    async def recognize_photo(
+        self, vision: VisionClient, image: bytes,
+    ) -> tuple[MealSuggestion, ...]:
+        catalog_names = ", ".join(food.label.name for food in self.foods.values())
+        result = await read_photo(
+            vision, image, MEAL_PHOTO_V1, MealPhotoNames, prompt=f"Kho tham chiếu: {catalog_names}",
+        )
+        return tuple(food_suggestion(name, self.foods) for name in dict.fromkeys(result.names))
 
     # nnkienn: ngày và thông tin khẩu phần được chốt tại thời điểm tạo bản nháp
     async def draft(

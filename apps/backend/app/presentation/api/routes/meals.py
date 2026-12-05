@@ -13,7 +13,6 @@ from pydantic import (
     model_validator,
 )
 
-from app.application.food_tracking_photos import MealPhotoNames, read_photo
 from app.application.meals import (
     BarcodePortion,
     CatalogFood,
@@ -21,9 +20,7 @@ from app.application.meals import (
     ManualPortion,
     MealService,
     MealSuggestion,
-    food_suggestion,
 )
-from app.application.prompts.food_tracking import MEAL_PHOTO_V1
 from app.domain.meals import (
     DailyMeals,
     FoodLabel,
@@ -181,12 +178,9 @@ async def recognize_meal_photo(
 ) -> tuple[MealSuggestion, ...]:
     await service.require_recognition(actor)
     vision, image = await local_photo(request, str(actor.profile_id))
-    catalog_names = ", ".join(food.label.name for food in service.foods.values())
-    result = await read_photo(
-        vision, image, MEAL_PHOTO_V1, MealPhotoNames, prompt=f"Kho tham chiếu: {catalog_names}",
-    )
+    result = await service.recognize_photo(vision, image)
     response.headers["Cache-Control"] = "no-store"
-    return tuple(food_suggestion(name, service.foods) for name in dict.fromkeys(result.names))
+    return result
 
 
 # nnkienn: trả nhãn, đơn vị và nguồn để kiểm lại trước khi lập biên nhận khẩu phần
