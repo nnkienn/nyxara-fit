@@ -16,8 +16,8 @@ from app.domain.tracking import MAX_WATER_ENTRY_ML, ActivityReport, Period, Wate
 from app.infrastructure.adapters.health.store import SQLHealthStore
 from app.infrastructure.adapters.tracking.store import SQLTrackingStore
 from app.presentation.api.auth_dependencies import CurrentActor
-from app.presentation.api.food_tracking_photos import PHOTO_REQUEST, local_photo
 from app.presentation.api.health_dependencies import Health
+from app.presentation.api.photo_upload import PHOTO_REQUEST, local_photo
 
 router = APIRouter()
 

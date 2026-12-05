@@ -36,7 +36,7 @@ from app.domain.meals import (
 from app.infrastructure.adapters.health.store import SQLHealthStore
 from app.infrastructure.adapters.meals.store import SQLMealStore
 from app.presentation.api.auth_dependencies import CurrentActor
-from app.presentation.api.food_tracking_photos import PHOTO_REQUEST, local_photo
+from app.presentation.api.photo_upload import PHOTO_REQUEST, local_photo
 
 router = APIRouter(tags=["Nhật ký bữa ăn"])
 Barcode = Annotated[str, AfterValidator(normalize_barcode)]
