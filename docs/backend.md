@@ -101,12 +101,13 @@ Nếu cân nặng lệch hơn 3 kg so với số cân gần nhất tính đến 
 
 - `current` và `previous` chứa `start_day`, `end_day`, `through_day` và `totals`. Kỳ đang diễn ra tính đến hôm nay và so với cùng số ngày đầu của kỳ trước, tối đa đến hết kỳ trước. Khi chọn kỳ đã kết thúc, cả hai kỳ được tính đầy đủ.
 - `days` chứa các điểm từ đầu kỳ được chọn đến `through_day`, kể cả ngày chưa có hoạt động. Backend cộng số ml nước, số lần ghi nước, kcal và số bữa đã xác nhận, buổi tập hoàn tất, hiệp đã ghi, ngày có báo đau và số lần cân. Cân nặng là `null` vào ngày chưa cân. Chênh lệch cân nặng trong kỳ được tính khi có ít nhất hai lần cân.
-- Chính chủ nhận phần `nutrition`. Người quản lý đã xác minh nhận số liệu tập luyện, báo đau và cân nặng của hồ sơ được quản lý, với `nutrition: null`.
+- Chính chủ nhận `nutrition.consumed_macros` ở từng ngày và tổng kỳ hiện tại, kỳ trước. Các trường `protein_g`, `fat_g`, `carb_g` dùng cùng dữ liệu bữa đã xác nhận với `/meals`. Ngày trống đóng góp 0. Nếu có bữa thiếu số liệu, tổng ngày và tổng kỳ trả `null` cho chất tương ứng.
+- Người quản lý đã xác minh nhận số liệu tập luyện, báo đau và cân nặng của hồ sơ được quản lý, với `nutrition: null`.
 - `pain_reports` là số lượt báo đau đã được backend ghi. Kỳ chứa nhật ký báo đau trước thời điểm có bộ đếm trả `pain_reports: null` và vẫn trả `days_with_pain`.
 
 Các API yêu cầu phiên đăng nhập (`401` nếu thiếu). Quyền ghi hoặc quyền gia đình có thể trả `403`. Tài nguyên ngoài quyền hoặc lần ghi không tồn tại trả `404` khi đọc. Hồ sơ thiếu đồng ý hoặc chưa hoàn tất trả `409`. Ngày tương lai, kỳ sai hoặc số đo ngoài phạm vi trả `422`.
 
-`GET /profiles/{profile_id}/weekly-summary` trả `report`, lời nhắn tiếng Việt, `workout_streak_weeks` và kết quả `calorie_review` cho chính chủ. Mỗi tuần có ít nhất một buổi tập hoàn tất được tính vào chuỗi. Tuần đang diễn ra chưa có buổi hoàn tất vẫn giữ chuỗi tính đến tuần trước. Có thể gửi `?day=2026-12-04` để xem tuần chứa ngày đó.
+`GET /profiles/{profile_id}/weekly-summary` trả `report` có cùng dữ liệu macro và phân quyền như báo cáo tuần, lời nhắn tiếng Việt, `workout_streak_weeks` và kết quả `calorie_review` cho chính chủ. Mỗi tuần có ít nhất một buổi tập hoàn tất được tính vào chuỗi. Tuần đang diễn ra chưa có buổi hoàn tất vẫn giữ chuỗi tính đến tuần trước. Có thể gửi `?day=2026-12-04` để xem tuần chứa ngày đó.
 
 `GET /profiles/me/calorie-review` trả lần xét gần nhất của phiên. Worker xét hai cửa sổ cân kết thúc vào Chủ nhật theo múi giờ hồ sơ. Hai cửa sổ cần ít nhất ba lần cân mỗi tuần. Mục tiêu đã thay đổi tự áp dụng vào `/targets/{profile_id}` và `/meals/today`. Worker chạy lại cùng tuần giữ nguyên quyết định đã đủ dữ liệu. Mức calo vẫn áp dụng sàn của công thức mục tiêu.
 

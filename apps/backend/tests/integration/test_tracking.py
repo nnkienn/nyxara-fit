@@ -98,10 +98,23 @@ async def test_report_periods_and_totals(auth_case):
          "details": workout_schema.dump_python(workout, mode="json")}
         for day, workout in workouts
     ])
+    today_macros = {"protein_g": 10.12, "fat_g": 2.75, "carb_g": 22.5}
+    yesterday_macros = {"protein_g": 21.65, "fat_g": 8, "carb_g": 7.05}
+    partial_macros = {"protein_g": None, "fat_g": 1.5, "carb_g": 4}
+    no_macros = {"protein_g": 0, "fat_g": 0, "carb_g": 0}
+    unknown_macros = {"protein_g": None, "fat_g": None, "carb_g": None}
     await db.execute(insert(meal_logs), [
-        {"profile_id": profile_uuid, "id": uuid4(), "day": TODAY, "created_at": NOW,
-         "confirmed_at": confirmed_at, "items": [], "calories": calories}
-        for confirmed_at, calories in ((NOW, 320), (None, 500))
+        {"profile_id": profile_uuid, "id": uuid4(), "day": day, "created_at": NOW,
+         "confirmed_at": confirmed_at, "items": [], "calories": calories, "macros": macros}
+        for day, confirmed_at, calories, macros in (
+            (TODAY, NOW, 320, today_macros),
+            (yesterday, NOW, 180, yesterday_macros),
+            (TODAY, None, 500, {}),
+            (date(2026, 2, 1), NOW, 70, partial_macros),
+            (date(2026, 2, 1), NOW, 55, {"protein_g": 3, "fat_g": 0.5, "carb_g": 3}),
+            (date(2026, 2, 2), NOW, 61, {"protein_g": 1, "fat_g": 0.35, "carb_g": 5.1}),
+            (date(2026, 2, 28), NOW, 90, {}),
+        )
     ])
     for day, ml in (("2026-02-01", 100), ("2026-02-28", 999), ("2026-03-02", 700)):
         created = await client.put(
@@ -123,9 +136,16 @@ async def test_report_periods_and_totals(auth_case):
     )
     assert previous["through_day"] == "2026-02-02"
     assert previous["totals"]["nutrition"]["water_ml"] == 100
-    assert current["totals"]["nutrition"] == {
-        "water_ml": 700, "water_entries": 1, "consumed_calories": 320, "confirmed_meals": 1,
+    assert previous["totals"]["nutrition"]["consumed_macros"] == {
+        "protein_g": None, "fat_g": 2.35, "carb_g": 12.1,
     }
+    assert current["totals"]["nutrition"] == {
+        "water_ml": 700, "water_entries": 1, "consumed_calories": 500, "confirmed_meals": 2,
+        "consumed_macros": {"protein_g": 31.77, "fat_g": 10.75, "carb_g": 29.55},
+    }
+    assert [point["nutrition"]["consumed_macros"] for point in report["days"]] == [
+        yesterday_macros, today_macros,
+    ]
     assert current["totals"]["days_with_pain"] == 2
     assert current["totals"]["pain_reports"] is None
     assert [point["pain_reports"] for point in report["days"]] == [None, 2]
@@ -137,9 +157,16 @@ async def test_report_periods_and_totals(auth_case):
     assert (await client.delete("/weight-logs/2026-03-02", headers=headers)).status_code == 204
     daily = (await client.get(url, headers=headers, params={"period": "day"})).json()
     assert daily["days"][0]["weight_kg"] is None
+    assert daily["current"]["totals"]["nutrition"]["consumed_macros"] == today_macros
+    legacy = await client.get(url, headers=headers, params={"period": "day", "day": "2026-02-28"})
+    assert legacy.json()["current"]["totals"]["nutrition"]["consumed_macros"] == unknown_macros
     weekly = (await client.get(url, headers=headers)).json()
     assert weekly["current"]["start_day"] == "2026-03-02"
     assert weekly["current"]["end_day"] == "2026-03-08"
+    assert weekly["current"]["totals"]["nutrition"]["consumed_macros"] == today_macros
+    assert weekly["previous"]["totals"]["nutrition"]["consumed_macros"] == no_macros
+    summary = await client.get(f"/profiles/{profile_id}/weekly-summary", headers=headers)
+    assert summary.status_code == 200 and summary.json()["report"] == weekly
     leap = (await client.get(url, headers=headers, params={"period": "month", "day": "2024-02-20"}))
     assert leap.json()["current"]["end_day"] == "2024-02-29" and len(leap.json()["days"]) == 29
     assert (await client.get(url, headers=headers, params={"day": "2026-03-03"})).status_code == 422
@@ -148,7 +175,7 @@ async def test_report_periods_and_totals(auth_case):
 # nnkienn: người quản lý đã xác minh chỉ nhận số liệu được chia sẻ, người lạ nhận 404
 @pytest.mark.anyio
 async def test_managed_report_hides_private_nutrition(auth_case):
-    client, mail, _ = auth_case
+    client, mail, db = auth_case
     _, manager = await sign_in(client, mail)
     _, stranger = await sign_in(client, mail)
     root = "/auth/managed-profiles"
@@ -167,6 +194,11 @@ async def test_managed_report_hides_private_nutrition(auth_case):
     assert saved.status_code == 201
     weighed = await client.put("/weight-logs/2026-03-02", headers=owner, json={"weight_kg": 71})
     assert weighed.status_code == 201
+    macros = {"protein_g": 5, "fat_g": 2, "carb_g": 15}
+    await db.execute(insert(meal_logs).values(
+        profile_id=UUID(profile_id), id=uuid4(), day=TODAY, created_at=NOW,
+        confirmed_at=NOW, items=[], calories=98, macros=macros,
+    ))
     url = f"/profiles/{profile_id}/reports?period=day"
     managed = (await client.get(url, headers=manager)).json()
     assert managed["current"]["totals"]["nutrition"] is None
@@ -174,4 +206,8 @@ async def test_managed_report_hides_private_nutrition(auth_case):
     assert managed["days"][0]["nutrition"] is None and managed["days"][0]["weight_kg"] == 71
     own = (await client.get(url, headers=owner)).json()
     assert own["current"]["totals"]["nutrition"]["water_ml"] == 250
+    assert own["current"]["totals"]["nutrition"]["consumed_macros"] == macros
+    summary = await client.get(f"/profiles/{profile_id}/weekly-summary", headers=manager)
+    assert summary.status_code == 200
+    assert summary.json()["report"]["current"]["totals"]["nutrition"] is None
     assert (await client.get(url, headers=stranger)).status_code == 404

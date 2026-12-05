@@ -4,6 +4,7 @@ from datetime import date, datetime, timedelta
 from typing import Literal
 from uuid import UUID
 
+from app.domain.meals import MealMacros, sum_macros
 from app.domain.numbers import round_half_up
 
 Period = Literal["day", "week", "month"]
@@ -35,6 +36,7 @@ class NutritionTotals:
     water_entries: int = 0
     consumed_calories: int = 0
     confirmed_meals: int = 0
+    consumed_macros: MealMacros = MealMacros(0, 0, 0)
 
 
 # nnkienn: dữ liệu biểu đồ theo ngày, để trống cân nặng khi chưa cân
@@ -103,6 +105,7 @@ def summarize(days: tuple[ReportDay, ...]) -> ReportTotals:
             water_entries=sum(day.water_entries for day in nutrition),
             consumed_calories=sum(day.consumed_calories for day in nutrition),
             confirmed_meals=sum(day.confirmed_meals for day in nutrition),
+            consumed_macros=sum_macros(day.consumed_macros for day in nutrition),
         ) if nutrition else None,
         completed_workouts=sum(day.completed_workouts for day in days),
         completed_sets=sum(day.completed_sets for day in days),

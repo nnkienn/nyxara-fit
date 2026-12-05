@@ -20,7 +20,7 @@ from app.domain.meals import (
     MealMacros,
     MealUnit,
     meal_item,
-    sum_meal_macros,
+    sum_macros,
 )
 from app.domain.numbers import round_half_up
 from app.domain.ports.health import HealthStore
@@ -210,7 +210,7 @@ class MealService:
             day = tracking_day(day, now.astimezone(ZoneInfo(profile.timezone)).date())
             meal = Meal(
                 uuid4(), day, now, tuple(items), sum(item.calories for item in items),
-                macros=sum_meal_macros(items),
+                macros=sum_macros(item.macros for item in items),
             )
             await self.meals.add(profile_id, meal)
         return meal
@@ -237,7 +237,7 @@ class MealService:
             items = tuple(meal_item(item.food, amount) for item, amount in zip(meal.items, amounts))
             updated = replace(
                 meal, items=items, calories=sum(item.calories for item in items),
-                macros=sum_meal_macros(items),
+                macros=sum_macros(item.macros for item in items),
             )
             await self.meals.save_portions(profile_id, updated)
             return updated

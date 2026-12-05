@@ -1,4 +1,5 @@
 from collections import defaultdict
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from uuid import UUID
 
@@ -13,6 +14,7 @@ from app.domain.workout import Workout
 from app.infrastructure.adapters.health.models import plans, workout_logs
 from app.infrastructure.adapters.health.store import workout_schema
 from app.infrastructure.adapters.meals.models import meal_logs
+from app.infrastructure.adapters.meals.store import confirmed_meal_totals, macro_schema
 from app.infrastructure.adapters.tracking.models import water_logs, weigh_ins
 
 water_columns = (water_logs.c.id, water_logs.c.day, water_logs.c.amount_ml, water_logs.c.created_at)
@@ -127,18 +129,23 @@ class SQLTrackingStore:
             .where(water_logs.c.profile_id == profile_id, water_logs.c.day.between(start, end))
             .group_by(water_logs.c.day)
         )
-        meals = await self.db.execute(
-            select(meal_logs.c.day, func.sum(meal_logs.c.calories), func.count())
-            .where(meal_logs.c.profile_id == profile_id, meal_logs.c.day.between(start, end),
-                   meal_logs.c.confirmed_at.is_not(None))
+        meals = (await self.db.execute(
+            confirmed_meal_totals(profile_id).add_columns(meal_logs.c.day)
+            .where(meal_logs.c.day.between(start, end))
             .group_by(meal_logs.c.day)
-        )
-        water_by_day = {day: (total, count) for day, total, count in water}
-        meals_by_day = {day: (total, count) for day, total, count in meals}
-        return {
-            day: NutritionTotals(*water_by_day.get(day, (0, 0)), *meals_by_day.get(day, (0, 0)))
-            for day in water_by_day.keys() | meals_by_day.keys()
+        )).mappings()
+        nutrition = {
+            day: NutritionTotals(water_ml=total, water_entries=count) for day, total, count in water
         }
+        for row in meals:
+            day = row["day"]
+            nutrition[day] = replace(
+                nutrition.get(day, NutritionTotals()),
+                consumed_calories=row["consumed_calories"],
+                confirmed_meals=row["confirmed_meals"],
+                consumed_macros=macro_schema.validate_python(dict(row)),
+            )
+        return nutrition
 
     # nnkienn: điền ngày trống và đọc buổi tập, số cân theo hồ sơ và khoảng ngày
     async def report_days(

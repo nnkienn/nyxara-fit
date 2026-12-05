@@ -2,7 +2,7 @@ from datetime import date, datetime
 from uuid import UUID
 
 from pydantic import TypeAdapter
-from sqlalchemy import Numeric, case, delete, func, insert, select, update
+from sqlalchemy import Numeric, Select, case, delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.errors import NotFound
@@ -16,7 +16,18 @@ macro_schema = TypeAdapter(MealMacros)
 # nnkienn: giữ tổng ngày là null nếu có bữa thiếu dữ liệu cho chất đó
 def _macro_sum(key: str):
     value = meal_logs.c.macros[key].astext.cast(Numeric)
-    return case((func.count(value) == func.count(), func.coalesce(func.sum(value), 0)))
+    return case((func.count(value) == func.count(), func.coalesce(func.sum(value), 0))).label(key)
+
+
+# nnkienn: dùng cùng phép tổng hợp bữa đã xác nhận cho nhật ký và báo cáo
+def confirmed_meal_totals(profile_id: UUID) -> Select:
+    return select(
+        func.coalesce(func.sum(meal_logs.c.calories), 0).label("consumed_calories"),
+        func.count().label("confirmed_meals"),
+        _macro_sum("protein_g"), _macro_sum("fat_g"), _macro_sum("carb_g"),
+    ).select_from(meal_logs).where(
+        meal_logs.c.profile_id == profile_id, meal_logs.c.confirmed_at.is_not(None),
+    )
 
 
 # nnkienn: đọc và ghi nhật ký theo hồ sơ trong Postgres
@@ -74,17 +85,17 @@ class SQLMealStore:
             meal_logs.c.profile_id == profile_id, meal_logs.c.day == day,
             meal_logs.c.confirmed_at.is_not(None),
         )
-        total, count, protein, fat, carb = (await self.db.execute(
-            select(
-                func.coalesce(func.sum(meal_logs.c.calories), 0), func.count(),
-                _macro_sum("protein_g"), _macro_sum("fat_g"), _macro_sum("carb_g"),
-            )
-            .select_from(meal_logs).where(*conditions)
-        )).one()
+        totals = (await self.db.execute(
+            confirmed_meal_totals(profile_id).where(meal_logs.c.day == day)
+        )).mappings().one()
         rows = (await self.db.execute(
             select(meal_logs).where(*conditions)
             .order_by(meal_logs.c.created_at.desc(), meal_logs.c.id.desc())
             .limit(limit).offset(offset)
         )).mappings()
-        macros = macro_schema.validate_python({"protein_g": protein, "fat_g": fat, "carb_g": carb})
-        return total, macros, count, tuple(meal_schema.validate_python(dict(row)) for row in rows)
+        return (
+            totals["consumed_calories"],
+            macro_schema.validate_python(dict(totals)),
+            totals["confirmed_meals"],
+            tuple(meal_schema.validate_python(dict(row)) for row in rows),
+        )

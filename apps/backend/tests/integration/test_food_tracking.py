@@ -61,7 +61,9 @@ async def test_text_food_history_and_portion_edit(auth_case):
         "consumed_macros": macros,
     }
     report = await client.get(f"/profiles/{profile}/reports?period=day&day={day}", headers=headers)
-    assert report.json()["current"]["totals"]["nutrition"]["consumed_calories"] == 260
+    nutrition = report.json()["current"]["totals"]["nutrition"]
+    assert nutrition["consumed_calories"] == 260
+    assert nutrition["consumed_macros"] == history_page.json()["consumed_macros"]
 
 
 # nnkienn: kiểm số cân bất thường giữ nguyên kho cho tới khi chấp nhận đúng mốc

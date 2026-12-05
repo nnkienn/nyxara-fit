@@ -2168,6 +2168,14 @@ export interface components {
              * @default 0
              */
             confirmed_meals?: number;
+            /**
+             * @default {
+             *       "protein_g": 0,
+             *       "fat_g": 0,
+             *       "carb_g": 0
+             *     }
+             */
+            consumed_macros?: components["schemas"]["MealMacros"];
         };
         /** OAuthCompleteRequest */
         OAuthCompleteRequest: {

@@ -76,9 +76,9 @@ class MealHistoryDay:
     consumed_macros: MealMacros
 
 
-# nnkienn: chỉ trả tổng khi mọi món đều có số liệu cho chất dinh dưỡng đó
-def sum_meal_macros(items: Iterable[MealItem]) -> MealMacros:
-    macros = tuple(item.macros for item in items)
+# nnkienn: chỉ trả tổng khi mọi phần đều có số liệu cho chất dinh dưỡng đó
+def sum_macros(values: Iterable[MealMacros]) -> MealMacros:
+    macros = tuple(values)
 
     # nnkienn: cộng chính xác đến hai chữ số thập phân
     def total(values: Iterable[float | None]) -> float | None:
