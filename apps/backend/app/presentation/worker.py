@@ -14,9 +14,9 @@ from app.config import get_service_settings
 from app.domain.errors import NotFound
 from app.domain.health import HealthProfile
 from app.infrastructure.adapters.health.models import health_profiles, push_subscriptions
-from app.infrastructure.adapters.health.push import send_reminder
-from app.infrastructure.adapters.health.push_store import SQLPushStore
 from app.infrastructure.adapters.health.store import SQLHealthStore, health_schema
+from app.infrastructure.adapters.push.push import send_reminder
+from app.infrastructure.adapters.push.push_store import SQLPushStore
 from app.infrastructure.adapters.tracking.store import SQLTrackingStore
 from app.infrastructure.database import create_database_engine
 

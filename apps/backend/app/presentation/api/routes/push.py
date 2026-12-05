@@ -12,8 +12,8 @@ from app.domain.push import (
     validate_push_endpoint,
     validate_subscription_key,
 )
-from app.infrastructure.adapters.health.push import public_push_key
-from app.infrastructure.adapters.health.push_store import SQLPushStore
+from app.infrastructure.adapters.push.push import public_push_key
+from app.infrastructure.adapters.push.push_store import SQLPushStore
 from app.presentation.api.auth_dependencies import CurrentActor
 
 router = APIRouter(prefix="/push-subscriptions", tags=["Nhắc tập"])

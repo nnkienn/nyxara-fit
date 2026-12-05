@@ -19,9 +19,9 @@ from app.application.prompts.coach import COACH_TOOL_V2
 from app.application.tracking import TrackingService
 from app.domain.ports.llm import LLMUnavailable
 from app.domain.push import encode_push_key
-from app.infrastructure.adapters.health.push import public_push_key, send_reminder
 from app.infrastructure.adapters.health.store import SQLHealthStore
 from app.infrastructure.adapters.llm.fake import FakeLLM
+from app.infrastructure.adapters.push.push import public_push_key, send_reminder
 from app.infrastructure.adapters.tracking.models import weigh_ins
 from app.infrastructure.adapters.tracking.store import SQLTrackingStore
 from app.presentation import worker
