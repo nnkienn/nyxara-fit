@@ -33,7 +33,7 @@ def is_mobile(request: Request) -> bool:
     return not has_auth_cookies(request) and request.headers.get("X-Client") == "mobile"
 
 
-# nnkienn: gom IP đã rút gọn và dấu thiết bị ngẫu nhiên phục vụ cảnh báo bảo mật
+# nnkienn: dùng địa chỉ đã qua kiểm proxy của Uvicorn, chỉ lưu tiền tố cho nhật ký
 def auth_client(request: Request) -> AuthClient:
     ip = request.client.host if request.client else "unknown"
     try:

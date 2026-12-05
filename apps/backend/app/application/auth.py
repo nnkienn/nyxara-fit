@@ -637,9 +637,9 @@ class AuthService:
             await self._audit(actor.user_id, "sessions_revoked")
 
     # nnkienn: xác thực lại trước khi xóa tài khoản và thu hồi phiên bằng cascade
-    async def delete_account(self, actor: Actor, password: str, ip: str, code: str | None) -> None:
+    async def delete_account(self, actor: Actor, password: str, code: str | None) -> None:
         authorize(actor, "session", actor.profile_id)
-        await self.limiter.reserve_login(f"delete-account:{actor.user_id}", ip)
+        await self.limiter.reserve_login(f"delete-account:{actor.user_id}", self.client.ip)
         async with self.store.transaction():
             account = await self._reauthenticate(actor, password, code)
             await self._delete_account(account.id)
@@ -773,9 +773,9 @@ class AuthService:
             )
 
     # nnkienn: xác thực mật khẩu trước khi cấp khóa TOTP và ràng buộc với phiên đang dùng
-    async def setup_totp(self, actor: Actor, password: str, ip: str) -> str:
+    async def setup_totp(self, actor: Actor, password: str) -> str:
         authorize(actor, "session", actor.profile_id)
-        await self.limiter.reserve_login(f"totp-setup:{actor.user_id}", ip)
+        await self.limiter.reserve_login(f"totp-setup:{actor.user_id}", self.client.ip)
         async with self.store.transaction():
             account = await self.store.account(actor.user_id, lock=True)
             await self._active_session(actor.user_id, actor.session_id)
@@ -799,9 +799,9 @@ class AuthService:
             return secret
 
     # nnkienn: xác nhận sở hữu ứng dụng tạo mã, lưu mã dự phòng và thu hồi phiên cũ
-    async def enable_totp(self, actor: Actor, code: str, ip: str) -> list[str]:
+    async def enable_totp(self, actor: Actor, code: str) -> list[str]:
         authorize(actor, "session", actor.profile_id)
-        await self.limiter.reserve_login(f"totp-enable:{actor.user_id}", ip)
+        await self.limiter.reserve_login(f"totp-enable:{actor.user_id}", self.client.ip)
         async with self.store.transaction():
             await self.store.account(actor.user_id, lock=True)
             session = await self._active_session(actor.user_id, actor.session_id)
@@ -830,9 +830,9 @@ class AuthService:
             return codes
 
     # nnkienn: xác nhận cả hai yếu tố trước khi gỡ TOTP khỏi tài khoản thường
-    async def disable_totp(self, actor: Actor, password: str, code: str, ip: str) -> None:
+    async def disable_totp(self, actor: Actor, password: str, code: str) -> None:
         authorize(actor, "session", actor.profile_id)
-        await self.limiter.reserve_login(f"totp-disable:{actor.user_id}", ip)
+        await self.limiter.reserve_login(f"totp-disable:{actor.user_id}", self.client.ip)
         async with self.store.transaction():
             account = await self.store.account(actor.user_id, lock=True)
             session = await self._active_session(actor.user_id, actor.session_id)

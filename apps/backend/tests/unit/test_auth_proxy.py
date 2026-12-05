@@ -1,0 +1,66 @@
+import httpx
+import pytest
+from fastapi import FastAPI, Request
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
+
+from app.domain.errors import DomainError, EmailVerificationRequired, Forbidden, RateLimited
+from app.presentation.api.auth_dependencies import auth_client
+from app.presentation.api.main import handle_domain_error
+
+
+# nnkienn: chỉ tin forwarded-for từ peer đã khai báo trong Uvicorn
+@pytest.mark.anyio
+@pytest.mark.parametrize(("peer", "expected", "prefix"), [
+    ("192.0.2.4", "203.0.113.19", "203.0.113.0/24"),
+    ("198.51.100.4", "198.51.100.4", "198.51.100.0/24"),
+])
+async def test_auth_client_uses_only_trusted_forwarded_ip(peer, expected, prefix):
+    app = FastAPI()
+
+    # nnkienn: đọc cùng dữ liệu IP mà AuthService nhận từ dependency thật
+    @app.get("/")
+    def ip(request: Request):
+        client = auth_client(request)
+        return {"ip": client.ip, "prefix": client.ip_prefix}
+
+    proxy_app = ProxyHeadersMiddleware(app, trusted_hosts="192.0.2.4")
+    transport = httpx.ASGITransport(app=proxy_app, client=(peer, 43210))
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        result = await client.get("/", headers={"X-Forwarded-For": "203.0.113.19"})
+    assert result.json() == {"ip": expected, "prefix": prefix}
+
+
+# nnkienn: lớp lỗi mới kế thừa mã và header của lớp gần nhất đã khai báo
+@pytest.mark.anyio
+async def test_domain_error_subclasses_use_nearest_status():
+    # nnkienn: mô phỏng lớp lỗi mới có nhiều cấp kế thừa
+    class VerifyManagedEmail(EmailVerificationRequired):
+        pass
+
+    # nnkienn: mô phỏng lớp lỗi mới giữ thông tin Retry-After
+    class ManagedLoginLimited(RateLimited):
+        pass
+
+    app = FastAPI()
+    app.add_exception_handler(DomainError, handle_domain_error)
+
+    # nnkienn: chạy bộ điều phối lỗi qua cùng luồng FastAPI như API thật
+    @app.get("/{kind}")
+    def fail(kind: str):
+        raise {
+            "verification": VerifyManagedEmail("Cần xác minh email."),
+            "forbidden": Forbidden("Từ chối."),
+            "rate": ManagedLoginLimited(60),
+            "generic": DomainError("Yêu cầu chưa hợp lệ."),
+        }[kind]
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        verification = await client.get("/verification")
+        forbidden = await client.get("/forbidden")
+        rate = await client.get("/rate")
+        generic = await client.get("/generic")
+    assert verification.status_code == forbidden.status_code == 403
+    assert verification.json()["code"] == "email_verification_required"
+    assert rate.status_code == 429 and rate.headers["Retry-After"] == "60"
+    assert generic.status_code == 400

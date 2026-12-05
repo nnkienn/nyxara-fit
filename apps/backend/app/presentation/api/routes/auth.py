@@ -205,11 +205,6 @@ def session_response(request: Request, response: Response, pair: TokenPair) -> S
     )
 
 
-# nnkienn: lấy địa chỉ kết nối đã được ASGI xác nhận cho giới hạn lượt thử
-def client_ip(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
-
-
 # nnkienn: đọc lối vào từ phiên hiện hành, kể cả khi admin đang thiết lập 2FA
 @router.get("/session")
 def current_session(response: Response, service: Auth, actor: CurrentActor) -> SessionEntry:
@@ -386,15 +381,12 @@ async def totp_status(response: Response, service: Auth, actor: CurrentActor) ->
 @router.post("/2fa/setup")
 async def setup_totp(
     payload: TotpSetupRequest,
-    request: Request,
     response: Response,
     service: Auth,
     actor: CurrentActor,
 ) -> TotpSetupResponse:
     response.headers["Cache-Control"] = "no-store"
-    secret = await service.setup_totp(
-        actor, payload.password.get_secret_value(), client_ip(request)
-    )
+    secret = await service.setup_totp(actor, payload.password.get_secret_value())
     return TotpSetupResponse(secret=secret)
 
 
@@ -402,26 +394,24 @@ async def setup_totp(
 @router.post("/2fa/enable")
 async def enable_totp(
     payload: MfaCodeRequest,
-    request: Request,
     response: Response,
     service: Auth,
     actor: CurrentActor,
 ) -> RecoveryCodesResponse:
     response.headers["Cache-Control"] = "no-store"
-    codes = await service.enable_totp(actor, payload.code.get_secret_value(), client_ip(request))
+    codes = await service.enable_totp(actor, payload.code.get_secret_value())
     return RecoveryCodesResponse(recovery_codes=codes)
 
 
 # nnkienn: gỡ TOTP khi có đầy đủ bằng chứng và chính sách cho phép
 @router.post("/2fa/disable", status_code=204)
 async def disable_totp(
-    payload: TotpDisableRequest, request: Request, service: Auth, actor: CurrentActor
+    payload: TotpDisableRequest, service: Auth, actor: CurrentActor
 ) -> None:
     await service.disable_totp(
         actor,
         payload.password.get_secret_value(),
         payload.code.get_secret_value(),
-        client_ip(request),
     )
 
 
@@ -429,7 +419,6 @@ async def disable_totp(
 @router.post("/delete-account", status_code=204)
 async def delete_account(
     payload: DeleteAccountRequest,
-    request: Request,
     response: Response,
     service: Auth,
     actor: CurrentActor,
@@ -437,7 +426,6 @@ async def delete_account(
     await service.delete_account(
         actor,
         payload.password.get_secret_value(),
-        client_ip(request),
         payload.code.get_secret_value() if payload.code else None,
     )
     clear_session(response)
