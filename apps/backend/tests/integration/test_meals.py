@@ -1,8 +1,11 @@
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
+from sqlalchemy import update
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.infrastructure.adapters.meals.models import meal_logs
 from app.infrastructure.adapters.meals.open_food_facts import OpenFoodFacts
 
 MOBILE = {"X-Client": "mobile"}
@@ -45,7 +48,7 @@ async def prepare_health(client, profile_id, headers):
 # nnkienn: chạy bản nháp, xác nhận, phạm vi chính chủ và tổng theo ngày
 @pytest.mark.anyio
 async def test_meal_confirmation_and_daily_total(auth_case):
-    client, mailbox, _ = auth_case
+    client, mailbox, db = auth_case
     profile_id, headers = await sign_in(client, mailbox)
     _, unverified = await sign_in(client, mailbox, verify=False)
     rejected = await client.post("/meals/drafts", headers=unverified, json={"items": [MANUAL]})
@@ -53,11 +56,19 @@ async def test_meal_confirmation_and_daily_total(auth_case):
     assert (await client.get("/meals/today", headers=headers)).status_code == 409
     await prepare_health(client, profile_id, headers)
 
-    draft = await client.post("/meals/drafts", headers=headers, json={"items": [MANUAL]})
+    item = {**MANUAL, "reference_macros": {"protein_g": 4.25, "fat_g": 0}}
+    invalid = await client.post("/meals/drafts", headers=headers, json={
+        "items": [{**item, "reference_macros": {"protein_g": 101}}],
+    })
+    assert invalid.status_code == 422
+    draft = await client.post("/meals/drafts", headers=headers, json={"items": [item]})
     assert draft.status_code == 201, draft.text
     meal = draft.json()
     assert meal["calories"] == 152 and meal["confirmed_at"] is None
-    assert (await client.get("/meals/today", headers=headers)).json()["consumed_calories"] == 0
+    assert meal["macros"] == {"protein_g": 6.38, "fat_g": 0, "carb_g": None}
+    before = (await client.get("/meals/today", headers=headers)).json()
+    assert before["consumed_calories"] == 0
+    assert before["consumed_macros"] == {"protein_g": 0, "fat_g": 0, "carb_g": 0}
     url = f"/meals/{meal['id']}/confirmation"
     other_id, other = await sign_in(client, mailbox)
     await prepare_health(client, other_id, other)
@@ -70,6 +81,22 @@ async def test_meal_confirmation_and_daily_total(auth_case):
     assert page["consumed_calories"] == 152
     assert page["remaining_calories"] == page["calorie_target"] - 152
     assert page["total"] == 1 and page["meals"] == []
+    assert page["consumed_macros"] == meal["macros"]
+    assert page["remaining_macros"]["fat_g"] == page["macro_targets"]["fat_g"]
+    assert page["remaining_macros"]["carb_g"] is None
+
+    # nnkienn: một bữa lưu từ schema cũ không có macro trong bản chụp nhãn
+    legacy = meal["items"][0]
+    del legacy["macros"], legacy["food"]["macros"]
+    async with (
+        AsyncSession(db, join_transaction_mode="create_savepoint") as session,
+        session.begin(),
+    ):
+        await session.execute(update(meal_logs).where(meal_logs.c.id == UUID(meal["id"]))
+                              .values(items=[legacy], macros={}))
+    old_page = (await client.get("/meals/today", headers=headers)).json()
+    unknown = {"protein_g": None, "fat_g": None, "carb_g": None}
+    assert old_page["consumed_macros"] == old_page["meals"][0]["items"][0]["macros"] == unknown
     assert (await client.delete(f"/meals/{meal['id']}", headers=headers)).status_code == 204
     assert (await client.get("/meals/today", headers=headers)).json()["consumed_calories"] == 0
 
@@ -83,7 +110,11 @@ async def test_barcode_adapter_uses_serving(auth_case):
     state = client._transport.app.state
     product = {
         "product_name": "Sản phẩm mẫu", "serving_size": "15 g",
-        "nutriments": {"energy-kcal_serving": 80, "energy-kcal_100g": 533},
+        "nutriments": {
+            "energy-kcal_serving": 80, "energy-kcal_100g": 533,
+            "proteins_serving": 1.2, "fat_serving": "unknown", "carbohydrates_serving": 8.2,
+            "proteins_100g": 8, "fat_100g": 34, "carbohydrates_100g": 54,
+        },
     }
 
     # nnkienn: mô phỏng đúng hợp đồng HTTP của Open Food Facts
@@ -100,6 +131,7 @@ async def test_barcode_adapter_uses_serving(auth_case):
         result = await client.get(f"/foods/barcodes/{BARCODE}", headers=headers)
         assert result.status_code == 200, result.text
         assert result.json()["kcal"] == 80 and result.json()["unit"] == "serving"
+        assert result.json()["macros"] == {"protein_g": 1.2, "fat_g": None, "carb_g": 8.2}
         draft = await client.post("/meals/drafts", headers=headers, json={
             "items": [
                 MANUAL, {"source": "barcode", "barcode": BARCODE, "unit": "serving", "amount": 0.5}
@@ -109,11 +141,14 @@ async def test_barcode_adapter_uses_serving(auth_case):
         meal = draft.json()
         assert meal["calories"] == 192
         assert meal["items"][1]["food"]["barcode"] == BARCODE
+        assert meal["items"][1]["macros"] == {"protein_g": 0.6, "fat_g": None, "carb_g": 4.1}
         del product["nutriments"]["energy-kcal_serving"]
         assert (await client.get(f"/foods/barcodes/{BARCODE}", headers=headers)).status_code == 422
         confirmed = await client.put(f"/meals/{meal['id']}/confirmation", headers=headers)
         assert confirmed.status_code == 200 and confirmed.json()["calories"] == 192
+        assert confirmed.json()["items"] == meal["items"]
         product["product_quantity_unit"] = "ml"
         by_volume = await client.get(f"/foods/barcodes/{BARCODE}", headers=headers)
         assert by_volume.status_code == 200
         assert by_volume.json()["unit"] == "ml" and by_volume.json()["reference_amount"] == 100
+        assert by_volume.json()["macros"] == {"protein_g": 8, "fat_g": 34, "carb_g": 54}

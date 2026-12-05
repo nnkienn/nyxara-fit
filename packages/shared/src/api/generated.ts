@@ -1664,6 +1664,9 @@ export interface components {
             total: number;
             /** Meals */
             meals: components["schemas"]["Meal"][];
+            macro_targets: components["schemas"]["MealMacros"];
+            consumed_macros: components["schemas"]["MealMacros"];
+            remaining_macros: components["schemas"]["MealMacros"];
         };
         /** DeleteAccountRequest */
         DeleteAccountRequest: {
@@ -1800,6 +1803,8 @@ export interface components {
             barcode?: string | null;
             /** Source Url */
             source_url?: string | null;
+            /** @default {} */
+            macros?: components["schemas"]["MealMacros"];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -2001,6 +2006,7 @@ export interface components {
             unit: "g" | "ml" | "serving";
             /** Amount */
             amount: number;
+            reference_macros?: components["schemas"]["ReferenceMacrosInput"] | null;
         };
         /** Meal */
         Meal: {
@@ -2025,6 +2031,8 @@ export interface components {
             calories: number;
             /** Confirmed At */
             confirmed_at?: string | null;
+            /** @default {} */
+            macros?: components["schemas"]["MealMacros"];
         };
         /** MealHistoryDay */
         MealHistoryDay: {
@@ -2039,6 +2047,7 @@ export interface components {
             total: number;
             /** Meals */
             meals: components["schemas"]["Meal"][];
+            consumed_macros: components["schemas"]["MealMacros"];
         };
         /** MealItem */
         MealItem: {
@@ -2047,6 +2056,17 @@ export interface components {
             amount: number;
             /** Calories */
             calories: number;
+            /** @default {} */
+            macros?: components["schemas"]["MealMacros"];
+        };
+        /** MealMacros */
+        MealMacros: {
+            /** Protein G */
+            protein_g?: number | null;
+            /** Fat G */
+            fat_g?: number | null;
+            /** Carb G */
+            carb_g?: number | null;
         };
         /** MealPortionsInput */
         MealPortionsInput: {
@@ -2071,6 +2091,7 @@ export interface components {
              * @default []
              */
             candidates?: components["schemas"]["CatalogFood"][];
+            macros?: components["schemas"]["MealMacros"] | null;
         };
         /** MealTextInput */
         MealTextInput: {
@@ -2342,6 +2363,15 @@ export interface components {
         RecoveryCodesResponse: {
             /** Recovery Codes */
             recovery_codes: string[];
+        };
+        /** ReferenceMacrosInput */
+        ReferenceMacrosInput: {
+            /** Protein G */
+            protein_g?: number | null;
+            /** Fat G */
+            fat_g?: number | null;
+            /** Carb G */
+            carb_g?: number | null;
         };
         /** RefreshRequest */
         RefreshRequest: {

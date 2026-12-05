@@ -3,7 +3,7 @@ from datetime import date, datetime
 from typing import Protocol
 from uuid import UUID
 
-from app.domain.meals import FoodLabel, Meal
+from app.domain.meals import FoodLabel, Meal, MealMacros
 
 
 # nnkienn: tách nguồn dữ liệu mã vạch khỏi nghiệp vụ nhật ký
@@ -21,4 +21,4 @@ class MealStore(Protocol):
     async def delete(self, profile_id: UUID, meal_id: UUID) -> None: ...
     async def confirmed(
         self, profile_id: UUID, day: date, limit: int, offset: int
-    ) -> tuple[int, int, tuple[Meal, ...]]: ...
+    ) -> tuple[int, MealMacros, int, tuple[Meal, ...]]: ...

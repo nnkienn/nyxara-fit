@@ -1,10 +1,17 @@
 from collections.abc import AsyncIterator
 from datetime import date
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
 from app.application.food_tracking_photos import MealPhotoNames, read_photo
 from app.application.meals import (
@@ -22,6 +29,7 @@ from app.domain.meals import (
     FoodLabel,
     Meal,
     MealHistoryDay,
+    MealMacros,
     MealUnit,
     normalize_barcode,
 )
@@ -33,6 +41,16 @@ from app.presentation.api.food_tracking_photos import PHOTO_REQUEST, local_photo
 router = APIRouter(tags=["Nhật ký bữa ăn"])
 Barcode = Annotated[str, AfterValidator(normalize_barcode)]
 Amount = Annotated[float, Field(gt=0, le=3000, allow_inf_nan=False, strict=True)]
+MacroAmount = Annotated[float, Field(ge=0, le=3000, allow_inf_nan=False, strict=True)]
+
+
+# nnkienn: cho nhập từng macro nếu nhãn có số liệu
+class ReferenceMacrosInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    protein_g: MacroAmount | None = None
+    fat_g: MacroAmount | None = None
+    carb_g: MacroAmount | None = None
 
 
 # nnkienn: nhận kcal ghi trên nhãn theo 100 g, 100 ml hoặc một khẩu phần
@@ -44,11 +62,26 @@ class ManualItemInput(BaseModel):
     reference_kcal: Annotated[float, Field(ge=0, le=10000, allow_inf_nan=False, strict=True)]
     unit: MealUnit
     amount: Amount
+    reference_macros: ReferenceMacrosInput | None = None
+
+    # nnkienn: giới hạn số gam dinh dưỡng theo nhãn tham chiếu 100 g
+    @model_validator(mode="after")
+    def validate_reference_mass(self) -> Self:
+        if self.unit != "g" or self.reference_macros is None:
+            return self
+        values = self.reference_macros.model_dump().values()
+        if any(value is not None and value > 100 for value in values):
+            raise ValueError("Mỗi macro trên nhãn 100 g tối đa 100 g.")
+        return self
 
     # nnkienn: chuyển đơn vị nhãn sang khẩu phần dùng chung với mã vạch
     def portion(self) -> ManualPortion:
         reference_amount = 1 if self.unit == "serving" else 100
-        label = FoodLabel(self.name, self.reference_kcal, reference_amount, self.unit)
+        values = self.reference_macros.model_dump() if self.reference_macros is not None else {}
+        label = FoodLabel(
+            self.name, self.reference_kcal, reference_amount, self.unit,
+            macros=MealMacros(**values),
+        )
         return ManualPortion(label, self.amount)
 
 

@@ -2,14 +2,21 @@ from datetime import date, datetime
 from uuid import UUID
 
 from pydantic import TypeAdapter
-from sqlalchemy import delete, func, insert, select, update
+from sqlalchemy import Numeric, case, delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.errors import NotFound
-from app.domain.meals import Meal
+from app.domain.meals import Meal, MealMacros
 from app.infrastructure.adapters.meals.models import meal_logs
 
 meal_schema = TypeAdapter(Meal)
+macro_schema = TypeAdapter(MealMacros)
+
+
+# nnkienn: giữ tổng ngày là null nếu có bữa thiếu dữ liệu cho chất đó
+def _macro_sum(key: str):
+    value = meal_logs.c.macros[key].astext.cast(Numeric)
+    return case((func.count(value) == func.count(), func.coalesce(func.sum(value), 0)))
 
 
 # nnkienn: đọc và ghi nhật ký theo hồ sơ trong Postgres
@@ -24,7 +31,7 @@ class SQLMealStore:
     # nnkienn: lưu giá trị đã tính để không tra lại nguồn khi xác nhận
     async def add(self, profile_id: UUID, meal: Meal) -> None:
         values = meal_schema.dump_python(meal)
-        values["items"] = meal_schema.dump_python(meal, mode="json", include={"items"})["items"]
+        values.update(meal_schema.dump_python(meal, mode="json", include={"items", "macros"}))
         await self.db.execute(insert(meal_logs).values(profile_id=profile_id, **values))
 
     # nnkienn: đọc đúng bữa của hồ sơ kể cả khi bữa vẫn là bản nháp
@@ -38,10 +45,10 @@ class SQLMealStore:
 
     # nnkienn: cập nhật khẩu phần và tổng calo, giữ nguyên lần xác nhận
     async def save_portions(self, profile_id: UUID, meal: Meal) -> None:
-        items = meal_schema.dump_python(meal, mode="json", include={"items"})["items"]
+        values = meal_schema.dump_python(meal, mode="json", include={"items", "calories", "macros"})
         await self.db.execute(update(meal_logs).where(
             meal_logs.c.id == meal.id, meal_logs.c.profile_id == profile_id,
-        ).values(items=items, calories=meal.calories))
+        ).values(**values))
 
     # nnkienn: coalesce giữ lần xác nhận đầu tiên qua mọi lần thử lại
     async def confirm(self, profile_id: UUID, meal_id: UUID, now: datetime) -> Meal:
@@ -62,13 +69,16 @@ class SQLMealStore:
     # nnkienn: chỉ cộng bữa đã xác nhận, kể cả các dòng ngoài trang hiện tại
     async def confirmed(
         self, profile_id: UUID, day: date, limit: int, offset: int
-    ) -> tuple[int, int, tuple[Meal, ...]]:
+    ) -> tuple[int, MealMacros, int, tuple[Meal, ...]]:
         conditions = (
             meal_logs.c.profile_id == profile_id, meal_logs.c.day == day,
             meal_logs.c.confirmed_at.is_not(None),
         )
-        total, count = (await self.db.execute(
-            select(func.coalesce(func.sum(meal_logs.c.calories), 0), func.count())
+        total, count, protein, fat, carb = (await self.db.execute(
+            select(
+                func.coalesce(func.sum(meal_logs.c.calories), 0), func.count(),
+                _macro_sum("protein_g"), _macro_sum("fat_g"), _macro_sum("carb_g"),
+            )
             .select_from(meal_logs).where(*conditions)
         )).one()
         rows = (await self.db.execute(
@@ -76,4 +86,5 @@ class SQLMealStore:
             .order_by(meal_logs.c.created_at.desc(), meal_logs.c.id.desc())
             .limit(limit).offset(offset)
         )).mappings()
-        return total, count, tuple(meal_schema.validate_python(dict(row)) for row in rows)
+        macros = macro_schema.validate_python({"protein_g": protein, "fat_g": fat, "carb_g": carb})
+        return total, macros, count, tuple(meal_schema.validate_python(dict(row)) for row in rows)

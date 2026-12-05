@@ -66,4 +66,4 @@ SOFTWARE.
 
 `data/fixtures/foods.json` dùng số kcal trên 100 g từ USDA FoodData Central SR Legacy (2018) và FNDDS 2021–2023. Mỗi món lưu `fdc_id` để đối chiếu bản ghi gốc. Tên, biệt danh tiếng Việt và các món gần tương đương do dự án biên tập. Giá trị món chế biến có thể khác tùy công thức. [Giấy phép CC0 1.0](https://fdc.nal.usda.gov/api-guide/#licensing) · [Bộ dữ liệu gốc](https://fdc.nal.usda.gov/download-datasets/)
 
-149 mục trong kho được đối chiếu bằng `fdc_id` và trường Energy (kcal) của từng bản phát hành. Tên giữ trạng thái chế biến của nguồn khi sự khác biệt ảnh hưởng đến giá trị tham chiếu. [USDA FoodData Central](https://fdc.nal.usda.gov/download-datasets/)
+149 mục trong kho được đối chiếu bằng `fdc_id` và Energy (kcal) của từng bản phát hành. Protein, chất béo và carbohydrate lấy từ mã chất 1003, 1004 và 1005 của cùng bản ghi USDA, tính theo 100 g. Tên giữ trạng thái chế biến của nguồn khi sự khác biệt ảnh hưởng đến giá trị tham chiếu. [USDA FoodData Central](https://fdc.nal.usda.gov/download-datasets/)

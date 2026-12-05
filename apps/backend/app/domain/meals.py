@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -7,6 +8,14 @@ from uuid import UUID
 from app.domain.numbers import round_half_up
 
 MealUnit = Literal["g", "ml", "serving"]
+
+
+# nnkienn: tách giá trị chưa biết khỏi lượng dinh dưỡng bằng 0
+@dataclass(frozen=True)
+class MealMacros:
+    protein_g: float | None = None
+    fat_g: float | None = None
+    carb_g: float | None = None
 
 
 # nnkienn: giá trị dinh dưỡng theo đơn vị ghi trên nhãn, kèm nguồn nếu tra mã
@@ -19,6 +28,7 @@ class FoodLabel:
     serving_description: str | None = None
     barcode: str | None = None
     source_url: str | None = None
+    macros: MealMacros = MealMacros()
 
 
 # nnkienn: bản chụp món và khẩu phần đã được tính ở backend
@@ -27,6 +37,7 @@ class MealItem:
     food: FoodLabel
     amount: float
     calories: int
+    macros: MealMacros = MealMacros()
 
 
 # nnkienn: bản nháp chỉ được tính vào nhật ký sau khi xác nhận
@@ -38,6 +49,7 @@ class Meal:
     items: tuple[MealItem, ...]
     calories: int
     confirmed_at: datetime | None = None
+    macros: MealMacros = MealMacros()
 
 
 # nnkienn: tổng ngày độc lập với số dòng được trả về
@@ -49,6 +61,9 @@ class DailyMeals:
     remaining_calories: int
     total: int
     meals: tuple[Meal, ...]
+    macro_targets: MealMacros
+    consumed_macros: MealMacros
+    remaining_macros: MealMacros
 
 
 # nnkienn: lịch sử chỉ trả lượng thực tế đã ghi ở ngày được chọn
@@ -58,13 +73,39 @@ class MealHistoryDay:
     consumed_calories: int
     total: int
     meals: tuple[Meal, ...]
+    consumed_macros: MealMacros
+
+
+# nnkienn: chỉ trả tổng khi mọi món đều có số liệu cho chất dinh dưỡng đó
+def sum_meal_macros(items: Iterable[MealItem]) -> MealMacros:
+    macros = tuple(item.macros for item in items)
+
+    # nnkienn: cộng chính xác đến hai chữ số thập phân
+    def total(values: Iterable[float | None]) -> float | None:
+        parts = tuple(values)
+        if any(value is None for value in parts):
+            return None
+        return round_half_up(sum(Decimal(str(value)) for value in parts), 2)
+
+    return MealMacros(
+        total(item.protein_g for item in macros),
+        total(item.fat_g for item in macros),
+        total(item.carb_g for item in macros),
+    )
 
 
 # nnkienn: tính khẩu phần từ cùng một công thức cho món nhập tay và món tra mã
 def meal_item(label: FoodLabel, amount: float) -> MealItem:
-    calculated = Decimal(str(label.kcal)) * Decimal(str(amount))
-    calories = int(round_half_up(calculated / Decimal(str(label.reference_amount))))
-    return MealItem(label, amount, calories)
+    factor = Decimal(str(amount)) / Decimal(str(label.reference_amount))
+    calories = int(round_half_up(Decimal(str(label.kcal)) * factor))
+
+    # nnkienn: nhân đúng đơn vị tham chiếu và giữ nguyên giá trị thiếu
+    def scaled(grams: float | None) -> float | None:
+        return round_half_up(Decimal(str(grams)) * factor, 2) if grams is not None else None
+
+    return MealItem(label, amount, calories, MealMacros(
+        scaled(label.macros.protein_g), scaled(label.macros.fat_g), scaled(label.macros.carb_g),
+    ))
 
 
 # nnkienn: giữ mã dưới dạng chuỗi và xác thực chữ số kiểm tra GS1

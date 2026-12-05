@@ -8,6 +8,7 @@ from sqlalchemy import (
     Integer,
     Table,
     Uuid,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 
@@ -25,6 +26,7 @@ meal_logs = Table(
     Column("confirmed_at", DateTime(timezone=True)),
     Column("items", JSONB, nullable=False),
     Column("calories", Integer, nullable=False),
+    Column("macros", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
     CheckConstraint("calories >= 0", name="ck_meal_logs_calories"),
     Index("ix_meal_logs_profile_day", "profile_id", "day"),
 )

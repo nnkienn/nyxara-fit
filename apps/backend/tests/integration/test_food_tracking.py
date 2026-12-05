@@ -21,10 +21,13 @@ async def test_text_food_history_and_portion_edit(auth_case):
     assert response.status_code == 200, response.text
     rice, banana, unknown, pho = response.json()
     assert (rice["food_id"], rice["calories"]) == ("com-trang", 195)
+    assert rice["macros"] == {"protein_g": 4.04, "fat_g": 0.42, "carb_g": 42.26}
+    assert rice["food"]["macros"] == {"protein_g": 2.69, "fat_g": 0.28, "carb_g": 28.17}
     assert (banana["amount_g"], banana["calories"]) == (80.5, 72)
     assert unknown["food_id"] is None and unknown["calories"] is None
     assert pho["food_id"] == "pho-thit" and pho["portion_text"] == "một tô"
     assert pho["amount_g"] is None and pho["calories"] is None
+    assert pho["macros"] is None and pho["food"]["macros"]["protein_g"] > 0
     found = await client.get("/foods", headers=headers, params={"q": "pho bo", "limit": 1})
     assert found.json()[0]["id"] == "pho-thit"
 
@@ -33,6 +36,7 @@ async def test_text_food_history_and_portion_edit(auth_case):
         "day": str(day), "items": [{"source": "catalog", "food_id": "com-trang", "amount": 150}],
     })
     assert draft.status_code == 201, draft.text
+    assert draft.json()["macros"] == rice["macros"]
     meal = f"/meals/{draft.json()['id']}"
     history = f"/meals?day={day}"
     assert (await client.get(history, headers=headers)).json()["total"] == 0
@@ -47,11 +51,14 @@ async def test_text_food_history_and_portion_edit(auth_case):
     })).status_code == 404
     edited = await client.put(meal + "/portions", headers=headers, json={"amounts": [200]})
     assert edited.status_code == 200 and edited.json()["calories"] == 260
+    macros = {"protein_g": 5.38, "fat_g": 0.56, "carb_g": 56.34}
+    assert edited.json()["macros"] == edited.json()["items"][0]["macros"] == macros
     assert edited.json()["confirmed_at"] == confirmed.json()["confirmed_at"]
     assert (await client.get(meal, headers=headers)).json() == edited.json()
     history_page = await client.get(history + "&offset=1", headers=headers)
     assert history_page.json() == {
         "day": str(day), "consumed_calories": 260, "total": 1, "meals": [],
+        "consumed_macros": macros,
     }
     report = await client.get(f"/profiles/{profile}/reports?period=day&day={day}", headers=headers)
     assert report.json()["current"]["totals"]["nutrition"]["consumed_calories"] == 260
@@ -124,6 +131,7 @@ async def test_photo_recognition_requires_review(auth_case):
     meal = await client.post(meal_url, headers=headers, content=data.getvalue())
     banana, unknown = meal.json()
     assert banana["food_id"] == "chuoi" and banana["calories"] is None
+    assert banana["macros"] is None and banana["food"]["macros"]["carb_g"] == 22.84
     assert unknown["food_id"] is None
     weight = await client.post(weight_url, headers=headers, content=data.getvalue())
     assert weight.json() == {"weight_kg": 77.4}

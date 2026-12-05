@@ -38,16 +38,16 @@ Khi tạo tuần mới, backend xét buổi đã hoàn thành trước tuần đ
 
 | Endpoint | Kết quả |
 |---|---|
-| `GET /foods?q=pho&limit=20&offset=0` | Tìm tên món, mã trong kho và số kcal theo 100 g. |
-| `GET /foods/barcodes/{barcode}` | Tên sản phẩm, đơn vị, calo theo khẩu phần hoặc theo 100 g/100 ml và nguồn Open Food Facts |
-| `POST /meals/recognition` | Xem trước món từ văn bản hoặc mic bàn phím. Backend trả món khớp kho và lượng gram nếu đã nhập. |
+| `GET /foods?q=pho&limit=20&offset=0` | Tìm tên, mã trong kho, kcal và macro theo 100 g. |
+| `GET /foods/barcodes/{barcode}` | Tên sản phẩm, đơn vị, kcal và macro theo khẩu phần hoặc theo 100 g/100 ml, kèm nguồn Open Food Facts. |
+| `POST /meals/recognition` | Xem trước món từ văn bản hoặc mic bàn phím. Backend tính kcal và macro theo số gam nếu đã khớp món và có lượng. |
 | `POST /meals/recognition/photo` | Xem trước tên món từ ảnh. Người dùng xác nhận tên và lượng trước khi lập bữa. |
-| `POST /meals/drafts` | Bản nháp có lượng đã ăn và calo do backend tính, chưa cộng vào nhật ký |
+| `POST /meals/drafts` | Bản nháp có lượng đã ăn, calo và macro mỗi món và cả bữa, chưa cộng vào nhật ký. |
 | `PUT /meals/{meal_id}/confirmation` | Xác nhận lượng ăn trong bản nháp đã xem. Gọi lại giữ nguyên bản ghi |
-| `GET /meals/today?limit=20&offset=0` | Tổng calo đã ăn, mức còn lại và các bữa đã xác nhận trong ngày địa phương của hồ sơ |
-| `GET /meals?day=2026-12-04&limit=20&offset=0` | Bữa ăn đã xác nhận và tổng kcal của ngày đã chọn. |
+| `GET /meals/today?limit=20&offset=0` | Mục tiêu, kcal và macro đã ăn và còn lại, cùng các bữa đã xác nhận trong ngày địa phương của hồ sơ. |
+| `GET /meals?day=2026-12-04&limit=20&offset=0` | Bữa ăn đã xác nhận và tổng kcal, macro của cả ngày đã chọn. |
 | `GET /meals/{meal_id}` | Chi tiết bản nháp hoặc bữa của chính chủ. |
-| `PUT /meals/{meal_id}/portions` | Sửa lượng của bữa đã xác nhận và tính lại kcal theo nhãn lưu sẵn. |
+| `PUT /meals/{meal_id}/portions` | Sửa lượng của bữa đã xác nhận và tính lại kcal, macro theo nhãn lưu sẵn. |
 | `DELETE /meals/{meal_id}` | Bỏ bản nháp hoặc xóa bữa đã ghi |
 
 Mọi endpoint xác thực qua phiên hiện có. Client web gửi CSRF khi ghi. App dùng bearer token. Luồng ghi yêu cầu tài khoản email đã xác minh. API lấy hồ sơ từ phiên, không nhận mã hồ sơ từ request.
@@ -57,13 +57,18 @@ Ví dụ `POST /meals/drafts` với hai nguồn trong cùng một bữa:
 ```json
 {
   "items": [
-    {"source": "manual", "name": "Món có nhãn mẫu", "reference_kcal": 120, "unit": "g", "amount": 75},
+    {
+      "source": "manual", "name": "Món có nhãn mẫu", "reference_kcal": 120, "unit": "g", "amount": 75,
+      "reference_macros": {"protein_g": 6, "fat_g": 4, "carb_g": 15}
+    },
     {"source": "barcode", "barcode": "3017620422003", "unit": "g", "amount": 25}
   ]
 }
 ```
 
 `reference_kcal` là số trên nhãn cho 100 g, 100 ml hoặc một khẩu phần, tùy `unit`. `amount` là lượng thực tế theo đơn vị đó. Khi dùng mã vạch, backend tra lại dữ liệu nguồn khi lập nháp và chụp lại giá trị để lần xác nhận không phụ thuộc vào thay đổi của nguồn. Bản nháp mặc định lấy ngày tạo theo múi giờ hồ sơ. Phần calo còn lại có thể âm khi tổng đã ăn vượt mục tiêu.
+
+Các giá trị trong `reference_macros` và `food.macros` tính trên cùng lượng tham chiếu với kcal của nhãn. `macros` ở món trong bữa, gợi ý có số gam, và cả bữa là lượng thực tế, làm tròn đến 0,01 g. Có thể bỏ qua từng macro khi nhập tay. Bữa cũ và nhãn thiếu số liệu trả `null` cho từng chất chưa biết. Tổng `consumed_macros` tính cả bữa ngoài trang hiện tại. Một chất trả `null` nếu có bữa đã xác nhận thiếu số liệu chất đó, và trả 0 nếu ngày chưa có bữa. `/meals/today` còn trả `macro_targets` và `remaining_macros`; mức còn lại có thể âm khi ăn vượt mục tiêu.
 
 Mã GTIN sai hoặc sản phẩm thiếu kcal hoặc thiếu đơn vị rõ ràng trả 422. Mã hợp lệ chưa có trong nguồn trả 404. Khi nguồn gián đoạn trả 503. Với cả hai trường hợp có sản phẩm thiếu hoặc chưa tra được, người dùng có thể nhập số trên nhãn. Chỉ mã sản phẩm được gửi đến Open Food Facts. Thông tin tài khoản và lượng đã ăn do Nyxara Fit giữ.
 
