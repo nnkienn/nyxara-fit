@@ -365,6 +365,7 @@ class AuthService:
     # nnkienn: hoàn tất đăng nhập hai bước đúng một lần dưới khóa tài khoản
     async def login_mfa(self, raw: str, code: str) -> TokenPair:
         digest = token_digest(raw)
+        result = None
         async with self.store.transaction():
             challenge = await self.store.challenge(digest, "mfa_login")
             if challenge is None:
@@ -380,14 +381,19 @@ class AuthService:
                 or challenge.attempts >= 5
             ):
                 raise Unauthenticated(INVALID_MFA)
-            await self.limiter.reserve_login(f"mfa-login:{account.id}", self.client.ip)
+            key = f"mfa-login:{account.id}"
+            reservation = await self.limiter.reserve_login(key, self.client.ip)
             factor = await self.store.totp_factor(account.id)
             if factor is not None and await self._consume_factor(factor, code, now):
                 challenge.used_at = now
-                return await self._start_session(account, now, mfa_verified=True)
-            challenge.attempts += 1
-            await self._audit(account.id, "login_failed")
-        raise Unauthenticated(INVALID_MFA)
+                result = await self._start_session(account, now, mfa_verified=True)
+            else:
+                challenge.attempts += 1
+                await self._audit(account.id, "login_failed")
+        if result is None:
+            raise Unauthenticated(INVALID_MFA)
+        await self.limiter.release_login(key, self.client.ip, reservation)
+        return result
 
     # nnkienn: dùng chung việc cấp phiên sau mật khẩu và sau khi xác thực hai bước
     async def _start_session(

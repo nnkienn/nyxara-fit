@@ -356,6 +356,29 @@ async def test_totp_and_recovery_codes(auth_case):
     assert (await refresh(client, confirmed.json())).status_code == 401
 
 
+# nnkienn: sáu lần 2FA hợp lệ không tiêu hết hạn mức dành cho lần sai
+@pytest.mark.anyio
+async def test_mfa_success_releases_login_attempt(auth_case):
+    client, mailbox, _ = auth_case
+    email = fake_email()
+    registration = await sign_up(client, email)
+    assert (await verify(client, registration, mailbox.code())).status_code == 204
+    session = (await login(client, email)).json()
+    headers = bearer(session)
+    setup = await client.post("/auth/2fa/setup", headers=headers, json={"password": PASSWORD})
+    assert setup.status_code == 200
+    enabled = await client.post("/auth/2fa/enable", headers=headers, json={
+        "code": pyotp.TOTP(setup.json()["secret"]).now(),
+    })
+    assert enabled.status_code == 200
+    for code in enabled.json()["recovery_codes"][:6]:
+        challenge = (await login(client, email)).json()["mfa_challenge"]
+        response = await client.post("/auth/login/mfa", headers=MOBILE, json={
+            "challenge": challenge, "code": code,
+        })
+        assert response.status_code == 200, response.text
+
+
 # nnkienn: tắt 2FA bằng TOTP mới gỡ khóa và toàn bộ mã dự phòng
 @pytest.mark.anyio
 async def test_disable_totp_requires_password_and_new_code(auth_case):
