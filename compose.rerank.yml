@@ -4,8 +4,8 @@ services:
       LLM_RERANK_URL: http://reranker:8000
   reranker:
     build:
-      context: ./apps/backend
-      dockerfile: Dockerfile.reranker
+      context: ./apps/backend/reranker
+      dockerfile: ../Dockerfile.reranker
     image: nyxara-fit-reranker:local
     environment:
       BGE_RERANKER_MODEL_PATH: /models
