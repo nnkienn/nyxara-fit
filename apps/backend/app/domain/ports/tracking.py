@@ -23,3 +23,6 @@ class TrackingStore(Protocol):
     async def report_days(
         self, profile_id: UUID, start: date, end: date, include_nutrition: bool,
     ) -> tuple[ReportDay, ...]: ...
+
+    # nnkienn: chọn hồ sơ có số cân gần đây để xét mục tiêu calo
+    async def profiles_with_weights_since(self, day: date) -> list[UUID]: ...

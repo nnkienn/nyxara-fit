@@ -26,6 +26,12 @@ class SQLTrackingStore:
     def __init__(self, db: AsyncSession) -> None:
         self.db = db
 
+    # nnkienn: chỉ đưa hồ sơ có lần cân gần đây vào lượt xét calo
+    async def profiles_with_weights_since(self, day: date) -> list[UUID]:
+        profiles = await self.db.scalars(select(weigh_ins.c.profile_id)
+                                         .where(weigh_ins.c.day >= day).distinct())
+        return list(profiles)
+
     # nnkienn: giữ thời điểm ghi lần đầu khi cập nhật hoặc gửi lại cùng mã
     async def save_water(
         self, profile_id: UUID, entry_id: UUID, day: date, amount_ml: int, now: datetime,

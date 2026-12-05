@@ -17,7 +17,6 @@ from app.infrastructure.adapters.health.models import health_profiles, push_subs
 from app.infrastructure.adapters.health.push import send_reminder
 from app.infrastructure.adapters.health.push_store import SQLPushStore
 from app.infrastructure.adapters.health.store import SQLHealthStore, health_schema
-from app.infrastructure.adapters.tracking.models import weigh_ins
 from app.infrastructure.adapters.tracking.store import SQLTrackingStore
 from app.infrastructure.database import create_database_engine
 
@@ -39,9 +38,9 @@ async def run_calorie_reviews(now: datetime) -> int:
     reviewed = 0
     try:
         async with factory() as session:
-            profiles = (await session.scalars(select(weigh_ins.c.profile_id).where(
-                weigh_ins.c.day >= now.date() - timedelta(days=15),
-            ).distinct())).all()
+            profiles = await SQLTrackingStore(session).profiles_with_weights_since(
+                now.date() - timedelta(days=15),
+            )
         for profile_id in profiles:
             async with factory() as session:
                 service = TrackingService(SQLTrackingStore(session), SQLHealthStore(session))
