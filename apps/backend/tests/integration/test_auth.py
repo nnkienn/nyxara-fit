@@ -579,7 +579,9 @@ async def test_change_password(auth_case):
     headers = bearer(current)
     payload = {"old_password": "Sai-mat-khau-gia", "new_password": NEW_PASSWORD}
 
-    assert (await client.post(location, json=payload, headers=headers)).status_code == 401
+    rejected = await client.post(location, json=payload, headers=headers)
+    assert rejected.status_code == 400
+    assert rejected.json()["detail"] == "Mật khẩu hiện tại không đúng."
     payload["old_password"] = PASSWORD
     assert (await client.post(location, json=payload, headers=headers)).status_code == 204
     assert len(mailbox.messages) == 2
@@ -587,6 +589,23 @@ async def test_change_password(auth_case):
     assert "đã đổi" in mailbox.messages[-1][1]
     assert (await refresh(client, current)).status_code == 200
     assert (await refresh(client, other)).status_code == 401
+
+
+# nnkienn: chặn lượt dò thứ sáu mà vẫn giữ phiên hợp lệ của người dùng
+@pytest.mark.anyio
+async def test_change_password_limits_failed_attempts(auth_case):
+    client, _, _ = auth_case
+    email = fake_email()
+    await sign_up(client, email)
+    headers = bearer((await login(client, email)).json())
+    payload = {"old_password": "Sai-mat-khau-gia", "new_password": NEW_PASSWORD}
+    for _ in range(5):
+        response = await client.post("/auth/change-password", json=payload, headers=headers)
+        assert response.status_code == 400
+    denied = await client.post("/auth/change-password", json=payload, headers=headers)
+    assert denied.status_code == 429
+    assert int(denied.headers["Retry-After"]) > 0
+    assert (await client.get("/auth/session", headers=headers)).status_code == 200
 
 
 # nnkienn: trả 404 khi đọc hoặc sửa hồ sơ ngoài quyền

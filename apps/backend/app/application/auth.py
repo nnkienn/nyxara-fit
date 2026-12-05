@@ -923,13 +923,14 @@ class AuthService:
     # nnkienn: đổi mật khẩu bằng mật khẩu cũ và giữ phiên hiện tại
     async def change_password(self, actor: Actor, old_password: str, new_password: str) -> None:
         authorize(actor, "session", actor.profile_id)
+        await self.limiter.reserve_login(f"password-change:{actor.user_id}", self.client.ip)
         async with self.store.transaction():
             account = await self.store.account(actor.user_id, lock=True)
             await self._active_session(actor.user_id, actor.session_id)
             if account is None or not await self.passwords.matches(
                 old_password, account.password_hash
             ):
-                raise Unauthenticated(INVALID_LOGIN)
+                raise InvalidAuthInput("Mật khẩu hiện tại không đúng.")
             account.password_hash = await self.passwords.hash_new(new_password)
             now = datetime.now(UTC)
             await self.store.use_challenges(account.id, now, "reset_password")
