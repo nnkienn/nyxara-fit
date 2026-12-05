@@ -21,6 +21,7 @@ from app.domain.ports.llm import LLMUnavailable
 from app.domain.push import encode_push_key
 from app.infrastructure.adapters.health.push import public_push_key, send_reminder
 from app.infrastructure.adapters.health.store import SQLHealthStore
+from app.infrastructure.adapters.llm.fake import FakeLLM
 from app.infrastructure.adapters.tracking.models import weigh_ins
 from app.infrastructure.adapters.tracking.store import SQLTrackingStore
 from app.presentation import worker
@@ -153,37 +154,29 @@ async def test_coach_routes_multiple_tools_with_verbatim_input(auth_case):
     client, mail, _ = auth_case
     profile, headers = await sign_in(client, mail)
     await prepare_health(client, profile, headers)
-    requests = []
-    choices = iter([
-        {"tool": "weight", "quote": "99 kg"},
-        {"tool": "today", "quote": "lịch của mình"},
-        {"tool": "today", "quote": "lịch của mình"},
-        {"tool": "week", "quote": "tóm kết cho mình"},
-        {"tool": "meal", "quote": "150g cơm trắng"},
-        {"tool": "weight", "quote": "77,4 kg"},
-    ])
-
-    # nnkienn: mô phỏng từng vòng phân loại, không đưa số liệu tính toán cho router
-    class RouterModel:
-        # nnkienn: theo dõi phản hồi logic từ các vòng đã hoàn thành
-        async def complete_json(self, system, prompt):
-            if system != COACH_TOOL_V2:
-                raise LLMUnavailable()
-            requests.append(json.loads(prompt))
-            return json.dumps(next(choices))
-
-    client._transport.app.state.llm = RouterModel()
+    model = FakeLLM(
+        '{"tool":"weight","quote":"99 kg"}',
+        '{"tool":"today","quote":"lịch của mình"}',
+        '{"tool":"today","quote":"lịch của mình"}',
+        '{"tool":"week","quote":"tóm kết cho mình"}',
+        LLMUnavailable(),  # Lời động viên tuần rơi về câu mẫu.
+        '{"tool":"meal","quote":"150g cơm trắng"}',
+        '{"tool":"weight","quote":"77,4 kg"}',
+    )
+    client._transport.app.state.llm = model
     url = "/coach/messages"
     emergency = await client.post(url, headers=headers, json={
         "message": "Mình ăn 150g cơm trắng; tôi đau ngực khi tập",
     })
     assert emergency.json()["status"] == "urgent"
-    assert emergency.json()["results"] == [] and requests == []
+    assert emergency.json()["results"] == [] and model.calls == []
     message = "Mức 77,4 kg, phần 150g cơm trắng, lịch của mình, tóm kết cho mình"
     response = await client.post(url, headers=headers, json={"message": message})
     assert response.status_code == 200, response.text
     answer = response.json()
     assert [item["tool"] for item in answer["results"]] == ["today", "week", "meal", "weight"]
+    requests = [json.loads(call.prompt) for call in model.calls if call.system == COACH_TOOL_V2]
+    assert len(model.calls) == 7
     assert [len(item["completed"]) for item in requests] == [0, 0, 1, 1, 2, 3]
     assert answer["weight"]["reading"]["weight_kg"] == 77.4
     assert answer["meal"]["macros"]["protein_g"] == 4.04
@@ -200,27 +193,16 @@ async def test_ai_backup_sends_only_bounded_payload_when_opted_in(auth_case):
         "llm_backup_base_url": "https://backup.example.org/v1",
         "llm_backup_provider": "Nhà cung cấp thử nghiệm",
     })
-    calls = []
+    # nnkienn: trả mã bài và lý do thuộc chính tập ứng viên gửi sang dự phòng
+    def choose(call):
+        return json.dumps({"choices": [{
+            "slot": slot["slot"], "exercise_id": slot["candidates"][0]["exercise_id"],
+            "reason": slot["candidates"][0]["reasons"][0],
+        } for slot in json.loads(call.prompt)["slots"]]})
 
-    # nnkienn: mô phỏng Ollama lỗi để đi đúng nhánh dự phòng
-    class LocalUnavailable:
-        # nnkienn: không tạo kết quả thay cho model đang gián đoạn
-        async def complete_json(self, system, prompt):
-            raise LLMUnavailable
-
-    # nnkienn: ghi payload thực sự được chuyển cho nhà cung cấp sau khi kiểm đồng ý
-    class Backup:
-        # nnkienn: trả mã bài và mã lý do thuộc chính tập ứng viên nhận được
-        async def complete_json(self, system, prompt):
-            calls.append(prompt)
-            slots = json.loads(prompt)["slots"]
-            return json.dumps({"choices": [{
-                "slot": slot["slot"], "exercise_id": slot["candidates"][0]["exercise_id"],
-                "reason": slot["candidates"][0]["reasons"][0],
-            } for slot in slots]})
-
-    app.state.llm = LocalUnavailable()
-    app.state.llm_backup = Backup()
+    app.state.llm = FakeLLM(*(LLMUnavailable() for _ in range(3)))
+    backup = FakeLLM(choose)
+    app.state.llm_backup = backup
     settings_url = "/profiles/me/ai-preferences"
     before = (await client.get(settings_url, headers=headers)).json()
     assert before["allowed"] is None
@@ -236,8 +218,9 @@ async def test_ai_backup_sends_only_bounded_payload_when_opted_in(auth_case):
         assert health_record.status_code == 204
         plan = await client.post(plan_url, headers=headers)
         assert plan.status_code == 200, plan.text
-        assert len(calls) == (0 if allowed is None else 1)
-    assert "fit-private" not in calls[0] and "goal_note" not in calls[0]
+        assert len(backup.calls) == (0 if allowed is None else 1)
+    prompt = backup.calls[0].prompt
+    assert "fit-private" not in prompt and "goal_note" not in prompt
 
 
 # nnkienn: đăng ký được cách ly theo hồ sơ và transport thực dùng VAPID + mã hóa

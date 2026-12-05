@@ -6,6 +6,8 @@ import pytest
 from PIL import Image
 from test_meals import prepare_health, sign_in
 
+from app.infrastructure.adapters.llm.fake import FakeLLM
+
 
 # nnkienn: kiểm tên tiếng Việt, calo có nguồn, lịch sử và sửa khẩu phần trong báo cáo
 @pytest.mark.anyio
@@ -116,19 +118,10 @@ async def test_photo_recognition_requires_review(auth_case):
     unavailable = await client.post(weight_url, headers=headers, content=data.getvalue())
     assert unavailable.status_code == 503
 
-    # nnkienn: giả model với JSON đầu ra thật và bắt ảnh JPEG sạch metadata
-    class Vision:
-        invalid = False
-
-        # nnkienn: kiểm dữ liệu được chuyển vào model và trả theo tác vụ
-        async def complete_json(self, system, prompt, *, image):
-            with Image.open(BytesIO(image)) as cleaned:
-                assert cleaned.format == "JPEG" and not cleaned.getexif()
-            if self.invalid:
-                return '{"names":["chuối"],"calories":90}'
-            return '{"weight_kg":77.4}' if "mặt cân" in system else '{"names":["chuối","món lạ"]}'
-
-    state.food_tracking_vision = Vision()
+    model = FakeLLM(
+        '{"names":["chuối","món lạ"]}', '{"weight_kg":77.4}', '{"names":["chuối"],"calories":90}',
+    )
+    state.food_tracking_vision = model
     assert (await client.post(meal_url, headers=headers, content=b"bad image")).status_code == 422
     meal = await client.post(meal_url, headers=headers, content=data.getvalue())
     banana, unknown = meal.json()
@@ -139,6 +132,35 @@ async def test_photo_recognition_requires_review(auth_case):
     assert weight.json() == {"weight_kg": 77.4}
     assert (await client.get("/weight-logs", headers=headers)).json() == []
     assert (await client.get("/meals/today", headers=headers)).json()["total"] == 0
-    state.food_tracking_vision.invalid = True
     malformed = await client.post(meal_url, headers=headers, content=data.getvalue())
     assert malformed.status_code == 503
+    meal_call, weight_call, invalid_call = model.calls
+    assert "Kho tham chiếu:" in meal_call.prompt and "Chuối tươi" in meal_call.prompt
+    assert "mặt cân" in weight_call.system
+    assert invalid_call.prompt == meal_call.prompt
+    for call in model.calls:
+        assert call.image is not None
+        with Image.open(BytesIO(call.image)) as cleaned:
+            assert cleaned.format == "JPEG" and not cleaned.getexif()
+
+
+# nnkienn: từ chối ảnh trước khi đọc body nếu chưa xác minh hoặc chưa có hồ sơ
+@pytest.mark.anyio
+async def test_photo_recognition_checks_access_before_reading_body(auth_case):
+    client, mail, _ = auth_case
+    _, unverified = await sign_in(client, mail, verify=False)
+    _, missing_health = await sign_in(client, mail)
+    calls = []
+
+    # nnkienn: ghi khi ASGI bắt đầu đọc luồng ảnh
+    async def body():
+        calls.append(True)
+        yield b"bad image"
+
+    for path in ("/weight-logs/recognition/photo", "/meals/recognition/photo"):
+        for headers, status in ((unverified, 403), (missing_health, 409)):
+            response = await client.post(
+                path, headers={**headers, "Content-Type": "image/jpeg"}, content=body(),
+            )
+            assert response.status_code == status
+    assert calls == []

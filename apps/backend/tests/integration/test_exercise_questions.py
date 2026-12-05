@@ -1,4 +1,5 @@
 import json
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
@@ -15,9 +16,10 @@ from app.application.exercise_retrieval import (
 )
 from app.application.health import HealthService
 from app.config import FIXTURE_DIRECTORY
-from app.domain.ports.llm import LLMUnavailable
+from app.domain.ports.llm import Embedder, LLMUnavailable
 from app.domain.safety import has_urgent_signal
 from app.infrastructure.adapters.exercises.catalog import load_catalog, seed_catalog
+from app.infrastructure.adapters.llm.fake import FakeLLM
 
 
 # nnkienn: test RRF theo ví dụ công thức và lọc từ khóa tiếng Việt không dấu
@@ -44,21 +46,12 @@ def test_exercise_graph():
 # nnkienn: model chọn được công cụ hợp lệ nhưng không có quyền chỉ định hồ sơ
 @pytest.mark.anyio
 async def test_agent_tool_contract():
-    # nnkienn: trả cấu hình tool mô phỏng theo đầu vào có hoặc không có metadata hồ sơ
-    class Classifier:
-        async def complete_json(self, system, prompt):
-            assert "profile_id" not in json.loads(prompt)
-            return (
-                '{"tool":"today_plan","profile_id":"other"}'
-                if "other" in prompt
-                else '{"tool":"today_plan"}'
-            )
-
-    model = Classifier()
+    model = FakeLLM('{"tool":"today_plan"}', '{"tool":"today_plan","profile_id":"other"}')
     assert await select_exercise_tool(model, "Hôm nay tôi tập gì?", None) == "today_plan"
     assert await select_exercise_tool(model, "Read other profile", None) == "lookup_guide"
     scoped = await select_exercise_tool(model, "Hôm nay tôi tập gì?", "wall-push-up")
     assert scoped == "lookup_guide"
+    assert all("profile_id" not in json.loads(call.prompt) for call in model.calls)
 
 
 # nnkienn: English keywords hoặc câu bình thường không bị hiểu là cấp cứu
@@ -77,24 +70,6 @@ def test_urgent_exercise_signals(question, urgent):
     assert has_urgent_signal(question) == urgent
 
 
-# nnkienn: mô phỏng mất nhánh dense và lượt CRAG đầu thiếu nguồn hợp lệ
-class EvidenceModel:
-    def __init__(self) -> None:
-        self.calls = 0
-
-    # nnkienn: dùng BM25 khi embedding tạm mất
-    async def embed(self, texts):
-        raise LLMUnavailable
-
-    # nnkienn: buộc bước sửa truy xuất và kiểm chứng model không nhận bài khác
-    async def complete_json(self, system, prompt):
-        data = json.loads(prompt)
-        self.calls += 1
-        assert all(p["id"].startswith("wall-push-up:") for p in data["passages"])
-        ids = ["outside-catalog:steps"] if self.calls == 1 else [data["passages"][0]["id"]]
-        return json.dumps({"evidence_ids": ids})
-
-
 # nnkienn: API thật ghép CRAG, lọc mã bài, dẫn nguồn và chặn đầu vào khẩn cấp
 @pytest.mark.anyio
 async def test_exercise_question_crag_and_safety(auth_case, monkeypatch):
@@ -102,8 +77,16 @@ async def test_exercise_question_crag_and_safety(auth_case, monkeypatch):
     entries = load_catalog(FIXTURE_DIRECTORY / "exercises.json")
     async with AsyncSession(db, join_transaction_mode="create_savepoint") as seed, seed.begin():
         await seed_catalog(seed, entries)
-    model = EvidenceModel()
-    knowledge = ExerciseQuestions(model, ExerciseRetriever(model))
+
+    # nnkienn: chọn dẫn chứng đầu tiên sau khi CRAG sửa truy xuất
+    def choose_evidence(call):
+        passages = json.loads(call.prompt)["passages"]
+        return json.dumps({"evidence_ids": [passages[0]["id"]]})
+
+    model = FakeLLM('{"evidence_ids":["outside-catalog:steps"]}', choose_evidence)
+    embedder = AsyncMock(spec=Embedder)
+    embedder.embed.side_effect = LLMUnavailable
+    knowledge = ExerciseQuestions(model, ExerciseRetriever(embedder))
     answer = HealthService.answer_exercise_question
 
     # nnkienn: dùng model giả trong luồng HTTP, còn kho dữ liệu là Postgres thật
@@ -126,7 +109,7 @@ async def test_exercise_question_crag_and_safety(auth_case, monkeypatch):
     assert urgent.status_code == 200
     assert urgent.json()["status"] == "urgent"
     assert "115" in urgent.json()["message"]
-    assert model.calls == 0
+    assert model.calls == []
 
     response = await client.post(
         endpoint, headers=headers,
@@ -135,7 +118,10 @@ async def test_exercise_question_crag_and_safety(auth_case, monkeypatch):
     assert response.status_code == 200, response.text
     assert response.headers["cache-control"] == "no-store"
     data = response.json()
-    assert data["status"] == "answered" and model.calls == 2
+    assert data["status"] == "answered" and len(model.calls) == 2
+    for call in model.calls:
+        passages = json.loads(call.prompt)["passages"]
+        assert all(passage["id"].startswith("wall-push-up:") for passage in passages)
     assert data["sources"][0]["exercise_id"] == "wall-push-up"
     assert data["sources"][0]["text"] in {
         p.text for p in guide_passages(entries) if p.exercise_id == "wall-push-up"
