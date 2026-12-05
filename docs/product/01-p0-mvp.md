@@ -20,9 +20,9 @@ Hết ngày 22/12 phải có:
 | Web Next.js (cả máy tính lẫn điện thoại) + app Expo cho **iPhone và Android** | Báo thức thật, Apple Health / Health Connect, App Store / Google Play công khai |
 | 2 chế độ: Đơn giản, Tiêu chuẩn (cả web lẫn app) | Chế độ Chuyên sâu |
 | Kho khoảng 60 bài, 3 nhóm: gym · tại nhà · nhẹ/thăng bằng | Kho lớn, video tự quay |
-| Ghi bữa ăn bằng chữ, giọng nói (mic trên bàn phím điện thoại), ảnh | Quét mã vạch, tự nhận dạng giọng nói |
+| Ghi bữa ăn bằng chữ, giọng nói (mic trên bàn phím điện thoại), ảnh; API tra mã vạch qua Open Food Facts (nhập mã, chưa có giao diện) | Quét mã vạch bằng camera, tự nhận dạng giọng nói |
 | App: thông báo cục bộ đặt lịch trên máy · Web: web push | Thông báo đẩy từ server tới app (APNs), SMS, Zalo |
-| Xác thực đầy đủ theo §11: email + mật khẩu, xác minh email, quên mật khẩu, Google, Apple, QR + mã 6 số cho hồ sơ được quản lý, 2FA, quản lý phiên, Face ID / vân tay | Đăng nhập bằng số điện thoại (SMS tốn phí), passkey |
+| Xác thực đầy đủ theo §11: email + mật khẩu, xác minh email, quên mật khẩu, Google, Apple, QR + mã 6 số cho hồ sơ được quản lý, 2FA, quản lý phiên, Face ID / vân tay; API passkey trên web (chưa có giao diện) | Đăng nhập bằng số điện thoại (SMS tốn phí), giao diện passkey |
 | Tiếng Việt | Đa ngôn ngữ |
 
 ### 2.1 Phân vai web và app
@@ -377,6 +377,7 @@ Người dùng lớn tuổi thường dùng máy cũ hoặc tầm trung, bộ nh
 | Sign in with Apple | Mọi người | T20 | T20 | Cần tài khoản Apple Developer. Lên App Store mà có Google thì **bắt buộc** có Apple |
 | QR hoặc mã 6 số | Hồ sơ được quản lý (người lớn tuổi) | T19 | T19 | Người quản lý tạo trên web; mã 6 số dùng cho ai không quét được QR |
 | Face ID / vân tay | Mở khoá app đã đăng nhập | — | T20 | Chỉ mở khoá phiên sẵn có, không thay mật khẩu |
+| Passkey | Tài khoản email đã xác minh | API | — | Chỉ có API, chưa có giao diện. Đăng nhập bằng passkey vẫn qua bước 2FA nếu tài khoản đã bật; tối đa 10 passkey mỗi tài khoản |
 
 Một tài khoản liên kết được nhiều cách (email + Google + Apple). Đăng nhập Google hoặc Apple bằng email trùng với tài khoản có sẵn
 thì **không tự gộp**, mà phải đăng nhập bằng cách cũ rồi bấm "Liên kết", để tránh chiếm tài khoản.
@@ -417,8 +418,10 @@ thì **không tự gộp**, mà phải đăng nhập bằng cách cũ rồi bấ
 - Vai trò: `user`, `admin`. Quan hệ gia đình: `manager` của một hộ có quyền đọc tóm tắt và quản lý hồ sơ được quản lý trong hộ,
   **không** đọc được nội dung chat.
 - Một hàm duy nhất `authorize(actor, action, profile_id)` ở `application`, mọi use case đều gọi. Không kiểm tra quyền rải rác trong router.
-- Tài khoản có email chưa xác minh nhận 403 khi ghi hồ sơ sức khỏe, sàng lọc, cân nặng hoặc bữa
-  ăn. Luồng ghi cân nặng và bữa ăn sử dụng quyền `write_weight` và `write_meal` khi triển khai.
+- Tài khoản có email chưa xác minh nhận 403 khi ghi hồ sơ sức khỏe, sàng lọc, cân nặng, bữa
+  ăn, nước uống hoặc buổi tập (`write_workout`). Hồ sơ được quản lý không có email nên không bị chặn.
+- Người quản lý đã xác minh được ghi đồng ý, hồ sơ sức khỏe, sàng lọc, tạo và chỉnh lộ trình cho hồ sơ
+  được quản lý. Bữa ăn, nước uống, cân nặng và buổi tập chỉ do chính người tập ghi bằng phiên của mình.
 - Nhật ký sự kiện bảo mật (`auth_events`): đăng ký, đăng nhập thành công/thất bại, đổi mật khẩu, đổi email, bật/tắt 2FA, thu hồi
   phiên, phát hiện dùng lại refresh token. Chỉ lưu id, loại sự kiện, IP rút gọn, thiết bị; không lưu mật khẩu hay mã.
 - Email báo người dùng khi: đăng nhập từ máy mới, đổi mật khẩu, đổi email, tắt 2FA.
