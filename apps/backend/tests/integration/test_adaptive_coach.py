@@ -265,7 +265,12 @@ async def test_web_push_registration_ownership_and_encryption(auth_case):
 
 # nnkienn: beat chỉ đẩy khi đến giờ và lặp task không gửi lại cùng ngày
 @pytest.mark.anyio
-async def test_reminder_job_checks_live_schedule_and_deduplicates(auth_case, monkeypatch):
+@pytest.mark.parametrize("delivery_status", [201, 404, 410, None], ids=[
+    "sent-once", "gone-404", "gone-410", "already-started",
+])
+async def test_reminder_job_checks_live_schedule_and_deduplicates(
+    auth_case, monkeypatch, delivery_status,
+):
     # nnkienn: giữ giờ hồ sơ ở đúng thứ Hai để có buổi tập cần nhắc
     class ReminderClock(datetime):
         # nnkienn: trùng thời điểm chạy worker và lúc tạo lịch
@@ -312,14 +317,24 @@ async def test_reminder_job_checks_live_schedule_and_deduplicates(auth_case, mon
 
     # nnkienn: thay riêng việc gửi qua mạng để đếm lệnh worker phát ra
     async def send(_, endpoint, *_args):
+        assert db.get_nested_transaction() is None
+        assert delivery_status is not None
         sent_endpoints.append(endpoint)
-        return 201
+        return delivery_status
 
     monkeypatch.setattr(worker, "send_reminder", send)
+    if delivery_status is None:
+        ready = (await client.get(WORKOUT, headers=headers)).json()
+        started = await step(client, headers, ready, "start")
+        assert started.status_code == 200, started.text
     assert await worker.run_workout_reminders(MONDAY - timedelta(minutes=1)) == 0
-    assert await worker.run_workout_reminders(MONDAY) == 1
+    assert await worker.run_workout_reminders(MONDAY) == (1 if delivery_status == 201 else 0)
     assert await worker.run_workout_reminders(MONDAY + timedelta(minutes=1)) == 0
-    assert sent_endpoints == ["https://web.push.apple.com/fit-test-subscription"]
+    subscription_settings = await client.get("/push-subscriptions", headers=headers)
+    assert bool(subscription_settings.json()["subscriptions"]) == (delivery_status in (201, None))
+    assert sent_endpoints == (
+        [] if delivery_status is None else ["https://web.push.apple.com/fit-test-subscription"]
+    )
 
 
 # nnkienn: từ đồng nghĩa không khớp chữ nhận gợi ý qua vector cục bộ

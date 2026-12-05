@@ -6,13 +6,17 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.errors import HealthConflict
+from app.domain.health import HealthProfile
+from app.domain.ports.push import PushSubscription
 from app.domain.push import PushSubscriptionStatus
+from app.infrastructure.adapters.health.models import health_profiles
 from app.infrastructure.adapters.health.models import push_subscriptions as subscriptions
+from app.infrastructure.adapters.health.store import health_schema
 
 
-# nnkienn: quản lý đăng ký Web Push và khóa mỗi trình duyệt lúc gửi
+# nnkienn: quản lý đăng ký Web Push và ngày gửi gần nhất
 class SQLPushStore:
-    # nnkienn: dùng cùng session với giao dịch giữ đăng ký đến lúc gửi
+    # nnkienn: dùng session giao dịch của bên gọi
     def __init__(self, db: AsyncSession) -> None:
         self.db = db
 
@@ -46,19 +50,38 @@ class SQLPushStore:
                 subscriptions.c.id == subscription_id, subscriptions.c.profile_id == profile_id,
             ))
 
-    # nnkienn: đọc địa chỉ gửi đồng thời khóa đăng ký chưa gửi trong ngày
-    async def pending(self, profile_id: UUID, today: date):
-        return (await self.db.execute(select(subscriptions).where(
+    # nnkienn: chọn các hồ sơ có giờ nhắc và đăng ký Web Push
+    async def reminder_profiles(self) -> list[tuple[UUID, HealthProfile]]:
+        rows = await self.db.execute(select(
+            subscriptions.c.profile_id, health_profiles.c.details,
+        ).join(
+            health_profiles, health_profiles.c.profile_id == subscriptions.c.profile_id,
+        ).where(health_profiles.c.details["preferred_time"].as_string().is_not(None)).distinct())
+        return [
+            (profile_id, health_schema.validate_python(details)) for profile_id, details in rows
+        ]
+
+    # nnkienn: đọc đăng ký chưa gửi, chỉ giữ thông tin cần cho transport
+    async def pending(self, profile_id: UUID, today: date) -> list[PushSubscription]:
+        rows = await self.db.execute(select(
+            subscriptions.c.id, subscriptions.c.endpoint,
+            subscriptions.c.p256dh, subscriptions.c.auth,
+        ).where(
             subscriptions.c.profile_id == profile_id,
             (subscriptions.c.last_sent_day.is_(None) | (subscriptions.c.last_sent_day < today)),
-        ).with_for_update(skip_locked=True))).all()
+        ))
+        return [PushSubscription(*row) for row in rows]
 
-    # nnkienn: đánh dấu đã nhận hoặc gỡ ngay đăng ký hết hạn do nhà cung cấp trả về
-    async def delivery(self, subscription_id: UUID, day: date, status: int) -> None:
+    # nnkienn: đánh dấu đã gửi hoặc gỡ đăng ký hết hạn nếu khóa chưa được đổi
+    async def delivery(self, subscription: PushSubscription, day: date, status: int) -> None:
         if status in (404, 410):
             await self.db.execute(delete(subscriptions).where(
-                subscriptions.c.id == subscription_id,
+                subscriptions.c.id == subscription.id,
+                subscriptions.c.p256dh == subscription.p256dh,
+                subscriptions.c.auth == subscription.auth,
             ))
         elif 200 <= status < 300:
-            await self.db.execute(update(subscriptions).where(subscriptions.c.id == subscription_id)
-                                  .values(last_sent_day=day))
+            await self.db.execute(update(subscriptions).where(
+                subscriptions.c.id == subscription.id,
+                (subscriptions.c.last_sent_day.is_(None) | (subscriptions.c.last_sent_day < day)),
+            ).values(last_sent_day=day))

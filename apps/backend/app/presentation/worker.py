@@ -1,20 +1,18 @@
 import asyncio
 import logging
-from datetime import UTC, date, datetime, timedelta
-from zoneinfo import ZoneInfo
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 import httpx
 from celery import Celery
-from sqlalchemy import select
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from app.application.health_profile import HEALTH_CONSENT_VERSION
+from app.application.push import due_workout_day, pending_reminders
 from app.application.tracking import TrackingService
 from app.config import get_service_settings
 from app.domain.errors import NotFound
-from app.domain.health import HealthProfile
-from app.infrastructure.adapters.health.models import health_profiles, push_subscriptions
-from app.infrastructure.adapters.health.store import SQLHealthStore, health_schema
+from app.infrastructure.adapters.health.store import SQLHealthStore
 from app.infrastructure.adapters.push.push import send_reminder
 from app.infrastructure.adapters.push.push_store import SQLPushStore
 from app.infrastructure.adapters.tracking.store import SQLTrackingStore
@@ -29,6 +27,14 @@ celery.conf.beat_schedule = {
         "task": "fit.workout_reminders", "schedule": 60, "options": {"expires": 55},
     },
 }
+
+
+# nnkienn: mở lại lượt gửi lỗi nếu dấu vẫn thuộc đúng lượt thử này
+RELEASE_REMINDER = """
+if redis.call('GET', KEYS[1]) == ARGV[1] then
+    return redis.call('DEL', KEYS[1])
+end
+"""
 
 
 # nnkienn: duyệt hồ sơ có lần cân gần đây, mỗi hồ sơ dùng giao dịch riêng
@@ -69,65 +75,44 @@ async def run_workout_reminders(now: datetime) -> int:
     sent = 0
     try:
         async with factory() as session:
-            profiles = (await session.execute(select(
-                push_subscriptions.c.profile_id, health_profiles.c.details,
-            ).join(
-                health_profiles, health_profiles.c.profile_id == push_subscriptions.c.profile_id,
-            ).where(health_profiles.c.details["preferred_time"].as_string().is_not(None))
-                .distinct())).all()
-        async with httpx.AsyncClient(timeout=5, trust_env=False) as client:
+            profiles = await SQLPushStore(session).reminder_profiles()
+        async with (
+            Redis.from_url(settings.redis_url) as redis,
+            httpx.AsyncClient(timeout=5, trust_env=False) as client,
+        ):
             for profile_id, snapshot in profiles:
-                if due_workout_day(health_schema.validate_python(snapshot), now) is None:
+                if due_workout_day(snapshot, now) is None:
                     continue
-                async with factory.begin() as session:
-                    health = SQLHealthStore(session)
+                async with factory() as session:
+                    reminders = await pending_reminders(
+                        SQLHealthStore(session), SQLPushStore(session), profile_id, now,
+                    )
+                if reminders is None:
+                    continue
+                today, subscriptions = reminders
+                for subscription in subscriptions:
+                    # Giữ dấu gửi theo ngày để lượt chạy song song không gửi lại bản đã đọc.
+                    reservation = f"fit:workout-reminder:{subscription.id}:{today}"
+                    attempt = uuid4().hex
+                    if not await redis.set(reservation, attempt, nx=True, ex=86400):
+                        continue
                     try:
-                        await health.lock_profile(profile_id)
-                    except NotFound:
-                        continue
-                    if await health.consent_version(profile_id) != HEALTH_CONSENT_VERSION:
-                        continue
-                    record = await health.health_profile(profile_id)
-                    if record is None:
-                        continue
-                    profile, revision = record
-                    today = due_workout_day(profile, now)
-                    if today is None:
-                        continue
-                    screening = await health.latest_screening(profile_id)
-                    if screening is None or screening.result == "stop":
-                        continue
-                    plan = await health.plan(profile_id, today - timedelta(days=today.weekday()),
-                                             revision, screening)
-                    if plan is None or not any(
-                        item.exercise_id for training in plan.sessions if training.day == today
-                        for item in training.items
-                    ) or await health.workout_days(profile_id, today, today):
-                        continue
-                    store = SQLPushStore(session)
-                    for subscription in await store.pending(profile_id, today):
-                        try:
-                            status = await send_reminder(
-                                client, subscription.endpoint, subscription.p256dh,
-                                subscription.auth, key, settings.push_vapid_subject,
-                            )
-                        except httpx.HTTPError:
-                            logger.warning("workout_push_transport_error")
-                            continue
-                        await store.delivery(subscription.id, today, status)
-                        sent += 200 <= status < 300
+                        status = await send_reminder(
+                            client, subscription.endpoint, subscription.p256dh,
+                            subscription.auth, key, settings.push_vapid_subject,
+                        )
+                    except httpx.HTTPError:
+                        logger.warning("workout_push_transport_error")
+                        status = 0
+                    async with factory.begin() as session:
+                        await SQLPushStore(session).delivery(subscription, today, status)
+                    if 200 <= status < 300:
+                        sent += 1
+                    elif status not in (404, 410):
+                        await redis.eval(RELEASE_REMINDER, 1, reservation, attempt)
     finally:
         await engine.dispose()
     return sent
-
-
-# nnkienn: chỉ thử gửi trong cửa sổ ngắn quanh giờ nhắc theo ngày của hồ sơ
-def due_workout_day(profile: HealthProfile, now: datetime) -> date | None:
-    if profile.preferred_time is None:
-        return None
-    local = now.astimezone(ZoneInfo(profile.timezone))
-    due = datetime.combine(local.date(), profile.preferred_time, local.tzinfo).astimezone(UTC)
-    return local.date() if timedelta(0) <= now - due < timedelta(minutes=5) else None
 
 
 # nnkienn: gửi nhắc tập theo phút khi VAPID được cấu hình
