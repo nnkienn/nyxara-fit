@@ -1594,6 +1594,11 @@ export interface components {
             weight?: components["schemas"]["CoachWeightDraft"] | null;
             pain?: components["schemas"]["CoachPainDraft"] | null;
             summary?: components["schemas"]["WeeklySummary"] | null;
+            /**
+             * Results
+             * @default []
+             */
+            results?: components["schemas"]["CoachToolResult"][];
         };
         /** CoachMessageInput */
         CoachMessageInput: {
@@ -1623,6 +1628,21 @@ export interface components {
              * @enum {string}
              */
             pain: "urgent" | "ongoing" | "knee" | "back" | "shoulder";
+        };
+        /** CoachToolResult */
+        CoachToolResult: {
+            /**
+             * Tool
+             * @enum {string}
+             */
+            tool: "today" | "guide" | "pain" | "meal" | "weight" | "week" | "abstain";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "answered" | "review" | "urgent" | "insufficient" | "unavailable";
+            /** Message */
+            message: string;
         };
         /** CoachWeightDraft */
         CoachWeightDraft: {

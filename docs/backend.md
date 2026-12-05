@@ -112,7 +112,7 @@ Các API yêu cầu phiên đăng nhập (`401` nếu thiếu). Quyền ghi ho�
 
 ## API coach và xác nhận AI dự phòng
 
-Gửi `{"message":"Mình ăn 150g cơm trắng"}` qua `POST /coach/messages`. API trả lời về lộ trình hôm nay, kỹ thuật bài, tóm tắt tuần và các đề xuất xác nhận từ dữ liệu phiên. Tín hiệu khẩn cấp dừng xử lý trước khi gọi model.
+Gửi `{"message":"Mình ăn 150g cơm trắng; mình cân 77,4 kg; tóm tắt tuần"}` qua `POST /coach/messages`. API chạy tối đa bốn công cụ khác nhau trong một tin nhắn và trả `results` theo thứ tự xử lý, mỗi mục có `tool`, `status` và `message`. Phản hồi vẫn trả dữ liệu xem trước ở `meal`, `weight`, `pain` và `summary` để client xác nhận từng việc. Trạng thái chung là `review` khi còn mục cần người dùng xem lại. Tín hiệu khẩn cấp dừng xử lý trước khi gọi model.
 
 | Dữ liệu xem trước | API xác nhận hiện có |
 |---|---|

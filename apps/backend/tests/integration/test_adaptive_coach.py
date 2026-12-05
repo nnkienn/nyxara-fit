@@ -15,6 +15,7 @@ from test_plan_edits import MONDAY, WORKOUT, make_plan, step
 
 from app.application import health
 from app.application.food_search import FoodSearch
+from app.application.prompts.coach import COACH_TOOL_V2
 from app.application.tracking import TrackingService
 from app.domain.ports.llm import LLMUnavailable
 from app.domain.push import encode_push_key
@@ -131,6 +132,63 @@ async def test_coach_previews_and_confirms_through_existing_apis(auth_case):
     assert response.status_code == 201, response.text
     summary = await client.post(url, headers=headers, json={"message": "Tóm tắt tuần"})
     assert summary.json()["summary"]["report"]["profile_id"] == profile
+    combined = await client.post(url, headers=headers, json={
+        "message": (
+            "Mình ăn 150g cơm trắng; 80g chuối; mình ăn thêm 50g trứng luộc; "
+            "mình cân 77,4 kg; tóm tắt tuần"
+        ),
+    })
+    assert combined.status_code == 200, combined.text
+    result = combined.json()
+    assert [entry["tool"] for entry in result["results"]] == ["meal", "weight", "week"]
+    assert result["status"] == "review" and result["meal"]["confirmed_at"] is None
+    assert len(result["meal"]["items"]) == 3 and result["meal"]["macros"]["protein_g"] > 4
+    assert result["weight"]["reading"]["weight_kg"] == 77.4
+    assert result["summary"]["report"]["profile_id"] == profile
+
+
+# nnkienn: giới hạn vòng tool, kiểm trích dẫn và không gọi AI khi có tín hiệu khẩn cấp
+@pytest.mark.anyio
+async def test_coach_routes_multiple_tools_with_verbatim_input(auth_case):
+    client, mail, _ = auth_case
+    profile, headers = await sign_in(client, mail)
+    await prepare_health(client, profile, headers)
+    requests = []
+    choices = iter([
+        {"tool": "weight", "quote": "99 kg"},
+        {"tool": "today", "quote": "lịch của mình"},
+        {"tool": "today", "quote": "lịch của mình"},
+        {"tool": "week", "quote": "tóm kết cho mình"},
+        {"tool": "meal", "quote": "150g cơm trắng"},
+        {"tool": "weight", "quote": "77,4 kg"},
+    ])
+
+    # nnkienn: mô phỏng từng vòng phân loại, không đưa số liệu tính toán cho router
+    class RouterModel:
+        # nnkienn: theo dõi phản hồi logic từ các vòng đã hoàn thành
+        async def complete_json(self, system, prompt):
+            if system != COACH_TOOL_V2:
+                raise LLMUnavailable()
+            requests.append(json.loads(prompt))
+            return json.dumps(next(choices))
+
+    client._transport.app.state.llm = RouterModel()
+    url = "/coach/messages"
+    emergency = await client.post(url, headers=headers, json={
+        "message": "Mình ăn 150g cơm trắng; tôi đau ngực khi tập",
+    })
+    assert emergency.json()["status"] == "urgent"
+    assert emergency.json()["results"] == [] and requests == []
+    message = "Mức 77,4 kg, phần 150g cơm trắng, lịch của mình, tóm kết cho mình"
+    response = await client.post(url, headers=headers, json={"message": message})
+    assert response.status_code == 200, response.text
+    answer = response.json()
+    assert [item["tool"] for item in answer["results"]] == ["today", "week", "meal", "weight"]
+    assert [len(item["completed"]) for item in requests] == [0, 0, 1, 1, 2, 3]
+    assert answer["weight"]["reading"]["weight_kg"] == 77.4
+    assert answer["meal"]["macros"]["protein_g"] == 4.04
+    assert (await client.get("/weight-logs", headers=headers)).json() == []
+    assert (await client.get("/meals/today", headers=headers)).json()["total"] == 0
 
 
 # nnkienn: cổng đồng ý chặn gọi dự phòng trước khi chọn và sau khi thu hồi
