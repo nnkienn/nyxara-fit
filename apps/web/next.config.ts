@@ -4,6 +4,8 @@ import createNextIntlPlugin from "next-intl/plugin";
 const apiUrl = (process.env.FIT_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
 const config: NextConfig = {
   poweredByHeader: false,
+  // nnkienn: dùng cùng URL nội bộ cho proxy và router để rewrite tiếng Việt ở cùng origin
+  skipProxyUrlNormalize: true,
   images: { qualities: [75, 90] },
   agentRules: false,
   experimental: {

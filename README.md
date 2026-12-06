@@ -41,6 +41,11 @@ Chạy riêng test một hàm lõi bằng `make test-hand FILE=tests/hand_coded/
 
 - Sau `make up` và `make seed-exercises`, mở web bằng `make web-dev`. Web gọi API qua
   cùng origin. Khi API dùng cổng khác, đặt `FIT_API_URL` cho tiến trình Next.js.
+- Trên Linux, chạy web trong container bằng `make web-compose-dev`. Với bản API chạy cổng 18096,
+  dùng `make web-compose-dev COMPOSE='podman compose' API_PORT=18096`, rồi mở `http://localhost:3105`.
+  Container dùng API đang chạy và nhận thay đổi trong `apps/web/src`, `apps/web/public` và `packages/shared`
+  qua Fast Refresh. Chạy lại lệnh khi đổi dependency hoặc cấu hình Next.js. Có thể đổi `FIT_WEB_PORT`
+  nếu cổng đang bận. Dừng riêng web bằng `podman compose -f compose.web-dev.yml stop web`.
 - Đăng ký trên web, nhập mã xác minh, đồng ý xử lý dữ liệu, nhập hồ sơ rồi trả lời sàng lọc.
   Bấm **Tạo lộ trình** để tạo tuần hiện tại và mở từng hướng dẫn.
 - App dùng Expo Go SDK 58. Tạo `apps/mobile/.env` từ `apps/mobile/.env.example` và đặt URL HTTPS

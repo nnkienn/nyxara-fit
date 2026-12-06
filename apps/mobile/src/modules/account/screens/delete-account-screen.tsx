@@ -1,7 +1,8 @@
 import { useLanguage } from "@/components/localization/language";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, Text, TextInput, View } from "react-native";
+import { Alert, View } from "react-native";
+import { Text, TextInput } from "@/components/ui/typography";
 import { apiData, type components } from "@nyxara-fit/shared";
 import { nativeApi, nativeError } from "@/client/api";
 import { deleteAccount } from "@/modules/auth/services/auth";

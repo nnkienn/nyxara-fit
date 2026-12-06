@@ -1,25 +1,32 @@
 import { Stack } from "expo-router";
+import { useFonts } from "expo-font";
 import { theme } from "@nyxara-fit/shared";
 import { LanguageProvider, LanguageSwitch, useLanguage } from "@/components/localization/language";
 import { LocalLock } from "@/modules/auth/components/local-lock";
+import { fitFont, fitFonts } from "@/components/ui/typography";
 
 // nnkienn: dùng điều hướng native để quay lại hướng dẫn hoặc lộ trình
 export default function Layout() {
-  return <LanguageProvider><Navigation /></LanguageProvider>;
+  const [loaded, error] = useFonts(fitFonts);
+  if (!loaded && !error) return null;
+  return <LanguageProvider><Navigation fontFamily={loaded ? fitFont : undefined} /></LanguageProvider>;
 }
 
 // nnkienn: dịch nhãn thanh điều hướng và hiện nút VI/EN
-function Navigation() {
+function Navigation({ fontFamily }: { fontFamily?: string }) {
   const { t } = useLanguage();
   return <LocalLock><Stack screenOptions={{
     headerStyle: { backgroundColor: theme.surface },
     headerTintColor: theme.text,
+    headerTitleStyle: { fontFamily },
+    headerBackTitleStyle: { fontFamily },
     contentStyle: { backgroundColor: theme.background },
     headerBackTitle: t.back,
     headerRight: LanguageSwitch,
   }}>
     <Stack.Screen name="index" options={{ title: t.brand }} />
     <Stack.Screen name="workout" options={{ title: t.workout.title }} />
+    <Stack.Screen name="journal" options={{ title: t.journal.title }} />
     <Stack.Screen name="exercise/[exerciseId]" options={{ title: t.exercise }} />
     <Stack.Screen name="delete-account" options={{ title: t.security.deleteAccount }} />
     <Stack.Screen name="managed-login" options={{ title: t.security.managedLogin }} />

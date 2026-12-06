@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "@/components/ui/typography";
 import type { ChangeOption } from "@nyxara-fit/shared";
 import { useLanguage } from "@/components/localization/language";
 import { Button, Notice, styles } from "@/components/ui/primitives";

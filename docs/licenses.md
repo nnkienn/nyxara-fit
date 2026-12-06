@@ -52,7 +52,7 @@ SOFTWARE.
 
 - Ảnh `nyxara-fit-nutrition-bowl.webp`, `nyxara-fit-meal-prep.webp`, `nyxara-fit-gym-workout.webp`, `nyxara-fit-gym-portrait.webp` và `nyxara-fit-together.webp` trong `apps/web/public/images/` được tạo riêng bằng OpenAI ImageGen. Nhân vật trong ảnh là hư cấu.
 - Ví dụ 220 và 440 kcal là số minh họa trên [nhãn dinh dưỡng của FDA](https://www.fda.gov/food/nutrition-facts-label/calories-nutrition-facts-label). Đây là ví dụ theo khẩu phần, không phải số đo của món ăn trong ảnh.
-- Font Manrope có nguồn từ [Google Fonts](https://github.com/google/fonts/tree/main/ofl/manrope). Bản tiếng Việt và Latin render từ máy chủ Nyxara Fit theo SIL Open Font License, kèm giấy phép tại `apps/web/public/fonts/manrope-OFL.txt`.
+- Font [Inter](https://rsms.me/inter/) lấy bản WOFF2 Latin và tiếng Việt cùng bản TTF biến thiên từ [Google Fonts](https://github.com/google/fonts/tree/main/ofl/inter). Giấy phép SIL Open Font License 1.1 nằm tại `apps/web/public/fonts/inter-OFL.txt`.
 - Logo đăng nhập Google và Apple tại `packages/shared/assets/sign-in-*.png` dùng nguyên bản cho nút OAuth theo hướng dẫn của [Google Identity](https://developers.google.com/identity/branding-guidelines) và [Sign in with Apple](https://developer.apple.com/design/human-interface-guidelines/sign-in-with-apple).
 - Ảnh khởi tạo hồ sơ `packages/shared/assets/fit-onboarding.webp` được tạo riêng bằng OpenAI ImageGen, dùng chung cho web và app. Nhân vật trong ảnh là hư cấu.
 - Linh vật `packages/shared/assets/fit-mascot.png` được tạo và chuyển sang màu đỏ bằng OpenAI ImageGen. Web và app dùng chung tạo hình, vẽ tay và dụng cụ bằng thành phần giao diện.

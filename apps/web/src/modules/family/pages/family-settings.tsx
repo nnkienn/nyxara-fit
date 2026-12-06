@@ -1,13 +1,14 @@
 "use client";
 
 import { useFitCopy } from "@/i18n/copy";
-import { Link } from "@/i18n/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import QRCode from "qrcode";
 import { apiData, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { Notice, Shell } from "@/components/layout/shell";
 import { WeekPlan } from "@/modules/workout/components/week-plan";
+import { SettingsLayout } from "@/modules/account/components/settings-layout";
+import { ActivityReport } from "@/modules/journal/components/activity-report";
 
 type Member = components["schemas"]["ManagedProfile"];
 type Plan = components["schemas"]["Plan"];
@@ -45,6 +46,7 @@ export default function FamilySettings() {
   const [invite, setInvite] = useState<{ profile: string; code: string; qr: string; expires: string }>();
   const [remove, setRemove] = useState<Member>();
   const [planProfile, setPlanProfile] = useState<string>();
+  const [reportProfile, setReportProfile] = useState<string>();
   const [requiresCode, setRequiresCode] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -122,16 +124,16 @@ export default function FamilySettings() {
     });
   }
 
-  return <Shell><div className="flow narrow">
-    <Link href="/account/security">{t.back}</Link>
-    <h1>{t.security.family}</h1>
+  return <Shell appChrome navigation={members ? "settings" : undefined}>
+    <SettingsLayout section="family" title={t.security.family} description={t.settings.familyHint} family={!!members}>
     {error && <Notice status="alert">{error}</Notice>}
-    {!members && !error && <Notice>{t.loading}</Notice>}
+    {!members && (error ? <button className="secondary" disabled={busy} onClick={() => run(load)}>{t.retry}</button> : <Notice>{t.loading}</Notice>)}
     {members && <>
       <form method="post" className="panel flow" onSubmit={addMember}>
         <label>{t.security.managedName}<input name="name" maxLength={80} required /></label>
         <button className="button" disabled={busy}>{t.security.addManaged}</button>
       </form>
+      {members.length === 0 && <p className="panel muted">{t.settings.familyEmpty}</p>}
       {members.map((profile) => <section className="panel flow" key={profile.id}>
         <h2>{profile.display_name ?? t.profile}</h2>
         <div className="actions">
@@ -139,11 +141,14 @@ export default function FamilySettings() {
             onClick={() => setPlanProfile(current => current === profile.id ? undefined : profile.id)}>
             {t.planEdit.manage}
           </button>
+          <button className="secondary" disabled={busy} aria-expanded={reportProfile === profile.id}
+            onClick={() => setReportProfile(current => current === profile.id ? undefined : profile.id)}>{t.journal.reports}</button>
           <button className="secondary" disabled={busy} onClick={() => createInvite(profile)}>{t.security.managedInvite}</button>
           <button className="secondary" disabled={busy} onClick={() => revoke(profile)}>{t.security.revokeAll}</button>
           <button className="secondary" disabled={busy} onClick={() => setRemove(profile)}>{t.security.deleteManaged}</button>
         </div>
         {planProfile === profile.id && <ManagedWeekPlan profileId={profile.id} />}
+        {reportProfile === profile.id && <ActivityReport profileId={profile.id} />}
         {invite?.profile === profile.id && <div className="flow">
           <p>{t.security.managedInviteHelp}</p>
           <img src={invite.qr} alt={t.security.managedQr} width={200} height={200} />
@@ -159,5 +164,6 @@ export default function FamilySettings() {
         </form>}
       </section>)}
     </>}
-  </div></Shell>;
+    </SettingsLayout>
+  </Shell>;
 }

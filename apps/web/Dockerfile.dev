@@ -1,0 +1,12 @@
+FROM docker.io/library/node:22-bookworm-slim
+
+WORKDIR /workspace
+
+# nnkienn: cài đúng các gói web theo lockfile, source sẽ được gắn vào lúc chạy
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/web/package.json ./apps/web/
+COPY packages/shared/package.json ./packages/shared/
+RUN corepack enable && pnpm --filter @nyxara-fit/web... install --frozen-lockfile
+
+COPY apps/web/next.config.ts apps/web/postcss.config.mjs apps/web/server.mjs apps/web/tsconfig.json ./apps/web/
+WORKDIR /workspace/apps/web

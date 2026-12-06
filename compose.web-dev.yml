@@ -1,0 +1,28 @@
+# nnkienn: giữ cổng web ổn định và gắn source để Next.js tự tải lại khi sửa
+name: nyxara-fit-web-dev
+services:
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile.dev
+    init: true
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      PORT: ${FIT_WEB_PORT:-3105}
+      FIT_API_URL: ${FIT_API_URL:-http://127.0.0.1:${API_PORT:-8000}}
+      AUTH_PUBLIC_WEB_URL: ${AUTH_PUBLIC_WEB_URL:-http://localhost:${FIT_WEB_PORT:-3105}}
+      WATCHPACK_POLLING: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+    command: ["node", "server.mjs", "--dev", "--webpack", "--hostname", "127.0.0.1"]
+    volumes:
+      - ./apps/web/src:/workspace/apps/web/src:ro,z
+      - ./apps/web/public:/workspace/apps/web/public:ro,z
+      - ./packages/shared/src:/workspace/packages/shared/src:ro,z
+      - ./packages/shared/assets:/workspace/packages/shared/assets:ro,z
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:' + process.env.PORT + '/api/health').then(r => { if (!r.ok) process.exitCode = 1 })"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 20s

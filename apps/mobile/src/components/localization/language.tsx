@@ -1,6 +1,7 @@
 import * as SecureStore from "expo-secure-store";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { Alert, Pressable, Text } from "react-native";
+import { Alert, Pressable } from "react-native";
+import { Text } from "@/components/ui/typography";
 import { interfaceCopy, languageNames, theme, type Locale } from "@nyxara-fit/shared";
 
 const preference = "nyxara-fit.language";

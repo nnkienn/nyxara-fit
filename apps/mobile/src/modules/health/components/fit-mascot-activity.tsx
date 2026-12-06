@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { AccessibilityInfo, Animated, Easing, StyleSheet, Text, View } from "react-native";
+import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from "react-native";
+import { Text } from "@/components/ui/typography";
 import { fitRepMs, startFitRoutine, theme, type FitMove } from "@nyxara-fit/shared";
 
 export const fitMascot = require("../../../../../../packages/shared/assets/fit-mascot.png");

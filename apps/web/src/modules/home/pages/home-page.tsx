@@ -14,11 +14,15 @@ import { ConsentForm, ProfileForm, ScreeningForm } from "@/modules/health/compon
 import { PlanBuildStatus } from "@/modules/health/components/plan-build-status";
 import { WeekPlan } from "@/modules/workout/components/week-plan";
 import { Notice, Shell } from "@/components/layout/shell";
+import { LanguageSwitch } from "@/components/layout/language-switch";
+import { SettingsLayout, SignOutButton } from "@/modules/account/components/settings-layout";
+import { AIPreferences } from "@/modules/account/components/ai-preferences";
+import { WorkoutReminders } from "@/modules/account/components/workout-reminders";
 import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
 
 type HealthStatus = components["schemas"]["HealthStatus"];
 type Plan = components["schemas"]["Plan"];
-type Targets = components["schemas"]["Targets"];
+type DailyMeals = components["schemas"]["DailyMeals"];
 type TodayWorkout = components["schemas"]["TodayWorkout"];
 type Profile = components["schemas"]["ProfileResponse"];
 type Snapshot = {
@@ -62,7 +66,7 @@ function Dashboard({ plan, profileId, onPlanChange }: {
   const { t, locale } = useFitCopy();
   const questions = useRef<HTMLDetailsElement>(null);
   const [today, setToday] = useState<TodayWorkout>();
-  const [targets, setTargets] = useState<Targets>();
+  const [nutrition, setNutrition] = useState<DailyMeals>();
   const [workoutError, setWorkoutError] = useState("");
   const [targetError, setTargetError] = useState("");
   const number = new Intl.NumberFormat(locale);
@@ -83,14 +87,15 @@ function Dashboard({ plan, profileId, onPlanChange }: {
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    void browserApi.GET("/targets/{profile_id}", { params: { path: { profile_id: profileId } }, signal })
+    setTargetError("");
+    void browserApi.GET("/meals/today", { params: { query: { limit: 1 } }, signal })
       .then(apiData).then(goals => {
-        if (!signal.aborted) setTargets(goals);
+        if (!signal.aborted) setNutrition(goals);
       }).catch((failure: unknown) => {
         if (!signal.aborted) setTargetError(errorText(failure, t.setup.targetError));
       });
     return () => controller.abort();
-  }, [profileId, t]);
+  }, [profileId, plan.revision, t]);
 
   const workoutCopy: Record<TodayWorkout["status"], { hint: string; action: string; href: string }> = {
     no_plan: { hint: t.workout.noPlan, action: t.dashboard.viewWeek, href: "#fit-week" },
@@ -104,10 +109,13 @@ function Dashboard({ plan, profileId, onPlanChange }: {
     stopped: { hint: t.workout.stopped, action: t.dashboard.viewWorkout, href: "/app/workout" },
   };
   const activity = today && workoutCopy[today.status];
+  const macros = [
+    { label: t.plan.protein, key: "protein_g" }, { label: t.plan.carbs, key: "carb_g" }, { label: t.plan.fat, key: "fat_g" },
+  ] as const;
 
   return <div className="fit-dashboard">
     <header className="dashboard-header">
-      <h1 tabIndex={-1}>{t.dashboard.title}</h1>
+      <div className="fit-settings-heading"><h1 tabIndex={-1}>{t.dashboard.title}</h1><p>{t.dashboard.subtitle}</p></div>
       <nav aria-label={t.dashboard.title} className="dashboard-shortcuts">
         <a href="#fit-today">{t.dashboard.training}</a>
         <a href="#fit-nutrition">{t.dashboard.nutrition}</a>
@@ -142,15 +150,21 @@ function Dashboard({ plan, profileId, onPlanChange }: {
           <h2 id="fit-nutrition-title">{t.dashboard.nutrition}</h2>
           <p>{t.plan.targets}</p>
         </header>
-        {targets && <dl className="dashboard-metrics">
-          <div><dt>{t.dashboard.calorieGoal}</dt><dd>{number.format(targets.calories)} <small>{t.plan.calorieUnit}</small></dd></div>
-          <div><dt>{t.plan.protein}</dt><dd>{number.format(targets.protein_g)} <small>{t.plan.gram}</small></dd></div>
-          <div><dt>{t.plan.carbs}</dt><dd>{number.format(targets.carb_g)} <small>{t.plan.gram}</small></dd></div>
-          <div><dt>{t.plan.fat}</dt><dd>{number.format(targets.fat_g)} <small>{t.plan.gram}</small></dd></div>
+        {nutrition && <dl className="dashboard-metrics">
+          <div><dt>{t.dashboard.calorieGoal}</dt><dd>{number.format(nutrition.calorie_target)} <small>{t.plan.calorieUnit}</small></dd>
+            <p className="muted">{t.journal.consumed} {number.format(nutrition.consumed_calories)} · {t.journal.remaining} {number.format(nutrition.remaining_calories)} {t.plan.calorieUnit}</p>
+          </div>
+          {macros.map(({ label, key }) => {
+            const target = nutrition.macro_targets[key];
+            return <div key={key}><dt>{label}</dt><dd>{target == null ? "—" : <>{number.format(target)} <small>{t.plan.gram}</small></>}</dd></div>;
+          })}
         </dl>}
         {targetError && <Notice status="alert">{targetError}</Notice>}
-        {!targets && !targetError && <p className="muted" role="status">{t.loading}</p>}
-        <a className="dashboard-guide-link" href={localizedPaths.guide[locale] + "#calo-va-khau-phan"}>{t.entry.nutrition.readGuide}</a>
+        {!nutrition && !targetError && <p className="muted" role="status">{t.loading}</p>}
+        <div className="actions">
+          <Link className="secondary" href="/app/journal">{t.journal.title}</Link>
+          <a className="dashboard-guide-link" href={localizedPaths.guide[locale] + "#calo-va-khau-phan"}>{t.entry.nutrition.readGuide}</a>
+        </div>
       </section>
     </div>
 
@@ -166,11 +180,14 @@ function Dashboard({ plan, profileId, onPlanChange }: {
 }
 
 // nnkienn: chuyển bước theo API, phân biệt lộ trình trống với lỗi tải dữ liệu
-export default function FitPage() {
+export default function FitPage({ settings = false }: { settings?: boolean }) {
   const { t, easy, locale } = useFitCopy();
   const router = useRouter();
   const [snapshot, setSnapshot] = useState<Snapshot>();
-  const [view, setView] = useState<"home" | "settings">("home");
+  const [family, setFamily] = useState(false);
+  const [familyError, setFamilyError] = useState("");
+  const [familyAttempt, setFamilyAttempt] = useState(0);
+  const [simpleAccount, setSimpleAccount] = useState(false);
   const [edit, setEdit] = useState<"profile" | "screening">();
   const [verify, setVerify] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -184,7 +201,7 @@ export default function FitPage() {
   const plan = snapshot?.plan;
   const simple = profile?.ui_mode === "simple";
   const stage = status?.stage;
-  const screen = `${view}:${edit ?? stage}:${verify}:${creating}:${planReady}:${Boolean(plan)}`;
+  const screen = `${settings}:${simpleAccount}:${edit ?? stage}:${verify}:${creating}:${planReady}:${Boolean(plan)}`;
 
   // nnkienn: chỉ hiển thị bước mới sau khi đọc đủ dữ liệu cho bước đó
   const load = useCallback(async () => {
@@ -200,7 +217,7 @@ export default function FitPage() {
       const params = { path: { profile_id: me.id } };
       const health = apiData(await browserApi.GET("/profiles/{profile_id}/health", { params }));
       const next: Snapshot = { profile: me, health, plan: null };
-      if (health.stage === "ready") {
+      if (!settings && health.stage === "ready") {
         try {
           next.plan = apiData(await browserApi.GET("/plans/{profile_id}", { params }));
         } catch (failure) {
@@ -221,10 +238,27 @@ export default function FitPage() {
     } finally {
       setBusy(false);
     }
-  }, [router, t]);
+  }, [router, settings, t]);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { content.current?.querySelector("h1")?.focus(); }, [screen]);
+  const settingsProfileId = settings && !simple ? profile?.id : undefined;
+  useEffect(() => {
+    setFamily(false);
+    setFamilyError("");
+    if (!settingsProfileId) return;
+    const controller = new AbortController();
+    void browserApi.GET("/profiles/{profile_id}/family-access", {
+      params: { path: { profile_id: settingsProfileId } }, signal: controller.signal,
+    }).then(result => {
+      if (controller.signal.aborted || result.response.status === 403) return;
+      apiData(result);
+      setFamily(true);
+    }).catch((failure: unknown) => {
+      if (!controller.signal.aborted) setFamilyError(errorText(failure, t.error));
+    });
+    return () => controller.abort();
+  }, [familyAttempt, settingsProfileId, t.error]);
 
   // nnkienn: mở màn xác nhận ngay khi API đã lưu lộ trình
   async function generate() {
@@ -246,14 +280,17 @@ export default function FitPage() {
     }
   }
 
-  // nnkienn: thu hồi phiên và rời màn cá nhân khi đăng xuất
-  async function logout() {
+  // nnkienn: lưu chế độ hiển thị vào cùng hồ sơ được app sử dụng
+  async function changeMode() {
+    if (!profile || !window.confirm(t.entry.confirmMode)) return;
     setBusy(true);
     setError("");
     try {
-      apiData(await browserApi.POST("/auth/logout"));
-      setSnapshot(undefined);
-      router.replace("/");
+      const saved = apiData(await browserApi.PATCH("/profiles/{profile_id}", {
+        params: { path: { profile_id: profile.id } },
+        body: { ui_mode: simple ? "standard" : "simple" },
+      }));
+      setSnapshot(current => current && { ...current, profile: saved });
     } catch (failure) {
       setError(errorText(failure, t.error));
     } finally {
@@ -261,41 +298,71 @@ export default function FitPage() {
     }
   }
 
-  // nnkienn: lưu chế độ hiển thị vào cùng hồ sơ được app sử dụng
-  async function changeMode() {
-    if (!profile || !window.confirm(t.entry.confirmMode)) return;
-    setBusy(true);
-    setError("");
-    try {
-      apiData(await browserApi.PATCH("/profiles/{profile_id}", {
-        params: { path: { profile_id: profile.id } },
-        body: { ui_mode: simple ? "standard" : "simple" },
-      }));
-      await load();
-      setView("home");
-    } catch (failure) {
-      setError(errorText(failure, t.error));
-      setBusy(false);
-    }
-  }
-
   let body;
   if (!profile || !status) {
     body = <section className="panel setup-card flow">
-      <h1 tabIndex={-1}>{t.home}</h1>
+      <h1 tabIndex={-1}>{settings ? easy.settings : t.home}</h1>
       {error ? <><Notice status="alert">{error}</Notice><button className="button" onClick={load}>{t.retry}</button></>
         : <Notice>{t.loading}</Notice>}
     </section>;
-  } else if (view === "settings") {
-    body = <section className="panel setup-card flow">
-      <h1 tabIndex={-1}>{easy.settings}</h1>
+  } else if (settings && !edit) {
+    body = simple ? <section className="panel setup-card flow">
+      <h1 tabIndex={-1}>{simpleAccount ? t.settings.account : easy.settings}</h1>
       {error && <Notice status="alert">{error}</Notice>}
-      <p>{simple ? t.entry.simple : t.entry.standard}</p>
-      {!simple && status.recommended_ui_mode === "simple" && <p>{t.entry.recommendedSimple}</p>}
-      <button className="button" disabled={busy} onClick={changeMode}>{t.entry.changeMode}</button>
-      <Link className="secondary" href="/account/security">{t.security.title}</Link>
-      {!simple && <button className="secondary" disabled={busy} onClick={logout}>{t.logout}</button>}
-    </section>;
+      {simpleAccount ? <>
+        <Link className="secondary" href="/account/security">{t.security.title}</Link>
+        <SignOutButton />
+      </> : <>
+        <p>{t.entry.simple}</p>
+        <button className="button" disabled={busy} onClick={changeMode}>{t.entry.changeMode}</button>
+        <button className="secondary" type="button" onClick={() => setSimpleAccount(true)}>{t.settings.account}</button>
+      </>}
+    </section> : <SettingsLayout section="overview" title={easy.settings} description={t.settings.description} family={family}>
+      {error && <Notice status="alert">{error}</Notice>}
+      {(stage === "ready" || stage === "stopped") && <section className="fit-setting-group" aria-labelledby="fit-settings-health">
+        <h2 id="fit-settings-health">{t.profile}</h2>
+        <div className="fit-setting-list">
+          <button className="fit-setting-row" type="button" onClick={() => setEdit("profile")}>
+            <span><strong>{t.profileForm.edit}</strong><small>{t.settings.profileHint}</small></span><span aria-hidden="true">›</span>
+          </button>
+          <button className="fit-setting-row" type="button" onClick={() => setEdit("screening")}>
+            <span><strong>{t.settings.screening}</strong><small>{t.settings.screeningHint}</small></span><span aria-hidden="true">›</span>
+          </button>
+        </div>
+      </section>}
+      <section className="fit-setting-group" aria-labelledby="fit-settings-display">
+        <h2 id="fit-settings-display">{t.settings.preferences}</h2>
+        <div className="fit-setting-list">
+          <div className="fit-setting-row">
+            <span><strong>{t.settings.appearance}</strong><small>{t.entry.standard}</small>
+              {status.recommended_ui_mode === "simple" && <small>{t.entry.recommendedSimple}</small>}</span>
+            <button className="secondary" type="button" disabled={busy} onClick={changeMode}>{t.entry.changeMode}</button>
+          </div>
+          <div className="fit-setting-row"><strong>{t.settings.language}</strong><LanguageSwitch full /></div>
+        </div>
+      </section>
+      <section className="fit-setting-group" aria-labelledby="fit-settings-account">
+        <h2 id="fit-settings-account">{t.settings.account}</h2>
+        <div className="fit-setting-list">
+          <Link className="fit-setting-row" href="/account/security">
+            <span><strong>{t.security.title}</strong><small>{t.settings.securityHint}</small></span><span aria-hidden="true">›</span>
+          </Link>
+          {family && <Link className="fit-setting-row" href="/account/family">
+            <span><strong>{t.security.family}</strong><small>{t.settings.familyHint}</small></span><span aria-hidden="true">›</span>
+          </Link>}
+          <SignOutButton asRow />
+        </div>
+        {familyError && <><Notice status="alert">{familyError}</Notice>
+          <button className="secondary" onClick={() => setFamilyAttempt(current => current + 1)}>{t.retry}</button></>}
+      </section>
+      {stage !== "verify_email" && <><WorkoutReminders key={profile.id} profileId={profile.id} /><AIPreferences /></>}
+      <section className="fit-setting-group" aria-labelledby="fit-settings-help">
+        <h2 id="fit-settings-help">{t.settings.help}</h2>
+        <div className="fit-setting-list">
+          <a className="fit-setting-row" href={localizedPaths.guide[locale]}><strong>{t.entry.guide}</strong><span aria-hidden="true">›</span></a>
+        </div>
+      </section>
+    </SettingsLayout>;
   } else if (stage === "verify_email") {
     body = verify ? <AuthPanel locale={locale} signedIn={load} initialMode="register" />
       : <section className="panel setup-card flow">
@@ -354,19 +421,16 @@ export default function FitPage() {
       <Dashboard key={plan.id} plan={plan} profileId={profile.id}
         onPlanChange={updated => setSnapshot(current => current?.profile.id === profile.id
           ? { ...current, plan: updated } : current)} />
-      <div className="actions">
-        <button className="secondary" disabled={busy} onClick={() => setEdit("profile")}>{t.profileForm.edit}</button>
-        <button className="secondary" disabled={busy} onClick={() => setEdit("screening")}>{t.screening.repeat}</button>
-      </div>
     </div>;
   }
 
-  return <Shell simple={simple} appChrome actions={profile && (
+  return <Shell simple={simple} appChrome navigation={profile && !edit && (settings || plan) ? (settings ? "settings" : "today") : undefined} actions={profile && (
     edit ? <button className="secondary" disabled={busy} onClick={() => {
       setError(""); setEdit(undefined);
-    }}>{t.setup.cancelEdit}</button>
-      : <button className="secondary" disabled={busy || creating} onClick={() => {
-        setError(""); setView(view === "settings" ? "home" : "settings");
-      }}>{view === "settings" ? easy.back : easy.settings}</button>
+    }}>{settings ? easy.settings : t.setup.cancelEdit}</button>
+      : simple && simpleAccount ? <button className="secondary" type="button" onClick={() => setSimpleAccount(false)}>{easy.back}</button>
+        : simple || (!settings && !plan) ? <Link className="secondary" href={settings ? "/app" : "/account"}>
+          {settings ? easy.back : easy.settings}
+        </Link> : undefined
   )}><div ref={content}>{body}</div></Shell>;
 }

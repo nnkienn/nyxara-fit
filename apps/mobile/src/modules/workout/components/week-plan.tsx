@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "@/components/ui/typography";
 import { apiData, FitApiError, formatPlanDate, previewPlanChange, savePlanChange, theme,
   type components, type PlanChange } from "@nyxara-fit/shared";
 import { nativeApi, nativeError } from "@/client/api";

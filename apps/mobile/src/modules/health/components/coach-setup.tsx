@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AccessibilityInfo, Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { AccessibilityInfo, Image, Pressable, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "@/components/ui/typography";
 import {
   apiData, invalidProfileFields, planReviewDetails, profileChoices, profileDraft, profileFieldError, profileFieldLabels, profileFieldVisible,
   profileRequest, profileWizardSteps, theme, type components, type ProfileDraft, type ProfileField,

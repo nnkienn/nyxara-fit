@@ -1,7 +1,8 @@
 import { useLanguage } from "@/components/localization/language";
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { Image, Linking, Pressable, Text, View } from "react-native";
+import { Image, Linking, Pressable, View } from "react-native";
+import { Text } from "@/components/ui/typography";
 import { apiData, theme, type components } from "@nyxara-fit/shared";
 import { apiUrl, nativeApi, nativeError } from "@/client/api";
 import { ExerciseQuestions } from "../components/exercise-questions";

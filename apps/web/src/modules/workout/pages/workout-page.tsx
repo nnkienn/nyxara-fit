@@ -262,7 +262,7 @@ export function WorkoutPage() {
     actions = error ? <button className="secondary" onClick={load}>{t.retry}</button> : <Notice>{t.loading}</Notice>;
   }
 
-  return <Shell simple={simple} appChrome><section className="panel narrow flow workout-panel" aria-busy={busy}>
+  return <Shell simple={simple} appChrome navigation={workout ? "workout" : undefined}><section className="panel narrow flow workout-panel" aria-busy={busy}>
     <h1 ref={heading} tabIndex={-1}>{title}</h1>
     {error && <Notice status="alert">{error}</Notice>}
     <div className={notice ? "notice" : "sr-only"} role="status">{notice}</div>

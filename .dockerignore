@@ -1,0 +1,20 @@
+# nnkienn: chỉ gửi manifest và cấu hình web vào image phát triển
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!apps/
+apps/**
+!apps/web/
+apps/web/**
+!apps/web/Dockerfile.dev
+!apps/web/package.json
+!apps/web/next.config.ts
+!apps/web/postcss.config.mjs
+!apps/web/server.mjs
+!apps/web/tsconfig.json
+!packages/
+packages/**
+!packages/shared/
+packages/shared/**
+!packages/shared/package.json
