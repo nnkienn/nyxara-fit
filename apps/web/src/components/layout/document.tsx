@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import type { CSSProperties, ReactNode } from "react";
-import { interfaceCopy, theme, type Locale } from "@nyxara-fit/shared";
+import type { ReactNode } from "react";
+import { appearanceKey, appearanceModes, appearanceTheme, defaultAppearance, interfaceCopy, type FitTheme, type Locale } from "@nyxara-fit/shared";
 import { RegisterWorker } from "@/components/pwa/register-worker";
 import "@/app/globals.css";
 
@@ -10,17 +10,31 @@ export function siteMetadata(locale: Locale): Metadata {
   return {
     title: { default: t.brand, template: "%s | " + t.brand },
     description: t.tagline,
-    icons: { icon: "/icon-192.png", apple: "/icon-192.png" },
+    icons: {
+      icon: { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      apple: { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+    },
   };
 }
 
-export const siteViewport: Viewport = { themeColor: theme.primary };
+export const siteViewport: Viewport = { viewportFit: "cover" };
 
-const colors = Object.fromEntries(Object.entries(theme).map(([key, value]) => [`--fit-${key}`, typeof value === "number" ? `${value}px` : value]));
+// nnkienn: đặt màu trước khi vẽ và theo hệ điều hành khi người dùng chọn tự động
+function colorVariables(colors: FitTheme) {
+  return Object.entries(colors).map(([key, value]) => `--fit-${key}:${typeof value === "number" ? `${value}px` : value};`).join("");
+}
+
+const darkVariables = colorVariables(appearanceTheme("dark"));
+const appearanceCss = `:root{${colorVariables(appearanceTheme("light"))}color-scheme:light;}
+:root[data-fit-mode="dark"]{${darkVariables}color-scheme:dark;}
+@media(prefers-color-scheme:dark){:root:is([data-fit-mode="system"],:not([data-fit-mode])){${darkVariables}color-scheme:dark;}}`;
+
+const appearanceScript = `(()=>{const key=${JSON.stringify(appearanceKey)};const apply=()=>{let saved;try{saved=localStorage.getItem(key)}catch{}const [mode]=(saved||'').split(':');document.documentElement.dataset.fitMode=${JSON.stringify(appearanceModes)}.includes(mode)?mode:${JSON.stringify(defaultAppearance.mode)};};apply();window.addEventListener('storage',event=>{if(event.key===key||event.key===null)apply();});})();`;
 
 // nnkienn: dùng màu và chữ chung ở gốc ứng dụng web
 export function Document({ children, locale }: { children: ReactNode; locale: Locale }) {
-  return <html lang={locale} style={colors as CSSProperties}>
+  return <html lang={locale} suppressHydrationWarning>
+    <head><style>{appearanceCss}</style><script dangerouslySetInnerHTML={{ __html: appearanceScript }} /></head>
     <body>{children}<RegisterWorker /></body>
   </html>;
 }
