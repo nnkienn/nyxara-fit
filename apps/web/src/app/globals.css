@@ -455,8 +455,7 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
 /* nnkienn: thao tác lớn và tương phản cao cho giao diện đơn giản */
 .simple-mode { color: var(--fit-text); font-size: 1.6875rem; }
 .simple-mode :is(p, label, input, select, a, button) { line-height: 1.45; }
-.simple-mode :is(.button, .secondary, .text-button, .back, input, select) { min-height: 56px; font-size: 1em; }
-.simple-mode .button { background: var(--fit-primaryStrong); color: var(--fit-primaryText); }
+.simple-mode :is(.button, .secondary, .danger-button, .text-button, .back, input, select) { min-height: var(--fit-buttonLargeHeight); font-size: 1em; }
 .simple-mode :is(.secondary, .notice, .muted, .footer) { color: var(--fit-text); }
 .simple-mode .notice.alert { color: var(--fit-danger); }
 .simple-mode .footer { font-size: .8rem; }
