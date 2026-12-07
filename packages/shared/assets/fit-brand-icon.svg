@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- nnkienn: monogram F với nét đi lên và vùng an toàn cho biểu tượng ứng dụng -->
+  <rect id="background" width="1024" height="1024" fill="#124d47"/>
+  <path d="M336 728V386a100 100 0 0 1 100-100h252"
+    fill="none" stroke="#f5fff7" stroke-width="104" stroke-linecap="round"/>
+  <path d="M338 522h174a54 54 0 0 0 38-16l75-75"
+    fill="none" stroke="#b6efd1" stroke-width="88" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
