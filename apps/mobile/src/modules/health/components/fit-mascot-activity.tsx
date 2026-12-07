@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from "react-native";
 import { Text } from "@/components/ui/typography";
-import { fitRepMs, startFitRoutine, theme, type FitMove } from "@nyxara-fit/shared";
+import { fitRepMs, startFitRoutine, type FitTheme, type FitMove } from "@nyxara-fit/shared";
+import { useThemeStyle } from "@/components/ui/appearance";
 
 export const fitMascot = require("../../../../../../packages/shared/assets/fit-mascot.png");
 
 // nnkienn: cùng linh vật và bộ bài tập với web, dùng animation native và dừng khi giảm chuyển động
 export function FitMascotActivity({ complete = false, compact = false }: { complete?: boolean; compact?: boolean }) {
+  const look = useThemeStyle(createLook);
   const [reduceMotion, setReduceMotion] = useState(true);
   const [move, setMove] = useState<FitMove>("press");
   const [rep] = useState(() => new Animated.Value(0));
@@ -67,7 +69,8 @@ export function FitMascotActivity({ complete = false, compact = false }: { compl
   </View>;
 }
 
-const look = StyleSheet.create({
+// nnkienn: giữ bố cục và dùng màu từ cài đặt giao diện
+const createLook = (theme: FitTheme) => StyleSheet.create({
   scene: { minHeight: 176, alignItems: "center", justifyContent: "center", backgroundColor: theme.mascotSurface, borderRadius: 21 },
   compact: { width: 164, maxWidth: "100%", minHeight: 0, height: 107, overflow: "hidden", borderRadius: 15 },
   figure: { width: 214, height: 170 },
