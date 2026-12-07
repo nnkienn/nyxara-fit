@@ -11,7 +11,7 @@ export function ReportsPage() {
   const { t } = useFitCopy();
   const { profileId, error, retry } = useJournalProfile();
 
-  return <Shell appChrome navigation={profileId ? "journal" : undefined}>
+  return <Shell appChrome navigation={profileId ? "reports" : undefined}>
     <div className="flow fit-journal">
       <Link className="back" href="/app/journal">{t.journal.title}</Link>
       <header className="fit-settings-heading"><h1>{t.journal.reports}</h1><p>{t.journal.reportsHint}</p></header>
