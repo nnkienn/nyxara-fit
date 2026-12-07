@@ -13,6 +13,8 @@ const english: InterfaceCopy = {
     screening: "Health screening",
     screeningHint: "Review your answers when your health changes.",
     preferences: "Preferences", appearance: "Display mode", language: "Language", account: "Account",
+    colors: "Appearance and colors", colorMode: "Color mode", appearanceDevice: "Applies on this device.",
+    colorModes: { system: "System", light: "Light", dark: "Dark" },
     securityHint: "Passwords, two-factor authentication, and signed-in devices.",
     familyHint: "Create profiles and manage sign-in access for family members.",
     familyEmpty: "You haven’t added any family profiles yet.",
