@@ -972,27 +972,25 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
   .fit-settings-sidebar nav { display: none; }
 }
 
-/* nnkienn: bố cục chung của nhật ký và báo cáo trên web */
+/* nnkienn: bố cục báo cáo trên web */
 .fit-journal .back { margin-block-end: 0; }
 .fit-journal-bar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .75rem 1rem; }
 .fit-journal-bar .actions { align-items: end; }
 .fit-journal-bar label { min-width: 0; }
-.fit-journal-grid, .fit-report-grid { display: grid; align-items: start; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--fit-gap); }
-.fit-report-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.fit-journal-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: .75rem; }
-.fit-journal-metrics > div { padding: .7rem .8rem; background: var(--fit-soft); border-radius: 12px; }
-.fit-journal-metrics dt { font-size: .88rem; color: var(--fit-muted); }
-.fit-journal-metrics dd, .fit-water-total { font-size: 1.5rem; color: var(--fit-primaryStrong); font-weight: 800; font-variant-numeric: tabular-nums; }
-.fit-water-total { color: #0d675b; font-size: 2rem; }
-.fit-journal textarea { width: 100%; padding: .6rem .7rem; border: 1px solid var(--fit-inputBorder); border-radius: .6rem; resize: vertical; }
-.fit-journal textarea:focus-visible, .fit-report-day summary:focus-visible { outline: 3px solid var(--fit-primary); outline-offset: 3px; }
-.fit-meal-suggestion { padding: .85rem; background: var(--fit-background); border-radius: 12px; }
-.fit-meal-history > li { border-block-start: 1px solid var(--fit-border); padding-block: .8rem; gap: .65rem; }
-.fit-meal-heading, .fit-report-values > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem 1rem; }
+.fit-report-grid { display: grid; align-items: start; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--fit-gap); }
+.fit-report-day summary:focus-visible { outline: 3px solid var(--fit-primary); outline-offset: 3px; }
+/* nnkienn: giữ nút tệp native truy cập được bằng phím và mở camera theo lựa chọn */
+.fit-meal-photo-input { position: absolute; width: 1px; height: 1px; padding: 0; clip-path: inset(50%); overflow: hidden; }
+.fit-meal-photo-label { width: fit-content; cursor: pointer; }
+.fit-meal-photo-input:focus-visible + label { outline: 3px solid var(--fit-primary); outline-offset: 3px; }
+.fit-meal-photo-input:disabled + label { opacity: .65; cursor: default; }
+:is(#meal-entry, #water-entry, #weight-entry, #fit-week) { scroll-margin-block-start: 1rem; }
+.fit-qr-preview { width: 100%; max-height: 55vh; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; background: var(--fit-ink); }
+.fit-report-values > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem 1rem; }
 .fit-report-values > div { padding-block: .45rem; }
 .fit-report-values dd { font-weight: 750; }
 .fit-report-day { border-block-start: 1px solid var(--fit-border); }
 .fit-report-day summary { cursor: pointer; min-height: 44px; padding-block: .7rem; color: var(--fit-primaryStrong); font-weight: 740; }
 @media (max-width: 760px) {
-  .fit-journal-grid, .fit-report-grid { grid-template-columns: minmax(0, 1fr); }
+  .fit-report-grid { grid-template-columns: minmax(0, 1fr); }
 }

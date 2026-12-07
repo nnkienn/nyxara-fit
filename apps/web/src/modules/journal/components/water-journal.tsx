@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { apiData, type components } from "@nyxara-fit/shared";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { apiData, waterProgressData, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
@@ -20,6 +20,8 @@ export function WaterJournal({ day }: { day: string }) {
   const [loadError, setLoadError] = useState("");
   const [message, setMessage] = useState("");
   const pendingId = useRef<string>(undefined);
+  const composer = useRef<HTMLDetailsElement>(null);
+  const writing = useRef(false);
   const number = new Intl.NumberFormat(locale);
   const time = new Intl.DateTimeFormat(locale, { timeStyle: "short" });
 
@@ -27,12 +29,12 @@ export function WaterJournal({ day }: { day: string }) {
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoadError("");
     try {
-      const result = apiData(await browserApi.GET("/water-logs", { params: { query: { day, limit } }, signal }));
+      const result = waterProgressData(await browserApi.GET("/water-logs", { params: { query: { day, limit } }, signal }), copy.waterProgressError);
       if (!signal?.aborted) setData(result);
     } catch (failure) {
-      if (!signal?.aborted) setLoadError(errorText(failure, copy.waterLoadError));
+      if (!signal?.aborted) setLoadError(errorText(failure, copy.waterLoadError, t.offline));
     }
-  }, [day, limit, copy.waterLoadError]);
+  }, [day, limit, copy.waterLoadError, copy.waterProgressError, t.offline]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -41,11 +43,9 @@ export function WaterJournal({ day }: { day: string }) {
   }, [load]);
 
   // nnkienn: giữ UUID khi thử lại, kể cả khi lần ghi trước đã tới máy chủ
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy) return;
-    const form = event.currentTarget;
-    const amount = Number(new FormData(form).get("water"));
+  async function save(amount: number, form?: HTMLFormElement) {
+    if (writing.current) return;
+    writing.current = true;
     setBusy(true);
     setError("");
     setMessage("");
@@ -56,12 +56,14 @@ export function WaterJournal({ day }: { day: string }) {
       }));
       if (!editing) pendingId.current = undefined;
       setEditing(undefined);
-      form.reset();
+      form?.reset();
+      if (composer.current) composer.current.open = false;
       setMessage(copy.waterSaved);
       await load();
     } catch (failure) {
       setError(errorText(failure, t.error));
     } finally {
+      writing.current = false;
       setBusy(false);
     }
   }
@@ -83,30 +85,54 @@ export function WaterJournal({ day }: { day: string }) {
     }
   }
 
-  return <section className="panel flow" aria-labelledby="water-title">
-    <h2 id="water-title">{copy.water}</h2>
-    {data && <p className="fit-water-total">{number.format(data.total_ml)} <small>{copy.milliliter}</small></p>}
+  return <section className="fit-nutrition-card fit-nutrition-water" id="water-entry" tabIndex={-1} aria-labelledby="water-title">
+    <header className="fit-nutrition-section-heading"><h2 id="water-title">{copy.water}</h2></header>
+    {data && <div className="fit-nutrition-water-summary">
+      <p className="fit-nutrition-stat"><strong>{number.format(data.total_ml)}</strong> / {number.format(data.goal_ml)} <small>{copy.milliliter}</small></p>
+      <meter min={0} max={data.goal_ml} value={data.total_ml} aria-label={copy.water} />
+      <p>{data.remaining_ml > 0 ? copy.waterRemaining.replace("{amount}", number.format(data.remaining_ml)) : copy.waterGoalReached}</p>
+    </div>}
     {loadError && <><Notice status="alert">{loadError}</Notice><button className="secondary" onClick={() => load()}>{t.retry}</button></>}
-    {!data && !loadError && <Notice>{t.loading}</Notice>}
-    <form className="flow" onSubmit={save} key={editing?.id ?? "new"}>
+    {!data && !loadError && <div className="fit-water-skeleton" role="status"><span className="sr-only">{t.loading}</span></div>}
+    {data && !editing && <button className="secondary fit-water-quick" type="button" disabled={busy} onClick={() => save(data.glass_ml)}>
+      <span aria-hidden="true">+</span>{copy.waterQuickAdd.replace("{amount}", number.format(data.glass_ml))}
+    </button>}
+    <details className="fit-nutrition-disclosure" ref={composer}>
+      <summary className="fit-nutrition-toggle">{editing ? `${journal.edit} · ${copy.water}` : journal.customWater}</summary>
+      <form className="flow fit-nutrition-form" onSubmit={event => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        void save(Number(new FormData(form).get("water")), form);
+      }} key={editing?.id ?? "new"}>
       <label>{copy.waterAmount}<input name="water" type="number" inputMode="numeric" defaultValue={editing?.amount_ml} min={1} max={3000} required disabled={busy} /></label>
       <div className="actions">
         <button className="button" disabled={busy}>{editing ? journal.save : copy.waterAdd}</button>
         {editing && <button className="secondary" type="button" disabled={busy} onClick={() => setEditing(undefined)}>{journal.cancel}</button>}
       </div>
-    </form>
+      </form>
+    </details>
     {error && <Notice status="alert">{error}</Notice>}
     {message && <Notice>{message}</Notice>}
-    {data && data.entries.length > 0 && <ul className="fit-device-list">
+    {data?.entries.length === 0 && <p className="fit-nutrition-empty">{journal.waterEmpty}</p>}
+    {data && data.entries.length > 0 && <details className="fit-nutrition-disclosure">
+      <summary className="fit-nutrition-toggle">{journal.waterEntries} <span className="fit-nutrition-count">{number.format(data.total)}</span></summary>
+      <ul className="fit-nutrition-records">
       {data.entries.map(entry => <li key={entry.id}>
         <span><strong>{number.format(entry.amount_ml)} {copy.milliliter}</strong><br />
           <time className="muted" dateTime={entry.created_at}>{time.format(new Date(entry.created_at))}</time></span>
         <div className="actions">
-          <button className="secondary" disabled={busy} onClick={() => setEditing(entry)}>{journal.edit}</button>
-          <button className="secondary" disabled={busy} onClick={() => remove(entry.id)}>{journal.remove}</button>
+          <button className="secondary" disabled={busy} onClick={() => {
+            setEditing(entry);
+            if (composer.current) {
+              composer.current.open = true;
+              composer.current.querySelector("summary")?.focus();
+            }
+          }}>{journal.edit}</button>
+          <button className="danger-button" disabled={busy} onClick={() => remove(entry.id)}>{journal.remove}</button>
         </div>
       </li>)}
-    </ul>}
+      </ul>
     {data && data.total > limit && limit < 100 && <button className="secondary" disabled={busy} onClick={() => setLimit(current => current + pageSize)}>{journal.more}</button>}
+    </details>}
   </section>;
 }

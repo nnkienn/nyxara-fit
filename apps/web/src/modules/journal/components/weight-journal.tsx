@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { apiData, formatPlanDate, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { Notice } from "@/components/layout/shell";
@@ -9,7 +9,7 @@ import { useFitCopy } from "@/i18n/copy";
 type WeighIn = components["schemas"]["WeighIn"];
 
 // nnkienn: lưu cân nặng sau khi xác nhận mốc gần nhất nếu máy chủ yêu cầu
-export function WeightJournal({ day }: { day: string }) {
+export function WeightJournal({ day, onWeightChange }: { day: string; onWeightChange: () => void }) {
   const { t, locale } = useFitCopy();
   const copy = t.journal;
   const [history, setHistory] = useState<WeighIn[]>();
@@ -17,6 +17,10 @@ export function WeightJournal({ day }: { day: string }) {
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [message, setMessage] = useState("");
+  const [confirmation, setConfirmation] = useState<{ weight: string; previous: WeighIn }>();
+  const [deletingDay, setDeletingDay] = useState<string>();
+  const composer = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const number = new Intl.NumberFormat(locale);
 
   // nnkienn: hiển thị lịch sử tới ngày đã chọn, gần nhất trước
@@ -36,25 +40,43 @@ export function WeightJournal({ day }: { day: string }) {
     return () => controller.abort();
   }, [load]);
 
+  // nnkienn: đặt tiêu điểm vào số cân và xóa lỗi từ lần nhập trước
+  function openForm() {
+    const dialog = composer.current;
+    if (!dialog || dialog.open) return;
+    setError("");
+    setMessage("");
+    dialog.showModal();
+    dialog.querySelector("input")?.focus();
+  }
+
+  // nnkienn: trả tiêu điểm về nút ghi cân khi thoát hộp thoại
+  function resetForm() {
+    setConfirmation(undefined);
+    setError("");
+    composer.current?.querySelector("form")?.reset();
+    trigger.current?.focus();
+  }
+
   // nnkienn: gửi lại đúng mốc API vừa trả khi người dùng chấp nhận số cân mới
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    const form = event.currentTarget;
-    const weight_kg = String(new FormData(form).get("weight"));
+    const weight_kg = String(new FormData(event.currentTarget).get("weight"));
+    const confirmed_previous = confirmation?.weight === weight_kg ? confirmation.previous : undefined;
     const params = { path: { day } };
     setBusy(true);
     setError("");
     setMessage("");
     try {
-      const result = await browserApi.PUT("/weight-logs/{day}", { params, body: { weight_kg } });
+      const result = await browserApi.PUT("/weight-logs/{day}", { params, body: { weight_kg, confirmed_previous } });
       if (result.response.status === 409 && result.error && "code" in result.error && result.error.code === "weight_confirmation_required") {
-        const previous = result.error.previous;
-        if (!window.confirm(copy.weightConfirm.replace("{weight}", number.format(previous.weight_kg))
-          .replace("{newWeight}", number.format(Number(weight_kg))))) return;
-        apiData(await browserApi.PUT("/weight-logs/{day}", { params, body: { weight_kg, confirmed_previous: previous } }));
-      } else apiData(result);
-      form.reset();
+        setConfirmation({ weight: weight_kg, previous: result.error.previous });
+        return;
+      }
+      apiData(result);
+      onWeightChange();
+      composer.current?.close();
       setMessage(copy.weightSaved);
       await load();
     } catch (failure) {
@@ -66,12 +88,14 @@ export function WeightJournal({ day }: { day: string }) {
 
   // nnkienn: yêu cầu xác nhận trước khi xóa một số cân đã nhập
   async function remove(record: WeighIn) {
-    if (busy || !window.confirm(copy.confirmDelete)) return;
+    if (busy) return;
     setBusy(true);
     setError("");
     setMessage("");
     try {
       apiData(await browserApi.DELETE("/weight-logs/{day}", { params: { path: { day: record.day } } }));
+      setDeletingDay(undefined);
+      onWeightChange();
       await load();
     } catch (failure) {
       setError(errorText(failure, t.error));
@@ -80,23 +104,69 @@ export function WeightJournal({ day }: { day: string }) {
     }
   }
 
-  return <section className="panel flow" aria-labelledby="weight-title">
-    <h2 id="weight-title">{copy.weight}</h2>
-    <form className="flow" onSubmit={save}>
-      <label>{copy.weightValue}<input name="weight" type="number" inputMode="decimal" required min={30} max={250} step=".01" disabled={busy} /></label>
-      <button className="button" disabled={busy}>{copy.saveWeight}</button>
-    </form>
-    {error && <Notice status="alert">{error}</Notice>}
+  const latest = history?.[0];
+  return <section className="fit-nutrition-card fit-nutrition-weight" id="weight-entry" tabIndex={-1} aria-labelledby="weight-title">
+    <header className="fit-weight-heading">
+      <h2 id="weight-title">{copy.weight}</h2>
+    </header>
+    <div className="fit-nutrition-weight-summary" aria-live="polite">
+      {latest ? <>
+        <p>{copy.recentWeight}</p>
+        <strong>{number.format(latest.weight_kg)} {copy.kg}</strong>
+        <time dateTime={latest.day}>{formatPlanDate(latest.day, locale)}</time>
+      </> : history && <p>{copy.weightEmpty}</p>}
+    </div>
+    <button type="button" className="secondary fit-weight-trigger" data-entry-open ref={trigger} onClick={openForm}
+      aria-haspopup="dialog"><span className="fit-weight-icon" aria-hidden="true" />{t.dashboard.logWeight}</button>
+    <dialog className="fit-weight-dialog" ref={composer} onClose={resetForm} onCancel={event => { if (busy) event.preventDefault(); }}
+      aria-labelledby="weight-dialog-title">
+      <header className="fit-weight-dialog-heading">
+        <div>
+          <h2 id="weight-dialog-title">{t.dashboard.logWeight}</h2>
+          <time dateTime={day}>{formatPlanDate(day, locale)}</time>
+          <p>{copy.weightBasis}</p>
+        </div>
+        <button className="secondary icon-button" type="button" aria-label={copy.closeWeight} disabled={busy} onClick={() => composer.current?.close()}>×</button>
+      </header>
+      <form className="fit-weight-edit" onSubmit={save}>
+        <label>{copy.weight}
+          <span className="fit-weight-input">
+            <input name="weight" type="number" inputMode="decimal" required min={30} max={250} step=".01"
+              disabled={busy} onChange={() => setConfirmation(undefined)} aria-label={copy.weightValue}
+              aria-describedby={confirmation ? "weight-confirmation" : undefined} />
+            <span aria-hidden="true">{copy.kg}</span>
+          </span>
+        </label>
+        {latest && !confirmation && <p className="fit-weight-last">{copy.recentWeight} <strong>{number.format(latest.weight_kg)} {copy.kg}</strong></p>}
+        {confirmation && <p className="fit-weight-confirmation" id="weight-confirmation" role="status">
+          {copy.weightConfirm.replace("{weight}", number.format(confirmation.previous.weight_kg)).replace("{newWeight}", number.format(Number(confirmation.weight)))}
+        </p>}
+        {error && <Notice status="alert">{error}</Notice>}
+        <div className="actions">
+          <button type="button" className="secondary" disabled={busy} onClick={() => composer.current?.close()}>{copy.cancel}</button>
+          <button className="button" disabled={busy}>{busy ? copy.working : confirmation ? copy.confirmWeight : copy.saveWeight}</button>
+        </div>
+      </form>
+    </dialog>
+    {error && deletingDay && <Notice status="alert">{error}</Notice>}
     {message && <Notice>{message}</Notice>}
     {loadError && <><Notice status="alert">{loadError}</Notice><button className="secondary" onClick={() => load()}>{t.retry}</button></>}
     {!history && !loadError && <Notice>{t.loading}</Notice>}
-    {history?.length === 0 && <p className="muted">{copy.weightEmpty}</p>}
-    {history && history.length > 0 && <ul className="fit-device-list">
+    {history && history.length > 0 && <details className="fit-nutrition-disclosure fit-weight-history">
+      <summary className="fit-nutrition-toggle">{copy.weightHistory}</summary>
+      <ul className="fit-nutrition-records">
       {history.map(record => <li key={record.day}>
         <span><strong>{number.format(record.weight_kg)} {copy.kg}</strong><br />
           <time className="muted" dateTime={record.day}>{formatPlanDate(record.day, locale)}</time></span>
-        <button className="secondary" disabled={busy} onClick={() => remove(record)}>{copy.remove}</button>
+        {deletingDay === record.day ? <div className="flow fit-weight-delete">
+          <p role="status">{copy.confirmDelete}</p>
+          <div className="actions">
+            <button className="danger-button" disabled={busy} onClick={() => remove(record)}>{copy.remove}</button>
+            <button className="secondary" disabled={busy} onClick={() => setDeletingDay(undefined)}>{copy.cancel}</button>
+          </div>
+        </div> : <button className="danger-button" disabled={busy} onClick={() => setDeletingDay(record.day)}>{copy.remove}</button>}
       </li>)}
-    </ul>}
+      </ul>
+    </details>}
   </section>;
 }
