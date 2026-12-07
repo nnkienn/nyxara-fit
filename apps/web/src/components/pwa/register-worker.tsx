@@ -2,18 +2,28 @@
 
 import { useEffect } from "react";
 
-// nnkienn: gỡ service worker của Fit khi chuyển cùng origin từ production sang dev
+// nnkienn: tải lại tab đang giữ tài nguyên cũ sau khi worker dev dọn xong cache
 export function RegisterWorker() {
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
+    const { serviceWorker } = navigator;
     if (process.env.NODE_ENV === "production") {
-      void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
-    } else {
-      void navigator.serviceWorker.getRegistration("/").then(registration => {
-        const worker = registration?.active ?? registration?.waiting ?? registration?.installing;
-        if (worker && new URL(worker.scriptURL).pathname === "/sw.js") return registration?.unregister();
-      }).catch(() => undefined);
+      void serviceWorker.register("/sw.js").catch(() => undefined);
+      return;
     }
+    const workerUrl = new URL("/sw.js", window.location.origin).href;
+    if (serviceWorker.controller?.scriptURL !== workerUrl) return;
+
+    // nnkienn: chỉ phản hồi thông báo dọn cache từ worker của Fit
+    function reloadAfterRetirement(event: MessageEvent) {
+      if (event.data === "nyxara-fit-dev-worker-retired" && event.source instanceof ServiceWorker &&
+          event.source.scriptURL === workerUrl) window.location.reload();
+    }
+
+    serviceWorker.addEventListener("message", reloadAfterRetirement);
+    void serviceWorker.register("/sw.js", { updateViaCache: "none" })
+      .catch(error => console.warn("Không cập nhật được worker PWA trong chế độ phát triển.", error));
+    return () => serviceWorker.removeEventListener("message", reloadAfterRetirement);
   }, []);
   return null;
 }

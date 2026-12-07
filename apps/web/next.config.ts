@@ -2,8 +2,10 @@ import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
 const apiUrl = (process.env.FIT_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
+const isDev = process.env.NODE_ENV === "development";
 const config: NextConfig = {
   poweredByHeader: false,
+  devIndicators: false,
   // nnkienn: dùng cùng URL nội bộ cho proxy và router để rewrite tiếng Việt ở cùng origin
   skipProxyUrlNormalize: true,
   images: { qualities: [75, 90] },
@@ -14,13 +16,19 @@ const config: NextConfig = {
     useTypeScriptCli: false,
   },
   transpilePackages: ["@nyxara-fit/shared"],
-  // nnkienn: giữ cookie HttpOnly và CSRF ở cùng origin với giao diện
+  // nnkienn: thay worker cũ ngay ở endpoint của nó khi chuyển sang dev
   async rewrites() {
-    return [{ source: "/api/:path*", destination: `${apiUrl}/:path*` }];
+    return {
+      beforeFiles: isDev ? [{ source: "/sw.js", destination: "/sw-dev.js" }] : [],
+      afterFiles: [{ source: "/api/:path*", destination: `${apiUrl}/:path*` }],
+      fallback: [],
+    };
   },
   // nnkienn: không cache dữ liệu cá nhân qua trình duyệt hoặc proxy
   async headers() {
-    return [{ source: "/api/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] }];
+    return ["/api/:path*", "/sw.js"].map(source => ({
+      source, headers: [{ key: "Cache-Control", value: "no-store" }],
+    }));
   },
 };
 export default createNextIntlPlugin("./src/i18n/request.ts")(config);
