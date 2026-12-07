@@ -41,6 +41,8 @@ export function AuthPanel({ signedIn, initialMode = "login", allowRegistration =
         <h1 ref={heading} tabIndex={-1}>{title}</h1>
         <p className="muted">{description}</p>
       </div>
+      {ordinary && mode === "login" && allowRegistration &&
+        <Link className="secondary" href={localizedPaths.managed[locale]}>{t.security.managedLogin}</Link>}
       <form method="post" key={pending || String(challenge) + mode} onSubmit={submit} className="flow" aria-busy={busy}>
         {challenge ? (
           <label>{t.security.twoFactorCode}<input name="code" autoComplete="one-time-code"
@@ -60,7 +62,7 @@ export function AuthPanel({ signedIn, initialMode = "login", allowRegistration =
                 autoComplete={mode === "login" ? "current-password" : "new-password"}
                 aria-describedby={mode === "register" ? "entry-password-hint" : undefined}
                 minLength={mode === "register" ? 8 : undefined} required />
-              <button type="button" className="password-toggle" aria-label={passwordAction} aria-controls="entry-password"
+              <button type="button" className="icon-button password-toggle" aria-label={passwordAction} aria-controls="entry-password"
                 title={passwordAction} onClick={() => setShowPassword(value => !value)}>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"
                   strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -90,7 +92,6 @@ export function AuthPanel({ signedIn, initialMode = "login", allowRegistration =
         {standalone
           ? <Link className="text-button" href={localizedPaths[mode === "login" ? "register" : "login"][locale]}>{mode === "login" ? t.register : t.login}</Link>
           : <button className="text-button" disabled={busy} onClick={switchMode}>{mode === "login" ? t.register : t.login}</button>}
-        {mode === "login" && <Link className="secondary" href={localizedPaths.managed[locale]}>{t.security.managedLogin}</Link>}
       </div>}
     </div>
   </section>;
