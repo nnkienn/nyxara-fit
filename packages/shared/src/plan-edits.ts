@@ -22,6 +22,13 @@ export function formatPlanDate(day: string, locale: Locale) {
   }).format(new Date(day + "T00:00:00Z"));
 }
 
+// nnkienn: chuyển ngày lịch của hồ sơ, độc lập múi giờ trên thiết bị
+export function shiftCalendarDay(day: string, offset: number) {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + offset);
+  return date.toISOString().slice(0, 10);
+}
+
 // nnkienn: lấy ngày hoặc bài thay thế từ đúng phiên bản lộ trình được hiển thị
 export async function previewPlanChange(
   api: FitApi, profileId: string, plan: Pick<Plan, "id" | "revision">,

@@ -7,7 +7,7 @@ export { appearanceKey, appearanceModes, appearanceTheme, defaultAppearance, par
   type Appearance, type AppearanceMode, type FitTheme } from "./appearance";
 export { interfaceCopy, languageNames, type InterfaceCopy, type Locale } from "./copy/english";
 export { formatRestTime } from "./workout-clock";
-export { formatPlanDate, previewPlanChange, savePlanChange, previewWorkoutSwap,
+export { formatPlanDate, shiftCalendarDay, previewPlanChange, savePlanChange, previewWorkoutSwap,
   type ChangeOption, type PlanChange } from "./plan-edits";
 export { fitRepMs, startFitRoutine, type FitMove } from "./fit-routine";
 export { profileWizardSteps, profileFieldLabels, profileChoices, profileDraft, profileFieldVisible, invalidProfileFields, profileFieldError, profileRequest, planReviewDetails,

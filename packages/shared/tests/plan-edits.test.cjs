@@ -12,9 +12,16 @@ require.extensions[".ts"] = (module, filename) => {
   }).outputText, filename);
 };
 const { createFitApi, FitApiError } = require("../src/api/client.ts");
-const { previewPlanChange, savePlanChange, previewWorkoutSwap } = require("../src/plan-edits.ts");
+const { previewPlanChange, savePlanChange, previewWorkoutSwap, shiftCalendarDay } = require("../src/plan-edits.ts");
 if (previousLoader) require.extensions[".ts"] = previousLoader;
 else delete require.extensions[".ts"];
+
+// nnkienn: giữ nguyên ngày lịch khi chuyển qua ranh giới tháng, năm và ngày nhuận
+test("nutrition calendar shifts civil dates", () => {
+  assert.equal(shiftCalendarDay("2026-01-01", -1), "2025-12-31");
+  assert.equal(shiftCalendarDay("2028-02-29", 1), "2028-03-01");
+  assert.equal(shiftCalendarDay("2028-03-01", -1), "2028-02-29");
+});
 
 // nnkienn: gửi đúng session, vị trí và revision, đồng thời loại bỏ phản hồi đã cũ
 test("plan changes use server choices and reject stale previews", async () => {
