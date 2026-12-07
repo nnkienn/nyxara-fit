@@ -36,6 +36,7 @@ const english: InterfaceCopy = {
     remindersOff: "Workout reminders are disabled in this browser.",
   },
   coach: {
+    askAi: "Ask the AI about an exercise",
     name: "Nyxara Fit guide",
     profileProgress: "Profile · {current}/{total}",
     you: "You",
@@ -53,8 +54,10 @@ const english: InterfaceCopy = {
     gearDetails: "Choose available equipment",
     safety: "I’ll ask one question at a time to check what to consider before choosing exercises.",
     checkEmail: "Verify your email so I can help you get started.",
-    askAi: "Ask the AI about an exercise",
     askHint: "Ask how to do an exercise or which common mistakes to avoid.",
+    // nnkienn: đưa trợ lý ra thanh điều hướng
+    shortcut: "AI coach",
+    closeChat: "Close AI coach",
     dashboard: "I can help you open your workout or answer a question about the exercises in your plan.",
     simpleDashboard: "I’ll show you each exercise and help you record the rounds you finish.",
     steps: {
@@ -79,14 +82,24 @@ const english: InterfaceCopy = {
     targetError: "Your nutrition targets couldn’t be loaded.", cancelEdit: "Back to your plan",
   },
   dashboard: {
+    askFit: "Ask Fit",
+    nutrition: "Nutrition",
+    subtitle: "See today’s workout, nutrition goals, and weekly plan.",
     skip: "Skip to main content", title: "Today’s overview", todayHint: "Open today’s workout to see instructions and track each set.",
-    training: "Training", nutrition: "Nutrition", calorieGoal: "Calorie target", askFit: "Ask Fit",
+    training: "Training", calorieGoal: "Calorie target",
     viewWeek: "View this week", exerciseCount: "{count} exercises",
     workoutInProgress: "Your workout is in progress.", continueWorkout: "Continue workout",
     viewWorkout: "View workout", workoutLoadError: "Today’s workout status could not be loaded.",
-    today: "Today", subtitle: "See today’s workout, nutrition goals, and weekly plan.",
+    today: "Today", nextAction: "What to do today", todayNutrition: "Today’s nutrition", waterLogged: "Water logged",
     water: "Water", waterAdd: "Log water", waterAmount: "Amount of water (ml)",
+    waterHistory: "Water history",
+    // nnkienn: hành động ghi nhanh từ trang tổng quan
+    waterQuickAdd: "Log {amount} ml of water", logWeight: "Log weight",
+    waterTrackingGoal: "Tracking goal", waterRemaining: "{amount} ml to go", waterGoalReached: "Goal reached",
+    photos: "Workout photos", selectPhoto: "Show photo {number}",
+    pausePhotos: "Pause slideshow", playPhotos: "Resume slideshow",
     waterSaved: "Water intake logged.", waterLoadError: "Your water log couldn’t be loaded.", milliliter: "ml",
+    waterProgressError: "The server didn’t return your water progress. Try again shortly.",
   },
   journal: {
     title: "Journal", description: "Log your meals, water intake, and weight.",
