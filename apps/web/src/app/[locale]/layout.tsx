@@ -3,6 +3,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { setRequestLocale } from "next-intl/server";
 import { Document, siteMetadata, siteViewport } from "@/components/layout/document";
 import { type LocaleParams, routeLocale, routing } from "@/i18n/routing";
+import { MealCaptureProvider } from "@/modules/journal/meal-capture";
 
 export const viewport = siteViewport;
 
@@ -21,6 +22,6 @@ export default async function LocalizedLayout({ children, params }: LocaleParams
   const locale = await routeLocale({ params });
   setRequestLocale(locale);
   return <Document locale={locale}>
-    <NextIntlClientProvider locale={locale} messages={null}>{children}</NextIntlClientProvider>
+    <NextIntlClientProvider locale={locale} messages={null}><MealCaptureProvider>{children}</MealCaptureProvider></NextIntlClientProvider>
   </Document>;
 }
