@@ -36,7 +36,6 @@ const english: InterfaceCopy = {
     remindersOff: "Workout reminders are disabled in this browser.",
   },
   coach: {
-    askAi: "Ask the AI about an exercise",
     name: "Nyxara Fit guide",
     profileProgress: "Profile · {current}/{total}",
     you: "You",
@@ -82,9 +81,6 @@ const english: InterfaceCopy = {
     targetError: "Your nutrition targets couldn’t be loaded.", cancelEdit: "Back to your plan",
   },
   dashboard: {
-    askFit: "Ask Fit",
-    nutrition: "Nutrition",
-    subtitle: "See today’s workout, nutrition goals, and weekly plan.",
     skip: "Skip to main content", title: "Today’s overview", todayHint: "Open today’s workout to see instructions and track each set.",
     training: "Training", calorieGoal: "Calorie target",
     viewWeek: "View this week", exerciseCount: "{count} exercises",
@@ -102,8 +98,6 @@ const english: InterfaceCopy = {
     waterProgressError: "The server didn’t return your water progress. Try again shortly.",
   },
   journal: {
-    description: "Log your meals, water intake, and weight.",
-    photoHint: "Use the camera to read food or the number on your scale. Review the result before saving.",
     // nnkienn: cùng nhãn và trạng thái cho trang dinh dưỡng web và mobile
     title: "Nutrition", summary: "Daily overview", previousDay: "Previous day", nextDay: "Next day",
     chooseDate: "Choose a date", savedMeals: "Logged meals", waterEntries: "Water log",
@@ -225,7 +219,6 @@ const english: InterfaceCopy = {
     description: "Build a plan around your time and equipment. Train with Fit, log your meals, and see how you’re doing each day.",
     startPlan: "Build your plan",
     fitDemo: {
-      upcoming: "In development",
       label: "Nyxara Fit’s AI assistant",
       title: "Find your rhythm with Fit.",
       body: "Fit uses AI to select exercises that suit your space and equipment. Ask how to perform a move or open the guide from your schedule.",
@@ -238,7 +231,6 @@ const english: InterfaceCopy = {
       ],
     },
     nutrition: {
-      bowl: "Grilled chicken and rice with avocado, cucumber, tomato and herbs",
       title: "Know your portion. Understand the calories.",
       body: "Check the energy per serving on a food label and how many servings you eat. Together, these numbers tell you how much energy your portion provides.",
       photo: "Two young adults preparing a plate of chicken, rice and vegetables after a workout",

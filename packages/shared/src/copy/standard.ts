@@ -75,7 +75,6 @@ export const standard = {
     description: "Tạo lộ trình hợp với thời gian và dụng cụ bạn có. Tập cùng Fit, ghi lại bữa ăn và xem tiến độ mỗi ngày.",
     startPlan: "Tạo lộ trình",
     fitDemo: {
-      upcoming: "Đang phát triển",
       label: "Trợ lý AI của Nyxara Fit",
       title: "Có Fit đồng hành, dễ giữ nhịp hơn.",
       body: "Fit dùng AI để chọn bài phù hợp với nơi tập và dụng cụ của bạn. Hỏi Fit cách thực hiện một bài hoặc xem hướng dẫn ngay trong lịch.",
@@ -89,7 +88,6 @@ export const standard = {
       ],
     },
     nutrition: {
-      bowl: "Đĩa cơm gà nướng, bơ, dưa leo, cà chua và rau thơm",
       title: "Nhìn khẩu phần. Hiểu năng lượng.",
       body: "Khi đọc nhãn thực phẩm, xem năng lượng của một khẩu phần và số khẩu phần bạn dùng. Hai con số này giúp bạn hiểu tổng năng lượng của phần ăn.",
       photo: "Hai người trẻ chuẩn bị một đĩa cơm gà và rau sau buổi tập",
@@ -294,7 +292,6 @@ export const standard = {
     setPasswordThroughEmail: "Tạo mật khẩu qua email để dùng các thao tác cần mật khẩu.",
   },
   coach: {
-    askAi: "Hỏi trợ lý AI về bài tập",
     name: "Trợ lý Nyxara Fit",
     profileProgress: "Hồ sơ · {current}/{total}",
     you: "Bạn",
@@ -345,9 +342,6 @@ export const standard = {
     cancelEdit: "Quay lại lộ trình",
   },
   dashboard: {
-    askFit: "Hỏi Fit",
-    nutrition: "Dinh dưỡng",
-    subtitle: "Xem buổi tập, mục tiêu ăn uống và lịch tập của bạn.",
     skip: "Đến nội dung chính",
     title: "Tổng quan hôm nay",
     training: "Tập luyện",
@@ -383,8 +377,6 @@ export const standard = {
     milliliter: "ml",
   },
   journal: {
-    description: "Ghi bữa ăn, nước uống và cân nặng của bạn.",
-    photoHint: "Camera giúp đọc món ăn hoặc số trên màn hình cân. Bạn kiểm tra kết quả trước khi lưu.",
     // nnkienn: cùng nhãn và trạng thái cho trang dinh dưỡng web và mobile
     title: "Dinh dưỡng", summary: "Tổng quan ngày", previousDay: "Ngày trước", nextDay: "Ngày sau",
     chooseDate: "Chọn ngày", savedMeals: "Bữa ăn đã ghi", waterEntries: "Các lần uống",
