@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { apiData, FitApiError, formatPlanDate, previewPlanChange, savePlanChange,
   type components, type PlanChange } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
@@ -6,6 +7,7 @@ import { Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 import { Link } from "@/i18n/navigation";
 import { ChangeOptions } from "./change-options";
+import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
 
 type Plan = components["schemas"]["Plan"];
 type Session = components["schemas"]["PlanSession"];
@@ -73,10 +75,13 @@ export function WeekPlan({ plan, profileId, today, onChange }: {
     });
   }
 
-  return <section className="panel dashboard-week" id="fit-week" aria-labelledby="fit-week-title" aria-busy={busy}>
+  return <section className="panel dashboard-week" id="fit-week" tabIndex={-1} aria-labelledby="fit-week-title" aria-busy={busy}>
     <header className="dashboard-section-header">
-      <h2 id="fit-week-title">{t.plan.title}</h2>
-      <p>{t.plan.from} <time dateTime={plan.week_start}>{formatPlanDate(plan.week_start, locale)}</time></p>
+      <div>
+        <h2 id="fit-week-title">{t.plan.title}</h2>
+        <p>{t.plan.from} <time dateTime={plan.week_start}>{formatPlanDate(plan.week_start, locale)}</time></p>
+      </div>
+      {today && <Image className="dashboard-week-mascot" src={fitMascot} alt="" width={49} height={49} />}
     </header>
     {error && <Notice status="alert">{error}</Notice>}
     {notice && <Notice>{notice}</Notice>}
@@ -85,10 +90,13 @@ export function WeekPlan({ plan, profileId, today, onChange }: {
       label={change.position === undefined ? copy.chooseDay : copy.chooseExercise}
       empty={change.position === undefined ? copy.noDays : copy.noExercises}
       onConfirm={confirm} onCancel={() => setChange(undefined)} />}
-    <div hidden={!!change}>
+    <div className="dashboard-week-sessions" hidden={!!change}>
       {plan.sessions.map(session => <details className="dashboard-session" key={session.id} data-today={session.day === today}>
         <summary>
-          <time dateTime={session.day}>{formatPlanDate(session.day, locale)}</time>{" "}
+          <span>
+            <time dateTime={session.day}>{formatPlanDate(session.day, locale)}</time>
+            {session.day === today && <small className="dashboard-session-today">{t.dashboard.today}</small>}
+          </span>
           <span className="dashboard-session-count">
             {t.dashboard.exerciseCount.replace("{count}", number.format(session.items.filter(item => item.exercise_id).length))}
           </span>
