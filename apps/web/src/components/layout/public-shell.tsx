@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { createContext, useContext, type ReactNode } from "react";
 import { interfaceCopy, type Locale } from "@nyxara-fit/shared";
@@ -8,6 +7,7 @@ import { localizedPaths } from "@/app/localized-paths";
 import { getPathname } from "@/i18n/navigation";
 import { useWebSession } from "@/modules/auth/hooks/use-web-session";
 import { LanguageSwitch } from "./language-switch";
+import { FitBrand } from "./fit-brand";
 
 const PublicDestination = createContext<string | undefined>(undefined);
 
@@ -28,33 +28,29 @@ export function PublicShell({ children, locale, page = "home" }: {
   const home = localizedPaths.home[locale];
   const destination = useWebSession()?.entry?.destination;
   const accountHref = destination ? getPathname({ href: destination, locale }) : localizedPaths.login[locale];
-  const accountLabel = destination ? copy.open : t.login;
-  const navigation = [
+  const headerNavigation = [
     { label: copy.nutritionNav, href: home + "#nutrition" },
     { label: copy.explore, href: home + "#features" },
-    { label: copy.modes, href: home + "#display" },
     { label: copy.guide, href: localizedPaths.guide[locale] },
     { label: copy.faq, href: home + "#questions" },
   ];
+  const navigation = [...headerNavigation, { label: copy.modes, href: home + "#display" }];
   return <div className="landing">
     <a className="skip-link" href="#landing-main">{copy.skip}</a>
     <header className="landing-header">
       <div className="landing-wrap landing-bar">
         <Link href={home} className="landing-brand" aria-label={t.brand + " · " + copy.home}>
-          <Image unoptimized src="/icon-192.png" width={36} height={36} alt="" />{t.brand}
+          <FitBrand />
         </Link>
         <nav className="landing-nav" aria-label={copy.navigation}>
-          {navigation.map(({ label, href }) => <Link key={href} href={href}>{label}</Link>)}
+          {headerNavigation.map(({ label, href }) => <Link key={href} href={href}>{label}</Link>)}
         </nav>
         <div className="landing-actions">
           <LanguageSwitch paths={localizedPaths[page]} />
-          <Link href={accountHref} className="landing-login">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
-              <circle cx="12" cy="7.5" r="3.5" /><path d="M5 20v-1a7 7 0 0 1 14 0v1" />
-            </svg>
-            <span>{accountLabel}</span>
+          {!destination && <Link href={accountHref} className="landing-login">{t.login}</Link>}
+          <Link href={destination ? accountHref : localizedPaths.register[locale]} className="button landing-header-cta">
+            {destination ? copy.open : copy.startPlan}<span aria-hidden="true">→</span>
           </Link>
-          {!destination && <Link href={localizedPaths.register[locale]} className="landing-header-cta">{t.register}</Link>}
         </div>
         <details className="landing-menu">
           <summary>
@@ -63,8 +59,8 @@ export function PublicShell({ children, locale, page = "home" }: {
           </summary>
           <nav aria-label={copy.navigation}>
             {navigation.map(({ label, href }) => <Link key={href} href={href}>{label}</Link>)}
-            {destination ? <Link href={accountHref}>{accountLabel}</Link>
-              : <Link href={localizedPaths.register[locale]}>{t.register}</Link>}
+            {!destination && <Link href={accountHref}>{t.login}</Link>}
+            <LanguageSwitch paths={localizedPaths[page]} />
           </nav>
         </details>
       </div>
@@ -75,8 +71,8 @@ export function PublicShell({ children, locale, page = "home" }: {
     <footer className="landing-footer">
       <div className="landing-wrap landing-footer-grid">
         <div className="landing-footer-brand">
-          <Link href={home} className="landing-brand">
-            <Image unoptimized src="/icon-192.png" width={34} height={34} alt="" />{t.brand}
+          <Link href={home} className="landing-brand" aria-label={t.brand}>
+            <FitBrand />
           </Link>
           <p>{copy.footerSummary}</p>
         </div>
@@ -87,7 +83,7 @@ export function PublicShell({ children, locale, page = "home" }: {
         <nav aria-label={copy.footerAccount}>
           <h2>{copy.footerAccount}</h2>
           <ul>
-            <li><Link href={accountHref}>{accountLabel}</Link></li>
+            <li><Link href={accountHref}>{destination ? copy.open : t.login}</Link></li>
             {!destination && <li><Link href={localizedPaths.register[locale]}>{t.register}</Link></li>}
           </ul>
         </nav>
