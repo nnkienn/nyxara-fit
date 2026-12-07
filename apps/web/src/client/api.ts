@@ -54,6 +54,7 @@ async function transport(request: Request): Promise<Response> {
 export const browserApi = createFitApi("/api", transport);
 
 // nnkienn: ưu tiên thông báo tiếng Việt do backend trả
-export function errorText(error: unknown, fallback: string) {
+export function errorText(error: unknown, fallback: string, offline?: string) {
+  if (offline && !navigator.onLine) return offline;
   return error instanceof FitApiError && error.message ? error.message : fallback;
 }
