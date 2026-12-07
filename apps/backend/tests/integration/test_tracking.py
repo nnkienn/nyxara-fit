@@ -58,7 +58,16 @@ async def test_water_log_crud_and_local_day(auth_case):
     assert updated.json() == {**created.json(), "amount_ml": 400}
     page = await client.get("/water-logs?offset=1", headers=headers)
     assert page.headers["cache-control"] == "no-store"
-    assert page.json() == {"day": str(TODAY), "total_ml": 400, "total": 1, "entries": []}
+    assert page.json() == {
+        "day": str(TODAY), "total_ml": 400, "total": 1, "entries": [],
+        "goal_ml": 2000, "glass_ml": 250, "remaining_ml": 1600,
+        "glasses_ml": [250, 150, 0, 0, 0, 0, 0, 0],
+    }
+    response = await client.put(endpoint, headers=headers, json={**entry, "amount_ml": 2100})
+    assert response.status_code == 200
+    reached = (await client.get("/water-logs", headers=headers)).json()
+    assert reached["remaining_ml"] == 0
+    assert reached["glasses_ml"] == [250] * 8
     yesterday = await client.put(endpoint, headers=headers, json={**entry, "day": "2026-03-01"})
     assert yesterday.status_code == 200
     assert (await client.get("/water-logs", headers=headers)).json()["total_ml"] == 0

@@ -9,6 +9,9 @@ from app.domain.numbers import round_half_up
 
 Period = Literal["day", "week", "month"]
 MAX_WATER_ENTRY_ML = 3000
+WATER_GLASS_ML = 250
+# nnkienn: mốc theo dõi 8 ly của ứng dụng, tham khảo hướng dẫn NHS về 6–8 ly chất lỏng
+WATER_TRACKING_GOAL_ML = 8 * WATER_GLASS_ML
 
 
 # nnkienn: một lần ghi nước thuộc ngày địa phương được người dùng chọn
@@ -27,6 +30,22 @@ class WaterDay:
     total_ml: int
     total: int
     entries: tuple[WaterEntry, ...]
+    goal_ml: int
+    glass_ml: int
+    remaining_ml: int
+    glasses_ml: tuple[int, ...]
+
+    # nnkienn: trả lượng đã ghi của từng ly và lượng còn lại cùng tổng ngày
+    @classmethod
+    def from_logs(
+        cls, day: date, total_ml: int, total: int, entries: tuple[WaterEntry, ...]
+    ) -> "WaterDay":
+        return cls(
+            day, total_ml, total, entries, WATER_TRACKING_GOAL_ML, WATER_GLASS_ML,
+            max(0, WATER_TRACKING_GOAL_ML - total_ml),
+            tuple(min(WATER_GLASS_ML, max(0, total_ml - start))
+                  for start in range(0, WATER_TRACKING_GOAL_ML, WATER_GLASS_ML)),
+        )
 
 
 # nnkienn: số liệu dinh dưỡng từ nhật ký nước và bữa ăn đã xác nhận

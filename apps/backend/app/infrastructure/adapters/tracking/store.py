@@ -74,7 +74,7 @@ class SQLTrackingStore:
             .order_by(water_logs.c.created_at.desc(), water_logs.c.id.desc())
             .limit(limit).offset(offset)
         )
-        return WaterDay(day, total_ml, total, tuple(WaterEntry(*row) for row in rows))
+        return WaterDay.from_logs(day, total_ml, total, tuple(WaterEntry(*row) for row in rows))
 
     # nnkienn: xóa đúng bản ghi nước của hồ sơ, có thể gửi lại yêu cầu
     async def delete_water(self, profile_id: UUID, entry_id: UUID) -> None:
