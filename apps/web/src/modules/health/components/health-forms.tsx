@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useFitCopy } from "@/i18n/copy";
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import {
@@ -8,15 +9,26 @@ import {
 } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { Notice } from "@/components/layout/shell";
+import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
 
 type HealthStatus = components["schemas"]["HealthStatus"];
 type ScreeningInput = components["schemas"]["ScreeningInput"];
 type Update = () => Promise<void>;
 
+const goalArt: Partial<Record<string, string | typeof fitMascot>> = {
+  lose_fat: "/images/dashboard-run.webp",
+  gain_muscle: "/images/dashboard-training.webp",
+  maintain: "/images/dashboard-stretch.webp",
+  stay_healthy: fitMascot,
+};
+
 // nnkienn: tiến độ dạng đoạn, có nhãn và số bước cho trình đọc màn hình
 function WizardProgress({ label, spoken, current, total }: { label: string; spoken: string; current: number; total: number }) {
   return <div className="wizard-progress" style={{ "--step-count": total } as CSSProperties}>
-    <p aria-hidden="true"><span>{label}</span><span>{current} <span className="wizard-total">/ {total}</span></span></p>
+    <p aria-hidden="true">
+      <span className="wizard-progress-label"><Image src={fitMascot} className="wizard-mascot" alt="" width={31} height={31} />{label}</span>
+      <span>{current} <span className="wizard-total">/ {total}</span></span>
+    </p>
     <progress max={total} value={current} aria-label={label} aria-valuetext={spoken} />
   </div>;
 }
@@ -147,16 +159,19 @@ function ProfileControl({ field, draft, invalid, onChange }: {
   if (options) {
     const group = <fieldset className="coach-choice-group">
       <legend className={hints || field === "equipment" ? "sr-only" : undefined}>{label}</legend>
-      <div className={field === "sessions_per_week" ? "coach-choices coach-numbers" : "coach-choices"}>
+      <div className={field === "sessions_per_week" ? "coach-choices coach-numbers" : "coach-choices"} data-field={field}>
         {Object.entries(options).map(([key, text]) => <label key={key} className={hints ? "check coach-choice wizard-card" : "check coach-choice"}
-          data-custom={key === "other" || undefined}>
+          data-custom={key === "other" || undefined} data-option={key}>
           <input className="sr-only" type={multiple ? "checkbox" : "radio"} name={field} value={key}
             checked={multiple ? value.includes(key) : value === key}
             aria-invalid={invalid || undefined} aria-describedby={invalid ? errorId : undefined}
             onChange={({ target }) => onChange(multiple
               ? target.checked ? [...value, key] : value.filter(item => item !== key)
               : key)} />
-          <span><span className="wizard-option-label">{text}</span>{hints && <small>{hints[key]}</small>}</span>
+          {field === "goal" && goalArt[key] && <span className="wizard-goal-art" aria-hidden="true">
+            <Image src={goalArt[key]} alt="" fill sizes="(max-width: 480px) 45vw, 280px" />
+          </span>}
+          <span className="wizard-option-copy"><span className="wizard-option-label">{text}</span>{hints && <small>{hints[key]}</small>}</span>
           <span className="wizard-choice-indicator" aria-hidden="true" />
         </label>)}
       </div>
