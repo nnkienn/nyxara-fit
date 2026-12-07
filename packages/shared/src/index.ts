@@ -3,6 +3,8 @@ export type { components, paths } from "./api/generated";
 export { simple } from "./copy/simple";
 export { standard } from "./copy/standard";
 export { theme } from "./theme";
+export { appearanceKey, appearanceModes, appearanceTheme, defaultAppearance, parseAppearance,
+  type Appearance, type AppearanceMode, type FitTheme } from "./appearance";
 export { interfaceCopy, languageNames, type InterfaceCopy, type Locale } from "./copy/english";
 export { formatRestTime } from "./workout-clock";
 export { formatPlanDate, previewPlanChange, savePlanChange, previewWorkoutSwap,
