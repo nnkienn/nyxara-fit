@@ -56,6 +56,8 @@ SOFTWARE.
 - Logo đăng nhập Google và Apple tại `packages/shared/assets/sign-in-*.png` dùng nguyên bản cho nút OAuth theo hướng dẫn của [Google Identity](https://developers.google.com/identity/branding-guidelines) và [Sign in with Apple](https://developer.apple.com/design/human-interface-guidelines/sign-in-with-apple).
 - Ảnh khởi tạo hồ sơ `packages/shared/assets/fit-onboarding.webp` được tạo riêng bằng OpenAI ImageGen, dùng chung cho web và app. Nhân vật trong ảnh là hư cấu.
 - Linh vật `packages/shared/assets/fit-mascot.png` được tạo và chuyển sang màu đỏ bằng OpenAI ImageGen. Web và app dùng chung tạo hình, vẽ tay và dụng cụ bằng thành phần giao diện.
+- Ảnh Tổng quan `dashboard-training.webp`, `dashboard-run.webp`, `dashboard-stretch.webp` và `dashboard-nutrition.webp` trong `apps/web/public/images/` được tạo riêng bằng OpenAI ImageGen. Bốn cảnh minh họa lần lượt là nghỉ giữa hiệp với tạ tay, chạy trong công viên, giãn cơ ở thanh vịn và bún gà chụp từ trên. Nhân vật trong ảnh là hư cấu.
+- Ảnh món ăn `packages/shared/assets/nutrition-overview.jpg` được tạo riêng bằng OpenAI ImageGen để minh họa phần tổng quan Dinh dưỡng trên web và ứng dụng.
 
 ## Tra mã vạch thực phẩm
 
