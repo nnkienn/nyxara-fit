@@ -40,18 +40,18 @@ export function LandingFitDemo({ copy }: { copy: InterfaceCopy["entry"]["fitDemo
     </div>
     <div className="fit-demo-stage" id="fit-demo-motion" ref={stage}>
       <FitMascotActivity playing={playing} />
-      <button type="button" className="button" aria-controls="fit-demo-motion" onClick={() => setManualPlaying(!wantsPlayback)}>
+      <button type="button" className="secondary" aria-controls="fit-demo-motion" onClick={() => setManualPlaying(!wantsPlayback)}>
         <span aria-hidden="true">{wantsPlayback ? "Ⅱ" : "▶"}</span>{wantsPlayback ? copy.pause : copy.play}
       </button>
     </div>
     <div className="fit-demo-interactive">
       <div className="fit-demo-topics">
-        {copy.topics.map(({ label }, index) => <button key={label} type="button" aria-pressed={index === topic}
+        {copy.topics.map(({ label }, index) => <button key={label} type="button" className="segment-button" aria-pressed={index === topic}
           aria-controls="fit-example" onClick={() => setTopic(index)}>{label}</button>)}
       </div>
       <div className="fit-demo-example" id="fit-example" aria-live="polite">
         <div key={sample.label} className="fit-demo-response">
-          <p className="fit-demo-caption">{topic === 2 ? copy.upcoming : copy.example}</p>
+          <p className="fit-demo-caption">{copy.example}</p>
           <p className="fit-demo-question">{sample.question}</p>
           <p>{sample.answer}</p>
         </div>

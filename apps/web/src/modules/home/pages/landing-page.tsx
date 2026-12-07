@@ -37,26 +37,27 @@ export default function LandingPage({ locale }: { locale: Locale }) {
           <p className="hero-age">{copy.age}</p>
         </div>
         <figure className="hero-stage" data-fit-orbit>
-          <div className="hero-portrait" aria-hidden="true">
-            <Image src="/images/nyxara-fit-gym-portrait.webp" alt="" fill
-              preload quality={90} sizes="(max-width: 760px) 46vw, 330px" />
-          </div>
           <div className="hero-composition">
-            <div className="hero-plate">
-              <Image src="/images/nyxara-fit-nutrition-bowl.webp" alt={nutrition.bowl} fill
-                preload quality={90} sizes="(max-width: 760px) 43vw, 310px" />
+            <Image className="hero-mascot" src={fitMascot} alt="" preload sizes="(max-width: 760px) 39vw, 310px" />
+            <div className="hero-preview">
+              <h2>{t.dashboard.today}</h2>
+              <div className="hero-energy">
+                <span>{nutrition.daily}</span>
+                <strong>{nutrition.energy} <small>{t.plan.calorieUnit}</small></strong>
+              </div>
+              <div className="hero-preview-row">
+                <Image src="/images/dashboard-nutrition.webp" alt="" width={58} height={58} />
+                <div><strong>{copy.nutritionNav}</strong><span>{nutrition.oneServing} · {nutrition.oneCalories} {t.plan.calorieUnit}</span></div>
+              </div>
+              <div className="hero-preview-row">
+                <div><strong>{copy.planPreview}</strong><span>{copy.guideExample}</span></div>
+              </div>
             </div>
           </div>
-          <figcaption className="hero-energy">
-            <span>{nutrition.daily}</span>
-            <strong>{nutrition.energy} <small>{t.plan.calorieUnit}</small></strong>
-            <span>{nutrition.example}</span>
-          </figcaption>
+          <figcaption>{nutrition.example}</figcaption>
         </figure>
       </div>
     </section>
-
-    <LandingFitDemo copy={copy.fitDemo} />
 
     <section id="features" className="landing-wrap product-tour" aria-labelledby="feature-title">
       <div className="tour-copy" data-fit-reveal>
@@ -66,9 +67,6 @@ export default function LandingPage({ locale }: { locale: Locale }) {
           <Image src="/images/nyxara-fit-gym-workout.webp" alt={copy.image}
             width={1440} height={1080} quality={90} sizes="(max-width: 760px) 94vw, 520px" />
         </div>
-        <ol className="tour-steps">
-          {copy.workflow.map(({ title, text }) => <li key={title}><h3>{title}</h3><p>{text}</p></li>)}
-        </ol>
         <Link href={localizedPaths.guide[locale]} className="landing-text-link">{copy.guide}</Link>
       </div>
 
@@ -103,6 +101,9 @@ export default function LandingPage({ locale }: { locale: Locale }) {
           </div>
         </div>
       </fieldset>
+      <ol className="tour-steps">
+        {copy.workflow.map(({ title, text }) => <li key={title} data-fit-reveal><h3>{title}</h3><p>{text}</p></li>)}
+      </ol>
     </section>
 
     <section id="nutrition" className="landing-wrap nutrition-section" aria-labelledby="nutrition-title">
@@ -123,6 +124,8 @@ export default function LandingPage({ locale }: { locale: Locale }) {
         <Link href={localizedPaths.guide[locale] + "#calo-va-khau-phan"} className="landing-text-link">{nutrition.readGuide}</Link>
       </div>
     </section>
+
+    <LandingFitDemo copy={copy.fitDemo} />
 
     <section className="coach-guide-section" aria-labelledby="coach-guide-title">
       <div className="landing-wrap coach-guide-layout">
