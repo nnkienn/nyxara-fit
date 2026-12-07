@@ -2812,6 +2812,14 @@ export interface components {
             total: number;
             /** Entries */
             entries: components["schemas"]["WaterEntry"][];
+            /** Goal Ml */
+            goal_ml: number;
+            /** Glass Ml */
+            glass_ml: number;
+            /** Remaining Ml */
+            remaining_ml: number;
+            /** Glasses Ml */
+            glasses_ml: number[];
         };
         /** WaterEntry */
         WaterEntry: {
