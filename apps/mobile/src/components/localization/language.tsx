@@ -1,8 +1,10 @@
 import * as SecureStore from "expo-secure-store";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { Alert, Pressable } from "react-native";
+import { Alert } from "react-native";
 import { Text } from "@/components/ui/typography";
-import { interfaceCopy, languageNames, theme, type Locale } from "@nyxara-fit/shared";
+import { ButtonSurface } from "@/components/ui/primitives";
+import { interfaceCopy, languageNames, type Locale } from "@nyxara-fit/shared";
+import { useFitAppearance } from "@/components/ui/appearance";
 
 const preference = "nyxara-fit.language";
 const LanguageContext = createContext<{ locale: Locale; changeLanguage: (locale: Locale) => Promise<void> } | null>(null);
@@ -48,15 +50,16 @@ export function useLanguage() {
 
 // nnkienn: cho phép đổi ngôn ngữ ngay trên thanh điều hướng native
 export function LanguageSwitch() {
+  const { theme } = useFitAppearance();
   const { locale, changeLanguage } = useLanguage();
   const next = locale === "vi" ? "en" : "vi";
-  return <Pressable accessibilityRole="button" accessibilityLabel={languageNames[next]}
+  return <ButtonSurface accessibilityLabel={languageNames[next]}
     onPress={() => void changeLanguage(next)}
-    style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 3 }}>
+    style={{ minHeight: theme.buttonIconSize, flexDirection: "row", alignItems: "center", gap: 3 }}>
     {(["vi", "en"] as const).map((option) => <Text key={option} style={{
       paddingHorizontal: 7, paddingVertical: 5, borderRadius: 5, overflow: "hidden",
       backgroundColor: locale === option ? theme.soft : "transparent",
       color: locale === option ? theme.primaryStrong : theme.muted, fontWeight: "700",
     }}>{option.toUpperCase()}</Text>)}
-  </Pressable>;
+  </ButtonSurface>;
 }

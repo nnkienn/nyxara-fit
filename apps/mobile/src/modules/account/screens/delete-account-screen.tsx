@@ -6,11 +6,12 @@ import { Text, TextInput } from "@/components/ui/typography";
 import { apiData, type components } from "@nyxara-fit/shared";
 import { nativeApi, nativeError } from "@/client/api";
 import { deleteAccount } from "@/modules/auth/services/auth";
-import { Button, Notice, Screen, styles } from "@/components/ui/primitives";
+import { Button, Notice, Screen, useFitStyles } from "@/components/ui/primitives";
 import { availableProviders, deleteWithProvider, type Provider } from "@/modules/auth/services/provider-login";
 
 // nnkienn: mở luồng xóa và xác thực lại ngay trong ứng dụng
 export default function DeleteAccountScreen() {
+  const styles = useFitStyles();
   const { t } = useLanguage();
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -93,9 +94,9 @@ export default function DeleteAccountScreen() {
         {requiresCode === undefined ? error
           ? <Button title={t.retry} onPress={loadRequirements} /> : <Notice text={t.loading} />
           : <>
-            {methods?.password && <Button title={busy ? t.loading : t.security.deleteAccount}
+            {methods?.password && <Button title={busy ? t.loading : t.security.deleteAccount} variant="destructive"
               onPress={() => confirm()} disabled={busy || !password || (requiresCode && code.trim().length < 6)} />}
-            {providers.map((provider) => <Button key={provider} secondary
+            {providers.map((provider) => <Button key={provider} variant="secondary"
               icon={provider === "google" ? require("../../../../../../packages/shared/assets/sign-in-google.png")
                 : require("../../../../../../packages/shared/assets/sign-in-apple.png")}
               title={t.security.continueWith + " " + t.security[provider]}

@@ -7,7 +7,7 @@ import { AppState, Platform, View } from "react-native";
 import { Text } from "@/components/ui/typography";
 import type { InterfaceCopy } from "@nyxara-fit/shared";
 import { saveSession, storedSession } from "@/client/api";
-import { Button, Notice, Screen, styles } from "@/components/ui/primitives";
+import { Button, Notice, Screen, useFitStyles } from "@/components/ui/primitives";
 
 const preference = "nyxara-fit.local-lock";
 type LocalLockOptions = { enabled: boolean; toggle: () => Promise<string> };
@@ -31,6 +31,7 @@ async function authorizeDevice(copy: InterfaceCopy["security"]) {
 
 // nnkienn: khóa lớp màn hình khi mở app hoặc quay lại từ nền
 export function LocalLock({ children }: { children: ReactNode }) {
+  const styles = useFitStyles();
   const { t } = useLanguage();
   const [enabled, setEnabled] = useState(false);
   const [locked, setLocked] = useState(true);
@@ -117,7 +118,7 @@ export function LocalLock({ children }: { children: ReactNode }) {
       <Text accessibilityRole="header" style={styles.title}>{t.security.storedBiometrics}</Text>
       {error ? <Notice text={error} alert /> : null}
       <Button title={t.security.unlock} onPress={unlock} />
-      <Button title={t.security.localSignOut} onPress={reset} secondary />
+      <Button title={t.security.localSignOut} onPress={reset} variant="secondary" />
     </View></Screen>}
   </LockContext.Provider>;
 }

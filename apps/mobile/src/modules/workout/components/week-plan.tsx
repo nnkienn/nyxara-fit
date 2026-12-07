@@ -2,11 +2,11 @@ import { router } from "expo-router";
 import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { Text } from "@/components/ui/typography";
-import { apiData, FitApiError, formatPlanDate, previewPlanChange, savePlanChange, theme,
-  type components, type PlanChange } from "@nyxara-fit/shared";
+import { apiData, FitApiError, formatPlanDate, previewPlanChange, savePlanChange, type components, type PlanChange } from "@nyxara-fit/shared";
+import { useFitAppearance } from "@/components/ui/appearance";
 import { nativeApi, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
-import { Button, Notice, styles } from "@/components/ui/primitives";
+import { ButtonSurface, Button, Notice, useFitStyles } from "@/components/ui/primitives";
 import { ChangeOptions } from "./change-options";
 
 type Plan = components["schemas"]["Plan"];
@@ -16,6 +16,8 @@ type Session = components["schemas"]["PlanSession"];
 export function WeekPlan({ plan, profileId, onChange }: {
   plan: Plan; profileId: string; onChange: (plan: Plan | null) => void;
 }) {
+  const { theme } = useFitAppearance();
+  const styles = useFitStyles();
   const { t, locale } = useLanguage();
   const copy = t.planEdit;
   const [openSession, setOpenSession] = useState<string>();
@@ -80,14 +82,14 @@ export function WeekPlan({ plan, profileId, onChange }: {
       empty={change.position === undefined ? copy.noDays : copy.noExercises}
       onConfirm={confirm} onCancel={() => setChange(undefined)} />
       : plan.sessions.map(session => <View style={styles.divider} key={session.id}>
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded: openSession === session.id }}
+        <ButtonSurface accessibilityState={{ expanded: openSession === session.id }}
           onPress={() => setOpenSession(openSession === session.id ? undefined : session.id)}
-          style={{ minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          style={{ minHeight: theme.buttonHeight, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 8 }}>
           <Text style={[styles.header, { flexShrink: 1 }]}>{t.plan.session} {formatPlanDate(session.day, locale)}</Text>
           <Text accessible={false} style={styles.link}>{openSession === session.id ? "−" : "+"}</Text>
-        </Pressable>
+        </ButtonSurface>
         {openSession === session.id && <View style={styles.row}>
-          <Button title={copy.move} secondary disabled={busy} onPress={() => preview(session)} />
+          <Button title={copy.move} variant="secondary" disabled={busy} onPress={() => preview(session)} />
           {session.items.map(item => {
             const exerciseId = item.exercise_id;
             return <View key={item.position} style={styles.divider}>
@@ -98,7 +100,7 @@ export function WeekPlan({ plan, profileId, onChange }: {
                 <Text style={styles.link}>{item.name_vi}</Text>
               </Pressable>}
               <Text style={styles.body}>{item.explanation}</Text>
-              <Button title={copy.replace} secondary disabled={busy} onPress={() => preview(session, item.position)} />
+              <Button title={copy.replace} variant="secondary" disabled={busy} onPress={() => preview(session, item.position)} />
             </View>;
           })}
         </View>}

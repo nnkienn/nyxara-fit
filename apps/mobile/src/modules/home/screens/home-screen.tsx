@@ -1,23 +1,49 @@
 import { LanguageSwitch, useLanguage } from "@/components/localization/language";
+import { randomUUID } from "expo-crypto";
+import { impactAsync, ImpactFeedbackStyle } from "expo-haptics";
 import { router, useFocusEffect, useNavigation } from "expo-router";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import { Alert, View, Pressable, StyleSheet } from "react-native";
+import { useCallback, useLayoutEffect, useRef, useState, type ComponentRef } from "react";
+import { Alert, View, RefreshControl, ScrollView, StyleSheet } from "react-native";
 import { Text } from "@/components/ui/typography";
-import { apiData, FitApiError, theme, type components } from "@nyxara-fit/shared";
+import { apiData, FitApiError, type FitTheme, todayAction, waterProgressData, type components } from "@nyxara-fit/shared";
+import { useThemeStyle } from "@/components/ui/appearance";
 import { apiUrl, nativeApi, nativeError, storedSession } from "@/client/api";
 import { logout } from "@/modules/auth/services/auth";
 import { useLocalLock } from "@/modules/auth/components/local-lock";
 import { SignInForm } from "@/modules/auth/components/sign-in-form";
 import { CoachConsent, CoachHeader, CoachProfile, CoachScreening, PlanBuildStatus, PlanReview } from "@/modules/health/components/coach-setup";
-import { ExerciseQuestions } from "@/modules/exercises/components/exercise-questions";
 import { WeekPlan } from "@/modules/workout/components/week-plan";
-import { Button, Notice, Screen, styles } from "@/components/ui/primitives";
+import { ButtonSurface, Button, Notice, Screen, useFitStyles } from "@/components/ui/primitives";
+import { AppearanceSettings } from "@/components/ui/appearance-settings";
+import { HomeActions } from "./home-actions";
+import { NutritionSkeleton, NutritionSummary } from "@/modules/journal/components/nutrition-summary";
 
 type Mode = components["schemas"]["ProfileResponse"]["ui_mode"];
 type Status = components["schemas"]["HealthStatus"];
 type Plan = components["schemas"]["Plan"];
+type Overview = {
+  profile: string;
+  workout?: components["schemas"]["TodayWorkout"];
+  meals?: components["schemas"]["DailyMeals"];
+  water?: components["schemas"]["WaterDay"];
+  errors: string[];
+};
 
-const settingsStyles = StyleSheet.create({
+// nnkienn: hành động nhanh và thẻ buổi tập theo bảng màu chung
+const createOverviewStyles = (theme: FitTheme) => StyleSheet.create({
+  heading: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
+  settingsLabel: { color: theme.primaryStrong, fontSize: 22, fontWeight: "700" },
+  workout: { backgroundColor: theme.hero },
+  workoutText: { color: theme.text },
+  glasses: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 5 },
+  glass: { width: 16, height: 23, justifyContent: "flex-end", borderWidth: 1, borderColor: theme.primary,
+    overflow: "hidden", borderBottomLeftRadius: 5, borderBottomRightRadius: 5 },
+  glassFill: { backgroundColor: theme.progress },
+  waterButton: { paddingHorizontal: 10, justifyContent: "space-between", flexWrap: "wrap" },
+});
+
+// nnkienn: giữ bố cục và dùng màu từ cài đặt giao diện
+const createSettingsStyles = (theme: FitTheme) => StyleSheet.create({
   heading: { gap: 7, paddingVertical: 5 },
   group: { gap: 8 },
   list: { padding: 0, gap: 0 },
@@ -27,28 +53,30 @@ const settingsStyles = StyleSheet.create({
   itemTitle: { color: theme.text, fontSize: 16, fontWeight: "700" },
   itemDetail: { color: theme.muted, fontSize: 14, lineHeight: 20 },
   chevron: { color: theme.primaryStrong, fontSize: 23 },
-  pressed: { backgroundColor: theme.soft },
 });
 
 // nnkienn: cả hàng có thể bấm và trạng thái nhấn rõ trên thiết bị cảm ứng
 function SettingRow({ title, detail, onPress, divided = false, disabled = false }: {
   title: string; detail?: string; onPress: () => void; divided?: boolean; disabled?: boolean;
 }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={detail ? `${title}. ${detail}` : title}
-    accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
-    style={({ pressed }) => [settingsStyles.item, divided && settingsStyles.separator,
-      pressed && settingsStyles.pressed, disabled && styles.inactive]}>
+  const settingsStyles = useThemeStyle(createSettingsStyles);
+  return <ButtonSurface accessibilityLabel={detail ? `${title}. ${detail}` : title}
+    disabled={disabled} onPress={onPress}
+    style={[settingsStyles.item, divided && settingsStyles.separator]}>
     <View style={settingsStyles.itemCopy}>
       <Text style={settingsStyles.itemTitle}>{title}</Text>
       {detail && <Text style={settingsStyles.itemDetail}>{detail}</Text>}
     </View>
     <Text accessible={false} importantForAccessibility="no" style={settingsStyles.chevron}>›</Text>
-  </Pressable>;
+  </ButtonSurface>;
 }
 
 // nnkienn: mở phiên native rồi hiển thị tuần và bài tập từ API chung
 export default function Home() {
-  const { t, easy } = useLanguage();
+  const overviewStyles = useThemeStyle(createOverviewStyles);
+  const settingsStyles = useThemeStyle(createSettingsStyles);
+  const styles = useFitStyles();
+  const { t, easy, locale } = useLanguage();
   const lock = useLocalLock();
   const navigation = useNavigation();
   const [mode, setMode] = useState<Mode>("standard");
@@ -61,11 +89,18 @@ export default function Home() {
   const [planReady, setPlanReady] = useState(false);
   const [verify, setVerify] = useState(false);
   const [edit, setEdit] = useState<"profile" | "screening">();
-  const [showQuestions, setShowQuestions] = useState(false);
   const creatingRef = useRef(false);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [managed, setManaged] = useState(false);
+  const [overview, setOverview] = useState<Overview>();
+  const [refreshing, setRefreshing] = useState(false);
+  const [waterSaving, setWaterSaving] = useState(false);
+  const [waterError, setWaterError] = useState("");
+  const pendingGlass = useRef<{ id: string; day: string; profile: string }>(undefined);
+  const writingGlass = useRef(false);
+  const page = useRef<ComponentRef<typeof ScrollView>>(null);
+  const weekOffset = useRef(0);
   // nnkienn: đọc phiên và bước hiện tại của hồ sơ từ backend
   const load = useCallback(async (afterSave?: "saved") => {
     setError("");
@@ -115,21 +150,89 @@ export default function Home() {
     await load("saved");
   }
 
+  // nnkienn: tích một ly trên Tổng quan và dùng lại mã nếu lần ghi chưa được xác nhận
+  async function logGlass() {
+    const water = overview?.profile === id ? overview?.water : undefined;
+    if (!id || !water || writingGlass.current) return;
+    writingGlass.current = true;
+    setWaterError("");
+    setWaterSaving(true);
+    try {
+      const entry = pendingGlass.current?.profile === id ? pendingGlass.current
+        : { id: randomUUID(), day: water.day, profile: id };
+      pendingGlass.current = entry;
+      apiData(await nativeApi.PUT("/water-logs/{entry_id}", {
+        params: { path: { entry_id: entry.id } }, body: { day: entry.day, amount_ml: water.glass_ml },
+      }));
+      void impactAsync(ImpactFeedbackStyle.Light);
+      const result = await nativeApi.GET("/water-logs", { params: { query: { limit: 1 } } });
+      const updated = waterProgressData(result, t.dashboard.waterProgressError);
+      pendingGlass.current = undefined;
+      setOverview(current => current?.profile === id ? { ...current, water: updated } : current);
+    } catch (failure) {
+      setWaterError(nativeError(failure, t));
+    } finally {
+      writingGlass.current = false;
+      setWaterSaving(false);
+    }
+  }
+
   useFocusEffect(useCallback(() => {
     if (apiUrl && !creatingRef.current) void load();
     else if (!apiUrl) setBusy(false);
   }, [load]));
 
+  // nnkienn: dùng cùng luồng tải khi quay lại màn hình và kéo để làm mới
+  const loadOverview = useCallback((signal?: AbortSignal) => {
+    if (!id || !plan || mode !== "standard" || view !== "home") return;
+    return Promise.allSettled([
+      nativeApi.GET("/workouts/today", { signal }).then(apiData),
+      nativeApi.GET("/meals/today", { params: { query: { limit: 1 } }, signal }).then(apiData),
+      nativeApi.GET("/water-logs", { params: { query: { limit: 1 } }, signal })
+        .then(result => waterProgressData(result, t.dashboard.waterProgressError)),
+    ]).then(([workout, meals, water]) => {
+      if (signal?.aborted) return;
+      const errors: string[] = [];
+      if (workout.status === "rejected") errors.push(t.dashboard.workoutLoadError);
+      if (meals.status === "rejected") errors.push(t.setup.targetError);
+      if (water.status === "rejected") errors.push(nativeError(water.reason, {
+        sessionExpired: t.sessionExpired, error: t.dashboard.waterLoadError,
+      }));
+      setOverview({
+        profile: id, errors,
+        workout: workout.status === "fulfilled" ? workout.value : undefined,
+        meals: meals.status === "fulfilled" ? meals.value : undefined,
+        water: water.status === "fulfilled" ? water.value : undefined,
+      });
+    });
+  }, [id, mode, plan?.id, plan?.revision, t, view]);
+
+  useFocusEffect(useCallback(() => {
+    const controller = new AbortController();
+    void loadOverview(controller.signal);
+    return () => controller.abort();
+  }, [loadOverview]));
+
+  // nnkienn: giữ thẻ dữ liệu trên màn hình khi làm mới thủ công
+  async function refreshOverview() {
+    if (refreshing || waterSaving) return;
+    setRefreshing(true);
+    try { await loadOverview(); } finally { setRefreshing(false); }
+  }
+
   useLayoutEffect(() => {
     const parent = view === "device" && mode === "simple" ? "account" : view === "account" || view === "device" ? "settings" : "home";
+    const overviewHeader = view === "home" && id && status && mode === "standard" && !edit && !verify && Boolean(plan);
     navigation.setOptions({
-      title: view === "home" ? t.brand : easy.settings,
+      title: overviewHeader ? t.dashboard.title : view === "home" ? t.brand : easy.settings,
       headerRight: view === "home" && id && status && mode === "standard" && !edit && !verify
-        ? () => <Pressable accessibilityRole="button" onPress={() => setView("settings")}
-            style={{ minHeight: 44, justifyContent: "center" }}><Text style={styles.link}>{easy.settings}</Text></Pressable>
+        ? () => <ButtonSurface accessibilityLabel={easy.settings} onPress={() => setView("settings")}
+            style={[styles.iconButton, styles.secondary]}>
+            <Text accessible={false} style={overviewStyles.settingsLabel}>⚙</Text>
+          </ButtonSurface>
         : LanguageSwitch,
       headerLeft: view !== "home" || edit || verify
-        ? () => <Pressable accessibilityRole="button" onPress={() => {
+        ? () => <ButtonSurface onPress={() => {
             if (edit) setEdit(undefined);
             else if (verify) setVerify(false);
             else setView(parent);
@@ -137,10 +240,10 @@ export default function Home() {
           }}
             style={{ minHeight: 44, justifyContent: "center" }}>
             <Text style={styles.link}>{easy.back}</Text>
-          </Pressable>
+          </ButtonSurface>
         : undefined,
     });
-  }, [navigation, view, mode, edit, verify, id, status, easy.back, easy.settings, t.brand]);
+  }, [navigation, view, mode, edit, verify, id, status, plan, easy.back, easy.settings, t.brand, t.dashboard.title, styles, overviewStyles]);
 
   // nnkienn: thoát phiên và dọn dữ liệu đang hiển thị
   async function signOut() {
@@ -150,7 +253,7 @@ export default function Home() {
       await logout();
       setId(undefined); setStatus(undefined); setPlan(null);
       setPlanReady(false);
-      setVerify(false); setEdit(undefined); setShowQuestions(false);
+      setVerify(false); setEdit(undefined);
       setView("home");
     } catch (failure) {
       setError(nativeError(failure, t));
@@ -240,6 +343,7 @@ export default function Home() {
               <Text style={[settingsStyles.itemTitle, settingsStyles.itemCopy]}>{t.settings.language}</Text>
               <LanguageSwitch />
             </View>
+            <AppearanceSettings />
           </View>
         </View>
         <View style={settingsStyles.group}>
@@ -261,16 +365,16 @@ export default function Home() {
       {!!error && <Notice text={error} alert large />}
       {view === "account" ? <>
         <Button large={simple} title={t.security.deviceOptions} onPress={() => setView("device")} />
-        <Button large={simple} title={t.logout} onPress={confirmSignOut} disabled={busy} secondary />
+        <Button large={simple} title={t.logout} onPress={confirmSignOut} disabled={busy} variant="secondary" />
       </> : view === "device" ? <>
         <Button large={simple} title={lock.enabled ? t.security.disableBiometrics : t.security.enableBiometrics}
           disabled={busy} onPress={async () => { setError(await lock.toggle()); }} />
-        {!managed && <Button large={simple} title={t.security.deleteAccount}
-          onPress={() => router.push("/delete-account")} disabled={busy} secondary />}
+        {!managed && <Button large={simple} title={t.security.deleteAccount} variant="destructive"
+          onPress={() => router.push("/delete-account")} disabled={busy} />}
       </> : <>
         <Text style={simple ? styles.simpleBody : styles.body}>{simple ? t.entry.simple : t.entry.standard}</Text>
         <Button large={simple} title={t.entry.changeMode} onPress={() => changeMode(id)} disabled={busy} />
-        <Button large={simple} title={t.security.title} onPress={() => setView("account")} secondary />
+        <Button large={simple} title={t.security.title} onPress={() => setView("account")} variant="secondary" />
       </>}
     </Screen>;
   }
@@ -316,35 +420,68 @@ export default function Home() {
       {error ? <Notice text={error} alert large /> : null}
       {plan.today_session?.items.length ? <Button large title={t.workout.open} onPress={() => router.push("/workout")} />
         : <Text style={body}>{plan.today_session ? easy.noExercise : easy.rest}</Text>}
-      <Button large secondary title={easy.settings} onPress={() => setView("settings")} />
+      <Button large variant="secondary" title={easy.settings} onPress={() => setView("settings")} />
     </View>
   </Screen>;
 
-  return <Screen>
-    <View style={styles.welcome}>
-      <CoachHeader title={t.dashboard.title} hint={t.coach.dashboard} simple={false} />
-    </View>
-    {error ? <Notice text={error} alert /> : null}
-    {status.screening?.result === "caution" && <Notice text={status.screening.advice} />}
-    <View style={styles.panel}>
-      <Text accessibilityRole="header" style={styles.header}>{t.workout.title}</Text>
-      <Text style={styles.body}>{plan.today_session?.items.length ? t.dashboard.todayHint
-        : plan.today_session ? t.workout.noExercises : t.workout.restDay}</Text>
-      {!!plan.today_session?.items.length && <Button title={t.workout.open} onPress={() => router.push("/workout")} />}
-    </View>
-    <Button title={t.journal.title} onPress={() => router.push("/journal")} secondary />
-    <View style={styles.panel}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: showQuestions }}
-        onPress={() => setShowQuestions(open => !open)}
-        style={{ minHeight: 48, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "space-between" }}>
-        <Text style={[styles.header, { flex: 1 }]}>{t.coach.askAi}</Text>
-        <Text accessible={false} style={styles.link}>{showQuestions ? "−" : "+"}</Text>
-      </Pressable>
-      <View style={showQuestions ? styles.row : { display: "none" }}>
-        <Text style={styles.body}>{t.coach.askHint}</Text><ExerciseQuestions embedded />
+  const current = overview?.profile === id ? overview : undefined;
+  const workout = current?.workout;
+  const meals = current?.meals;
+  const water = current?.water;
+  const activity = workout && todayAction(t, workout.status);
+  const number = new Intl.NumberFormat(locale);
+
+  return <View style={{ flex: 1 }}>
+    <Screen ref={page} compact refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshOverview} />}>
+      {error ? <Notice text={error} alert /> : null}
+      {status.screening?.result === "caution" && <Notice text={status.screening.advice} />}
+      <View style={[styles.panel, overviewStyles.workout]}>
+        <Text accessibilityRole="header" style={[styles.header, overviewStyles.workoutText]}>{t.dashboard.nextAction}</Text>
+        {activity && <Text style={[styles.body, overviewStyles.workoutText]}>{activity.hint}</Text>}
+        {workout?.exercise && <Text style={[styles.header, overviewStyles.workoutText]}>{workout.exercise.name_vi}</Text>}
+        {workout?.status === "ready" && workout.exercise_count !== undefined && <Text style={[styles.muted, overviewStyles.workoutText]}>
+          {t.dashboard.exerciseCount.replace("{count}", number.format(workout.exercise_count))}
+        </Text>}
+        {!current && <Notice text={t.loading} />}
+        {(activity || current) && <Button title={activity?.label ?? t.workout.open} onPress={() => {
+          if (activity?.destination === "week") page.current?.scrollTo({ y: weekOffset.current, animated: false });
+          else router.push("/workout");
+        }} />}
       </View>
-    </View>
-    <WeekPlan key={plan.id} plan={plan} profileId={id} onChange={setPlan} />
-    <Text style={styles.muted}>{t.medicalNote}</Text>
-  </Screen>;
+      {meals ? <NutritionSummary meals={meals} title={t.dashboard.todayNutrition} /> : !current && <NutritionSkeleton />}
+      <View style={overviewStyles.heading}>
+        <Button title={t.journal.logMeal} onPress={() => router.push({ pathname: "/journal", params: { entry: "meal" } })} />
+        <Button title={t.dashboard.logWeight} onPress={() => router.push({ pathname: "/journal", params: { entry: "weight" } })} variant="secondary" />
+      </View>
+      <View style={styles.panel}>
+        <Text accessibilityRole="header" style={styles.header}>{t.dashboard.water}</Text>
+        {water && <>
+          <Text accessibilityLiveRegion="polite" style={styles.body}>
+            {number.format(water.total_ml)} / {number.format(water.goal_ml)} {t.dashboard.milliliter}
+          </Text>
+          <ButtonSurface accessibilityState={{ busy: waterSaving }}
+            accessibilityLabel={waterError ? t.retry : t.dashboard.waterQuickAdd.replace("{amount}", number.format(water.glass_ml))}
+            onPress={logGlass} disabled={waterSaving} style={[styles.button, styles.secondary, overviewStyles.waterButton]}>
+            <View style={overviewStyles.glasses} accessible={false}>
+              {water.glasses_ml.map((ml, index) => <View key={index} style={overviewStyles.glass}>
+                <View style={[overviewStyles.glassFill, { height: ml / water.glass_ml * 21 }]} />
+              </View>)}
+            </View>
+            <Text style={styles.body}>{waterError ? t.retry : `+ ${number.format(water.glass_ml)} ${t.dashboard.milliliter}`}</Text>
+          </ButtonSurface>
+          <Text style={styles.muted}>{t.dashboard.waterTrackingGoal} · {water.remaining_ml === 0
+            ? t.dashboard.waterGoalReached
+            : t.dashboard.waterRemaining.replace("{amount}", number.format(water.remaining_ml))}</Text>
+        </>}
+        {!!waterError && <Notice text={waterError} alert />}
+        {current?.errors.map(message => <Notice key={message} text={message} alert />)}
+        {!!current?.errors.length && <Button title={t.retry} variant="secondary" onPress={refreshOverview} disabled={refreshing} />}
+      </View>
+      <View onLayout={event => { weekOffset.current = event.nativeEvent.layout.y; }}>
+        <WeekPlan key={plan.id} plan={plan} profileId={id} onChange={setPlan} />
+      </View>
+      <Text style={styles.muted}>{t.medicalNote}</Text>
+    </Screen>
+    <HomeActions onToday={() => page.current?.scrollTo({ y: 0, animated: false })} />
+  </View>;
 }

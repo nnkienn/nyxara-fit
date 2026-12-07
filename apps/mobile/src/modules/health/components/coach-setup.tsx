@@ -1,32 +1,43 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AccessibilityInfo, Image, Pressable, StyleSheet, View } from "react-native";
+import { AccessibilityInfo, Animated, Image, StyleSheet, View } from "react-native";
 import { Text, TextInput } from "@/components/ui/typography";
 import {
   apiData, invalidProfileFields, planReviewDetails, profileChoices, profileDraft, profileFieldError, profileFieldLabels, profileFieldVisible,
-  profileRequest, profileWizardSteps, theme, type components, type ProfileDraft, type ProfileField,
+  profileRequest, profileWizardSteps, type FitTheme, type components, type ProfileDraft, type ProfileField,
 } from "@nyxara-fit/shared";
+import { useFitAppearance, useThemeStyle } from "@/components/ui/appearance";
 import { nativeApi, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
-import { Button, Notice, Screen, styles } from "@/components/ui/primitives";
+import { ButtonSurface, Button, Notice, Screen, useFitStyles } from "@/components/ui/primitives";
 import { fitMascot, FitMascotActivity } from "./fit-mascot-activity";
 
 type Status = components["schemas"]["HealthStatus"];
 type Screening = components["schemas"]["ScreeningInput"];
 type SaveProps = { id: string; simple: boolean; onSaved: () => Promise<void> };
-const onboardingPhoto = require("../../../../../../packages/shared/assets/fit-onboarding.webp");
 
 // nnkienn: dùng chung khung hồ sơ, sàng lọc và xem lại lộ trình trên native
-function CoachWizard({ children, portrait = false, compact = false }: { children: ReactNode; portrait?: boolean; compact?: boolean }) {
+function CoachWizard({ children, animate = false, compact = false }: { children: ReactNode; animate?: boolean; compact?: boolean }) {
+  const coach = useThemeStyle(createCoach);
+  const opacity = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (!animate) return;
+    let mounted = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then(reduced => {
+      if (!mounted || reduced) return;
+      opacity.setValue(.55);
+      Animated.timing(opacity, { toValue: 1, duration: 240, useNativeDriver: true }).start();
+    });
+    return () => { mounted = false; opacity.stopAnimation(); };
+  }, [animate, opacity]);
   return <Screen compact={compact}><View style={coach.wizard}>
-    {portrait && <View style={coach.portrait}>
-      <Image source={onboardingPhoto} accessible={false} style={coach.portraitImage} />
-    </View>}
-    <View style={[coach.wizardCard, compact && coach.compactCard]}>{children}</View>
+    <Animated.View style={[coach.wizardCard, compact && coach.compactCard, { opacity }]}>{children}</Animated.View>
   </View></Screen>;
 }
 
 // nnkienn: nhận diện người hướng dẫn và lời dẫn theo bước trên app
 export function CoachHeader({ title, hint, simple }: { title: string; hint: string; simple: boolean }) {
+  const coach = useThemeStyle(createCoach);
+  const styles = useFitStyles();
   const { t } = useLanguage();
   return <View style={coach.header}>
     <View style={coach.identity}>
@@ -42,6 +53,8 @@ export function CoachHeader({ title, hint, simple }: { title: string; hint: stri
 
 // nnkienn: căn tin nhắn theo người nói, hiển thị câu vừa gửi trong phiên hiện tại
 export function CoachBubble({ text, simple = false, reply = false }: { text: string; simple?: boolean; reply?: boolean }) {
+  const coach = useThemeStyle(createCoach);
+  const styles = useFitStyles();
   const { t } = useLanguage();
   return <View style={[coach.incoming, reply && coach.outgoing]}>
     <View style={coach.speaker}>
@@ -54,6 +67,8 @@ export function CoachBubble({ text, simple = false, reply = false }: { text: str
 
 // nnkienn: xin đồng ý trước khi thu thập dữ liệu cá nhân trên app
 export function CoachConsent({ id, version, simple, onSaved }: SaveProps & { version: string }) {
+  const coach = useThemeStyle(createCoach);
+  const styles = useFitStyles();
   const { t } = useLanguage();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -78,12 +93,14 @@ export function CoachConsent({ id, version, simple, onSaved }: SaveProps & { ver
     <Text accessibilityRole="header" style={coach.title}>{t.consent.title}</Text>
     <Text style={simple ? styles.simpleBody : styles.body}>{t.consent.body}</Text>
     {error ? <Notice text={error} alert large={simple} /> : null}
-    <Button pill title={busy ? t.loading : t.consent.action} onPress={agree} disabled={busy} large={simple} />
+    <Button title={busy ? t.loading : t.consent.action} onPress={agree} disabled={busy} large={simple} />
   </CoachWizard>;
 }
 
 // nnkienn: nhập hồ sơ theo sáu nhóm, giữ bản nháp khi lùi bước
 export function CoachProfile({ id, previous, simple, onSaved }: SaveProps & { previous?: Status["health"] }) {
+  const coach = useThemeStyle(createCoach);
+  const styles = useFitStyles();
   const { t } = useLanguage();
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState(() => profileDraft(previous));
@@ -130,13 +147,12 @@ export function CoachProfile({ id, previous, simple, onSaved }: SaveProps & { pr
     }
   }
 
-  const showGuide = step === 0 && !simple;
-  return <CoachWizard key={step} portrait={showGuide}>
+  return <CoachWizard key={step} animate={!simple} compact={!simple}>
     <WizardProgress step={step} total={steps.length} title={t.setup.steps[1]} label={progress} simple={simple} />
     <View style={coach.header}>
       <View style={coach.headingRow}>
         <Text accessibilityRole="header" style={[coach.title, coach.optionLabel]}>{title}</Text>
-        {showGuide && <Image source={fitMascot} accessible={false} style={coach.guideMark} />}
+        {!simple && <Image source={fitMascot} accessible={false} style={coach.guideMark} />}
       </View>
       {!singleField && <Text style={simple ? styles.simpleBody : styles.muted}>{copy.hint}</Text>}
     </View>
@@ -149,9 +165,9 @@ export function CoachProfile({ id, previous, simple, onSaved }: SaveProps & { pr
           }} />)}
     {error ? <Notice text={error} alert large={simple} /> : null}
     <View style={coach.actions}>
-      <Button pill title={busy ? t.loading : step === steps.length - 1 ? t.profileForm.save : t.coach.continue}
+      <Button title={busy ? t.loading : step === steps.length - 1 ? t.profileForm.save : t.coach.continue}
         onPress={advance} disabled={busy} large={simple} />
-      {step > 0 && <Button pill title={t.coach.back} secondary disabled={busy} large={simple}
+      {step > 0 && <Button title={t.coach.back} variant="secondary" disabled={busy} large={simple}
         onPress={() => { setError(""); setInvalid([]); setStep(step - 1); }} />}
     </View>
   </CoachWizard>;
@@ -159,6 +175,8 @@ export function CoachProfile({ id, previous, simple, onSaved }: SaveProps & { pr
 
 // nnkienn: dùng cùng bố cục tiến độ cho hồ sơ và sàng lọc
 function WizardProgress({ step, total, title, label, simple }: { step: number; total: number; title: string; label: string; simple: boolean }) {
+  const coach = useThemeStyle(createCoach);
+  const styles = useFitStyles();
   return <View style={coach.progress} accessibilityRole="progressbar"
     accessibilityValue={{ min: 0, max: total, now: step + 1, text: label }}>
     <View style={coach.progressHeader}>
@@ -175,10 +193,11 @@ function WizardProgress({ step, total, title, label, simple }: { step: number; t
 function CoachOption({ label, hint, selected, multiple = false, custom = false, simple, busy, onPress }: {
   label: string; hint?: string; selected: boolean; multiple?: boolean; custom?: boolean; simple: boolean; busy: boolean; onPress: () => void;
 }) {
-  return <Pressable accessibilityRole={multiple ? "checkbox" : "radio"} accessibilityLabel={label}
-    accessibilityHint={hint} accessibilityState={{ checked: selected, disabled: busy }} onPress={onPress} disabled={busy}
-    style={({ pressed }) => [coach.option, hint && coach.optionWithHint, simple && styles.large,
-      custom && coach.custom, selected && coach.selected, pressed && coach.pressed]}>
+  const coach = useThemeStyle(createCoach);
+  const styles = useFitStyles();
+  return <ButtonSurface accessibilityRole={multiple ? "checkbox" : "radio"} accessibilityLabel={label}
+    accessibilityHint={hint} accessibilityState={{ checked: selected }} onPress={onPress} disabled={busy}
+    style={[coach.option, hint && coach.optionWithHint, simple && styles.large, custom && coach.custom, selected && coach.selected]}>
     <View style={coach.optionLabel}>
       <Text style={[simple ? styles.simpleBody : styles.body, coach.fieldLabel]}>{label}</Text>
       {hint && <Text style={styles.muted}>{hint}</Text>}
@@ -186,7 +205,7 @@ function CoachOption({ label, hint, selected, multiple = false, custom = false, 
     <View style={[coach.choiceMark, multiple && coach.choiceSquare, selected && coach.choiceChecked]} accessible={false}>
       <Text style={selected ? coach.choiceTick : coach.indicator}>{selected ? "✓" : custom ? "+" : ""}</Text>
     </View>
-  </Pressable>;
+  </ButtonSurface>;
 }
 
 // nnkienn: dùng nhãn và quy tắc kiểm tra chung cho các trường native
@@ -194,6 +213,9 @@ function CoachField({ field, draft, invalid, simple, busy, onChange }: {
   field: ProfileField; draft: ProfileDraft; invalid: boolean; simple: boolean; busy: boolean;
   onChange: (value: string | string[]) => void;
 }) {
+  const { theme } = useFitAppearance();
+  const coach = useThemeStyle(createCoach);
+  const styles = useFitStyles();
   const { t } = useLanguage();
   const [expanded, setExpanded] = useState(false);
   const label = t.profileForm[profileFieldLabels[field]];
@@ -210,11 +232,11 @@ function CoachField({ field, draft, invalid, simple, busy, onChange }: {
       onPress={() => onChange(multiple ? value.includes(key) ? value.filter(option => option !== key) : [...value, key] : key)} />)}
   </View>;
   if (field === "equipment") return <View style={coach.options}>
-    <Pressable accessibilityRole="button" accessibilityState={{ expanded, disabled: busy }} disabled={busy}
+    <ButtonSurface accessibilityState={{ expanded }} disabled={busy}
       onPress={() => setExpanded(open => !open)} style={[coach.option, simple && styles.large]}>
       <Text style={[body, coach.optionLabel]}>{t.coach.gearDetails}{multiple && value.length > 0 ? ` (${value.length})` : ""}</Text>
       <Text accessible={false} style={coach.indicator}>{expanded ? "−" : "+"}</Text>
-    </Pressable>
+    </ButtonSurface>
     {expanded && options}
   </View>;
 
@@ -241,6 +263,8 @@ function CoachField({ field, draft, invalid, simple, busy, onChange }: {
 
 // nnkienn: sàng lọc từng câu trên app, chỉ gửi đáp án đã hoàn thành
 export function CoachScreening({ id, simple, onSaved }: SaveProps) {
+  const coach = useThemeStyle(createCoach);
+  const styles = useFitStyles();
   const { t } = useLanguage();
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Partial<Screening>>({});
@@ -295,8 +319,8 @@ export function CoachScreening({ id, simple, onSaved }: SaveProps) {
           onPress={() => { setAnswers(current => ({ ...current, [key]: answer })); setError(""); }} />)}
       </View>
       {error ? <Notice text={error} alert large={simple} /> : null}
-      <Button pill title={busy ? t.loading : last ? t.screening.action : t.coach.continue} onPress={advance} disabled={busy} large={simple} />
-      {step > 0 && <Button pill title={t.coach.back} secondary disabled={busy} large={simple}
+      <Button title={busy ? t.loading : last ? t.screening.action : t.coach.continue} onPress={advance} disabled={busy} large={simple} />
+      {step > 0 && <Button title={t.coach.back} variant="secondary" disabled={busy} large={simple}
         onPress={() => { setError(""); setStep(step - 1); }} />}
     </View>
   </CoachWizard>;
@@ -306,6 +330,8 @@ export function CoachScreening({ id, simple, onSaved }: SaveProps) {
 export function PlanReview({ status, simple, error, busy, onCreate, onEdit }: {
   status: Status; simple: boolean; error: string; busy: boolean; onCreate: () => void; onEdit: () => void;
 }) {
+  const coach = useThemeStyle(createCoach);
+  const styles = useFitStyles();
   const { t, easy } = useLanguage();
   const body = simple ? styles.simpleBody : styles.body;
   return <CoachWizard compact>
@@ -320,16 +346,18 @@ export function PlanReview({ status, simple, error, busy, onCreate, onEdit }: {
     {status.screening?.result === "caution" && <Notice text={status.screening.advice} large={simple} />}
     {error ? <Notice text={error} alert large={simple} /> : null}
     <View style={[coach.reviewActions, !simple && coach.reviewInline]}>
-      <View style={!simple && coach.reviewButton}><Button pill title={simple ? easy.makePlan : t.plan.create}
+      <View style={!simple && coach.reviewButton}><Button title={simple ? easy.makePlan : t.plan.create}
         large={simple} onPress={onCreate} disabled={busy} /></View>
-      <View style={!simple && coach.reviewButton}><Button pill title={t.profileForm.edit}
-        large={simple} secondary disabled={busy} onPress={onEdit} /></View>
+      <View style={!simple && coach.reviewButton}><Button title={t.profileForm.edit}
+        large={simple} variant="secondary" disabled={busy} onPress={onEdit} /></View>
     </View>
   </CoachWizard>;
 }
 
 // nnkienn: báo trạng thái tạo lộ trình và đưa người dùng vào lịch khi hoàn tất
 export function PlanBuildStatus({ simple, onOpen }: { simple: boolean; onOpen?: () => void }) {
+  const coach = useThemeStyle(createCoach);
+  const styles = useFitStyles();
   const { t } = useLanguage();
   const title = onOpen ? t.setup.created : t.setup.creating;
   useEffect(() => { AccessibilityInfo.announceForAccessibility(title); }, [title]);
@@ -340,11 +368,12 @@ export function PlanBuildStatus({ simple, onOpen }: { simple: boolean; onOpen?: 
     <Text style={[simple ? styles.simpleBody : styles.body, coach.center]}>
       {onOpen ? t.setup.createdHint : t.setup.creatingHint}
     </Text>
-    {onOpen && <Button pill title={t.setup.openPlan} onPress={onOpen} large={simple} />}
+    {onOpen && <Button title={t.setup.openPlan} onPress={onOpen} large={simple} />}
   </CoachWizard>;
 }
 
-const coach = StyleSheet.create({
+// nnkienn: giữ bố cục và dùng màu từ cài đặt giao diện
+const createCoach = (theme: FitTheme) => StyleSheet.create({
   header: { gap: 9 },
   wizard: { gap: 12, width: "100%", maxWidth: 640, alignSelf: "center" },
   wizardCard: { gap: 18, backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1, borderRadius: 24, padding: 16 },
@@ -356,11 +385,9 @@ const coach = StyleSheet.create({
   reviewValue: { flexShrink: 1, fontWeight: "800" },
   reviewActions: { gap: 8 },
   reviewButton: { flexGrow: 1, flexBasis: 125 },
-  portrait: { height: 118, borderRadius: 20, overflow: "hidden" },
-  portraitImage: { position: "absolute", top: -48, width: "100%", aspectRatio: 4 / 5, resizeMode: "cover" },
   title: { color: theme.text, fontSize: 29, fontWeight: "800", letterSpacing: -.8 },
   headingRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  guideMark: { width: 53, height: 53, backgroundColor: theme.mascotSurface, borderRadius: 16, resizeMode: "contain" },
+  guideMark: { width: 44, height: 44, backgroundColor: theme.soft, borderRadius: 14, resizeMode: "contain" },
   actions: { gap: 10, borderTopWidth: 1, borderTopColor: theme.border, paddingTop: 12 },
   center: { textAlign: "center" },
   incoming: {
@@ -384,20 +411,19 @@ const coach = StyleSheet.create({
   fill: { backgroundColor: theme.primaryStrong },
   fieldLabel: { fontWeight: "800" },
   options: { gap: 8 },
-  note: { backgroundColor: "#faf1ee", padding: 10, borderRadius: 15 },
+  note: { backgroundColor: theme.soft, padding: 10, borderRadius: 15 },
   option: {
     flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, padding: 12,
-    borderColor: "#e5d5d2", borderWidth: 1, borderRadius: 15, backgroundColor: "#fffaf8",
+    borderColor: theme.border, borderWidth: 1, borderRadius: 15, backgroundColor: theme.background,
   },
   optionWithHint: { minHeight: 65 },
   custom: { backgroundColor: theme.surface },
-  selected: { borderColor: theme.primaryStrong, backgroundColor: "#fdebed" },
-  pressed: { opacity: .78 },
+  selected: { borderColor: theme.primaryStrong, backgroundColor: theme.soft },
   optionLabel: { flex: 1 },
   choiceMark: { width: 22, height: 22, justifyContent: "center", alignItems: "center", borderRadius: 11,
     borderWidth: 1, borderColor: theme.inputBorder },
   choiceSquare: { borderRadius: 5 },
   choiceChecked: { backgroundColor: theme.primaryStrong, borderColor: theme.primaryStrong },
-  choiceTick: { color: "#fff", fontSize: 13, fontWeight: "800" },
+  choiceTick: { color: theme.primaryText, fontSize: 13, fontWeight: "800" },
   indicator: { color: theme.primaryStrong, fontSize: 18, fontWeight: "700" },
 });

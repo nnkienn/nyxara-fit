@@ -4,13 +4,14 @@ import { router } from "expo-router";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import { Text, TextInput } from "@/components/ui/typography";
-import { FitApiError } from "@nyxara-fit/shared";
+import { FitApiError, readManagedQr } from "@nyxara-fit/shared";
 import { nativeError } from "@/client/api";
 import { loginManaged } from "@/modules/auth/services/auth";
-import { Button, Notice, Screen, styles } from "@/components/ui/primitives";
+import { Button, Notice, Screen, useFitStyles } from "@/components/ui/primitives";
 
 // nnkienn: nhập mã hoặc quét QR đã cấp cho tài khoản không cần email
 export default function ManagedLoginScreen() {
+  const styles = useFitStyles();
   const { t } = useLanguage();
   const [code, setCode] = useState("");
   const [scan, setScan] = useState(false);
@@ -39,27 +40,20 @@ export default function ManagedLoginScreen() {
 
   // nnkienn: camera chỉ bắt đầu sau thao tác người dùng và được cấp quyền
   async function startScan() {
-    const access = permission?.granted ? permission : await requestPermission();
-    if (!access.granted) {
-      setError(t.security.scanHelp);
-      return;
-    }
     setError("");
-    setScan(true);
+    try {
+      const access = permission?.granted ? permission : await requestPermission();
+      if (access.granted) setScan(true);
+      else setError(t.security.scanDenied);
+    } catch {
+      setError(t.security.scanDenied);
+    }
   }
 
   // nnkienn: chỉ truyền mã có định dạng QR của luồng ghép hồ sơ vào API
   function scanned(data: string) {
-    let token: string | null = null;
-    try {
-      const url = new URL(data);
-      if (url.protocol === "https:" && url.pathname === "/managed-login") {
-        token = new URLSearchParams(url.hash.slice(1)).get("code");
-      }
-    } catch {
-      // Mã không phải đường dẫn Nyxara Fit.
-    }
-    if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
+    const token = readManagedQr(data);
+    if (!token) {
       setScan(false);
       setError(t.security.scanInvalid);
       return;
@@ -72,17 +66,18 @@ export default function ManagedLoginScreen() {
     {error ? <Notice text={error} alert /> : null}
     {scan ? <>
       <CameraView style={{ height: 280 }} barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
-        onBarcodeScanned={({ data }) => scanned(data)} />
-      <Button large title={t.security.cancel} onPress={() => setScan(false)} secondary />
+        onBarcodeScanned={({ data }) => scanned(data)}
+        onMountError={() => { setScan(false); setError(t.security.scanDenied); }} />
+      <Button large title={t.security.cancel} onPress={() => setScan(false)} variant="secondary" />
     </> : <>
+      <Text style={styles.simpleBody}>{t.security.scanHelp}</Text>
+      <Button large title={t.security.scanQr} onPress={startScan} disabled={busy} variant="secondary" />
       <Text style={styles.simpleBody}>{t.security.managedCode}</Text>
       <TextInput accessibilityLabel={t.security.managedCode} value={code}
         onChangeText={setCode} autoComplete="one-time-code" keyboardType="number-pad"
         maxLength={6} style={[styles.input, styles.simpleInput]} />
       <Button large title={busy ? t.loading : t.login} onPress={() => submit(code)}
         disabled={busy || !/^[0-9]{6}$/.test(code)} />
-      <Text style={styles.simpleBody}>{t.security.scanHelp}</Text>
-      <Button large title={t.security.scanQr} onPress={startScan} disabled={busy} secondary />
     </>}
   </View></Screen>;
 }

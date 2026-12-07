@@ -5,12 +5,13 @@ import { Text, TextInput } from "@/components/ui/typography";
 import { apiData, type components } from "@nyxara-fit/shared";
 import { nativeApi, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
-import { Button, Notice, styles } from "@/components/ui/primitives";
+import { Button, Notice, useFitStyles } from "@/components/ui/primitives";
 import { CoachBubble } from "@/modules/health/components/coach-setup";
 import { FitMascotActivity } from "@/modules/health/components/fit-mascot-activity";
 
 // nnkienn: hỏi đáp bản native dùng cùng hợp đồng và nguồn đã được backend kiểm tra
 export function ExerciseQuestions({ exerciseId, embedded = false }: { exerciseId?: string; embedded?: boolean }) {
+  const styles = useFitStyles();
   const { t } = useLanguage();
   const [answer, setAnswer] = useState<components["schemas"]["ExerciseAnswer"]>();
   const [question, setQuestion] = useState("");

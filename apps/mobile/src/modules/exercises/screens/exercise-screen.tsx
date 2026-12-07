@@ -3,15 +3,18 @@ import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Image, Linking, Pressable, View } from "react-native";
 import { Text } from "@/components/ui/typography";
-import { apiData, theme, type components } from "@nyxara-fit/shared";
+import { apiData, type components } from "@nyxara-fit/shared";
+import { useFitAppearance } from "@/components/ui/appearance";
 import { apiUrl, nativeApi, nativeError } from "@/client/api";
 import { ExerciseQuestions } from "../components/exercise-questions";
-import { Button, Notice, Screen, styles } from "@/components/ui/primitives";
+import { Button, Notice, Screen, useFitStyles } from "@/components/ui/primitives";
 
 type Guide = components["schemas"]["ExerciseDetail"];
 
 // nnkienn: hướng dẫn bài có ảnh và tùy chọn mở video đã duyệt
 export default function Detail() {
+  const { theme } = useFitAppearance();
+  const styles = useFitStyles();
   const { t } = useLanguage();
   const { exerciseId } = useLocalSearchParams<{ exerciseId: string }>();
   const [guide, setGuide] = useState<Guide>();

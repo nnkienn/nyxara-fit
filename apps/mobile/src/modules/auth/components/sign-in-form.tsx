@@ -3,10 +3,11 @@ import * as AppleAuthentication from "expo-apple-authentication";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
+import { useFitAppearance } from "@/components/ui/appearance";
 import { Text, TextInput } from "@/components/ui/typography";
 import { apiData, FitApiError } from "@nyxara-fit/shared";
 import { mobileHeaders, nativeError, publicApi } from "@/client/api";
-import { Button, Notice, styles } from "@/components/ui/primitives";
+import { Button, Notice, useFitStyles } from "@/components/ui/primitives";
 import { confirmMfa, login } from "../services/auth";
 import { availableProviders, loginProvider, type Provider } from "../services/provider-login";
 
@@ -19,6 +20,8 @@ export function SignInForm({ onSignedIn, checkingSession, sessionError, initialM
   sessionError: string;
   initialMode?: Mode;
 }) {
+  const styles = useFitStyles();
+  const { theme, dark } = useFitAppearance();
   const { t } = useLanguage();
   const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState("");
@@ -130,6 +133,7 @@ export function SignInForm({ onSignedIn, checkingSession, sessionError, initialM
     <View style={styles.panel}>
       <Text accessibilityRole="header" style={styles.title}>{title}</Text>
       {caption ? <Text style={styles.muted}>{caption}</Text> : null}
+      {loginForm && <Button title={t.security.managedLogin} variant="secondary" disabled={busy} onPress={() => router.push("/managed-login")} />}
       {enteringCode ? <>
         <Text style={styles.body}>{challenge ? t.security.twoFactorCode : t.verificationCode}</Text>
         <TextInput key="code" accessibilityLabel={challenge ? t.security.twoFactorCode : t.verificationCode}
@@ -153,23 +157,22 @@ export function SignInForm({ onSignedIn, checkingSession, sessionError, initialM
       {notice ? <Notice text={notice} /> : null}
       <Button title={busy ? t.loading : enteringCode ? t.confirmCode : mode === "forgot" ? t.security.sendReset : title}
         onPress={() => submit()} disabled={busy || !canSubmit} />
-      {registration && <Button title={t.entry.resend} secondary disabled={busy} onPress={() => submit(true)} />}
-      {!loginForm && <Button title={registration ? t.entry.changeEmail : t.back} secondary disabled={busy}
+      {registration && <Button title={t.entry.resend} variant="secondary" disabled={busy} onPress={() => submit(true)} />}
+      {!loginForm && <Button title={registration ? t.entry.changeEmail : t.back} variant="secondary" disabled={busy}
         onPress={() => switchMode(registration ? "register" : "login")} />}
       {loginForm && <>
-        <Button title={t.register} secondary disabled={busy} onPress={() => switchMode("register")} />
-        <Button title={t.security.forgotPassword} secondary disabled={busy} onPress={() => switchMode("forgot")} />
-        <Button title={t.security.managedLogin} secondary disabled={busy} onPress={() => router.push("/managed-login")} />
+        <Button title={t.register} variant="secondary" disabled={busy} onPress={() => switchMode("register")} />
+        <Button title={t.security.forgotPassword} variant="secondary" disabled={busy} onPress={() => switchMode("forgot")} />
         <Button title={t.security.continueWith + " " + t.security.google}
           icon={require("../../../../../../packages/shared/assets/sign-in-google.png")}
-          secondary disabled={busy || !providers?.includes("google")} onPress={() => signInProvider("google")} />
+          variant="secondary" disabled={busy || !providers?.includes("google")} onPress={() => signInProvider("google")} />
         {providers?.includes("apple") && !busy ? <AppleAuthentication.AppleAuthenticationButton
           buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
-          buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-          cornerRadius={8} style={{ width: "100%", height: 48 }} onPress={() => void signInProvider("apple")} />
+          buttonStyle={dark ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+          cornerRadius={theme.buttonRadius} style={{ width: "100%", height: theme.buttonHeight }} onPress={() => void signInProvider("apple")} />
           : <Button title={t.security.continueWith + " " + t.security.apple}
             icon={require("../../../../../../packages/shared/assets/sign-in-apple.png")}
-            secondary disabled onPress={() => signInProvider("apple")} />}
+            variant="secondary" disabled onPress={() => signInProvider("apple")} />}
         {providers && providers.length < 2 && <Text style={styles.muted}>{t.security.providerUnavailable}</Text>}
       </>}
     </View>

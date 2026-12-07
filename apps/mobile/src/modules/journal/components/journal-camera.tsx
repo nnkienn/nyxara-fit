@@ -2,10 +2,11 @@ import { CameraView } from "expo-camera";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import { useLanguage } from "@/components/localization/language";
-import { Button, Notice, styles } from "@/components/ui/primitives";
+import { Button, Notice, useFitStyles } from "@/components/ui/primitives";
 
 // nnkienn: chụp một ảnh đã nén, tắt tùy chọn EXIF và chỉ gửi sau khi chủ động bấm chụp
 export function JournalCamera({ onCapture, onClose }: { onCapture: (base64: string) => void; onClose: () => void }) {
+  const styles = useFitStyles();
   const { t } = useLanguage();
   const camera = useRef<CameraView>(null);
   const capturing = useRef(false);
@@ -39,6 +40,6 @@ export function JournalCamera({ onCapture, onClose }: { onCapture: (base64: stri
       onCameraReady={() => setReady(true)} onMountError={() => setError(t.journal.photoInvalid)} />
     {!!error && <Notice text={error} alert />}
     <Button title={t.journal.takePhoto} onPress={takePhoto} disabled={!ready || busy} />
-    <Button title={t.journal.cancel} onPress={onClose} disabled={busy} secondary />
+    <Button title={t.journal.cancel} onPress={onClose} disabled={busy} variant="secondary" />
   </View>;
 }

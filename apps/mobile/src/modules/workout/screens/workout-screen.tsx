@@ -1,11 +1,12 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Linking, Pressable, View } from "react-native";
+import { Linking, View } from "react-native";
 import { Text } from "@/components/ui/typography";
-import { apiData, FitApiError, formatRestTime, previewWorkoutSwap, theme, type components } from "@nyxara-fit/shared";
+import { apiData, FitApiError, formatRestTime, previewWorkoutSwap, type components } from "@nyxara-fit/shared";
+import { useFitAppearance } from "@/components/ui/appearance";
 import { nativeApi, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
-import { Button, Notice, Screen, styles } from "@/components/ui/primitives";
+import { ButtonSurface, Button, Notice, Screen, useFitStyles } from "@/components/ui/primitives";
 import { ChangeOptions } from "../components/change-options";
 
 type Workout = components["schemas"]["TodayWorkout"];
@@ -19,6 +20,7 @@ const efforts = [1, 2, 3] as const;
 
 // nnkienn: ứng dụng khôi phục đúng buổi, hiệp và thời điểm nghỉ đã lưu
 export function WorkoutScreen() {
+  const styles = useFitStyles();
   const { t } = useLanguage();
   const copy = t.workout;
   const [workout, setWorkout] = useState<Workout>();
@@ -129,7 +131,7 @@ export function WorkoutScreen() {
   const body = simple ? styles.simpleBody : styles.body;
   const status = workout?.status;
   const current = workout?.exercise;
-  const back = <Button title={copy.back} large={simple} secondary onPress={() => router.dismissTo("/")} />;
+  const back = <Button title={copy.back} large={simple} variant="secondary" onPress={() => router.dismissTo("/")} />;
   const title = urgent || status === "stopped" ? copy.stopped
     : painStep === "screen" ? copy.safetyQuestion : painStep === "location" ? copy.painPrompt
     : alternatives ? t.planEdit.replace
@@ -138,7 +140,7 @@ export function WorkoutScreen() {
   const progress = <Text style={body}>{copy.exercise} {workout?.exercise_number} {copy.of} {workout?.exercise_count}</Text>;
   const sets = <Text style={body}>{simple ? copy.roundCount : copy.setCount} {current?.sets_completed ?? 0}</Text>;
   const nextLabel = workout?.exercise_number === workout?.exercise_count ? copy.endExercises : copy.next;
-  const swapButton = !simple && <Button title={t.planEdit.replace} secondary disabled={busy} onPress={openSwap} />;
+  const swapButton = !simple && <Button title={t.planEdit.replace} variant="secondary" disabled={busy} onPress={openSwap} />;
   let actions;
 
   if (urgent || status === "stopped") {
@@ -150,7 +152,7 @@ export function WorkoutScreen() {
       {emergency && <Button title={copy.call} large={simple} onPress={() => {
         void Linking.openURL("tel:115").catch(() => setError(copy.urgentAdvice));
       }} />}
-      {retry ? <Button title={t.retry} large={simple} secondary disabled={busy}
+      {retry ? <Button title={t.retry} large={simple} variant="secondary" disabled={busy}
         onPress={() => send({ action: "report_pain", pain: "urgent" })} /> : back}
     </>;
   } else if (painStep === "screen") {
@@ -159,7 +161,7 @@ export function WorkoutScreen() {
         setUrgent(true);
         void send({ action: "report_pain", pain: "urgent" });
       }} />
-      <Button title={copy.urgentNo} large={simple} secondary disabled={busy} onPress={() => setPainStep("location")} />
+      <Button title={copy.urgentNo} large={simple} variant="secondary" disabled={busy} onPress={() => setPainStep("location")} />
     </>;
   } else if (painStep === "location") {
     const choices = { ...t.profileForm.joints, ongoing: copy.painOngoing };
@@ -174,7 +176,7 @@ export function WorkoutScreen() {
         if (pain) void send({ action: "report_pain", pain });
         else setError(copy.choosePain);
       }} />
-      <Button title={t.back} large={simple} secondary disabled={busy} onPress={() => {
+      <Button title={t.back} large={simple} variant="secondary" disabled={busy} onPress={() => {
         setPainStep(undefined); setPain(undefined); setError("");
       }} />
     </>;
@@ -197,11 +199,11 @@ export function WorkoutScreen() {
       {sets}
       <Button title={simple ? copy.recordRound : copy.recordSet} large={simple} disabled={busy}
         onPress={() => send({ action: "record_set" })} />
-      <Button title={copy.pain} large={simple} secondary disabled={busy} onPress={() => setPainStep("screen")} />
+      <Button title={copy.pain} large={simple} variant="secondary" disabled={busy} onPress={() => setPainStep("screen")} />
       {swapButton}
       {!simple && <>
-        <Button title={nextLabel} secondary disabled={busy} onPress={() => send({ action: "next" })} />
-        <Button title={t.exercise} secondary onPress={() => router.push({
+        <Button title={nextLabel} variant="secondary" disabled={busy} onPress={() => send({ action: "next" })} />
+        <Button title={t.exercise} variant="secondary" onPress={() => router.push({
           pathname: "/exercise/[exerciseId]", params: { exerciseId: current.exercise_id },
         })} />
       </>}
@@ -213,7 +215,7 @@ export function WorkoutScreen() {
       <Text style={[styles.title, { fontVariant: ["tabular-nums"], fontSize: 48 }]}>{formatRestTime(workout.rest_started_at, now)}</Text>
       {sets}
       <Button title={copy.resume} large={simple} disabled={busy} onPress={() => send({ action: "resume" })} />
-      <Button title={nextLabel} large={simple} secondary disabled={busy} onPress={() => send({ action: "next" })} />
+      <Button title={nextLabel} large={simple} variant="secondary" disabled={busy} onPress={() => send({ action: "next" })} />
       {swapButton}
     </>;
   } else if (status === "effort") {
@@ -237,7 +239,7 @@ export function WorkoutScreen() {
   } else if (status) {
     actions = <><Text style={body}>{status === "rest_day" ? copy.restDay : status === "no_exercises" ? copy.noExercises : copy.noPlan}</Text>{back}</>;
   } else {
-    actions = error ? <Button title={t.retry} onPress={load} secondary /> : <Notice text={t.loading} />;
+    actions = error ? <Button title={t.retry} onPress={load} variant="secondary" /> : <Notice text={t.loading} />;
   }
 
   return <Screen><View style={styles.panel}>
@@ -252,12 +254,14 @@ export function WorkoutScreen() {
 function WorkoutChoice({ label, checked, large, onPress, disabled }: {
   label: string; checked: boolean; large: boolean; onPress: () => void; disabled: boolean;
 }) {
-  return <Pressable accessibilityRole="radio" accessibilityState={{ checked, disabled }}
+  const { theme } = useFitAppearance();
+  const styles = useFitStyles();
+  return <ButtonSurface accessibilityRole="radio" accessibilityState={{ checked }}
     onPress={onPress} disabled={disabled} style={[styles.row, {
-      minHeight: large ? 56 : 48, padding: 9, justifyContent: "center", borderWidth: 1,
-      borderColor: checked ? theme.primaryStrong : theme.inputBorder, borderRadius: 8,
+      minHeight: large ? theme.buttonLargeHeight : theme.buttonHeight, padding: 9, justifyContent: "center", borderWidth: 1,
+      borderColor: checked ? theme.primaryStrong : theme.inputBorder,
       backgroundColor: checked ? theme.soft : theme.surface,
     }]}>
     <Text style={large ? styles.simpleBody : styles.body}>{checked ? "✓ " : "○ "}{label}</Text>
-  </Pressable>;
+  </ButtonSurface>;
 }
