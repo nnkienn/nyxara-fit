@@ -75,7 +75,7 @@ export default function DeleteAccount() {
             {requiresCode && <label>{t.security.twoFactorCode}<input name="code"
               autoComplete="one-time-code" autoCapitalize="none" minLength={6} maxLength={16} required />
             </label>}
-            <button className="button" disabled={busy}>
+            <button className="danger-button" disabled={busy}>
               {busy ? t.loading : t.security.deleteAccount}
             </button>
           </form>}

@@ -84,7 +84,7 @@ export default function OAuthReturn() {
       {removing && <p>{t.security.deleteDetails}</p>}
       {(challenge || requiresCode) && <label>{t.security.twoFactorCode}<input name="code"
         autoComplete="one-time-code" minLength={6} maxLength={16} required /></label>}
-      <button className="button" disabled={busy}>{removing ? t.security.deleteAccount : t.confirmCode}</button>
+      <button className={removing ? "danger-button" : "button"} disabled={busy}>{removing ? t.security.deleteAccount : t.confirmCode}</button>
     </form>}
     <Link href={removing ? "/delete-account" : "/login"}>{t.back}</Link>
   </section></Shell>;
