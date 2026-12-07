@@ -1,7 +1,7 @@
 import { Stack } from "expo-router";
 import { useFonts } from "expo-font";
-import { theme } from "@nyxara-fit/shared";
 import { LanguageProvider, LanguageSwitch, useLanguage } from "@/components/localization/language";
+import { AppearanceProvider, useFitAppearance } from "@/components/ui/appearance";
 import { LocalLock } from "@/modules/auth/components/local-lock";
 import { fitFont, fitFonts } from "@/components/ui/typography";
 
@@ -9,18 +9,20 @@ import { fitFont, fitFonts } from "@/components/ui/typography";
 export default function Layout() {
   const [loaded, error] = useFonts(fitFonts);
   if (!loaded && !error) return null;
-  return <LanguageProvider><Navigation fontFamily={loaded ? fitFont : undefined} /></LanguageProvider>;
+  return <LanguageProvider><AppearanceProvider><Navigation fontFamily={loaded ? fitFont : undefined} /></AppearanceProvider></LanguageProvider>;
 }
 
 // nnkienn: dịch nhãn thanh điều hướng và hiện nút VI/EN
 function Navigation({ fontFamily }: { fontFamily?: string }) {
   const { t } = useLanguage();
+  const { theme, dark } = useFitAppearance();
   return <LocalLock><Stack screenOptions={{
     headerStyle: { backgroundColor: theme.surface },
     headerTintColor: theme.text,
     headerTitleStyle: { fontFamily },
     headerBackTitleStyle: { fontFamily },
     contentStyle: { backgroundColor: theme.background },
+    statusBarStyle: dark ? "light" : "dark",
     headerBackTitle: t.back,
     headerRight: LanguageSwitch,
   }}>
