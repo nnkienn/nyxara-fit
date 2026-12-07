@@ -1,4 +1,4 @@
-const CACHE_NAME = "nyxara-fit-static-v3";
+const CACHE_NAME = "nyxara-fit-static-v4";
 
 // nnkienn: hiển thị nhắc do worker gửi và mở thẳng buổi hôm nay
 self.addEventListener("push", (event) => {
@@ -45,7 +45,9 @@ self.addEventListener("fetch", (event) => {
       const cached = await cache.match(event.request);
       if (cached) return cached;
       const response = await fetch(event.request);
-      if (response.ok) await cache.put(event.request, response.clone());
+      if (response.ok && /\bimmutable\b/i.test(response.headers.get("Cache-Control") ?? "")) {
+        await cache.put(event.request, response.clone());
+      }
       return response;
     }));
   }
