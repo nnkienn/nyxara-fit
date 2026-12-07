@@ -4,9 +4,8 @@ import { useFitCopy } from "@/i18n/copy";
 import { localizedPaths } from "@/app/localized-paths";
 import Image from "next/image";
 import { Link, useRouter } from "@/i18n/navigation";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { apiData, FitApiError, formatPlanDate, planReviewDetails, type components } from "@nyxara-fit/shared";
-import { ExerciseQuestions } from "@/modules/exercises/pages/exercise-questions";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { apiData, FitApiError, planReviewDetails, todayAction, waterProgressData, type components } from "@nyxara-fit/shared";
 import { AuthPanel } from "@/modules/auth/components/auth-panel";
 import { browserApi, errorText } from "@/client/api";
 import { CoachIntro } from "@/modules/health/components/coach-chat";
@@ -18,7 +17,10 @@ import { LanguageSwitch } from "@/components/layout/language-switch";
 import { SettingsLayout, SignOutButton } from "@/modules/account/components/settings-layout";
 import { AIPreferences } from "@/modules/account/components/ai-preferences";
 import { WorkoutReminders } from "@/modules/account/components/workout-reminders";
+import { AppearanceSettings } from "@/modules/account/components/appearance-settings";
+import { MealCaptureButton } from "@/modules/journal/meal-capture";
 import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
+import { NutritionSummary } from "@/modules/journal/components/nutrition-summary";
 
 type HealthStatus = components["schemas"]["HealthStatus"];
 type Plan = components["schemas"]["Plan"];
@@ -33,6 +35,7 @@ type Snapshot = {
 };
 
 const setupStep = { consent: 0, profile: 1, screening: 2 } as const;
+const workoutPhotos = ["training", "run", "stretch"] as const;
 
 // nnkienn: chỉ rõ bước thiết lập hiện tại và số bước còn lại
 function PlanSetup({ step, children }: { step: number; children: ReactNode }) {
@@ -51,7 +54,7 @@ function PlanSetup({ step, children }: { step: number; children: ReactNode }) {
         </ol>
       </nav>
       <div className="setup-guide">
-        <Image src={fitMascot} alt="" sizes="(max-width: 759px) 52px, 175px" />
+        <Image src={fitMascot} alt="" loading="eager" sizes="(max-width: 759px) 52px, 175px" />
         <p>{t.coach.name}</p>
       </div>
     </div>
@@ -59,30 +62,74 @@ function PlanSetup({ step, children }: { step: number; children: ReactNode }) {
   </div>;
 }
 
-// nnkienn: đặt trạng thái buổi tập và mục tiêu dinh dưỡng thật lên đầu tổng quan
+// nnkienn: trình chiếu ba ảnh và tôn trọng cài đặt giảm chuyển động
+function WorkoutPhotos() {
+  const { t, locale } = useFitCopy();
+  const [slide, setSlide] = useState(0);
+  const [playing, setPlaying] = useState(true);
+  const [reduced, setReduced] = useState(true);
+  const [hover, setHover] = useState(false);
+  const number = new Intl.NumberFormat(locale);
+
+  useEffect(() => {
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReduced(preference.matches);
+    sync();
+    preference.addEventListener("change", sync);
+    return () => preference.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
+    if (reduced || !playing || hover) return;
+    const timer = window.setInterval(() => setSlide(current => (current + 1) % workoutPhotos.length), 6200);
+    return () => window.clearInterval(timer);
+  }, [playing, reduced, hover]);
+
+  return <div className="dashboard-media" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+    <div className="dashboard-today-art" aria-hidden="true">
+      {workoutPhotos.map((photo, index) => <Image key={photo} data-active={slide === index}
+        src={`/images/dashboard-${photo}.webp`} alt="" fill loading={index === 0 ? "eager" : "lazy"}
+        sizes="(max-width: 800px) 62vw, 390px" />)}
+    </div>
+    <div className="dashboard-slide-controls" role="group" aria-label={t.dashboard.photos}>
+      {!reduced && <button type="button" className="icon-button" aria-label={playing ? t.dashboard.pausePhotos : t.dashboard.playPhotos}
+        onClick={() => setPlaying(current => !current)}><span aria-hidden="true">{playing ? "Ⅱ" : "▶"}</span></button>}
+      {workoutPhotos.map((photo, index) => <button key={photo} type="button" className="icon-button"
+        aria-current={slide === index ? "true" : undefined} aria-label={t.dashboard.selectPhoto.replace("{number}", number.format(index + 1))}
+        onFocus={() => setPlaying(false)} onClick={() => { setSlide(index); setPlaying(false); }}><span className="dashboard-slide-dot" /></button>)}
+    </div>
+  </div>;
+}
+
+// nnkienn: tổng quan trực quan và ghi nhanh nước uống theo ngày của máy chủ
 function Dashboard({ plan, profileId, onPlanChange }: {
   plan: Plan; profileId: string; onPlanChange: (plan: Plan | null) => void;
 }) {
   const { t, locale } = useFitCopy();
-  const questions = useRef<HTMLDetailsElement>(null);
   const [today, setToday] = useState<TodayWorkout>();
   const [nutrition, setNutrition] = useState<DailyMeals>();
+  const [water, setWater] = useState<components["schemas"]["WaterDay"]>();
+  const [waterError, setWaterError] = useState("");
   const [workoutError, setWorkoutError] = useState("");
   const [targetError, setTargetError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [savingWater, setSavingWater] = useState(false);
+  const [waterSaveError, setWaterSaveError] = useState("");
+  const [waterSaved, setWaterSaved] = useState(false);
+  const pendingWater = useRef<{ id: string; day: string }>(undefined);
   const number = new Intl.NumberFormat(locale);
 
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    setToday(undefined);
     setWorkoutError("");
     void browserApi.GET("/workouts/today", { signal }).then(apiData).then(workout => {
       if (!signal.aborted) setToday(workout);
     }).catch((failure: unknown) => {
-      if (!signal.aborted) setWorkoutError(errorText(failure, t.dashboard.workoutLoadError));
+      if (!signal.aborted) setWorkoutError(errorText(failure, t.dashboard.workoutLoadError, t.offline));
     });
     return () => controller.abort();
-  }, [plan.id, plan.revision, t]);
+  }, [attempt, plan.id, plan.revision, t]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -92,89 +139,137 @@ function Dashboard({ plan, profileId, onPlanChange }: {
       .then(apiData).then(goals => {
         if (!signal.aborted) setNutrition(goals);
       }).catch((failure: unknown) => {
-        if (!signal.aborted) setTargetError(errorText(failure, t.setup.targetError));
+        if (!signal.aborted) setTargetError(errorText(failure, t.setup.targetError, t.offline));
       });
     return () => controller.abort();
-  }, [profileId, plan.revision, t]);
+  }, [attempt, profileId, plan.revision, t.setup.targetError, t.offline]);
 
-  const workoutCopy: Record<TodayWorkout["status"], { hint: string; action: string; href: string }> = {
-    no_plan: { hint: t.workout.noPlan, action: t.dashboard.viewWeek, href: "#fit-week" },
-    rest_day: { hint: t.workout.restDay, action: t.dashboard.viewWeek, href: "#fit-week" },
-    no_exercises: { hint: t.workout.noExercises, action: t.dashboard.viewWeek, href: "#fit-week" },
-    ready: { hint: t.dashboard.todayHint, action: t.workout.open, href: "/app/workout" },
-    exercise: { hint: t.dashboard.workoutInProgress, action: t.dashboard.continueWorkout, href: "/app/workout" },
-    rest: { hint: t.workout.rest, action: t.dashboard.continueWorkout, href: "/app/workout" },
-    effort: { hint: t.workout.effortTitle, action: t.dashboard.continueWorkout, href: "/app/workout" },
-    complete: { hint: t.workout.done, action: t.dashboard.viewWorkout, href: "/app/workout" },
-    stopped: { hint: t.workout.stopped, action: t.dashboard.viewWorkout, href: "/app/workout" },
-  };
-  const activity = today && workoutCopy[today.status];
-  const macros = [
-    { label: t.plan.protein, key: "protein_g" }, { label: t.plan.carbs, key: "carb_g" }, { label: t.plan.fat, key: "fat_g" },
-  ] as const;
+  // nnkienn: lấy tổng nước chính thức sau khi tải hoặc ghi nhanh
+  const loadWater = useCallback(async (signal?: AbortSignal) => {
+    setWaterError("");
+    try {
+      const result = await browserApi.GET("/water-logs", { params: { query: { limit: 1 } }, signal });
+      const log = waterProgressData(result, t.dashboard.waterProgressError);
+      if (!signal?.aborted) setWater(log);
+    } catch (failure) {
+      if (!signal?.aborted) {
+        setWaterError(errorText(failure, t.dashboard.waterLoadError, t.offline));
+      }
+    }
+  }, [t.dashboard.waterLoadError, t.dashboard.waterProgressError, t.offline]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadWater(controller.signal);
+    return () => controller.abort();
+  }, [loadWater]);
+
+  // nnkienn: thử lại với cùng UUID nếu chưa nhận được xác nhận ghi nước
+  async function logGlass() {
+    if (!water || savingWater) return;
+    setSavingWater(true);
+    setWaterSaved(false);
+    setWaterSaveError("");
+    try {
+      const entry = pendingWater.current ??= { id: crypto.randomUUID(), day: water.day };
+      apiData(await browserApi.PUT("/water-logs/{entry_id}", {
+        params: { path: { entry_id: entry.id } }, body: { day: entry.day, amount_ml: water.glass_ml },
+      }));
+      pendingWater.current = undefined;
+      setWaterSaved(true);
+      await loadWater();
+    } catch (failure) {
+      setWaterSaveError(errorText(failure, t.error));
+    } finally {
+      setSavingWater(false);
+    }
+  }
+
+  const activity = today && todayAction(t, today.status);
+  const day = today?.day ?? nutrition?.day ?? water?.day;
   return <div className="fit-dashboard">
-    <header className="dashboard-header">
-      <div className="fit-settings-heading"><h1 tabIndex={-1}>{t.dashboard.title}</h1><p>{t.dashboard.subtitle}</p></div>
-      <nav aria-label={t.dashboard.title} className="dashboard-shortcuts">
-        <a href="#fit-today">{t.dashboard.training}</a>
-        <a href="#fit-nutrition">{t.dashboard.nutrition}</a>
-        <a href="#fit-week">{t.dashboard.viewWeek}</a>
-        <a href="#fit-assistant" onClick={() => {
-          if (questions.current) questions.current.open = true;
-        }}>{t.dashboard.askFit}</a>
-      </nav>
-    </header>
-    <div className="dashboard-columns dashboard-overview">
-      <section className="dashboard-today" id="fit-today" aria-labelledby="fit-today-title">
-        <h2 id="fit-today-title">{t.workout.title}</h2>
-        {today && <time dateTime={today.day}>{formatPlanDate(today.day, locale)}</time>}
-        {activity && <>
-          <p>{activity.hint}</p>
-          {today?.exercise && <p className="dashboard-current-exercise">{today.exercise.name_vi}</p>}
-          {today?.status === "ready" && today.exercise_count !== undefined &&
-            <p>{t.dashboard.exerciseCount.replace("{count}", number.format(today.exercise_count))}</p>}
-          {today?.status === "complete" && today.completed_sets !== undefined &&
-            <p>{t.workout.totalSets} · {number.format(today.completed_sets)}</p>}
-        </>}
-        {workoutError && <Notice status="alert">{workoutError}</Notice>}
-        {!activity && !workoutError && <p role="status">{t.loading}</p>}
-        {(activity || workoutError) && <div className="dashboard-today-actions">
-          {activity?.href === "#fit-week"
-            ? <a className="button" href="#fit-week">{activity.action}</a>
-            : <Link className="button" href={activity?.href ?? "/app/workout"}>{activity?.action ?? t.workout.open}</Link>}
-        </div>}
-      </section>
-      <section className="panel dashboard-targets" id="fit-nutrition" aria-labelledby="fit-nutrition-title">
-        <header className="dashboard-section-header">
-          <h2 id="fit-nutrition-title">{t.dashboard.nutrition}</h2>
-          <p>{t.plan.targets}</p>
-        </header>
-        {nutrition && <dl className="dashboard-metrics">
-          <div><dt>{t.dashboard.calorieGoal}</dt><dd>{number.format(nutrition.calorie_target)} <small>{t.plan.calorieUnit}</small></dd>
-            <p className="muted">{t.journal.consumed} {number.format(nutrition.consumed_calories)} · {t.journal.remaining} {number.format(nutrition.remaining_calories)} {t.plan.calorieUnit}</p>
-          </div>
-          {macros.map(({ label, key }) => {
-            const target = nutrition.macro_targets[key];
-            return <div key={key}><dt>{label}</dt><dd>{target == null ? "—" : <>{number.format(target)} <small>{t.plan.gram}</small></>}</dd></div>;
-          })}
-        </dl>}
-        {targetError && <Notice status="alert">{targetError}</Notice>}
-        {!nutrition && !targetError && <p className="muted" role="status">{t.loading}</p>}
-        <div className="actions">
-          <Link className="secondary" href="/app/journal">{t.journal.title}</Link>
-          <a className="dashboard-guide-link" href={localizedPaths.guide[locale] + "#calo-va-khau-phan"}>{t.entry.nutrition.readGuide}</a>
-        </div>
-      </section>
-    </div>
-
     <div className="dashboard-columns">
-      <WeekPlan plan={plan} profileId={profileId} today={today?.day} onChange={onPlanChange} />
-      <details className="panel dashboard-questions" id="fit-assistant" ref={questions} tabIndex={-1}>
-        <summary><Image src={fitMascot} alt="" width={36} height={36} />{t.coach.askAi}</summary>
-        <p className="muted">{t.coach.askHint}</p>
-        <ExerciseQuestions embedded />
-      </details>
+      <div className="panel dashboard-targets">
+        <NutritionSummary title={t.dashboard.todayNutrition} meals={nutrition} loading={!nutrition && !targetError}>
+          {targetError && <div className="flow">
+            <Notice status="alert">{targetError}</Notice>
+            <button className="secondary" onClick={() => setAttempt(current => current + 1)}>{t.retry}</button>
+          </div>}
+        </NutritionSummary>
+        <div className="dashboard-quick-actions">
+          <Link className="button dashboard-link" href="/app/journal#meal-entry">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            {t.journal.logMeal}
+          </Link>
+          <Link className="secondary dashboard-link" href="/app/journal#weight-entry">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+              <rect x="4" y="4" width="16" height="16" rx="4" /><path d="M8 10a4 4 0 0 1 8 0m-4 2 2-3" />
+            </svg>
+            {t.dashboard.logWeight}
+          </Link>
+          <MealCaptureButton className="dashboard-capture" />
+        </div>
+        <section className="dashboard-water" aria-labelledby="fit-water-title">
+          <div className="dashboard-water-heading">
+            <h3 id="fit-water-title">{t.dashboard.water}</h3>
+            {water && <p className="dashboard-water-total">
+              <strong>{number.format(water.total_ml)}</strong> / {number.format(water.goal_ml)} {t.dashboard.milliliter}
+            </p>}
+          </div>
+          {water && <>
+            <button type="button" className="secondary dashboard-glasses" disabled={savingWater} aria-busy={savingWater}
+              onClick={logGlass} aria-label={waterSaveError ? undefined : t.dashboard.waterQuickAdd.replace("{amount}", number.format(water.glass_ml))}>
+              <span className="dashboard-glass-row" aria-hidden="true">
+                {water.glasses_ml.map((ml, index) => <span key={index}
+                  style={{ "--glass-fill": ml / water.glass_ml } as CSSProperties} />)}
+              </span>
+              <span>{waterSaveError ? t.retry : `+ ${number.format(water.glass_ml)} ${t.dashboard.milliliter}`}</span>
+            </button>
+          </>}
+          {!water && !waterError && <p className="muted" role="status">{t.loading}</p>}
+          {waterError && <>
+            <Notice status="alert">{waterError}</Notice>
+            <button className="secondary" onClick={() => loadWater()}>{t.retry}</button>
+          </>}
+          {waterSaveError && <Notice status="alert">{waterSaveError}</Notice>}
+          {waterSaved && <p className="sr-only" role="status">{t.dashboard.waterSaved}</p>}
+          <div className="dashboard-water-footer">
+            {water && <p className="dashboard-water-status" role="status">
+              {t.dashboard.waterTrackingGoal} · {water.remaining_ml === 0
+                ? t.dashboard.waterGoalReached
+                : t.dashboard.waterRemaining.replace("{amount}", number.format(water.remaining_ml))}
+            </p>}
+            <Link className="dashboard-water-history" href="/app/journal#water-entry">{t.dashboard.waterHistory}</Link>
+          </div>
+        </section>
+      </div>
+
+      <section className="dashboard-today" aria-labelledby="fit-today-title">
+        <div className="dashboard-today-content">
+          <p className="dashboard-kicker">{t.dashboard.nextAction}</p>
+          <h2 id="fit-today-title">{today?.exercise?.name_vi ?? t.dashboard.training}</h2>
+          {activity && <p>{activity.hint}</p>}
+          {today?.status === "ready" && today.exercise_count !== undefined &&
+            <p className="dashboard-workout-count">{t.dashboard.exerciseCount.replace("{count}", number.format(today.exercise_count))}</p>}
+          {today?.status === "complete" && today.completed_sets !== undefined &&
+            <p className="dashboard-workout-count">{t.workout.totalSets} · {number.format(today.completed_sets)}</p>}
+          {activity?.destination === "week"
+            ? <a className="button dashboard-link" href="#fit-week">{activity.label}<span aria-hidden="true">↓</span></a>
+            : activity && <Link className="button dashboard-link" href="/app/workout">
+              {activity.label}<span aria-hidden="true">→</span>
+            </Link>}
+          {workoutError && <>
+            <Notice status="alert">{workoutError}</Notice>
+            <button className="button" onClick={() => setAttempt(current => current + 1)}>{t.retry}</button>
+          </>}
+          {!activity && !workoutError && <p role="status">{t.loading}</p>}
+        </div>
+        <WorkoutPhotos />
+      </section>
+
+      <WeekPlan plan={plan} profileId={profileId} today={day} onChange={onPlanChange} />
     </div>
   </div>;
 }
@@ -339,6 +434,7 @@ export default function FitPage({ settings = false }: { settings?: boolean }) {
             <button className="secondary" type="button" disabled={busy} onClick={changeMode}>{t.entry.changeMode}</button>
           </div>
           <div className="fit-setting-row"><strong>{t.settings.language}</strong><LanguageSwitch full /></div>
+          <AppearanceSettings />
         </div>
       </section>
       <section className="fit-setting-group" aria-labelledby="fit-settings-account">
@@ -418,13 +514,13 @@ export default function FitPage({ settings = false }: { settings?: boolean }) {
     body = <div className="flow">
       {status.screening?.result === "caution" && <Notice>{status.screening.advice}</Notice>}
       {error && <Notice status="alert">{error}</Notice>}
-      <Dashboard key={plan.id} plan={plan} profileId={profile.id}
+      <Dashboard key={`${profile.id}:${plan.id}`} plan={plan} profileId={profile.id}
         onPlanChange={updated => setSnapshot(current => current?.profile.id === profile.id
           ? { ...current, plan: updated } : current)} />
     </div>;
   }
 
-  return <Shell simple={simple} appChrome navigation={profile && !edit && (settings || plan) ? (settings ? "settings" : "today") : undefined} actions={profile && (
+  return <Shell simple={simple} appChrome title={!settings ? t.dashboard.title : undefined} navigation={profile && !edit && (settings || plan) ? (settings ? "settings" : "today") : undefined} actions={profile && (
     edit ? <button className="secondary" disabled={busy} onClick={() => {
       setError(""); setEdit(undefined);
     }}>{settings ? easy.settings : t.setup.cancelEdit}</button>
