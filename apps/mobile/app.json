@@ -4,10 +4,15 @@
     "slug": "nyxara-fit",
     "scheme": "nyxara-fit",
     "version": "0.1.0",
+    "icon": "./assets/icon.png",
     "platforms": ["ios", "android"],
     "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
     "ios": { "bundleIdentifier": "com.nyxara.fit", "usesAppleSignIn": true },
-    "android": { "package": "com.nyxara.fit" },
+    "android": {
+      "package": "com.nyxara.fit",
+      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundColor": "#124d47" }
+    },
     "plugins": [["expo-router", { "sitemap": false }], "expo-secure-store", "expo-apple-authentication",
       ["expo-camera", { "cameraPermission": "Cho phép Nyxara Fit quét mã đăng nhập, chụp món ăn và chụp số trên cân.", "recordAudioAndroid": false }],
       ["expo-local-authentication", { "faceIDPermission": "Cho phép Nyxara Fit mở khóa phiên trên máy." }]
