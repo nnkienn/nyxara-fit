@@ -145,7 +145,7 @@ export default function FamilySettings() {
             onClick={() => setReportProfile(current => current === profile.id ? undefined : profile.id)}>{t.journal.reports}</button>
           <button className="secondary" disabled={busy} onClick={() => createInvite(profile)}>{t.security.managedInvite}</button>
           <button className="secondary" disabled={busy} onClick={() => revoke(profile)}>{t.security.revokeAll}</button>
-          <button className="secondary" disabled={busy} onClick={() => setRemove(profile)}>{t.security.deleteManaged}</button>
+          <button className="danger-button" disabled={busy} onClick={() => setRemove(profile)}>{t.security.deleteManaged}</button>
         </div>
         {planProfile === profile.id && <ManagedWeekPlan profileId={profile.id} />}
         {reportProfile === profile.id && <ActivityReport profileId={profile.id} />}
@@ -158,7 +158,7 @@ export default function FamilySettings() {
           <label>{t.security.oldPassword}<input name="password" type="password" autoComplete="current-password" required /></label>
           {requiresCode && <label>{t.security.twoFactorCode}<input name="code" autoComplete="one-time-code" minLength={6} maxLength={16} required /></label>}
           <div className="actions">
-            <button className="button" disabled={busy}>{t.security.deleteManaged}</button>
+            <button className="danger-button" disabled={busy}>{t.security.deleteManaged}</button>
             <button className="secondary" type="button" onClick={() => setRemove(undefined)}>{t.security.cancel}</button>
           </div>
         </form>}
