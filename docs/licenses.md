@@ -59,6 +59,7 @@ SOFTWARE.
 - Ảnh Tổng quan `dashboard-training.webp`, `dashboard-run.webp`, `dashboard-stretch.webp` và `dashboard-nutrition.webp` trong `apps/web/public/images/` được tạo riêng bằng OpenAI ImageGen. Bốn cảnh minh họa lần lượt là nghỉ giữa hiệp với tạ tay, chạy trong công viên, giãn cơ ở thanh vịn và bún gà chụp từ trên. Nhân vật trong ảnh là hư cấu.
 - Ảnh món ăn `packages/shared/assets/nutrition-overview.jpg` được tạo riêng bằng OpenAI ImageGen để minh họa phần tổng quan Dinh dưỡng trên web và ứng dụng.
 - Biểu tượng Fit là monogram F vẽ riêng tại `packages/shared/assets/fit-brand-icon.svg`. Các bản PNG dùng cho web và PWA ở `apps/web/public/`, còn icon ứng dụng và lớp foreground Android ở `apps/mobile/assets/`.
+- Mốc theo dõi nước là 8 ly 250 ml. Mốc này dùng cho giao diện ghi chép và tham khảo [hướng dẫn 6–8 ly chất lỏng của NHS](https://www.kch.nhs.uk/patients-and-visitors/patients/hydration-matters/).
 
 ## Tra mã vạch thực phẩm
 
