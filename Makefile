@@ -33,7 +33,7 @@ audit:
 	$(COMPOSE) run --build --rm --no-deps api sh -ec 'pip freeze --exclude nyxara-fit > /tmp/requirements-audit.txt && pip-audit --strict --disable-pip --no-deps -r /tmp/requirements-audit.txt'
 	pnpm audit --audit-level high
 
-.PHONY: openapi web-dev web-compose-dev web-build mobile-dev mobile-export typecheck
+.PHONY: openapi web-dev web-compose-dev web-build web-test mobile-dev mobile-export typecheck
 
 openapi:
 	$(COMPOSE) build api
@@ -50,6 +50,10 @@ web-compose-dev:
 
 web-build:
 	pnpm --filter @nyxara-fit/web build $(ARGS)
+
+# nnkienn: chạy kiểm tra hồi quy service worker của web
+web-test:
+	pnpm --filter @nyxara-fit/web exec node --test tests/service-worker.test.mjs
 
 mobile-dev:
 	pnpm --filter @nyxara-fit/mobile dev $(ARGS)
