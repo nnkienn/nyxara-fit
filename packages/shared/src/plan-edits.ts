@@ -8,9 +8,10 @@ type Session = components["schemas"]["PlanSession"];
 type Workout = components["schemas"]["TodayWorkout"];
 
 export type ChangeOption = { value: string; label: string };
+// nnkienn: position là vị trí bài cần đổi, "add" là thêm bài, bỏ trống là dời ngày
 export type PlanChange = {
   path: { profile_id: string; session_id: string };
-  position?: number;
+  position?: number | "add";
   revision: number;
   options: ChangeOption[];
 };
@@ -29,17 +30,19 @@ export function shiftCalendarDay(day: string, offset: number) {
   return date.toISOString().slice(0, 10);
 }
 
-// nnkienn: lấy ngày hoặc bài thay thế từ đúng phiên bản lộ trình được hiển thị
+// nnkienn: lấy ngày, bài thay thế hoặc bài được thêm từ đúng phiên bản lộ trình được hiển thị
 export async function previewPlanChange(
   api: FitApi, profileId: string, plan: Pick<Plan, "id" | "revision">,
-  session: Pick<Session, "id" | "day">, locale: Locale, position?: number,
+  session: Pick<Session, "id" | "day">, locale: Locale, position?: number | "add",
 ): Promise<PlanChange> {
   const path = { profile_id: profileId, session_id: session.id };
   const preview = position === undefined
     ? apiData(await api.GET("/plans/{profile_id}/sessions/{session_id}/schedule", { params: { path } }))
-    : apiData(await api.GET("/plans/{profile_id}/sessions/{session_id}/exercises/{position}/alternatives", {
-      params: { path: { ...path, position } },
-    }));
+    : position === "add"
+      ? apiData(await api.GET("/plans/{profile_id}/sessions/{session_id}/additions", { params: { path } }))
+      : apiData(await api.GET("/plans/{profile_id}/sessions/{session_id}/exercises/{position}/alternatives", {
+        params: { path: { ...path, position } },
+      }));
   if (preview.plan_id !== plan.id || preview.revision !== (plan.revision ?? 0) || preview.day !== session.day) {
     throw new FitApiError(409);
   }
@@ -52,9 +55,14 @@ export async function previewPlanChange(
 // nnkienn: áp dụng lựa chọn vào đúng buổi hoặc vị trí với revision từ phản hồi xem trước
 export async function savePlanChange(api: FitApi, change: PlanChange, value: string) {
   const { path, position, revision } = change;
-  return position === undefined
-    ? apiData(await api.PUT("/plans/{profile_id}/sessions/{session_id}/schedule", {
+  if (position === undefined) {
+    return apiData(await api.PUT("/plans/{profile_id}/sessions/{session_id}/schedule", {
       params: { path }, body: { day: value, revision },
+    }));
+  }
+  return position === "add"
+    ? apiData(await api.POST("/plans/{profile_id}/sessions/{session_id}/exercises", {
+      params: { path }, body: { exercise_id: value, revision },
     }))
     : apiData(await api.PUT("/plans/{profile_id}/sessions/{session_id}/exercises/{position}", {
       params: { path: { ...path, position } }, body: { exercise_id: value, revision },

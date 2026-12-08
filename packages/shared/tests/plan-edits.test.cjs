@@ -34,7 +34,7 @@ test("plan changes use server choices and reject stale previews", async () => {
     const path = new URL(request.url).pathname;
     const body = request.body ? await request.json() : undefined;
     requests.push([request.method, path, body]);
-    if (request.method === "PUT") return Response.json({ ...plan, revision: 8 });
+    if (request.method !== "GET") return Response.json({ ...plan, revision: 8 });
     return Response.json(path.endsWith("/schedule")
       ? { ...preview, session_id: session.id, available_days: ["2026-12-08"] }
       : { ...preview, alternatives: [option] });
@@ -46,6 +46,8 @@ test("plan changes use server choices and reject stale previews", async () => {
   const replace = await previewPlanChange(api, "profile", plan, session, "vi", 0);
   assert.deepEqual(replace.options, [{ value: option.exercise_id, label: option.name_vi }]);
   await savePlanChange(api, replace, replace.options[0].value);
+  const add = await previewPlanChange(api, "profile", plan, session, "vi", "add");
+  await savePlanChange(api, add, add.options[0].value);
 
   const base = "/plans/profile/sessions/session";
   assert.deepEqual(requests, [
@@ -53,6 +55,8 @@ test("plan changes use server choices and reject stale previews", async () => {
     ["PUT", base + "/schedule", { day: "2026-12-08", revision: 7 }],
     ["GET", base + "/exercises/0/alternatives", undefined],
     ["PUT", base + "/exercises/0", { exercise_id: "wall-push-up", revision: 7 }],
+    ["GET", base + "/additions", undefined],
+    ["POST", base + "/exercises", { exercise_id: "wall-push-up", revision: 7 }],
   ]);
   await assert.rejects(previewPlanChange(api, "profile", { ...plan, revision: 6 }, session, "vi"),
     { name: FitApiError.name, status: 409 });
