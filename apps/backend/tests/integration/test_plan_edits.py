@@ -145,6 +145,7 @@ async def test_replace_planned_and_active_exercises(auth_case, monday):
     assert stale.status_code == 409
     assert (await client.get(WORKOUT, headers=owner)).json() == state
     assert (await client.get(slot + "/alternatives", headers=owner)).status_code == 409
+    assert not (await client.get(url, headers=owner)).json()["today_session"]["editable"]
 
 
 # nnkienn: phiên ghép thiết bị của hồ sơ không có email vẫn ghi và đọc lại được hiệp tập
@@ -188,3 +189,66 @@ async def test_managed_profile_session_can_record_set(auth_case, monday):
     recorded = await step(client, headers, started.json(), "record_set")
     assert recorded.status_code == 200 and recorded.json()["completed_sets"] == 1
     assert (await client.get(WORKOUT, headers=headers)).json() == recorded.json()
+
+
+# nnkienn: sửa mốc tải, thêm, đổi thứ tự và bỏ bài của buổi sắp tới
+@pytest.mark.anyio
+async def test_edit_session_items(auth_case, monday):
+    client, mail, owner, url, plan = await make_plan(auth_case)
+    _, other = await sign_in(client, mail)
+    assert all(item["editable"] for item in plan["sessions"])
+    session = plan["sessions"][1]
+    base = f"{url}/sessions/{session['id']}"
+    ids = [item["exercise_id"] for item in session["items"]]
+
+    load = {"sets": 3, "rep_min": 8, "rep_max": 12}
+    assert (await client.put(base + "/exercises/0/prescription", headers=owner, json={
+        **load, "rep_max": 25, "revision": 0,
+    })).status_code == 422
+    assert (await client.put(base + "/exercises/0/prescription", headers=other, json={
+        **load, "revision": 0,
+    })).status_code == 404
+    edited = await client.put(base + "/exercises/0/prescription", headers=owner, json={
+        **load, "revision": 0,
+    })
+    assert edited.status_code == 200, edited.text
+    assert edited.json()["sessions"][1]["items"][0]["prescription"] == {
+        **load, "weight_kg": None, "weight_step_kg": 0,
+    }
+
+    options = (await client.get(base + "/additions", headers=owner)).json()
+    assert options["revision"] == 1 and options["alternatives"]
+    choice = options["alternatives"][0]["exercise_id"]
+    assert choice not in ids
+    added = await client.post(base + "/exercises", headers=owner, json={
+        "exercise_id": choice, "revision": 1,
+    })
+    assert added.status_code == 200, added.text
+    ids.append(choice)
+    assert [item["exercise_id"] for item in added.json()["sessions"][1]["items"]] == ids
+    assert (await client.post(base + "/exercises", headers=owner, json={
+        "exercise_id": choice, "revision": 2,
+    })).status_code == 409
+
+    order = list(reversed(range(len(ids))))
+    assert (await client.put(base + "/order", headers=owner, json={
+        "positions": order[1:], "revision": 2,
+    })).status_code == 409
+    moved = await client.put(base + "/order", headers=owner, json={
+        "positions": order, "revision": 2,
+    })
+    assert moved.status_code == 200, moved.text
+    items = moved.json()["sessions"][1]["items"]
+    assert [item["exercise_id"] for item in items] == ids[::-1]
+    assert [item["position"] for item in items] == list(range(len(ids)))
+    assert items[-1]["prescription"]["sets"] == 3
+
+    revision = 3
+    for _ in range(len(ids) - 1):
+        removed = await client.delete(base + "/exercises/0", headers=owner,
+                                      params={"revision": revision})
+        assert removed.status_code == 200, removed.text
+        revision += 1
+    assert (await client.delete(base + "/exercises/0", headers=owner,
+                                params={"revision": revision})).status_code == 409
+    assert (await client.get(url, headers=owner)).json() == removed.json()

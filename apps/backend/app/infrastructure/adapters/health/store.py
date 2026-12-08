@@ -3,7 +3,7 @@ from datetime import date, datetime
 from uuid import UUID, uuid4
 
 from pydantic import TypeAdapter
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -40,6 +40,19 @@ health_schema = TypeAdapter(HealthProfile)
 workout_schema = TypeAdapter(Workout)
 prescription_schema = TypeAdapter(Prescription)
 stop_schema = TypeAdapter(StopReason)
+
+
+# nnkienn: một dòng plan_items cho cả lúc tạo lộ trình và lúc sửa buổi
+def _item_row(session_id: UUID, item: PlanItem) -> dict[str, object]:
+    return {
+        "session_id": session_id,
+        "position": item.position,
+        "exercise_id": item.exercise_id,
+        "pattern": item.pattern,
+        "explanation": item.explanation,
+        "prescription": asdict(item.prescription) if item.prescription else None,
+        "load_reason": item.load_reason,
+    }
 
 
 # nnkienn: đọc ghi hồ sơ sức khỏe và lộ trình qua Postgres
@@ -272,19 +285,7 @@ class SQLHealthStore:
                 for session in plan.sessions
             ],
         )
-        items = [
-            {
-                "session_id": session.id,
-                "position": item.position,
-                "exercise_id": item.exercise_id,
-                "pattern": item.pattern,
-                "explanation": item.explanation,
-                "prescription": asdict(item.prescription) if item.prescription else None,
-                "load_reason": item.load_reason,
-            }
-            for session in plan.sessions
-            for item in session.items
-        ]
+        items = [_item_row(session.id, item) for session in plan.sessions for item in session.items]
         if items:
             await self.db.execute(insert(plan_items), items)
 
@@ -303,12 +304,12 @@ class SQLHealthStore:
         ).values(day=new_day))
         await self._bump_plan_revision(plan_id)
 
-    # nnkienn: cập nhật đúng ô và tăng phiên bản để từ chối yêu cầu cũ
-    async def replace_plan_item(self, plan_id: UUID, session_id: UUID, item: PlanItem) -> None:
-        await self.db.execute(update(plan_items).where(
-            plan_items.c.session_id == session_id, plan_items.c.position == item.position,
-        ).values(exercise_id=item.exercise_id, explanation=item.explanation,
-                 prescription=None, load_reason=None))
+    # nnkienn: ghi lại toàn bộ bài của một buổi và tăng phiên bản để từ chối yêu cầu cũ
+    async def save_session_items(
+        self, plan_id: UUID, session_id: UUID, items: tuple[PlanItem, ...],
+    ) -> None:
+        await self.db.execute(delete(plan_items).where(plan_items.c.session_id == session_id))
+        await self.db.execute(insert(plan_items), [_item_row(session_id, item) for item in items])
         await self._bump_plan_revision(plan_id)
 
     # nnkienn: tăng phiên bản kế hoạch trong cùng giao dịch cập nhật buổi hoặc bài tập

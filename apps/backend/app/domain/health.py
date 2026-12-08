@@ -85,12 +85,13 @@ class PlanItem:
     load_reason: str | None = None
 
 
-# nnkienn: buổi tập vào ngày địa phương của hồ sơ
+# nnkienn: buổi tập vào ngày địa phương của hồ sơ, kèm cờ còn sửa được do backend tính
 @dataclass(frozen=True)
 class PlanSession:
     day: date
     items: tuple[PlanItem, ...]
     id: UUID
+    editable: bool = False
 
 
 # nnkienn: lộ trình thuộc tuần và dữ liệu sàng lọc đang có hiệu lực
