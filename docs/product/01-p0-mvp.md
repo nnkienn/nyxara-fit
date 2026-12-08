@@ -55,6 +55,9 @@ thêm luồng "tập theo buổi" ở mức tối thiểu.
 | US10 | Là người dùng, tôi nhận tóm tắt tuần và calo được chỉnh | Chạy theo `adjust_calories`; lời nhắn do AI viết nhưng mọi con số lấy từ code |
 | US11 | Là người quản lý, tôi nhận tóm tắt tuần của mẹ | Thấy số buổi tập, lần báo đau, cân nặng; không thấy nhật ký chat |
 | US12 | Là người dùng, tôi hỏi AI về bài tập | Trả lời dựa trên kho hướng dẫn và nêu tên bài làm nguồn; ngoài phạm vi thì nói không biết |
+| US13 | Là người dùng chế độ Tiêu chuẩn, tôi xem gợi ý món vừa phần calo còn lại hôm nay | Tối đa 3 món từ danh sách món chín đã chọn trong kho; calo và đạm do code tính; bấm gợi ý đi qua bước xem trước → xác nhận như ghi bữa thường; không gợi ý khi còn dưới 150 kcal hoặc đã vượt mục tiêu. Luật ở §3.2 |
+| US14 | Là người dùng chế độ Tiêu chuẩn, tôi hiểu vì sao số cân hôm nay chênh | Chênh ≥ 0,5 kg so với lần cân trước (trong 7 ngày) thì hiện thẻ nhắc dao động trong ngày là thường gặp, kèm xu hướng 2 tuần nếu đủ dữ liệu; không nêu nguyên nhân cụ thể cho từng người. Luật ở §3.2 |
+| US15 | Là người dùng chế độ Tiêu chuẩn, tôi tự chỉnh từng buổi trong lộ trình tuần | Với buổi sắp tới chưa tập: sửa số hiệp/lần/tạ, đổi bài, thêm bài, bỏ bài (có xác nhận), đổi thứ tự, dời ngày. Bài thay và bài thêm chỉ lấy từ danh sách đã lọc chống chỉ định. Luật ở §3.3 |
 
 ### 3.1 Sàng lọc trước khi tạo lộ trình
 
@@ -65,6 +68,42 @@ thêm luồng "tập theo buổi" ở mức tối thiểu.
   có tín hiệu dừng. Chỉ gợi ý bài nhẹ và nhắc hỏi bác sĩ trước khi tăng cường độ.
 - `ok` nếu các câu trả lời còn lại đều là Không. Phân loại này chỉ phục vụ phạm vi P0.
 - Quy tắc tham khảo [sàng lọc trước vận động của ACSM](https://doi.org/10.1249/FIT.0000000000000202).
+
+### 3.2 Gợi ý món theo phần còn lại và thẻ dao động cân
+
+**Gợi ý món (US13)**, `GET /meals/rescue`, chỉ cho hôm nay theo múi giờ hồ sơ:
+
+1. Đọc `remaining_calories` và đạm còn thiếu từ tổng ngày (`/meals/today`). Còn dưới 150 kcal hoặc đã vượt mục tiêu thì trả
+   danh sách rỗng, không nhắc ăn thêm.
+2. Ngân sách một món = `min(calo còn lại, 500)`.
+3. Chỉ chọn trong danh sách món chín, ăn được ngay (`RESCUE_FOODS` trong code: ức gà nướng, cá rô phi nướng, tôm, thịt thăn heo
+   nướng, trứng luộc, đậu phụ, sữa chua Hy Lạp, mực). Không gợi ý nguyên liệu sống hay gia vị.
+4. Còn thiếu đạm thì xếp theo đạm trên mỗi kcal giảm dần; đã đủ đạm thì xếp theo kcal/100 g tăng dần.
+5. Khẩu phần = ngân sách quy ra gram, làm tròn xuống bội 10 g, tối đa 200 g; dưới 50 g thì bỏ món đó. Calo và macro tính bằng
+   `meal_item`. Trả tối đa 3 món.
+6. Chế độ Đơn giản không hiện gợi ý vì có chữ calo và đạm.
+
+**Thẻ dao động cân (US14)**, `GET /weight-logs/trend?through=`:
+
+1. `day_change_kg` = lần cân gần nhất tới `through` trừ lần cân trước đó, chỉ khi hai lần cách nhau ≤ 7 ngày; ngược lại `null`.
+2. `trend_kg` = trung bình cân 0–6 ngày trước `through` trừ trung bình 7–13 ngày trước, mỗi cửa sổ cần ≥ 3 lần cân (cùng cửa sổ với
+   `adjust_calories` §4.4); thiếu thì `null`.
+3. `fluctuation` = `|day_change_kg| ≥ 0,5`, do backend tính; giao diện chỉ hiện thẻ khi `fluctuation` đúng. Câu chữ nói dao động trong ngày thường gặp do nước và thức ăn trong cơ thể
+   và hướng người dùng nhìn xu hướng; không khẳng định nguyên nhân cho từng người, không nhắc chu kỳ kinh nguyệt hay bệnh.
+
+### 3.3 Tự chỉnh buổi trong lộ trình tuần
+
+Học theo Hevy và Fitbod: mỗi bài có thao tác ngay trên thẻ, không phải mở màn khác. (US15)
+
+1. Chỉ sửa được buổi có `editable = true`. Backend tính cờ này: ngày buổi ≥ hôm nay theo múi giờ hồ sơ và chưa có nhật ký tập ngày đó.
+   Giao diện ẩn thao tác của buổi đã khoá, không tự so ngày.
+2. Mọi thao tác gửi kèm `revision` của lộ trình đang xem; lệch thì trả 409 và giao diện tải lại lộ trình.
+3. Sửa mức tập (`PUT …/exercises/{position}/prescription`): cùng giới hạn với mốc nhập trong buổi tập: 1–30 hiệp, 4–100 lần,
+   tạ và bước tạ cùng có hoặc cùng trống, không tạ thì tối đa 20 lần.
+4. Thêm bài (`GET …/additions`, `POST …/exercises`): ứng viên từ cùng bộ lọc với đổi bài cho mọi nhóm động tác, bỏ bài đã báo đau
+   và bài đã có trong buổi; tối đa 8 bài mỗi buổi; khi ghi thì tính lại danh sách.
+5. Bỏ bài (`DELETE …/exercises/{position}?revision=`): buổi phải còn ít nhất một bài; giao diện hỏi xác nhận trước khi gửi.
+6. Đổi thứ tự (`PUT …/order`): gửi hoán vị đủ các vị trí hiện có; vị trí được đánh lại 0..n-1 sau mỗi thay đổi.
 
 ## 4. Bốn hàm lõi (học bằng trace)
 
