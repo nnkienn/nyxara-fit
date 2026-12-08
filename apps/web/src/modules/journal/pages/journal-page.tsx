@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { apiData, FitApiError, formatPlanDate, shiftCalendarDay } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
-import { Notice, Shell } from "@/components/layout/shell";
+import { NavIcon, Notice, Shell } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 import { useRouter } from "@/i18n/navigation";
 import { NutritionSummary } from "../components/nutrition-summary";
@@ -26,9 +26,20 @@ export function JournalPage() {
   const [attempt, setAttempt] = useState(0);
   const [mealLock, setMealLock] = useState<"busy" | "draft">();
   const [targetVersion, setTargetVersion] = useState(0);
-  const [section, setSection] = useState<"meal" | "water">("meal");
+  const [calendarEnd, setCalendarEnd] = useState<string>();
+  const [loggedDays, setLoggedDays] = useState<ReadonlySet<string>>(new Set());
+  const [calendarError, setCalendarError] = useState("");
+  const [logVersion, setLogVersion] = useState(0);
   const [entry, setEntry] = useState<"meal-entry" | "water-entry" | "weight-entry">();
+  const [direction, setDirection] = useState<"next" | "prev">();
   const selected = day ?? today;
+  const end = calendarEnd ?? today;
+  const first = end && shiftCalendarDay(end, -6);
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
+  const dayOfMonth = new Intl.DateTimeFormat(locale, { day: "2-digit", timeZone: "UTC" });
+
+  // nnkienn: làm mới dấu nhật ký sau khi ghi hoặc xóa bữa ăn hay nước uống
+  const refreshCalendar = useCallback(() => setLogVersion(version => version + 1), []);
 
   useEffect(() => {
     if (!profileId) return;
@@ -45,11 +56,31 @@ export function JournalPage() {
   }, [attempt, profileId, router, t.error, t.offline]);
 
   useEffect(() => {
+    if (!profileId || !first || !end) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    setCalendarError("");
+    void (async () => {
+      const report = await browserApi.GET("/profiles/{profile_id}/reports", {
+        params: { path: { profile_id: profileId }, query: { period: "week", day: end } }, signal,
+      }).then(apiData);
+      const previous = first < report.current.start_day ? await browserApi.GET("/profiles/{profile_id}/reports", {
+        params: { path: { profile_id: profileId }, query: { period: "week", day: first } }, signal,
+      }).then(apiData) : undefined;
+      if (!signal.aborted) setLoggedDays(new Set([...(previous?.days ?? []), ...report.days]
+        .filter(({ nutrition }) => nutrition && ((nutrition.confirmed_meals ?? 0) > 0 || (nutrition.water_entries ?? 0) > 0))
+        .map(item => item.day)));
+    })().catch((failure: unknown) => {
+      if (!signal.aborted) setCalendarError(errorText(failure, t.journal.calendarLoadError, t.offline));
+    });
+    return () => controller.abort();
+  }, [end, first, logVersion, profileId, t.journal.calendarLoadError, t.offline]);
+
+  useEffect(() => {
     // nnkienn: mở đúng phần trước khi đưa tiêu điểm tới lối tắt ghi nhật ký
     function selectEntry() {
       const hash = photo ? "meal-entry" : window.location.hash.slice(1);
       if (hash !== "meal-entry" && hash !== "water-entry" && hash !== "weight-entry") return;
-      if (hash !== "weight-entry") setSection(hash === "meal-entry" ? "meal" : "water");
       setEntry(hash);
     }
     selectEntry();
@@ -60,72 +91,80 @@ export function JournalPage() {
   useEffect(() => {
     if (!entry || !selected) return;
     const target = document.getElementById(entry);
-    if (!target || target.closest("[hidden]")) return;
+    if (!target) return;
     target.focus({ preventScroll: true });
     target.scrollIntoView({ block: "start" });
-    if (entry === "water-entry") {
-      const form = target.querySelector("details");
-      if (form) form.open = true;
-    } else {
-      target.querySelector<HTMLButtonElement>("[data-entry-open]")?.click();
-    }
+    target.querySelector<HTMLButtonElement>("[data-entry-open]")?.click();
     setEntry(undefined);
-  }, [entry, section, selected]);
+  }, [entry, selected]);
 
   // nnkienn: nạp ngày mới khi người dùng xác nhận bộ lọc
   function selectDay(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = new FormData(event.currentTarget).get("day");
     if (mealLock || typeof value !== "string" || !value || !today || value > today) return;
-    const picker = event.currentTarget.closest("details");
+    showDay(value, event.currentTarget);
+  }
+
+  // nnkienn: ghi hướng đổi ngày để nội dung trượt theo chiều thời gian
+  function goTo(value: string) {
+    if (selected && value !== selected) setDirection(value > selected ? "next" : "prev");
+    setDay(value);
+  }
+
+  // nnkienn: đặt lại dải bảy ngày khi chọn mốc qua lịch
+  function showDay(value: string, form: HTMLFormElement) {
+    const picker = form.closest("details");
     if (picker) {
       picker.open = false;
       picker.querySelector("summary")?.focus();
     }
-    setDay(value);
+    goTo(value);
+    setCalendarEnd(value);
   }
 
-  return <Shell appChrome title={t.journal.title} navigation={profileId ? "journal" : undefined}>
+  return <Shell appChrome navigation={profileId ? "journal" : undefined} screen="nutrition">
     <div className="fit-nutrition">
       <header className="fit-nutrition-header">
-        {!profileId && <h1>{t.journal.title}</h1>}
-        {selected && <div className="fit-nutrition-calendar">
-          <div className="fit-nutrition-day">
-            <button type="button" className="icon-button" aria-label={t.journal.previousDay} disabled={!!mealLock}
-              onClick={() => setDay(shiftCalendarDay(selected, -1))}>‹</button>
-            <div aria-live="polite">
-              {selected === today && <span>{t.dashboard.today}</span>}
-              <time dateTime={selected}>{formatPlanDate(selected, locale)}</time>
-            </div>
-            <button type="button" className="icon-button" aria-label={t.journal.nextDay} disabled={!!mealLock || selected === today}
-              onClick={() => setDay(shiftCalendarDay(selected, 1))}>›</button>
-          </div>
+        <h1>{t.journal.title}</h1>
+        {selected &&
           <details className="fit-nutrition-date-picker">
-            <summary className="secondary" aria-label={t.journal.chooseDate}>
-              <span className="fit-calendar-icon" aria-hidden="true" /><span className="fit-calendar-text">{t.journal.chooseDate}</span>
+            <summary className="secondary icon-button" aria-label={t.journal.chooseDate}>
+              <NavIcon name="calendar" />
             </summary>
             <form className="flow" onSubmit={selectDay} key={selected}>
               <label>{t.journal.date}<input name="day" type="date" max={today} defaultValue={selected} required disabled={!!mealLock} /></label>
               <div className="actions">
                 <button className="button" disabled={!!mealLock}>{t.journal.load}</button>
-                {selected !== today && <button type="button" className="secondary" disabled={!!mealLock} onClick={() => setDay(undefined)}>{t.dashboard.today}</button>}
+                {selected !== today && <button type="button" className="secondary" disabled={!!mealLock} onClick={event => {
+                  if (today && event.currentTarget.form) showDay(today, event.currentTarget.form);
+                }}>{t.dashboard.today}</button>}
               </div>
             </form>
-          </details>
-        </div>}
+          </details>}
       </header>
+      {first && <div className="fit-nutrition-days" role="group" aria-label={t.journal.chooseDate}>
+        {Array.from({ length: 7 }, (_, index) => shiftCalendarDay(first, index)).map(date => {
+          const formatted = new Date(`${date}T00:00:00Z`);
+          const logged = loggedDays.has(date);
+          return <button key={date} type="button" aria-pressed={selected === date} disabled={!!mealLock}
+            aria-label={`${formatPlanDate(date, locale)}${logged ? `, ${t.journal.loggedDay}` : ""}`}
+            data-logged={logged} onClick={() => goTo(date)}>
+            <span>{weekday.format(formatted)}</span><time dateTime={date}>{dayOfMonth.format(formatted)}</time>
+            <span className="fit-nutrition-day-dot" aria-hidden="true" />
+          </button>;
+        })}
+      </div>}
+      {calendarError && <div className="actions"><Notice status="alert">{calendarError}</Notice>
+        <button className="secondary" onClick={refreshCalendar}>{t.retry}</button></div>}
       {mealLock === "draft" && <Notice>{t.journal.discardMeal}</Notice>}
       {sessionError && <><Notice status="alert">{sessionError}</Notice><button className="secondary" onClick={retry}>{t.retry}</button></>}
       {error && <><Notice status="alert">{error}</Notice><button className="secondary" onClick={() => setAttempt(current => current + 1)}>{t.retry}</button></>}
-      {!selected && !error && !sessionError && <NutritionSummary title={t.journal.summary} loading /> }
-      {selected && <div className="fit-nutrition-day-content" key={selected}>
+      {!selected && !error && !sessionError && <NutritionSummary title={t.journal.summary} compact loading /> }
+      {selected && <div className="fit-nutrition-day-content" key={selected} data-direction={direction}>
         <div className="fit-nutrition-grid">
-          <div className="fit-nutrition-sections" role="group" aria-label={t.journal.title}>
-            <button type="button" className="segment-button" aria-pressed={section === "meal"} aria-controls="meal-entry" onClick={() => setSection("meal")}>{t.journal.meals}</button>
-            <button type="button" className="segment-button" aria-pressed={section === "water"} aria-controls="water-entry" onClick={() => setSection("water")}>{t.dashboard.water}</button>
-          </div>
-          <MealJournal day={selected} today={selected === today} targetVersion={targetVersion} onLockChange={setMealLock} mealsVisible={section === "meal"} />
-          <div hidden={section !== "water"}><WaterJournal day={selected} /></div>
+          <MealJournal day={selected} today={selected === today} targetVersion={targetVersion} onLockChange={setMealLock} onChange={refreshCalendar} />
+          <WaterJournal day={selected} onChange={refreshCalendar} />
         </div>
         <WeightJournal day={selected} onWeightChange={() => setTargetVersion(version => version + 1)} />
       </div>}

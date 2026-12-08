@@ -13,6 +13,7 @@ export function WeightJournal({ day, onWeightChange }: { day: string; onWeightCh
   const { t, locale } = useFitCopy();
   const copy = t.journal;
   const [history, setHistory] = useState<WeighIn[]>();
+  const [trend, setTrend] = useState<components["schemas"]["WeightTrend"]>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
@@ -22,13 +23,20 @@ export function WeightJournal({ day, onWeightChange }: { day: string; onWeightCh
   const composer = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const number = new Intl.NumberFormat(locale);
+  const signed = new Intl.NumberFormat(locale, { signDisplay: "exceptZero" });
 
-  // nnkienn: hiển thị lịch sử tới ngày đã chọn, gần nhất trước
+  // nnkienn: hiển thị lịch sử và xu hướng cân tới ngày đã chọn, gần nhất trước
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoadError("");
     try {
-      const result = apiData(await browserApi.GET("/weight-logs", { params: { query: { through: day, limit: 10 } }, signal }));
-      if (!signal?.aborted) setHistory(result);
+      const [result, change] = await Promise.all([
+        browserApi.GET("/weight-logs", { params: { query: { through: day, limit: 10 } }, signal }).then(apiData),
+        browserApi.GET("/weight-logs/trend", { params: { query: { through: day } }, signal }).then(apiData),
+      ]);
+      if (!signal?.aborted) {
+        setHistory(result);
+        setTrend(change);
+      }
     } catch (failure) {
       if (!signal?.aborted) setLoadError(errorText(failure, t.error));
     }
@@ -118,6 +126,12 @@ export function WeightJournal({ day, onWeightChange }: { day: string; onWeightCh
     </div>
     <button type="button" className="secondary fit-weight-trigger" data-entry-open ref={trigger} onClick={openForm}
       aria-haspopup="dialog"><span className="fit-weight-icon" aria-hidden="true" />{t.dashboard.logWeight}</button>
+    {/* nnkienn: thẻ dao động cân hiện theo cờ backend, không nêu nguyên nhân riêng cho từng người */}
+    {trend?.fluctuation && trend.day_change_kg != null && <aside className="fit-weight-insight" aria-label={copy.weight}>
+      <strong>{copy.weightChange.replace("{amount}", signed.format(trend.day_change_kg))}</strong>
+      <p>{copy.weightFluctuation}</p>
+      <p>{trend.trend_kg != null ? copy.weightTrend.replace("{amount}", signed.format(trend.trend_kg)) : copy.weightTrendMissing}</p>
+    </aside>}
     <dialog className="fit-weight-dialog" ref={composer} onClose={resetForm} onCancel={event => { if (busy) event.preventDefault(); }}
       aria-labelledby="weight-dialog-title">
       <header className="fit-weight-dialog-heading">
