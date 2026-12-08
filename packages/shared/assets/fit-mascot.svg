@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 339">
+  <!-- nnkienn: linh vật Fit vẽ vector: thân san hô, mầm lá teal trên đầu, bụng kem có lá -->
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff8d6e"/>
+      <stop offset="1" stop-color="#ef5a52"/>
+    </linearGradient>
+    <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3fd2b8"/>
+      <stop offset="1" stop-color="#0b8f7d"/>
+    </linearGradient>
+    <radialGradient id="shine" cx=".32" cy=".22" r=".55">
+      <stop offset="0" stop-color="#fff" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="belly" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff8ee"/>
+      <stop offset="1" stop-color="#ffe9d6"/>
+    </linearGradient>
+  </defs>
+  <path d="M192 76c-6-22-2-44 14-60" fill="none" stroke="#0b8f7d" stroke-width="9" stroke-linecap="round"/>
+  <path d="M204 22c22-20 58-22 78-6-16 26-52 34-78 6z" fill="url(#leaf)"/>
+  <path d="M206 22c20-6 44-8 66-4" fill="none" stroke="#ffffff" stroke-opacity=".55" stroke-width="4" stroke-linecap="round"/>
+  <path d="M190 30c-18-18-48-18-64-4 14 22 44 26 64 4z" fill="url(#leaf)"/>
+  <rect x="114" y="284" width="58" height="40" rx="20" fill="#d9454a"/>
+  <rect x="212" y="284" width="58" height="40" rx="20" fill="#d9454a"/>
+  <path d="M192 62c86 0 150 44 150 126 0 74-60 114-150 114S42 262 42 188C42 106 106 62 192 62z" fill="url(#body)"/>
+  <path d="M192 62c86 0 150 44 150 126 0 74-60 114-150 114S42 262 42 188C42 106 106 62 192 62z" fill="url(#shine)"/>
+  <ellipse cx="192" cy="236" rx="78" ry="50" fill="url(#belly)"/>
+  <path d="M174 252c0-24 18-38 38-40 2 22-14 40-38 40z" fill="url(#leaf)"/>
+  <path d="M174 252c8-10 16-18 28-26" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3" stroke-linecap="round"/>
+  <ellipse cx="140" cy="150" rx="17" ry="21" fill="#2a1a1d"/>
+  <ellipse cx="244" cy="150" rx="17" ry="21" fill="#2a1a1d"/>
+  <circle cx="146" cy="142" r="6.5" fill="#fff"/>
+  <circle cx="250" cy="142" r="6.5" fill="#fff"/>
+  <circle cx="135" cy="158" r="3" fill="#fff" fill-opacity=".7"/>
+  <circle cx="239" cy="158" r="3" fill="#fff" fill-opacity=".7"/>
+  <ellipse cx="108" cy="182" rx="20" ry="12" fill="#ff5f7e" fill-opacity=".45"/>
+  <ellipse cx="276" cy="182" rx="20" ry="12" fill="#ff5f7e" fill-opacity=".45"/>
+  <path d="M174 174c6 14 30 14 36 0z" fill="#2a1a1d"/>
+  <path d="M182 181c6 4 14 4 20 0-3 5-17 5-20 0z" fill="#ff7c86"/>
+</svg>
