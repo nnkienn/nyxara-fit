@@ -12,7 +12,7 @@ const english: InterfaceCopy = {
     profileHint: "Your goals, health details, schedule, and equipment.",
     screening: "Health screening",
     screeningHint: "Review your answers when your health changes.",
-    preferences: "Preferences", appearance: "Display mode", language: "Language", account: "Account",
+    preferences: "Preferences", progress: "Progress", appearance: "Display mode", language: "Language", account: "Account",
     colors: "Appearance and colors", colorMode: "Color mode", appearanceDevice: "Applies on this device.",
     colorModes: { system: "System", light: "Light", dark: "Dark" },
     securityHint: "Passwords, two-factor authentication, and signed-in devices.",
@@ -53,9 +53,10 @@ const english: InterfaceCopy = {
     gearDetails: "Choose available equipment",
     safety: "I’ll ask one question at a time to check what to consider before choosing exercises.",
     checkEmail: "Verify your email so I can help you get started.",
-    askHint: "Ask how to do an exercise or which common mistakes to avoid.",
-    // nnkienn: đưa trợ lý ra thanh điều hướng
-    shortcut: "AI coach",
+    // nnkienn: lời chào, ô soạn tin và điều khiển của trợ lý tập luyện
+    askHint: "Hi! Which exercise or common mistake would you like to ask about?",
+    chatPlaceholder: "Write a message…",
+    shortcut: "AI coach", tab: "AI",
     closeChat: "Close AI coach",
     dashboard: "I can help you open your workout or answer a question about the exercises in your plan.",
     simpleDashboard: "I’ll show you each exercise and help you record the rounds you finish.",
@@ -96,6 +97,10 @@ const english: InterfaceCopy = {
     pausePhotos: "Pause slideshow", playPhotos: "Resume slideshow",
     waterSaved: "Water intake logged.", waterLoadError: "Your water log couldn’t be loaded.", milliliter: "ml",
     waterProgressError: "The server didn’t return your water progress. Try again shortly.",
+    // nnkienn: nút ghi nhanh giữa thanh tab và thẻ tiến độ tuần
+    quickLog: "Quick log", quickLogOpen: "Open quick log",
+    weekProgress: "This week {done}/{planned} sessions", weekDays: "This week’s schedule",
+    weekDone: "done", weekPlanned: "planned", weekRest: "rest",
   },
   journal: {
     // nnkienn: cùng nhãn và trạng thái cho trang dinh dưỡng web và mobile
@@ -385,6 +390,8 @@ const english: InterfaceCopy = {
     changed: "The plan has changed. Please choose again.",
   },
   workout: {
+    // nnkienn: chữ hiển thị ở bản xem trước buổi tập
+    wholeWeek: "This week", startTraining: "Start workout", prescription: "{sets} sets × {reps} reps",
     title: "Today’s workout",
     open: "Open today’s workout",
     start: "Start workout",

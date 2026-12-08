@@ -25,6 +25,7 @@ export const standard = {
     screening: "Sàng lọc sức khỏe",
     screeningHint: "Cập nhật câu trả lời khi sức khỏe của bạn thay đổi.",
     preferences: "Trải nghiệm",
+    progress: "Tiến độ",
     appearance: "Chế độ hiển thị",
     colors: "Giao diện và màu sắc",
     colorMode: "Chế độ màu",
@@ -310,9 +311,11 @@ export const standard = {
     gearDetails: "Chọn dụng cụ bạn có",
     safety: "Mình hỏi từng câu để kiểm tra những điều cần lưu ý trước khi chọn bài.",
     checkEmail: "Xác minh email để mình có thể tiếp tục cùng bạn.",
-    askHint: "Hỏi cách thực hiện hoặc lỗi thường gặp của một bài tập.",
-    // nnkienn: đưa trợ lý ra thanh điều hướng
+    // nnkienn: lời chào, ô soạn tin và điều khiển của trợ lý tập luyện
+    askHint: "Chào bạn! Bạn muốn hỏi cách tập hay lỗi thường gặp của bài nào?",
+    chatPlaceholder: "Nhập tin nhắn…",
     shortcut: "Trợ lý AI",
+    tab: "AI",
     closeChat: "Đóng trợ lý AI",
     dashboard: "Mình có thể giúp bạn mở buổi tập hoặc giải đáp về bài tập trong lịch.",
     simpleDashboard: "Mình sẽ hướng dẫn từng bài và giúp bạn ghi lại số lượt đã tập.",
@@ -375,6 +378,14 @@ export const standard = {
     waterLoadError: "Chưa tải được nhật ký nước uống.",
     waterProgressError: "Máy chủ chưa trả dữ liệu tiến độ nước uống. Hãy thử lại sau.",
     milliliter: "ml",
+    // nnkienn: nút ghi nhanh giữa thanh tab và thẻ tiến độ tuần
+    quickLog: "Ghi nhanh",
+    quickLogOpen: "Mở ghi nhanh",
+    weekProgress: "Tuần này {done}/{planned} buổi",
+    weekDays: "Lịch tập tuần này",
+    weekDone: "đã tập",
+    weekPlanned: "có lịch",
+    weekRest: "nghỉ",
   },
   journal: {
     // nnkienn: cùng nhãn và trạng thái cho trang dinh dưỡng web và mobile
@@ -518,6 +529,8 @@ export const standard = {
     changed: "Lộ trình vừa thay đổi. Hãy chọn lại.",
   },
   workout: {
+    // nnkienn: chữ hiển thị ở bản xem trước buổi tập
+    wholeWeek: "Cả tuần", startTraining: "Bắt đầu tập", prescription: "{sets} hiệp × {reps} lần",
     title: "Buổi tập hôm nay",
     open: "Mở buổi tập hôm nay",
     start: "Bắt đầu buổi tập",

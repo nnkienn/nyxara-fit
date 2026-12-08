@@ -5,7 +5,7 @@ import { localizedPaths } from "@/app/localized-paths";
 import Image from "next/image";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { apiData, FitApiError, planReviewDetails, todayAction, waterProgressData, type components } from "@nyxara-fit/shared";
+import { apiData, FitApiError, formatPlanDate, planReviewDetails, shiftCalendarDay, todayAction, waterProgressData, type components } from "@nyxara-fit/shared";
 import { AuthPanel } from "@/modules/auth/components/auth-panel";
 import { browserApi, errorText } from "@/client/api";
 import { CoachIntro } from "@/modules/health/components/coach-chat";
@@ -18,7 +18,6 @@ import { SettingsLayout, SignOutButton } from "@/modules/account/components/sett
 import { AIPreferences } from "@/modules/account/components/ai-preferences";
 import { WorkoutReminders } from "@/modules/account/components/workout-reminders";
 import { AppearanceSettings } from "@/modules/account/components/appearance-settings";
-import { MealCaptureButton } from "@/modules/journal/meal-capture";
 import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
 import { NutritionSummary } from "@/modules/journal/components/nutrition-summary";
 
@@ -188,64 +187,18 @@ function Dashboard({ plan, profileId, onPlanChange }: {
   const activity = today && todayAction(t, today.status);
   const day = today?.day ?? nutrition?.day ?? water?.day;
   return <div className="fit-dashboard">
-    <div className="dashboard-columns">
-      <div className="panel dashboard-targets">
-        <NutritionSummary title={t.dashboard.todayNutrition} meals={nutrition} loading={!nutrition && !targetError}>
-          {targetError && <div className="flow">
-            <Notice status="alert">{targetError}</Notice>
-            <button className="secondary" onClick={() => setAttempt(current => current + 1)}>{t.retry}</button>
-          </div>}
-        </NutritionSummary>
-        <div className="dashboard-quick-actions">
-          <Link className="button dashboard-link" href="/app/journal#meal-entry">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-            {t.journal.logMeal}
-          </Link>
-          <Link className="secondary dashboard-link" href="/app/journal#weight-entry">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-              <rect x="4" y="4" width="16" height="16" rx="4" /><path d="M8 10a4 4 0 0 1 8 0m-4 2 2-3" />
-            </svg>
-            {t.dashboard.logWeight}
-          </Link>
-          <MealCaptureButton className="dashboard-capture" />
-        </div>
-        <section className="dashboard-water" aria-labelledby="fit-water-title">
-          <div className="dashboard-water-heading">
-            <h3 id="fit-water-title">{t.dashboard.water}</h3>
-            {water && <p className="dashboard-water-total">
-              <strong>{number.format(water.total_ml)}</strong> / {number.format(water.goal_ml)} {t.dashboard.milliliter}
-            </p>}
-          </div>
-          {water && <>
-            <button type="button" className="secondary dashboard-glasses" disabled={savingWater} aria-busy={savingWater}
-              onClick={logGlass} aria-label={waterSaveError ? undefined : t.dashboard.waterQuickAdd.replace("{amount}", number.format(water.glass_ml))}>
-              <span className="dashboard-glass-row" aria-hidden="true">
-                {water.glasses_ml.map((ml, index) => <span key={index}
-                  style={{ "--glass-fill": ml / water.glass_ml } as CSSProperties} />)}
-              </span>
-              <span>{waterSaveError ? t.retry : `+ ${number.format(water.glass_ml)} ${t.dashboard.milliliter}`}</span>
-            </button>
-          </>}
-          {!water && !waterError && <p className="muted" role="status">{t.loading}</p>}
-          {waterError && <>
-            <Notice status="alert">{waterError}</Notice>
-            <button className="secondary" onClick={() => loadWater()}>{t.retry}</button>
-          </>}
-          {waterSaveError && <Notice status="alert">{waterSaveError}</Notice>}
-          {waterSaved && <p className="sr-only" role="status">{t.dashboard.waterSaved}</p>}
-          <div className="dashboard-water-footer">
-            {water && <p className="dashboard-water-status" role="status">
-              {t.dashboard.waterTrackingGoal} · {water.remaining_ml === 0
-                ? t.dashboard.waterGoalReached
-                : t.dashboard.waterRemaining.replace("{amount}", number.format(water.remaining_ml))}
-            </p>}
-            <Link className="dashboard-water-history" href="/app/journal#water-entry">{t.dashboard.waterHistory}</Link>
-          </div>
-        </section>
-      </div>
+    <section className="dashboard-hero" aria-labelledby="fit-dashboard-title">
+      <h1 id="fit-dashboard-title" tabIndex={-1}>{t.dashboard.today}</h1>
+      {day && <p className="dashboard-date">{formatPlanDate(day, locale)}</p>}
+      <NutritionSummary title={t.dashboard.todayNutrition} meals={nutrition} loading={!nutrition && !targetError}>
+        {targetError && <div className="flow">
+          <Notice status="alert">{targetError}</Notice>
+          <button className="secondary" onClick={() => setAttempt(current => current + 1)}>{t.retry}</button>
+        </div>}
+      </NutritionSummary>
+    </section>
 
+    <div className="dashboard-columns">
       <section className="dashboard-today" aria-labelledby="fit-today-title">
         <div className="dashboard-today-content">
           <p className="dashboard-kicker">{t.dashboard.nextAction}</p>
@@ -258,7 +211,8 @@ function Dashboard({ plan, profileId, onPlanChange }: {
           {activity?.destination === "week"
             ? <a className="button dashboard-link" href="#fit-week">{activity.label}<span aria-hidden="true">↓</span></a>
             : activity && <Link className="button dashboard-link" href="/app/workout">
-              {activity.label}<span aria-hidden="true">→</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z" /></svg>
+              {activity.label}
             </Link>}
           {workoutError && <>
             <Notice status="alert">{workoutError}</Notice>
@@ -269,9 +223,92 @@ function Dashboard({ plan, profileId, onPlanChange }: {
         <WorkoutPhotos />
       </section>
 
+      <WeekProgress plan={plan} profileId={profileId} today={day} />
+
+      <section className="panel dashboard-water" aria-labelledby="fit-water-title">
+        <div className="dashboard-water-heading">
+          <span className="dashboard-chip" data-tone="water" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" />
+            </svg>
+          </span>
+          <div>
+            <h3 id="fit-water-title">{t.dashboard.water}</h3>
+            {water && <p className="dashboard-water-total">
+              <strong>{number.format(water.total_ml)}</strong> / {number.format(water.goal_ml)} {t.dashboard.milliliter}
+            </p>}
+          </div>
+          {water && <button type="button" className="secondary dashboard-water-add" disabled={savingWater} aria-busy={savingWater}
+            onClick={logGlass} aria-label={waterSaveError ? undefined : t.dashboard.waterQuickAdd.replace("{amount}", number.format(water.glass_ml))}>
+            {waterSaveError ? t.retry : `+ ${number.format(water.glass_ml)} ${t.dashboard.milliliter}`}
+          </button>}
+        </div>
+        {water && <span className="dashboard-glass-row" aria-hidden="true">
+          {water.glasses_ml.map((ml, index) => <span key={index}
+            style={{ "--glass-fill": ml / water.glass_ml } as CSSProperties} />)}
+        </span>}
+        {!water && !waterError && <p className="muted" role="status">{t.loading}</p>}
+        {waterError && <>
+          <Notice status="alert">{waterError}</Notice>
+          <button className="secondary" onClick={() => loadWater()}>{t.retry}</button>
+        </>}
+        {waterSaveError && <Notice status="alert">{waterSaveError}</Notice>}
+        {waterSaved && <p className="sr-only" role="status">{t.dashboard.waterSaved}</p>}
+        <div className="dashboard-water-footer">
+          {water && <p className="dashboard-water-status" role="status">
+            {t.dashboard.waterTrackingGoal} · {water.remaining_ml === 0
+              ? t.dashboard.waterGoalReached
+              : t.dashboard.waterRemaining.replace("{amount}", number.format(water.remaining_ml))}
+          </p>}
+          <Link className="dashboard-water-history" href="/app/journal#water-entry">{t.dashboard.waterHistory}</Link>
+        </div>
+      </section>
+
       <WeekPlan plan={plan} profileId={profileId} today={day} onChange={onPlanChange} />
     </div>
   </div>;
+}
+
+// nnkienn: số buổi đã tập theo ngày lấy từ báo cáo tuần, ngày có lịch lấy từ lộ trình
+function WeekProgress({ plan, profileId, today }: { plan: Plan; profileId: string; today?: string }) {
+  const { t, locale } = useFitCopy();
+  const [report, setReport] = useState<components["schemas"]["ActivityReport"]>();
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
+  const planned = new Set(plan.sessions.map(session => session.day));
+
+  useEffect(() => {
+    if (!today) return;
+    const controller = new AbortController();
+    void browserApi.GET("/profiles/{profile_id}/reports", {
+      params: { path: { profile_id: profileId }, query: { period: "week", day: today } }, signal: controller.signal,
+    }).then(apiData).then(result => {
+      if (!controller.signal.aborted) setReport(result);
+    }).catch(() => undefined);
+    return () => controller.abort();
+  }, [profileId, today, plan.revision]);
+
+  if (!report) return null;
+  // nnkienn: báo cáo chỉ trả ngày đã qua, khung tuần lấy từ start_day của backend để vẫn hiện đủ bảy ngày
+  const done = new Set(report.days.filter(entry => entry.completed_workouts > 0).map(entry => entry.day));
+  return <section className="panel dashboard-progress" aria-labelledby="fit-progress-title">
+    <div className="dashboard-progress-heading">
+      <Image src={fitMascot} alt="" sizes="44px" />
+      <h2 id="fit-progress-title">{t.dashboard.weekProgress
+        .replace("{done}", String(report.current.totals.completed_workouts))
+        .replace("{planned}", String(plan.sessions.length))}</h2>
+    </div>
+    <ol className="dashboard-days" aria-label={t.dashboard.weekDays}>
+      {Array.from({ length: 7 }, (_, offset) => shiftCalendarDay(report.current.start_day, offset)).map(day => {
+        const state = done.has(day) ? "done" : planned.has(day) ? "planned" : "rest";
+        const label = state === "done" ? t.dashboard.weekDone : state === "planned" ? t.dashboard.weekPlanned : t.dashboard.weekRest;
+        return <li key={day} data-state={state} aria-current={day === today ? "date" : undefined}
+          aria-label={`${formatPlanDate(day, locale)}: ${label}`}>
+          <span aria-hidden="true">{state === "done" ? "✓" : ""}</span>
+          <small aria-hidden="true">{weekday.format(new Date(day + "T00:00:00Z"))}</small>
+        </li>;
+      })}
+    </ol>
+  </section>;
 }
 
 // nnkienn: chuyển bước theo API, phân biệt lộ trình trống với lỗi tải dữ liệu
@@ -414,6 +451,14 @@ export default function FitPage({ settings = false }: { settings?: boolean }) {
       </>}
     </section> : <SettingsLayout section="overview" title={easy.settings} description={t.settings.description} family={family}>
       {error && <Notice status="alert">{error}</Notice>}
+      {stage === "ready" && <section className="fit-setting-group" aria-labelledby="fit-settings-progress">
+        <h2 id="fit-settings-progress">{t.settings.progress}</h2>
+        <div className="fit-setting-list">
+          <Link className="fit-setting-row" href="/app/reports">
+            <span><strong>{t.journal.reports}</strong><small>{t.journal.reportsHint}</small></span><span aria-hidden="true">›</span>
+          </Link>
+        </div>
+      </section>}
       {(stage === "ready" || stage === "stopped") && <section className="fit-setting-group" aria-labelledby="fit-settings-health">
         <h2 id="fit-settings-health">{t.profile}</h2>
         <div className="fit-setting-list">
@@ -520,7 +565,7 @@ export default function FitPage({ settings = false }: { settings?: boolean }) {
     </div>;
   }
 
-  return <Shell simple={simple} appChrome title={!settings ? t.dashboard.title : undefined} navigation={profile && !edit && (settings || plan) ? (settings ? "settings" : "today") : undefined} actions={profile && (
+  return <Shell simple={simple} appChrome brand={!settings && !edit && Boolean(plan)} navigation={profile && !edit && (settings || plan) ? (settings ? "settings" : "today") : undefined} actions={profile && (
     edit ? <button className="secondary" disabled={busy} onClick={() => {
       setError(""); setEdit(undefined);
     }}>{settings ? easy.settings : t.setup.cancelEdit}</button>

@@ -1,0 +1,236 @@
+/* nnkienn: tab Tập luyện: ảnh buổi, danh sách bài dạng lộ trình, thẻ bài hiện tại và chuyển động từng bước */
+.fit-workout { width: min(100%, 760px); margin-inline: auto; display: grid; gap: 1rem; }
+.fit-workout h1[tabindex="-1"]:focus { outline: none; }
+
+/* Ảnh buổi tập */
+.fit-workout-hero {
+  position: relative; isolation: isolate; overflow: hidden; display: grid; align-content: end;
+  min-height: clamp(15rem, 58vw, 20rem); padding: 1.25rem clamp(1.1rem, 4vw, 2rem) 1.35rem;
+  background: var(--fit-ink); color: #fff; border-radius: 28px;
+}
+.fit-workout-hero img { z-index: -2; object-fit: cover; object-position: 50% 35%; }
+.fit-workout-hero::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(180deg, #0b151300 30%, #0b1513a8 62%, #0b1513f2 100%);
+}
+.fit-workout-history {
+  position: absolute; inset: 1rem 1rem auto auto; display: grid; place-items: center; width: 42px; height: 42px;
+  border-radius: 50%; color: #fff; background: #ffffff26; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border: 1px solid #ffffff38; transition: background-color .2s;
+}
+.fit-workout-history:hover { background: #ffffff40; }
+.fit-workout-history:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.fit-workout-hero-copy { display: grid; gap: .4rem; }
+.fit-workout-hero-copy > p { font-size: .78rem; font-weight: 760; letter-spacing: .06em; text-transform: uppercase; opacity: .85; }
+.fit-workout-hero-copy h1 { font-size: clamp(1.9rem, 7vw, 2.6rem); line-height: 1.05; font-weight: 820; letter-spacing: -.045em; color: #fff; }
+.fit-workout-hero-copy ul { display: flex; flex-wrap: wrap; gap: .4rem; margin-block-start: .35rem; }
+.fit-workout-hero-copy li {
+  display: inline-flex; align-items: center; gap: .35rem; padding: .32rem .75rem; border-radius: 99px;
+  background: #ffffff24; border: 1px solid #ffffff2e; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  font-size: .84rem; font-weight: 700;
+}
+.fit-workout-hero-copy li svg { width: 16px; height: 16px; }
+
+/* Công tắc Hôm nay / Cả tuần: nền trượt theo lựa chọn */
+.fit-workout-switch {
+  position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: .28rem; border-radius: 16px; background: var(--fit-track);
+}
+.fit-workout-switch::before {
+  content: ""; position: absolute; inset: .28rem auto .28rem .28rem; width: calc(50% - .28rem);
+  border-radius: 12px; background: var(--fit-surface); box-shadow: 0 1px 4px #1118271f;
+  transition: translate .32s cubic-bezier(.3, .8, .3, 1);
+}
+.fit-workout-switch[data-week]::before { translate: 100% 0; }
+.fit-workout-switch .segment-button[aria-pressed] {
+  position: relative; width: 100%; min-height: 42px; border-radius: 12px;
+  --button-fill: transparent; --button-shadow: none; --button-hover: transparent; --button-text: var(--fit-muted); transition: color .25s;
+}
+.fit-workout-switch .segment-button[aria-pressed="true"] { --button-text: var(--fit-text); }
+
+/* Danh sách bài: ảnh minh họa có số thứ tự, nối nhau như một lộ trình */
+.fit-workout-exercises { display: grid; gap: .6rem; }
+.fit-workout-exercises > li { position: relative; }
+.fit-workout-exercises > li + li::before {
+  content: ""; position: absolute; inset: -.6rem auto auto 2.85rem; height: .6rem; width: 2px; background: var(--fit-border);
+}
+.fit-workout-exercise {
+  display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; align-items: center; gap: .9rem;
+  padding: .6rem .9rem .6rem .6rem; border-radius: 20px; color: var(--fit-text); overflow-wrap: anywhere;
+  background: var(--fit-surface); border: 1px solid var(--panel-edge, var(--fit-border)); box-shadow: var(--panel-shadow);
+  transition: translate .2s ease-out, box-shadow .2s ease-out, border-color .2s;
+}
+.fit-workout-exercise:hover { border-color: var(--fit-accentOutline); }
+.fit-workout-exercise strong { display: block; font-size: 1rem; font-weight: 760; line-height: 1.3; }
+.fit-workout-exercise small {
+  display: inline-block; margin-block-start: .35rem; padding: .15rem .55rem; border-radius: 99px;
+  background: var(--fit-soft); color: var(--fit-primaryStrong); font-size: .82rem; font-weight: 740;
+}
+.fit-workout-exercise > svg { width: 18px; height: 18px; rotate: 180deg; color: var(--fit-muted); transition: translate .2s ease-out; }
+.fit-workout-thumbnail {
+  position: relative; display: grid; place-items: center; aspect-ratio: 1;
+  border-radius: 15px; background: #fff; border: 1px solid var(--fit-border); color: var(--fit-primaryStrong);
+}
+.fit-workout-thumbnail img { width: 100%; height: 100%; object-fit: contain; padding: .2rem; border-radius: 15px; }
+.fit-workout-thumbnail b {
+  position: absolute; inset: -.35rem auto auto -.35rem; display: grid; place-items: center; min-width: 1.55rem; height: 1.55rem;
+  padding-inline: .3rem; border-radius: 99px; background: var(--fit-primary); color: var(--fit-primaryText);
+  font-size: .78rem; font-weight: 800; box-shadow: 0 0 0 3px var(--fit-surface);
+}
+.fit-workout .dashboard-section-header { display: flex; justify-content: space-between; align-items: center; }
+.fit-workout-credit { color: var(--fit-muted); font-size: .72rem; }
+.fit-workout-credit a { color: inherit; text-decoration: underline; }
+
+/* Nút bắt đầu: vệt sáng chạy qua để mời bấm */
+.fit-workout-dock .button {
+  position: relative; overflow: hidden; width: 100%; min-height: 58px; border-radius: 999px; font-size: 1.08rem; gap: .55rem;
+  --button-shadow: 0 10px 28px color-mix(in srgb, var(--fit-primary) 38%, transparent);
+}
+.fit-workout-dock svg { fill: currentColor; width: 18px; height: 18px; }
+.fit-workout-dock .button::after {
+  content: ""; position: absolute; inset: 0; translate: -120% 0; pointer-events: none;
+  background: linear-gradient(100deg, transparent 30%, #ffffff40 50%, transparent 70%);
+}
+
+/* Trạng thái nghỉ, chưa có lộ trình và đã xong */
+.fit-workout-state { text-align: center; justify-items: center; }
+.fit-workout-done { display: grid; justify-items: center; gap: .6rem; padding-block: .5rem; }
+.fit-workout-done svg { width: 76px; height: 76px; fill: none; stroke: var(--fit-primary); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.fit-workout-done circle { fill: var(--fit-soft); stroke-dasharray: 145; }
+.fit-workout-done path { stroke-dasharray: 36; }
+.fit-workout-done p { display: grid; gap: .1rem; color: var(--fit-muted); font-weight: 700; }
+.fit-workout-done strong { color: var(--fit-text); font-size: 3rem; line-height: 1; font-weight: 820; font-variant-numeric: tabular-nums; }
+
+/* Thẻ buổi đang tập: tiến độ chuỗi bài, mục tiêu, chấm hiệp và nút chính lớn */
+.fit-session { width: min(100%, 36rem); margin-inline: auto; display: grid; gap: 1rem; padding: clamp(1.15rem, 4vw, 1.9rem); border-radius: 28px; }
+.fit-session h1 { font-size: clamp(1.65rem, 6vw, 2.2rem); line-height: 1.12; font-weight: 820; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.fit-session[data-status="rest"] h1, .fit-session[data-status="effort"] h1, .fit-session[data-status="complete"] h1 { text-align: center; }
+.fit-session-track { display: grid; gap: .5rem; }
+.fit-session-track > span { color: var(--fit-primaryStrong); font-size: .8rem; font-weight: 780; letter-spacing: .05em; text-transform: uppercase; }
+.fit-session-track ol { display: flex; gap: .3rem; }
+.fit-session-track li { position: relative; flex: 1; height: 6px; border-radius: 99px; overflow: hidden; background: var(--fit-track); }
+.fit-session-track li::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--fit-primary); scale: 0 1; transform-origin: left; }
+.fit-session-track li[data-state]::after { scale: 1 1; }
+.fit-session-target {
+  justify-self: start; padding: .4rem .85rem; border-radius: 99px; background: var(--fit-soft);
+  color: var(--fit-primaryStrong); font-size: 1.05rem; font-weight: 780;
+}
+.fit-session-sets {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .55rem 1rem;
+  padding: .9rem 1rem; border-radius: 18px; background: var(--fit-raised); border: 1px solid var(--fit-border);
+}
+.fit-session-sets > span:first-child { color: var(--fit-muted); font-weight: 700; }
+.fit-session-sets strong { font-size: 1.9rem; line-height: 1; font-weight: 820; font-variant-numeric: tabular-nums; }
+.fit-session-sets small { color: var(--fit-muted); font-size: 1.1rem; font-weight: 700; }
+.fit-session-dots { grid-column: 1 / -1; display: flex; gap: .45rem; }
+.fit-session-dots i { flex: 1; max-width: 3.5rem; height: 10px; border-radius: 99px; background: var(--fit-track); }
+.fit-session-dots i[data-done] { background: var(--fit-primary); }
+.fit-session-tip { padding-inline-start: .85rem; border-inline-start: 3px solid var(--fit-accentOutline); color: var(--fit-muted); line-height: 1.55; }
+.fit-session-sub { text-align: center; color: var(--fit-muted); font-weight: 700; }
+.fit-session .fit-session-main {
+  width: 100%; min-height: 60px; border-radius: 999px; font-size: 1.12rem;
+  --button-shadow: 0 10px 26px color-mix(in srgb, var(--fit-primary) 34%, transparent);
+}
+.fit-session-more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.fit-session-more > button { width: 100%; border-radius: 999px; }
+.fit-session-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
+.fit-session-foot .danger-button { border-radius: 999px; padding-inline: 1.2rem; }
+.fit-session .workout-actions > :is(button, a) { border-radius: 999px; }
+
+/* Đồng hồ nghỉ: hai vòng thở quanh số giây */
+.fit-rest-clock { position: relative; display: grid; place-items: center; width: min(15rem, 70vw); aspect-ratio: 1; margin: .25rem auto; }
+.fit-rest-clock > span { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--fit-accentOutline); }
+.fit-rest-clock > span + span { inset: 12%; border: 0; background: radial-gradient(circle, var(--fit-surface) 55%, var(--fit-soft)); box-shadow: inset 0 0 0 10px var(--fit-soft); }
+.fit-rest-clock time { position: relative; font-size: clamp(3rem, 14vw, 4.2rem); font-weight: 820; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+
+/* Mức mệt: ba ô lớn có thước cường độ */
+.fit-effort { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; border: 0; padding: 0; }
+.fit-effort .check {
+  position: relative; display: grid; justify-items: center; gap: .55rem; min-height: 7rem; padding: 1rem .5rem; text-align: center;
+  border-radius: 20px; border: 2px solid var(--fit-border); background: var(--fit-raised); font-weight: 760; cursor: pointer;
+  transition: border-color .2s, background-color .2s, translate .2s;
+}
+.fit-effort .check input { position: absolute; opacity: 0; pointer-events: none; }
+.fit-effort .check:has(:checked) { border-color: var(--fit-primary); background: var(--fit-soft); color: var(--fit-primaryStrong); }
+.fit-effort .check:has(:focus-visible) { outline: 2px solid var(--fit-primaryStrong); outline-offset: 2px; }
+.fit-effort-meter { display: flex; align-items: end; gap: 4px; height: 2rem; }
+.fit-effort-meter i { width: 8px; border-radius: 4px; background: var(--fit-track); }
+.fit-effort-meter i:nth-child(1) { height: 40%; }
+.fit-effort-meter i:nth-child(2) { height: 70%; }
+.fit-effort-meter i:nth-child(3) { height: 100%; }
+.fit-effort [data-level="1"] i:nth-child(-n + 1), .fit-effort [data-level="2"] i:nth-child(-n + 2), .fit-effort [data-level="3"] i { background: var(--fit-progress); }
+.fit-effort [data-level="3"] i { background: var(--fit-energy); }
+
+@media (max-width: 830px) {
+  .fit-workout:has(.fit-workout-dock) { padding-block-end: 5rem; }
+  .fit-workout-dock {
+    position: fixed; z-index: 9; margin-inline: auto; width: min(100% - 2rem, 28rem);
+    inset: auto max(1rem, env(safe-area-inset-right)) calc(6.4rem + max(.55rem, env(safe-area-inset-bottom))) max(1rem, env(safe-area-inset-left));
+  }
+  .fit-workout-dock::before {
+    content: ""; position: fixed; inset: auto 0 0; height: calc(10rem + env(safe-area-inset-bottom)); z-index: -1; pointer-events: none;
+    background: linear-gradient(180deg, transparent, var(--fit-background) 45%);
+  }
+}
+@media (max-width: 700px) {
+  .app-shell-nav[data-screen="workout"] .content { margin-block-start: 0; }
+  .fit-workout[data-view="overview"] .fit-workout-hero {
+    margin-inline: calc(-1 * max(1rem, env(safe-area-inset-left))) calc(-1 * max(1rem, env(safe-area-inset-right)));
+    border-radius: 0 0 28px 28px; padding-block-start: calc(1.25rem + env(safe-area-inset-top));
+  }
+  .fit-workout-history { inset-block-start: calc(1rem + env(safe-area-inset-top)); }
+  .fit-workout[data-view="session"] { padding-block-start: calc(1rem + env(safe-area-inset-top)); }
+  .fit-effort { grid-template-columns: minmax(0, 1fr); }
+  .fit-effort .check { min-height: 0; grid-template-columns: auto 1fr; justify-items: start; padding: .9rem 1rem; text-align: start; }
+}
+/* desktop đặt ảnh buổi tập cố định bên trái, danh sách bài và nút bắt đầu bên phải */
+@media (min-width: 1000px) {
+  .fit-workout[data-view="overview"] { width: min(100%, 1080px); grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: start; column-gap: 1.75rem; }
+  .fit-workout[data-view="overview"] > * { grid-column: 2; }
+  .fit-workout[data-view="overview"] > .fit-workout-hero { grid-column: 1; grid-row: 1 / span 8; position: sticky; inset-block-start: 1.5rem; min-height: 30rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fit-workout-hero img { animation: fit-drift 14s ease-out both; }
+  .fit-workout-hero-copy > * { animation: fit-rise .55s cubic-bezier(.2, .75, .25, 1) both; }
+  .fit-workout-hero-copy > :nth-child(2) { animation-delay: .07s; }
+  .fit-workout-hero-copy > :nth-child(3) { animation-delay: .14s; }
+  .fit-workout-exercises > li { animation: fit-slide .45s calc(.12s + var(--i, 0) * .06s) cubic-bezier(.2, .75, .25, 1) both; }
+  .fit-workout-dock { animation: fit-dock .55s .3s cubic-bezier(.2, .9, .25, 1.15) both; }
+  .fit-workout-dock .button:not(:disabled)::after { animation: fit-shine 3.6s 1.2s ease-in-out infinite; }
+  .fit-workout-thumbnail img { transition: scale .25s cubic-bezier(.3, .8, .3, 1.3); }
+  .fit-workout-exercise:active { translate: 0 1px; }
+  .fit-workout-exercise:active .fit-workout-thumbnail img { scale: 1.1; }
+  .fit-workout-state, .fit-session { animation: fit-card .45s cubic-bezier(.2, .8, .25, 1) both; }
+  .fit-session > * { animation: fit-rise .45s cubic-bezier(.2, .75, .25, 1) both; }
+  .fit-session > :nth-child(2) { animation-delay: .04s; }
+  .fit-session > :nth-child(3) { animation-delay: .08s; }
+  .fit-session > :nth-child(4) { animation-delay: .12s; }
+  .fit-session > :nth-child(5) { animation-delay: .16s; }
+  .fit-session > :nth-child(n + 6) { animation-delay: .2s; }
+  .fit-session-track li[data-state="current"]::after { animation: fit-fill .7s .15s cubic-bezier(.3, .8, .3, 1) both; }
+  .fit-session-dots i[data-done] { animation: fit-pop .45s cubic-bezier(.3, 1.6, .5, 1) both; }
+  .fit-rest-clock > span:first-child { animation: fit-breathe 4s ease-in-out infinite; }
+  .fit-rest-clock > span + span { animation: fit-breathe 4s .25s ease-in-out infinite reverse; }
+  .fit-effort .check:active { translate: 0 2px; }
+  .fit-effort .check:has(:checked) .fit-effort-meter i { animation: fit-bar .5s cubic-bezier(.3, 1.4, .5, 1) both; transform-origin: bottom; }
+  .fit-effort .check:has(:checked) .fit-effort-meter i:nth-child(2) { animation-delay: .06s; }
+  .fit-effort .check:has(:checked) .fit-effort-meter i:nth-child(3) { animation-delay: .12s; }
+  .fit-workout-done circle { animation: fit-draw-circle .6s ease-out both; }
+  .fit-workout-done path { animation: fit-draw-check .4s .5s ease-out both; }
+  .fit-workout-done strong { animation: fit-pop .5s .7s cubic-bezier(.3, 1.6, .5, 1) both; }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .fit-workout-exercise:hover { translate: 0 -2px; box-shadow: 0 10px 24px #1118271a; }
+  .fit-workout-exercise:hover > svg { translate: 3px 0; }
+  .fit-workout-exercise:hover .fit-workout-thumbnail img { scale: 1.08; }
+}
+@keyframes fit-dock { from { opacity: 0; translate: 0 1.5rem; scale: .96; } }
+@keyframes fit-shine { 0%, 55% { translate: -120% 0; } 100% { translate: 120% 0; } }
+@keyframes fit-card { from { opacity: 0; translate: 0 .9rem; scale: .985; } }
+@keyframes fit-fill { from { scale: 0 1; } }
+@keyframes fit-pop { 0% { scale: .3; opacity: 0; } 60% { scale: 1.25; } 100% { scale: 1; } }
+@keyframes fit-breathe { 50% { scale: 1.06; opacity: .65; } }
+@keyframes fit-bar { from { scale: 1 .2; } }
+@keyframes fit-draw-circle { from { stroke-dashoffset: 145; } to { stroke-dashoffset: 0; } }
+@keyframes fit-draw-check { from { stroke-dashoffset: 36; } to { stroke-dashoffset: 0; } }
