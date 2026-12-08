@@ -1,33 +1,76 @@
 import { router } from "expo-router";
 import { useRef, useState } from "react";
-import { Pressable, View } from "react-native";
-import { Text } from "@/components/ui/typography";
-import { apiData, FitApiError, formatPlanDate, previewPlanChange, savePlanChange, type components, type PlanChange } from "@nyxara-fit/shared";
-import { useFitAppearance } from "@/components/ui/appearance";
+import { Alert, StyleSheet, TextInput, View } from "react-native";
+import { apiData, FitApiError, formatPlanDate, previewPlanChange, savePlanChange,
+  type components, type PlanChange } from "@nyxara-fit/shared";
 import { nativeApi, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
-import { ButtonSurface, Button, Notice, useFitStyles } from "@/components/ui/primitives";
-import { ChangeOptions } from "./change-options";
+import { useFitAppearance } from "@/components/ui/appearance";
+import { Button, ButtonSurface, Notice, useFitStyles } from "@/components/ui/primitives";
+import { Text } from "@/components/ui/typography";
 
 type Plan = components["schemas"]["Plan"];
 type Session = components["schemas"]["PlanSession"];
+type Item = components["schemas"]["PlanItem"];
+type LoadFields = Record<"sets" | "rep_min" | "rep_max" | "weight_kg" | "weight_step_kg", string>;
+type Panel = { planId: string; sessionId: string; revision: number } & (
+  | { kind: "choices"; change: PlanChange }
+  | { kind: "load"; position: number; fields: LoadFields }
+  | { kind: "remove"; position: number }
+);
+type WeekPlanProps = {
+  readonly plan: Plan;
+  readonly profileId: string;
+  readonly onChange: (plan: Plan | null) => void;
+};
 
-// nnkienn: chỉnh ngày hoặc vị trí bài trong lộ trình của phiên đang đăng nhập
-export function WeekPlan({ plan, profileId, onChange }: {
-  plan: Plan; profileId: string; onChange: (plan: Plan | null) => void;
-}) {
+const ui = StyleSheet.create({
+  sessionHeader: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 8 },
+  sessionTitle: { flexShrink: 1 },
+  session: { gap: 10 },
+  card: { gap: 8, padding: 10, borderRadius: 12 },
+  itemHeader: { flexDirection: "row", gap: 8 },
+  itemDetails: { flex: 1 },
+  number: { minWidth: 28, height: 28, paddingHorizontal: 4, borderRadius: 14, textAlign: "center", fontVariant: ["tabular-nums"] },
+  link: { minHeight: 44, justifyContent: "center" },
+  actions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
+  iconButton: { width: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
+  editor: { gap: 8, padding: 10, borderRadius: 12 },
+  chip: { minHeight: 44, maxWidth: "100%", borderRadius: 999, paddingHorizontal: 12 },
+  field: { flexBasis: 114, flexGrow: 1, gap: 4 },
+});
+
+// nnkienn: chuyển ký tự thập phân; giữ ô sai ở dạng số mà backend sẽ từ chối
+function inputNumber(value: string) {
+  const number = Number(value.trim().replace(",", "."));
+  return Number.isFinite(number) ? number : 0;
+}
+
+// nnkienn: chỉnh buổi trong lộ trình tuần theo quyền và phiên bản backend trả về
+export function WeekPlan({ plan, profileId, onChange }: WeekPlanProps) {
   const { theme } = useFitAppearance();
   const styles = useFitStyles();
   const { t, locale } = useLanguage();
   const copy = t.planEdit;
   const [openSession, setOpenSession] = useState<string>();
-  const [change, setChange] = useState<PlanChange>();
+  const [panel, setPanel] = useState<Panel>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const writing = useRef(false);
+  const number = new Intl.NumberFormat(locale);
+  const revision = plan.revision ?? 0;
+  const activePanel = panel?.planId === plan.id && panel.revision === revision &&
+    plan.sessions.some(session => session.id === panel.sessionId && session.editable) ? panel : undefined;
+  const fields = [
+    ["sets", copy.sets], ["rep_min", copy.repMin], ["rep_max", copy.repMax],
+    ["weight_kg", copy.weight], ["weight_step_kg", copy.weightStep],
+  ] as const;
+  const locked = { disabled: busy, scaleOnPress: false } as const;
+  const editorStyle = [ui.editor, { backgroundColor: theme.soft }];
+  const alert = error ? <Notice text={error} alert /> : null;
 
-  // nnkienn: làm mới lộ trình cũ mà không thử ghi lại lựa chọn từ bản xem cũ
+  // nnkienn: chỉ chạy một yêu cầu chỉnh tuần và tải lại khi buổi hoặc phiên bản đã đổi
   async function run(action: () => Promise<void>) {
     if (writing.current) return;
     writing.current = true;
@@ -38,12 +81,15 @@ export function WeekPlan({ plan, profileId, onChange }: {
       await action();
     } catch (failure) {
       if (failure instanceof FitApiError && (failure.status === 404 || failure.status === 409)) {
-        setChange(undefined);
+        setPanel(undefined);
         try {
-          onChange(apiData(await nativeApi.GET("/plans/{profile_id}", {
+          const next = apiData(await nativeApi.GET("/plans/{profile_id}", {
             params: { path: { profile_id: profileId } },
-          })));
-          setError(nativeError(failure, { error: copy.changed, sessionExpired: t.sessionExpired }));
+          }));
+          const message = nativeError(failure, { error: copy.changed, sessionExpired: t.sessionExpired });
+          onChange(next);
+          if (next?.id === plan.id) setError(message);
+          else Alert.alert(message);
         } catch (refreshError) {
           setError(nativeError(refreshError, { error: t.setup.loadError, sessionExpired: t.sessionExpired }));
         }
@@ -56,54 +102,237 @@ export function WeekPlan({ plan, profileId, onChange }: {
     }
   }
 
-  // nnkienn: lấy ngày còn trống hoặc bài được duyệt cho vị trí đã chọn
-  function preview(session: Session, position?: number) {
-    void run(async () => setChange(await previewPlanChange(nativeApi, profileId, plan, session, locale, position)));
+  // nnkienn: mở đúng thẻ với danh sách ngày hoặc bài đã lọc từ backend
+  function handlePreview(session: Session, position?: PlanChange["position"]) {
+    void run(async () => {
+      setPanel(undefined);
+      const change = await previewPlanChange(nativeApi, profileId, plan, session, locale, position);
+      setPanel({ kind: "choices", sessionId: session.id, planId: plan.id, revision: change.revision, change });
+    });
   }
 
-  // nnkienn: dùng toàn bộ lộ trình mới để đồng bộ cả thẻ buổi hôm nay
-  function confirm(value: string) {
-    if (!change) return;
+  // nnkienn: mở mức tập hoặc xác nhận bỏ bài trên phiên bản đang xem
+  function handleOpenItem(sessionId: string, item: Item, kind: "load" | "remove") {
+    if (writing.current) return;
+    setError("");
+    setNotice("");
+    const target = { sessionId, planId: plan.id, revision, position: item.position };
+    if (kind === "remove") {
+      setPanel({ ...target, kind });
+      return;
+    }
+    const rx = item.prescription;
+    setPanel({ ...target, kind, fields: {
+      sets: String(rx?.sets ?? 3), rep_min: String(rx?.rep_min ?? 8), rep_max: String(rx?.rep_max ?? 12),
+      weight_kg: String(rx?.weight_kg ?? ""), weight_step_kg: rx?.weight_kg != null ? String(rx.weight_step_kg) : "",
+    } });
+  }
+
+  // nnkienn: đóng bảng sửa và bỏ thông báo lỗi của thao tác đã huỷ
+  function handleCancel() {
+    if (writing.current) return;
+    setPanel(undefined);
+    setError("");
+  }
+
+  // nnkienn: đồng bộ toàn bộ lộ trình bằng phản hồi chính thức của lần ghi
+  function save(message: string, request: () => Promise<Plan>) {
     void run(async () => {
-      onChange(await savePlanChange(nativeApi, change, value));
-      setNotice(change.position === undefined ? copy.moved : copy.replaced);
-      setChange(undefined);
+      onChange(await request());
+      setPanel(undefined);
+      setNotice(message);
     });
+  }
+
+  // nnkienn: gửi ngay lựa chọn dời ngày, thêm bài hoặc đổi bài khi người dùng chạm
+  function handleChoose(change: PlanChange, value: string) {
+    const message = change.position === undefined ? copy.moved : change.position === "add" ? copy.added : copy.replaced;
+    save(message, () => savePlanChange(nativeApi, change, value));
+  }
+
+  // nnkienn: hoán đổi hai vị trí gốc kề nhau, dùng thứ tự mới từ backend sau khi lưu
+  function handleReorder(session: Session, index: number, step: -1 | 1) {
+    if (writing.current) return;
+    setPanel(undefined);
+    const positions = session.items.map(item => item.position);
+    [positions[index], positions[index + step]] = [positions[index + step], positions[index]];
+    save(copy.reordered, async () => apiData(await nativeApi.PUT("/plans/{profile_id}/sessions/{session_id}/order", {
+      params: { path: { profile_id: profileId, session_id: session.id } }, body: { positions, revision },
+    })));
+  }
+
+  // nnkienn: gửi đủ năm trường, giữ nguyên thông báo kiểm tra dữ liệu do backend trả về
+  function handleSaveLoad(draft: Extract<Panel, { kind: "load" }>) {
+    const { fields, position, revision, sessionId } = draft;
+    save(copy.saved, async () => {
+      const result = await nativeApi.PUT("/plans/{profile_id}/sessions/{session_id}/exercises/{position}/prescription", {
+        params: { path: { profile_id: profileId, session_id: sessionId, position } },
+        body: {
+          sets: inputNumber(fields.sets), rep_min: inputNumber(fields.rep_min), rep_max: inputNumber(fields.rep_max),
+          weight_kg: fields.weight_kg.trim() ? inputNumber(fields.weight_kg) : null,
+          weight_step_kg: fields.weight_step_kg.trim() ? inputNumber(fields.weight_step_kg) : null,
+          revision,
+        },
+      });
+      const validation = result.error?.detail;
+      if (result.response.status === 422 && Array.isArray(validation) && validation.length) {
+        throw new FitApiError(422, validation.map(issue => issue.msg).join("\n"));
+      }
+      return apiData(result);
+    });
+  }
+
+  // nnkienn: bỏ bài đúng vị trí và phiên bản mà người dùng vừa xác nhận
+  function handleRemove(target: Extract<Panel, { kind: "remove" }>) {
+    save(copy.removed, async () => apiData(await nativeApi.DELETE("/plans/{profile_id}/sessions/{session_id}/exercises/{position}", {
+      params: { path: { profile_id: profileId, session_id: target.sessionId, position: target.position },
+        query: { revision: target.revision } },
+    })));
+  }
+
+  // nnkienn: hiển thị số hiệp, lần và mức tạ của bài theo ngôn ngữ đang dùng
+  function formatLoad(rx: Item["prescription"]) {
+    if (!rx) return copy.noLoad;
+    const reps = rx.rep_min === rx.rep_max ? number.format(rx.rep_min)
+      : `${number.format(rx.rep_min)}–${number.format(rx.rep_max)}`;
+    const text = t.workout.prescription.replace("{sets}", number.format(rx.sets)).replace("{reps}", reps);
+    return rx.weight_kg === null ? text : `${text} · ${copy.weightValue.replace("{weight}", number.format(rx.weight_kg))}`;
+  }
+
+  // nnkienn: hiển thị chip áp dụng ngay tại thẻ đang chỉnh
+  function renderChoices(change: PlanChange) {
+    const [label, empty] = change.position === undefined ? [copy.chooseDay, copy.noDays]
+      : change.position === "add" ? [copy.chooseAddition, copy.noAdditions] : [copy.chooseExercise, copy.noExercises];
+    return <View style={editorStyle}>
+      <Text accessibilityRole="header" style={styles.header}>{label}</Text>
+      {alert}
+      {change.options.length ? <>
+        <Text style={styles.muted}>{copy.tapToApply}</Text>
+        <View style={ui.actions}>
+          {change.options.map(option => <ButtonSurface key={option.value} {...locked} accessibilityLabel={option.label}
+            testID={`week-plan.${change.path.session_id}.option-${option.value}`}
+            onPress={() => handleChoose(change, option.value)}
+            style={[styles.button, styles.secondary, ui.chip]} pressedStyle={styles.secondaryPressed}>
+            <Text style={[styles.buttonText, styles.secondaryText]}>{option.label}</Text>
+          </ButtonSurface>)}
+        </View>
+      </> : <Notice text={empty} />}
+      <View style={ui.actions}>
+        <Button {...locked} title={t.security.cancel} variant="secondary" onPress={handleCancel} />
+      </View>
+    </View>;
   }
 
   return <View style={styles.panel} accessibilityState={{ busy }}>
     <Text accessibilityRole="header" style={styles.header}>{t.plan.title}</Text>
     <Text style={styles.muted}>{t.plan.from} {formatPlanDate(plan.week_start, locale)}</Text>
-    {error ? <Notice text={error} alert /> : null}
+    {!activePanel && alert}
     {notice ? <Notice text={notice} /> : null}
     {busy && <Notice text={t.loading} />}
-    {change ? <ChangeOptions busy={busy} options={change.options}
-      label={change.position === undefined ? copy.chooseDay : copy.chooseExercise}
-      empty={change.position === undefined ? copy.noDays : copy.noExercises}
-      onConfirm={confirm} onCancel={() => setChange(undefined)} />
-      : plan.sessions.map(session => <View style={styles.divider} key={session.id}>
-        <ButtonSurface accessibilityState={{ expanded: openSession === session.id }}
-          onPress={() => setOpenSession(openSession === session.id ? undefined : session.id)}
-          style={{ minHeight: theme.buttonHeight, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 8 }}>
-          <Text style={[styles.header, { flexShrink: 1 }]}>{t.plan.session} {formatPlanDate(session.day, locale)}</Text>
-          <Text accessible={false} style={styles.link}>{openSession === session.id ? "−" : "+"}</Text>
+    {plan.sessions.map(session => {
+      const expanded = openSession === session.id;
+      const here = expanded && activePanel?.sessionId === session.id ? activePanel : undefined;
+      const title = `${t.plan.session} ${formatPlanDate(session.day, locale)}`;
+      const sessionChoices = here?.kind === "choices" &&
+        (here.change.position === undefined || here.change.position === "add") ? here.change : undefined;
+      const testID = `week-plan.${session.id}`;
+      return <View style={styles.divider} key={session.id}>
+        <ButtonSurface {...locked} accessibilityState={{ expanded }} accessibilityLabel={title}
+          testID={`${testID}.expand-button`} onPress={() => {
+            if (writing.current) return;
+            handleCancel();
+            setOpenSession(expanded ? undefined : session.id);
+          }} style={ui.sessionHeader}>
+          <Text style={[styles.header, ui.sessionTitle]}>{title}</Text>
+          <Text accessible={false} importantForAccessibility="no" style={styles.link}>{expanded ? "−" : "+"}</Text>
         </ButtonSurface>
-        {openSession === session.id && <View style={styles.row}>
-          <Button title={copy.move} variant="secondary" disabled={busy} onPress={() => preview(session)} />
-          {session.items.map(item => {
+        {expanded && <View style={ui.session}>
+          {session.items.map((item, index) => {
             const exerciseId = item.exercise_id;
-            return <View key={item.position} style={styles.divider}>
-              <Text style={[styles.muted, { color: theme.primaryStrong }]}>{t.plan.patterns[item.pattern]}</Text>
-              {exerciseId && <Pressable accessibilityRole="link"
-                onPress={() => router.push({ pathname: "/exercise/[exerciseId]", params: { exerciseId } })}
-                style={{ minHeight: 44, justifyContent: "center" }}>
-                <Text style={styles.link}>{item.name_vi}</Text>
-              </Pressable>}
-              <Text style={styles.body}>{item.explanation}</Text>
-              <Button title={copy.replace} variant="secondary" disabled={busy} onPress={() => preview(session, item.position)} />
+            const pattern = t.plan.patterns[item.pattern];
+            const name = item.name_vi ?? pattern;
+            const mine = here?.kind === "choices" ? here.change.position === item.position ? here : undefined
+              : here?.position === item.position ? here : undefined;
+            const itemTestID = `${testID}.item-${item.position}`;
+            return <View key={item.position} style={[ui.card, { backgroundColor: theme.background }]}>
+              <View style={ui.itemHeader}>
+                <Text style={[styles.muted, ui.number, { color: theme.primaryStrong, backgroundColor: theme.soft }]}>
+                  {number.format(index + 1)}
+                </Text>
+                <View style={ui.itemDetails}>
+                  <Text style={[styles.muted, { color: theme.primaryStrong }]}>{pattern}</Text>
+                  {exerciseId && <ButtonSurface {...locked} accessibilityRole="link" accessibilityLabel={name}
+                    testID={`${itemTestID}.exercise-link`}
+                    onPress={() => router.push({ pathname: "/exercise/[exerciseId]", params: { exerciseId } })}
+                    style={ui.link}>
+                    <Text style={styles.link}>{name}</Text>
+                  </ButtonSurface>}
+                  {exerciseId && <Text style={item.prescription ? styles.body : styles.muted}>{formatLoad(item.prescription)}</Text>}
+                  <Text style={styles.muted}>{item.explanation}</Text>
+                </View>
+              </View>
+              {session.editable && <View style={ui.actions} accessibilityLabel={copy.actionsFor.replace("{name}", name)}>
+                {exerciseId && <Button {...locked} title={copy.editLoad} variant="secondary"
+                  testID={`${itemTestID}.load-button`} onPress={() => handleOpenItem(session.id, item, "load")} />}
+                <Button {...locked} title={copy.replace} variant="secondary" testID={`${itemTestID}.replace-button`}
+                  onPress={() => handlePreview(session, item.position)} />
+                <ButtonSurface {...locked} accessibilityLabel={`${copy.remove}, ${name}`}
+                  testID={`${itemTestID}.remove-button`} onPress={() => handleOpenItem(session.id, item, "remove")}
+                  style={[ui.iconButton, styles.destructive]} pressedStyle={styles.destructivePressed}>
+                  <Text accessible={false} importantForAccessibility="no" style={[styles.header, styles.destructiveText]}>🗑︎</Text>
+                </ButtonSurface>
+                {session.items.length > 1 && <>
+                  <ButtonSurface {...locked} disabled={busy || index === 0} accessibilityLabel={copy.moveUp.replace("{name}", name)}
+                    testID={`${itemTestID}.up-button`} style={[ui.iconButton, styles.secondary]}
+                    onPress={() => handleReorder(session, index, -1)}>
+                    <Text accessible={false} importantForAccessibility="no" style={[styles.header, styles.secondaryText]}>↑</Text>
+                  </ButtonSurface>
+                  <ButtonSurface {...locked} disabled={busy || index === session.items.length - 1}
+                    accessibilityLabel={copy.moveDown.replace("{name}", name)}
+                    testID={`${itemTestID}.down-button`} style={[ui.iconButton, styles.secondary]}
+                    onPress={() => handleReorder(session, index, 1)}>
+                    <Text accessible={false} importantForAccessibility="no" style={[styles.header, styles.secondaryText]}>↓</Text>
+                  </ButtonSurface>
+                </>}
+              </View>}
+              {mine?.kind === "choices" && renderChoices(mine.change)}
+              {mine?.kind === "load" && <View style={editorStyle}>
+                <Text accessibilityRole="header" style={styles.header}>{copy.editLoad}</Text>
+                <View style={[ui.actions, { alignItems: "flex-end" }]}>
+                  {fields.map(([field, label]) => <View key={field} style={ui.field}>
+                    <Text style={styles.muted}>{label}</Text>
+                    <TextInput accessibilityLabel={label} keyboardType={field.startsWith("weight") ? "decimal-pad" : "number-pad"}
+                      style={styles.input} value={mine.fields[field]} editable={!busy}
+                      onChangeText={value => setPanel({ ...mine, fields: { ...mine.fields, [field]: value } })} />
+                  </View>)}
+                </View>
+                <Text style={styles.muted}>{copy.weightHint}</Text>
+                {alert}
+                <View style={ui.actions}>
+                  <Button {...locked} title={copy.save} testID={`${itemTestID}.save-button`} onPress={() => handleSaveLoad(mine)} />
+                  <Button {...locked} title={t.security.cancel} variant="secondary" onPress={handleCancel} />
+                </View>
+              </View>}
+              {mine?.kind === "remove" && <View style={[ui.editor, styles.destructive]}>
+                <Text style={styles.body}>{copy.removeConfirm.replace("{name}", name)}</Text>
+                {alert}
+                <View style={ui.actions}>
+                  <Button {...locked} title={copy.remove} variant="destructive"
+                    testID={`${itemTestID}.confirm-remove-button`} onPress={() => handleRemove(mine)} />
+                  <Button {...locked} title={copy.keep} variant="secondary" onPress={handleCancel} />
+                </View>
+              </View>}
             </View>;
           })}
+          {sessionChoices && renderChoices(sessionChoices)}
+          {session.editable && <View style={ui.actions}>
+            <Button {...locked} title={`+ ${copy.add}`} variant="secondary" testID={`${testID}.add-button`}
+              onPress={() => handlePreview(session, "add")} />
+            <Button {...locked} title={copy.move} variant="secondary" testID={`${testID}.move-button`}
+              onPress={() => handlePreview(session)} />
+          </View>}
         </View>}
-      </View>)}
+      </View>;
+    })}
   </View>;
 }

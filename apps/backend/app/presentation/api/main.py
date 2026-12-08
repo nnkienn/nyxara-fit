@@ -1,3 +1,4 @@
+import asyncio
 import mimetypes
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -11,7 +12,6 @@ from fastapi.staticfiles import StaticFiles
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from app.application.exercise_questions import ExerciseQuestions
 from app.application.exercise_retrieval import ExerciseRetriever
 from app.application.food_search import FoodSearch
 from app.config import FIXTURE_DIRECTORY, FOOD_CATALOG_URL, get_settings
@@ -131,7 +131,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     food_search: FoodSearch | None = None
     try:
         app.state.food_catalog = OpenFoodFacts(food_http)
-        app.state.foods = load_foods(FIXTURE_DIRECTORY / "foods.json")
+        app.state.foods = load_foods(
+            FIXTURE_DIRECTORY / "foods.json", FIXTURE_DIRECTORY / "food_portions.json",
+        )
         embedder = (OpenAICompatibleEmbedder(llm_http, settings.llm_embedding_model)
                     if llm_http else None)
         food_search = FoodSearch(
@@ -139,6 +141,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             embedder,
         )
         app.state.food_search = food_search
+        if embedder is not None:
+            # nnkienn: dựng chỉ mục món nền ngay khi khởi động để request đầu không chờ embed cả kho
+            food_search.index_task = asyncio.create_task(food_search.build_index(embedder))
         app.state.settings = settings
         app.state.vapid_key = settings.vapid_private_key()
         app.state.llm_backup = (
@@ -158,17 +163,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             OpenAICompatibleLLM(llm_http, settings.llm_vision_model)
             if llm_http and settings.llm_vision_model else None
         )
-        app.state.exercise_questions = (
-            ExerciseQuestions(
-                llm,
-                ExerciseRetriever(
-                    embedder,
-                    LocalReranker(rerank_http) if rerank_http else None,
-                ),
-                OpenAICompatibleLLM(llm_http, settings.llm_router_model)
-                if llm_http and settings.llm_router_model else None,
-            )
-            if llm or backup_http else None
+        app.state.exercise_retriever = ExerciseRetriever(
+            embedder, LocalReranker(rerank_http) if rerank_http else None,
         )
         yield
     finally:

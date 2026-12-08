@@ -4,11 +4,12 @@ from uuid import UUID
 
 from pydantic import TypeAdapter
 from sqlalchemy import Numeric, Select, case, delete, func, insert, select, update
+from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.errors import NotFound
-from app.domain.meals import Meal, MealGroup, MealMacros, MealType
-from app.infrastructure.adapters.meals.models import meal_logs
+from app.domain.meals import Meal, MealGroup, MealMacros, MealPortion, MealType
+from app.infrastructure.adapters.meals.models import meal_logs, meal_portions
 
 meal_schema = TypeAdapter(Meal)
 macro_schema = TypeAdapter(MealMacros)
@@ -72,6 +73,29 @@ class SQLMealStore:
         if row is None:
             raise NotFound("Không tìm thấy bữa ăn.")
         return meal_schema.validate_python(dict(row))
+
+    # nnkienn: khẩu phần riêng của hồ sơ, khóa theo (mã món, đơn vị)
+    async def portions(self, profile_id: UUID) -> dict[tuple[str, str], float]:
+        rows = await self.db.execute(select(
+            meal_portions.c.food_id, meal_portions.c.unit, meal_portions.c.grams,
+        ).where(meal_portions.c.profile_id == profile_id))
+        return {(food_id, unit): float(grams) for food_id, unit, grams in rows}
+
+    # nnkienn: ghi đè gram mỗi đơn vị bằng khẩu phần vừa được xác nhận
+    async def remember_portions(
+        self, profile_id: UUID, portions: dict[MealPortion, float], now: datetime,
+    ) -> None:
+        if not portions:
+            return
+        statement = upsert(meal_portions).values([
+            {"profile_id": profile_id, "food_id": portion.food_id, "unit": portion.unit,
+             "grams": grams, "updated_at": now}
+            for portion, grams in portions.items()
+        ])
+        await self.db.execute(statement.on_conflict_do_update(
+            index_elements=["profile_id", "food_id", "unit"],
+            set_={"grams": statement.excluded.grams, "updated_at": statement.excluded.updated_at},
+        ))
 
     # nnkienn: thao tác xóa theo đúng phạm vi hồ sơ và có thể thử lại
     async def delete(self, profile_id: UUID, meal_id: UUID) -> None:

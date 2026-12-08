@@ -108,7 +108,7 @@ export function Shell({ children, actions, simple = false, appChrome = false, na
         <dialog ref={coach} className="fit-coach-dialog" aria-labelledby="fit-coach-dialog-title">
           <header className="fit-coach-dialog-header">
             <Image src={fitMascot} alt="" sizes="44px" />
-            <div><h2 id="fit-coach-dialog-title">{t.coach.name}</h2><p>{t.guide.ask}</p></div>
+            <div><h2 id="fit-coach-dialog-title">{t.coach.name}</h2><p>{t.coach.subtitle}</p></div>
             <form method="dialog"><button type="submit" className="secondary icon-button" aria-label={t.coach.closeChat}>×</button></form>
           </header>
           {coachOpened && <ExerciseQuestions embedded />}

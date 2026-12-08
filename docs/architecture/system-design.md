@@ -91,44 +91,60 @@ Chạy Make và Compose từ gốc repo. Image backend đặt ứng dụng ở `
 3. Code tính chỉ số và lọc tối đa ba ứng viên mỗi ô theo [P0 §4](../product/01-p0-mvp.md#4-bốn-hàm-lõi-học-bằng-trace). Qwen chạy ngoài giao dịch, chọn trong danh sách và trả mã lý do. Backend kiểm tra mã bài và lý do, hoặc dùng ứng viên đầu tiên nếu quá thời hạn hay kết quả sai.
 4. Service khóa lại hồ sơ và kiểm phiên bản, lần sàng lọc và tuần địa phương trước khi lưu. Yêu cầu lặp lại với cùng dữ liệu lấy lộ trình đã lưu. Hai client hiển thị kết quả và mở chi tiết bài qua ID do API trả.
 
-## Hỏi đáp bài tập theo Nyxara Core
+## Chat coach (agent gọi công cụ)
 
 ~~~mermaid
 flowchart LR
-    Q[Câu hỏi] --> S{Dấu hiệu khẩn cấp}
+    Q[Tin nhắn + 8 lượt trước] --> S{Dấu hiệu khẩn cấp}
     S -->|Có| Alert[Phản hồi an toàn từ backend]
-    S -->|Không| Agent[Định tuyến công cụ]
-    Agent -->|Hỏi lịch hôm nay| Plan[Lộ trình của phiên hiện tại]
-    Agent -->|Hỏi bài hoặc so sánh| Filter[Lọc theo mã bài nếu có]
+    S -->|Không| Ctx[Bối cảnh do code tính: calo, buổi tập hôm nay]
+    Ctx --> Agent[Qwen chọn công cụ · tối đa 4 vòng]
+    Agent -->|log_meal / log_weight| Log[Kiểm tham số có trong lời người dùng → tự lưu]
+    Agent -->|today_workout / nutrition_today / week_summary| Read[Số do code tính]
+    Agent -->|exercise_guide| Filter[Lọc theo mã bài nếu có]
     Filter --> BM25[Từ khóa BM25]
     Filter --> Dense[BGE-M3 · cosine]
     BM25 --> Fusion[RRF]
     Dense --> Fusion
     Fusion --> Rank[BGE cross-encoder]
-    Rank --> Grade{Qwen kiểm nguồn}
-    Rank -->|Câu so sánh| Graph[Đồ thị bài, nhóm và dụng cụ]
-    Graph --> Grade
-    Grade -->|Nguồn trả lời trực tiếp| Out[Đoạn gốc và tên bài]
-    Grade -->|Lượt đầu thiếu nguồn| Widen[Mở rộng hoặc viết lại truy vấn]
-    Widen --> Fusion
-    Grade -->|Lượt hai thiếu nguồn| Abstain[Báo thiếu bằng chứng]
+    Rank -->|compare| Graph[Đồ thị bài, nhóm và dụng cụ]
+    Rank --> Write[Qwen viết lời từ đoạn nguồn]
+    Graph --> Write
+    Agent -->|Không cần công cụ| Write
+    Write --> Check{Số có trong nguồn, không từ cấm}
+    Check -->|Đạt| Out[Lời model + nguồn]
+    Check -->|Không đạt| Coded[Câu do code viết]
 ~~~
 
 Kho dùng khóa ổn định `exercise_id:mục`, mỗi bài có mục các bước và lỗi thường gặp. Backend đọc
 Postgres, tính embedding theo lô rồi giữ vector của kho hiện tại trong bộ nhớ. Khi nội dung đổi,
 index được thay nguyên tử. Cả BM25 và dense cùng nhận bộ lọc theo mã bài. RRF cộng `1/(60 + rank)`
-từ hai thứ hạng. Cross-encoder chấm lại cặp câu hỏi và đoạn văn trước khi Qwen xét bằng chứng.
-Qwen chỉ chọn ID nguồn trong tập nhận được. Backend lấy nguyên văn đoạn nguồn để trả lời.
-Lượt sửa truy xuất của Fit giới hạn trong kho đã duyệt. [RRF](https://doi.org/10.1145/1571941.1572114) · [CRAG](https://arxiv.org/abs/2401.15884)
+từ hai thứ hạng. Cross-encoder chấm lại cặp câu hỏi và đoạn văn. [RRF](https://doi.org/10.1145/1571941.1572114)
 
-`make eval` đo retrieval tách riêng chất lượng câu trả lời. Kiểm tra tích hợp bao phủ cả trường hợp
-model chọn nguồn ngoài kho, embedding gián đoạn và câu hỏi có tín hiệu khẩn cấp.
+Công cụ ghi (bữa, cân) đã có câu trả lời do code viết nên agent dừng ngay, không gọi model lần hai.
+Chỉ khi có `exercise_guide` hoặc câu không cần công cụ, model mới viết lời. Không có model nội bộ
+thì dùng model dự phòng (khi hồ sơ đồng ý), cuối cùng là bộ tách câu lệnh không LLM.
+
+Đau khi tập (từ "đau"/"nhói" kèm gối, vai hoặc lưng) được code nhận trước model, giống tín hiệu khẩn
+cấp. Lời model có số không có nguồn, từ cấm, tên công cụ hoặc nói "đã ghi" khi chưa có công cụ ghi
+nào chạy thì bị gửi lại kèm lỗi cụ thể để làm lại một lần (được gọi công cụ); vẫn sai thì dùng câu
+do code viết.
+
+`make eval` đo retrieval và agent tách nhau. `eval_coach` chạy
+[coach-golden-v1](../../data/fixtures/coach_golden_v1.json) (58 câu, 11 nhóm: ghi bữa, nước, cân, đau,
+lịch, calo, tuần, hướng dẫn, trò chuyện, nhiều việc, câu gài) qua đúng prompt, công cụ, lớp kiểm và
+lượt làm lại của API, chấm công cụ, tham số (sau lớp kiểm của code) và lời trả lời; dưới ngưỡng thì
+lệnh lỗi. Kiểm tra tích hợp với model giả bao phủ tham số sai, số cân không có trong tin nhắn, lời
+bịa số và câu có tín hiệu khẩn cấp.
+
+| Ngày | Model | Công cụ | Tham số | Đạt | p50 |
+|---|---|---|---|---|---|
+| 08/12/2026 | qwen3-vl:4b-instruct, prompt đầu | 86% | 86% | 83% | 627 ms |
+| 08/12/2026 | qwen2.5:7b, cùng prompt | 36% | 36% | 33% | 1186 ms |
+| 08/12/2026 | qwen3-vl:4b-instruct, ví dụ chọn công cụ + code nhận đau + làm lại | 95% | 95% | 91% | 588 ms |
 
 ### Vận hành và thử model
 
-- Dùng một router có danh sách công cụ cố định. Đọc buổi hôm nay dựa vào phiên hiện tại. Với câu
-  hỏi so sánh, truy từ hai bài gốc sang nhóm chuyển động hoặc dụng cụ rồi lấy các bài có quan hệ.
-  Bước chấm nguồn kiểm tra lại đoạn nào trả lời câu hỏi.
 - Cross-encoder là dịch vụ nội bộ và đọc trọng số local ở chế độ chỉ đọc. Các dịch vụ có giới hạn
   thời gian chờ và có đường chạy khi thiếu model. Điểm đo trong `/admin/ai-metrics` tổng hợp theo
   loại thao tác và kết quả, chỉ admin đã xác thực hai bước truy cập được.

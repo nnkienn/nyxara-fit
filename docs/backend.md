@@ -46,15 +46,24 @@ Khi tạo tuần mới, backend xét buổi đã hoàn thành trước tuần đ
 |---|---|
 | `GET /foods?q=pho&limit=20&offset=0` | Tìm tên, mã trong kho, kcal và macro theo 100 g. |
 | `GET /foods/barcodes/{barcode}` | Tên sản phẩm, đơn vị, kcal và macro theo khẩu phần hoặc theo 100 g/100 ml, kèm nguồn Open Food Facts. |
-| `POST /meals/recognition` | Xem trước món từ văn bản hoặc mic bàn phím. Backend tính kcal và macro theo số gam nếu đã khớp món và có lượng. |
-| `POST /meals/recognition/photo` | Xem trước tên món từ ảnh. Người dùng xác nhận tên và lượng trước khi lập bữa. |
-| `POST /meals/drafts` | Bản nháp có lượng đã ăn, calo và macro mỗi món và cả bữa, chưa cộng vào nhật ký. |
+| `POST /meals/log` | Ghi bữa bằng câu (`text`, tùy chọn `day`, `meal_type`). Trả `status = saved` kèm bữa đã lưu và `remaining_calories` hôm nay khi mọi món chắc chắn, hoặc `status = review` kèm `suggestions` để người dùng chọn món và nhập gram. |
+| `POST /meals/log/photo?day=&meal_type=` | Cùng luồng với ảnh JPEG/PNG/WebP. Ảnh bỏ metadata, thu còn 768 px trước khi gửi model. |
+| `POST /meals/drafts` | Bản nháp có lượng đã ăn, calo và macro mỗi món và cả bữa, chưa cộng vào nhật ký. Món từ kho nhận thêm `quantity`, `unit` để nhớ khẩu phần riêng. |
 | `PUT /meals/{meal_id}/confirmation` | Xác nhận lượng ăn trong bản nháp đã xem. Gọi lại giữ nguyên bản ghi |
 | `GET /meals/today?limit=20&offset=0` | Mục tiêu, kcal và macro đã ăn và còn lại, cùng các bữa đã xác nhận trong ngày địa phương của hồ sơ. |
 | `GET /meals?day=2026-12-04&limit=20&offset=0` | Bữa ăn đã xác nhận và tổng kcal, macro của cả ngày đã chọn. |
 | `GET /meals/{meal_id}` | Chi tiết bản nháp hoặc bữa của chính chủ. |
 | `PUT /meals/{meal_id}/portions` | Sửa lượng của bữa đã xác nhận và tính lại kcal, macro theo nhãn lưu sẵn. |
 | `DELETE /meals/{meal_id}` | Bỏ bản nháp hoặc xóa bữa đã ghi |
+
+### Ghi bữa tự động
+
+1. Model tách `{name, quantity, unit}` theo JSON Schema (`response_format: json_schema`). Thứ tự model: model nội bộ (`LLM_CHAT_MODEL` cho chữ, `LLM_VISION_MODEL` cho ảnh), rồi model dự phòng nếu hồ sơ đã đồng ý dùng AI bên thứ ba, rồi bộ tách regex (chỉ cho chữ). Sai schema thì hỏi lại 1 lần.
+2. Code chỉ giữ số lượng và đơn vị có trong câu người dùng. Ảnh chỉ được đếm theo chén, quả, ly, lát, cuốn, bắp, muỗng, tối đa 10. Loại bữa đọc từ "sáng/trưa/tối/bữa phụ" hoặc từ `meal_type`.
+3. Món được chọn khi trùng tên hoặc biệt danh, hoặc là kết quả khớp một phần duy nhất, hoặc là món duy nhất hồ sơ đã từng ghi. Các trường hợp khác trả ứng viên.
+4. Gram = số lượng × gram mỗi đơn vị, lấy từ `meal_portions` của hồ sơ trước, rồi `data/fixtures/food_portions.json`. Calo và macro do `meal_item` tính.
+5. Khi mọi món có gram, backend tạo bản nháp và xác nhận ngay. Hoàn tác bằng `DELETE /meals/{meal_id}`, sửa bằng `PUT /meals/{meal_id}/portions`.
+6. Mỗi lần xác nhận hoặc sửa khẩu phần, backend lưu gram mỗi đơn vị của món đó vào `meal_portions` cho hồ sơ.
 
 Mọi endpoint xác thực qua phiên hiện có. Client web gửi CSRF khi ghi. App dùng bearer token. API lấy hồ sơ từ phiên và áp dụng [quy tắc xác minh email khi ghi](#phân-quyền-dữ-liệu-sức-khỏe).
 
@@ -119,15 +128,18 @@ Các API yêu cầu phiên đăng nhập (`401` nếu thiếu). Quyền ghi ho�
 
 ## API coach và xác nhận AI dự phòng
 
-Gửi `{"message":"Mình ăn 150g cơm trắng; mình cân 77,4 kg; tóm tắt tuần"}` qua `POST /coach/messages`. API chạy tối đa bốn công cụ khác nhau trong một tin nhắn và trả `results` theo thứ tự xử lý, mỗi mục có `tool`, `status` và `message`. Phản hồi vẫn trả dữ liệu xem trước ở `meal`, `weight`, `pain` và `summary` để client xác nhận từng việc. Trạng thái chung là `review` khi còn mục cần người dùng xem lại. Tín hiệu khẩn cấp dừng xử lý trước khi gọi model.
+`POST /coach/messages` nhận `{"message":"Trưa nay ăn 1 chén cơm, mình cân 77,4 kg","exercise_id":null,"history":[{"role":"user","content":"…"},{"role":"assistant","content":"…"}]}`. `history` tối đa 8 lượt, client tự giữ; `exercise_id` thu hẹp hướng dẫn vào bài đang xem. Model chọn công cụ theo [P0 §5](product/01-p0-mvp.md#5-agent-và-tool), tối đa bốn vòng. Phản hồi trả `results` (mỗi công cụ một mục `tool`, `status`, `message`), `sources` khi tra hướng dẫn, và dữ liệu đã lưu hoặc chờ xác nhận. Tín hiệu khẩn cấp dừng xử lý trước khi gọi model. Hạn mức 6 tin nhắn mỗi phút theo hồ sơ.
 
-| Dữ liệu xem trước | API xác nhận hiện có |
-|---|---|
-| `meal.id` | `PUT /meals/{meal_id}/confirmation` |
-| `weight.reading`, `weight.confirmed_previous` | `PUT /weight-logs/{day}` với `weight_kg` và `confirmed_previous` nếu được trả về |
-| `pain` | `POST /workouts/today/actions` với `action: "report_pain"` cùng các trường trong `pain` |
+| Trường | Ý nghĩa | API dùng tiếp |
+|---|---|---|
+| `meal` | Bữa đã tự lưu | Hoàn tác: `DELETE /meals/{meal_id}` |
+| `suggestions` (status `review`) | Món chưa chắc khẩu phần | Chọn lại trong Nhật ký (`POST /meals/drafts` rồi `PUT /meals/{meal_id}/confirmation`) |
+| `saved_weight` | Số cân đã tự lưu | Hoàn tác: `DELETE /weight-logs/{day}` |
+| `saved_water` | Lần uống nước đã tự lưu | Hoàn tác: `DELETE /water-logs/{entry_id}` |
+| `weight.reading`, `weight.confirmed_previous` | Lệch hơn 3 kg, chưa lưu | `PUT /weight-logs/{day}` với `weight_kg` và `confirmed_previous` |
+| `pain` | Bản nháp báo đau | `POST /workouts/today/actions` với `action: "report_pain"` cùng các trường trong `pain` |
 
-Đặt `LLM_BACKUP_BASE_URL`, `LLM_BACKUP_MODEL`, `LLM_BACKUP_PROVIDER` và `LLM_BACKUP_API_KEY` để bật hãng dự phòng. `GET /profiles/me/ai-preferences` trả tên hãng và `notice`. Sau khi người dùng đọc thông báo, gửi `PUT` cùng đường dẫn với `{"notice":"…","allowed":true}`. Đặt `allowed: false` để thu hồi. Backend kiểm đúng phiên chính chủ và đúng thông báo trước khi gọi hãng. Lộ trình dự phòng chỉ nhận các ứng viên và lựa chọn có kiểu cố định. Hỏi đáp dự phòng nhận đoạn hướng dẫn công khai và loại câu hỏi. Tóm tắt nhận tín hiệu tổng hợp. Văn bản gốc, ghi chú tự do và ảnh được xử lý nội bộ.
+Đặt `LLM_BACKUP_BASE_URL`, `LLM_BACKUP_MODEL`, `LLM_BACKUP_PROVIDER` và `LLM_BACKUP_API_KEY` để bật hãng dự phòng. `GET /profiles/me/ai-preferences` trả tên hãng và `notice`. Sau khi người dùng đọc thông báo, gửi `PUT` cùng đường dẫn với `{"notice":"…","allowed":true}`. Đặt `allowed: false` để thu hồi. Backend kiểm đúng phiên chính chủ và đúng thông báo trước khi gọi hãng. Lộ trình dự phòng chỉ nhận các ứng viên và lựa chọn có kiểu cố định. Chat dự phòng nhận tin nhắn, các lượt trước và bối cảnh calo/lịch tập do code tính, không có tên, email hay số điện thoại. Ghi bữa dự phòng nhận câu ghi bữa hoặc ảnh món. Tóm tắt nhận tín hiệu tổng hợp. Ghi chú hồ sơ không gửi đi.
 
 ## API đăng ký nhắc tập trên web
 

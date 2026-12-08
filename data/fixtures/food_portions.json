@@ -1,0 +1,536 @@
+[
+ {
+  "food_id": "com-trang",
+  "unit": "chén",
+  "grams": 158.0,
+  "source": "USDA FDC 169757: 1 cup"
+ },
+ {
+  "food_id": "pho-thit",
+  "unit": "chén",
+  "grams": 245.0,
+  "source": "USDA FDC 2707124: 1 cup"
+ },
+ {
+  "food_id": "pho-khong-thit",
+  "unit": "chén",
+  "grams": 245.0,
+  "source": "USDA FDC 2707125: 1 cup"
+ },
+ {
+  "food_id": "goi-cuon",
+  "unit": "chén",
+  "grams": 83.0,
+  "source": "USDA FDC 2708704: 1 cup"
+ },
+ {
+  "food_id": "goi-cuon",
+  "unit": "cuốn",
+  "grams": 71.0,
+  "source": "USDA FDC 2708704: 1 roll (4-1/4\" x 1-1/2\" dia)"
+ },
+ {
+  "food_id": "bun-gao",
+  "unit": "chén",
+  "grams": 176.0,
+  "source": "USDA FDC 168914: 1 cup"
+ },
+ {
+  "food_id": "trung-luoc",
+  "unit": "quả",
+  "grams": 50.0,
+  "source": "USDA FDC 173424: 1 large"
+ },
+ {
+  "food_id": "trung-luoc",
+  "unit": "muỗng",
+  "grams": 8.5,
+  "source": "USDA FDC 173424: 1 tbsp"
+ },
+ {
+  "food_id": "dau-nanh-luoc",
+  "unit": "chén",
+  "grams": 172.0,
+  "source": "USDA FDC 174271: 1 cup"
+ },
+ {
+  "food_id": "dau-nanh-luoc",
+  "unit": "muỗng",
+  "grams": 10.7,
+  "source": "USDA FDC 174271: 1 tbsp"
+ },
+ {
+  "food_id": "dau-xanh-luoc",
+  "unit": "chén",
+  "grams": 202.0,
+  "source": "USDA FDC 174257: 1 cup"
+ },
+ {
+  "food_id": "khoai-lang-luoc",
+  "unit": "quả",
+  "grams": 151.0,
+  "source": "USDA FDC 168484: 1 medium"
+ },
+ {
+  "food_id": "ca-rot-luoc",
+  "unit": "muỗng",
+  "grams": 9.7,
+  "source": "USDA FDC 170394: 1 tbsp"
+ },
+ {
+  "food_id": "chuoi",
+  "unit": "quả",
+  "grams": 118.0,
+  "source": "USDA FDC 173944: 1 medium (7\" to 7-7/8\" long)"
+ },
+ {
+  "food_id": "tao",
+  "unit": "quả",
+  "grams": 182.0,
+  "source": "USDA FDC 171688: 1 medium (3\" dia)"
+ },
+ {
+  "food_id": "xoai",
+  "unit": "quả",
+  "grams": 336.0,
+  "source": "USDA FDC 169910: 1 fruit without refuse"
+ },
+ {
+  "food_id": "du-du",
+  "unit": "quả",
+  "grams": 157.0,
+  "source": "USDA FDC 169926: 1 fruit, small"
+ },
+ {
+  "food_id": "cam",
+  "unit": "quả",
+  "grams": 131.0,
+  "source": "USDA FDC 169097: 1 fruit (2-5/8\" dia)"
+ },
+ {
+  "food_id": "sua-chua-nguyen-kem",
+  "unit": "chén",
+  "grams": 245.0,
+  "source": "USDA FDC 171284: 1 cup (8 fl oz)"
+ },
+ {
+  "food_id": "lac-rang",
+  "unit": "chén",
+  "grams": 146.0,
+  "source": "USDA FDC 173806: 1 cup"
+ },
+ {
+  "food_id": "com-gao-lut",
+  "unit": "chén",
+  "grams": 195.0,
+  "source": "USDA FDC 168875: 1 cup"
+ },
+ {
+  "food_id": "xoi-trang",
+  "unit": "chén",
+  "grams": 174.0,
+  "source": "USDA FDC 169711: 1 cup"
+ },
+ {
+  "food_id": "hat-diem-mach-nau-chin",
+  "unit": "chén",
+  "grams": 185.0,
+  "source": "USDA FDC 168917: 1 cup"
+ },
+ {
+  "food_id": "hat-ke-nau-chin",
+  "unit": "chén",
+  "grams": 174.0,
+  "source": "USDA FDC 168871: 1 cup"
+ },
+ {
+  "food_id": "bap-ngot-vang-luoc",
+  "unit": "bắp",
+  "grams": 103.0,
+  "source": "USDA FDC 169999: 1 ear medium (6-3/4\" to 7-1/2\" long)"
+ },
+ {
+  "food_id": "bap-ngot-trang-luoc",
+  "unit": "bắp",
+  "grams": 103.0,
+  "source": "USDA FDC 168539: 1 ear, medium (6-3/4\" to 7-1/2\" long)"
+ },
+ {
+  "food_id": "mi-trung-nau-chin",
+  "unit": "chén",
+  "grams": 160.0,
+  "source": "USDA FDC 169762: 1 cup"
+ },
+ {
+  "food_id": "banh-mi-lua-mi-nguyen-cam",
+  "unit": "lát",
+  "grams": 32.0,
+  "source": "USDA FDC 172688: 1 slice"
+ },
+ {
+  "food_id": "mien-dau-xanh-da-nau",
+  "unit": "chén",
+  "grams": 190.0,
+  "source": "USDA FDC 2708355: 1 cup, cooked"
+ },
+ {
+  "food_id": "chao-trang",
+  "unit": "chén",
+  "grams": 255.0,
+  "source": "USDA FDC 2708418: 1 cup"
+ },
+ {
+  "food_id": "chao-co-thit-hoac-hai-san",
+  "unit": "chén",
+  "grams": 255.0,
+  "source": "USDA FDC 2708981: 1 cup"
+ },
+ {
+  "food_id": "chao-rau-cu",
+  "unit": "chén",
+  "grams": 255.0,
+  "source": "USDA FDC 2708983: 1 cup"
+ },
+ {
+  "food_id": "chao-trung",
+  "unit": "chén",
+  "grams": 255.0,
+  "source": "USDA FDC 2708984: 1 cup"
+ },
+ {
+  "food_id": "banh-trang-gao",
+  "unit": "quả",
+  "grams": 15.0,
+  "source": "USDA FDC 2708166: 1 medium paper (8-5/8\" dia)"
+ },
+ {
+  "food_id": "rau-den-luoc",
+  "unit": "chén",
+  "grams": 132.0,
+  "source": "USDA FDC 169202: 1 cup"
+ },
+ {
+  "food_id": "cai-bo-xoi-luoc",
+  "unit": "chén",
+  "grams": 180.0,
+  "source": "USDA FDC 168463: 1 cup"
+ },
+ {
+  "food_id": "cai-xoan-luoc",
+  "unit": "chén",
+  "grams": 118.0,
+  "source": "USDA FDC 169238: 1 cup"
+ },
+ {
+  "food_id": "sup-lo-mau-xanh-song",
+  "unit": "chén",
+  "grams": 64.0,
+  "source": "USDA FDC 169389: 1 cup"
+ },
+ {
+  "food_id": "can-tay-tuoi",
+  "unit": "muỗng",
+  "grams": 7.5,
+  "source": "USDA FDC 169988: 1 tbsp"
+ },
+ {
+  "food_id": "hanh-tay-tuoi",
+  "unit": "quả",
+  "grams": 110.0,
+  "source": "USDA FDC 170000: 1 medium (2-1/2\" dia)"
+ },
+ {
+  "food_id": "hanh-tay-tuoi",
+  "unit": "lát",
+  "grams": 14.0,
+  "source": "USDA FDC 170000: 1 slice, medium (1/8\" thick)"
+ },
+ {
+  "food_id": "toi-tuoi",
+  "unit": "chén",
+  "grams": 136.0,
+  "source": "USDA FDC 169230: 1 cup"
+ },
+ {
+  "food_id": "nam-kim-cham-tuoi",
+  "unit": "quả",
+  "grams": 3.0,
+  "source": "USDA FDC 169382: 1 medium"
+ },
+ {
+  "food_id": "nam-mo-luoc",
+  "unit": "muỗng",
+  "grams": 9.8,
+  "source": "USDA FDC 169252: 1 tbsp"
+ },
+ {
+  "food_id": "cu-sen-nau-chin",
+  "unit": "chén",
+  "grams": 125.0,
+  "source": "USDA FDC 2709936: 1 cup"
+ },
+ {
+  "food_id": "cu-sen-nau-chin",
+  "unit": "lát",
+  "grams": 10.0,
+  "source": "USDA FDC 2709936: 1 slice"
+ },
+ {
+  "food_id": "oi-tuoi",
+  "unit": "chén",
+  "grams": 165.0,
+  "source": "USDA FDC 173044: 1 cup"
+ },
+ {
+  "food_id": "oi-tuoi",
+  "unit": "quả",
+  "grams": 55.0,
+  "source": "USDA FDC 173044: 1 fruit, without refuse"
+ },
+ {
+  "food_id": "vai-tuoi",
+  "unit": "chén",
+  "grams": 190.0,
+  "source": "USDA FDC 169086: 1 cup"
+ },
+ {
+  "food_id": "vai-tuoi",
+  "unit": "quả",
+  "grams": 9.6,
+  "source": "USDA FDC 169086: 1 fruit without refuse"
+ },
+ {
+  "food_id": "nhan-tuoi",
+  "unit": "quả",
+  "grams": 3.2,
+  "source": "USDA FDC 169089: 1 fruit without refuse"
+ },
+ {
+  "food_id": "khe-tuoi",
+  "unit": "quả",
+  "grams": 91.0,
+  "source": "USDA FDC 171715: 1 medium (3-5/8\" long)"
+ },
+ {
+  "food_id": "quyt-tuoi",
+  "unit": "quả",
+  "grams": 88.0,
+  "source": "USDA FDC 169105: 1 medium (2-1/2\" dia)"
+ },
+ {
+  "food_id": "kiwi-ruot-xanh-tuoi",
+  "unit": "quả",
+  "grams": 69.0,
+  "source": "USDA FDC 168153: 1 fruit (2\" dia)"
+ },
+ {
+  "food_id": "quat-tuoi",
+  "unit": "quả",
+  "grams": 19.0,
+  "source": "USDA FDC 168154: 1 fruit without refuse"
+ },
+ {
+  "food_id": "chanh-xanh-tuoi",
+  "unit": "quả",
+  "grams": 67.0,
+  "source": "USDA FDC 168155: 1 fruit (2\" dia)"
+ },
+ {
+  "food_id": "chanh-vang-tuoi",
+  "unit": "quả",
+  "grams": 84.0,
+  "source": "USDA FDC 167746: 1 fruit (2-3/8\" dia)"
+ },
+ {
+  "food_id": "dau-tay-tuoi",
+  "unit": "quả",
+  "grams": 12.0,
+  "source": "USDA FDC 167762: 1 medium (1-1/4\" dia)"
+ },
+ {
+  "food_id": "hong-gion-nhat-tuoi",
+  "unit": "quả",
+  "grams": 168.0,
+  "source": "USDA FDC 169941: 1 fruit (2-1/2\" dia)"
+ },
+ {
+  "food_id": "dao-ruot-vang-tuoi",
+  "unit": "quả",
+  "grams": 150.0,
+  "source": "USDA FDC 169928: 1 medium (2-2/3\" dia)"
+ },
+ {
+  "food_id": "man-tuoi-kieu-au",
+  "unit": "quả",
+  "grams": 66.0,
+  "source": "USDA FDC 169949: 1 fruit (2-1/8\" dia)"
+ },
+ {
+  "food_id": "le-bartlett-tuoi",
+  "unit": "quả",
+  "grams": 177.0,
+  "source": "USDA FDC 167776: 1 medium"
+ },
+ {
+  "food_id": "dau-tam-tuoi",
+  "unit": "chén",
+  "grams": 140.0,
+  "source": "USDA FDC 169913: 1 cup"
+ },
+ {
+  "food_id": "mam-xoi-do-tuoi",
+  "unit": "chén",
+  "grams": 123.0,
+  "source": "USDA FDC 167755: 1 cup"
+ },
+ {
+  "food_id": "sung-ngot-tuoi",
+  "unit": "quả",
+  "grams": 50.0,
+  "source": "USDA FDC 173021: 1 medium (2-1/4\" dia)"
+ },
+ {
+  "food_id": "dao-xuan-tuoi",
+  "unit": "quả",
+  "grams": 142.0,
+  "source": "USDA FDC 169914: 1 medium (2-1/2\" dia)"
+ },
+ {
+  "food_id": "tao-fuji-tuoi-ca-vo",
+  "unit": "quả",
+  "grams": 192.0,
+  "source": "USDA FDC 167793: 1 medium"
+ },
+ {
+  "food_id": "dau-den-luoc",
+  "unit": "chén",
+  "grams": 172.0,
+  "source": "USDA FDC 173735: 1 cup"
+ },
+ {
+  "food_id": "dau-ga-luoc",
+  "unit": "chén",
+  "grams": 164.0,
+  "source": "USDA FDC 173757: 1 cup"
+ },
+ {
+  "food_id": "hat-dau-dua-luoc",
+  "unit": "chén",
+  "grams": 171.0,
+  "source": "USDA FDC 174282: 1 cup"
+ },
+ {
+  "food_id": "hat-de-cuoi-song",
+  "unit": "chén",
+  "grams": 123.0,
+  "source": "USDA FDC 170184: 1 cup"
+ },
+ {
+  "food_id": "nhan-hat-bi-rang-co-muoi",
+  "unit": "chén",
+  "grams": 118.0,
+  "source": "USDA FDC 169415: 1 cup"
+ },
+ {
+  "food_id": "nhan-hat-huong-duong-rang-co-muoi",
+  "unit": "chén",
+  "grams": 128.0,
+  "source": "USDA FDC 169417: 1 cup"
+ },
+ {
+  "food_id": "sua-dau-nanh-khong-duong",
+  "unit": "ly",
+  "grams": 243.0,
+  "source": "USDA FDC 175215: 1 cup"
+ },
+ {
+  "food_id": "sua-dau-nanh-khong-duong",
+  "unit": "ml",
+  "grams": 1.027,
+  "source": "USDA FDC 175215: 1 cup"
+ },
+ {
+  "food_id": "sua-bo-nguyen-kem-bo-sung-vitamin-d",
+  "unit": "ly",
+  "grams": 244.0,
+  "source": "USDA FDC 171265: 1 cup"
+ },
+ {
+  "food_id": "sua-bo-nguyen-kem-bo-sung-vitamin-d",
+  "unit": "ml",
+  "grams": 1.031,
+  "source": "USDA FDC 171265: 1 cup"
+ },
+ {
+  "food_id": "sua-bo-nguyen-kem-bo-sung-vitamin-d",
+  "unit": "muỗng",
+  "grams": 15.0,
+  "source": "USDA FDC 171265: 1 tbsp"
+ },
+ {
+  "food_id": "sua-chua-it-beo-khong-huong-lieu",
+  "unit": "chén",
+  "grams": 245.0,
+  "source": "USDA FDC 170886: 1 cup (8 fl oz)"
+ },
+ {
+  "food_id": "trung-ga-trang",
+  "unit": "quả",
+  "grams": 61.0,
+  "source": "USDA FDC 172185: 1 large"
+ },
+ {
+  "food_id": "trung-ga-trang",
+  "unit": "muỗng",
+  "grams": 15.0,
+  "source": "USDA FDC 172185: 1 tbsp"
+ },
+ {
+  "food_id": "trung-ga-chan",
+  "unit": "quả",
+  "grams": 50.0,
+  "source": "USDA FDC 172186: 1 large"
+ },
+ {
+  "food_id": "long-trang-trung-ga-song",
+  "unit": "chén",
+  "grams": 243.0,
+  "source": "USDA FDC 172183: 1 cup"
+ },
+ {
+  "food_id": "trung-vit-nau-chin",
+  "unit": "chén",
+  "grams": 135.0,
+  "source": "USDA FDC 2707176: 1 cup"
+ },
+ {
+  "food_id": "trung-vit-nau-chin",
+  "unit": "quả",
+  "grams": 70.0,
+  "source": "USDA FDC 2707176: 1 egg"
+ },
+ {
+  "food_id": "trung-cut-dong-hop",
+  "unit": "quả",
+  "grams": 9.0,
+  "source": "USDA FDC 2707178: 1 egg"
+ },
+ {
+  "food_id": "nuoc-mam",
+  "unit": "muỗng",
+  "grams": 16.0,
+  "source": "USDA FDC 2706457: 1 tablespoon"
+ },
+ {
+  "food_id": "ca-phe-pha-khong-phu-gia",
+  "unit": "ly",
+  "grams": 240.0,
+  "source": "USDA FDC 2710375: 1 cup (8 fl oz)"
+ },
+ {
+  "food_id": "ca-phe-pha-khong-phu-gia",
+  "unit": "ml",
+  "grams": 1.014,
+  "source": "USDA FDC 2710375: 1 cup (8 fl oz)"
+ }
+]

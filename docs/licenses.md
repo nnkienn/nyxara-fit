@@ -70,4 +70,6 @@ SOFTWARE.
 
 `data/fixtures/foods.json` dùng số kcal trên 100 g từ USDA FoodData Central SR Legacy (2018) và FNDDS 2021–2023. Mỗi món lưu `fdc_id` để đối chiếu bản ghi gốc. Tên, biệt danh tiếng Việt và các món gần tương đương do dự án biên tập. Giá trị món chế biến có thể khác tùy công thức. [Giấy phép CC0 1.0](https://fdc.nal.usda.gov/api-guide/#licensing) · [Bộ dữ liệu gốc](https://fdc.nal.usda.gov/download-datasets/)
 
+`data/fixtures/food_portions.json` lấy gram của khẩu phần gia dụng từ trường `foodPortions` của cùng bản ghi USDA (API FoodData Central, CC0), ghi mô tả gốc ở trường `source`. Quy ước đổi đơn vị: `chén` = "1 cup" với món đặc; `ly` = "1 cup" và `ml` = gram của 1 cup chia 236,588 với đồ uống; `quả` = "1 medium" hoặc "1 fruit" (tối đa 400 g), với trứng là "1 large" hoặc "1 egg"; `lát` = "1 slice" (tối đa 60 g); `cuốn` = "1 roll"; `bắp` = "1 ear medium"; `muỗng` = "1 tbsp". USDA không có tô, cái, ổ, miếng nên không suy ra các đơn vị này.
+
 149 mục trong kho được đối chiếu bằng `fdc_id` và Energy (kcal) của từng bản phát hành. Protein, chất béo và carbohydrate lấy từ mã chất 1003, 1004 và 1005 của cùng bản ghi USDA, tính theo 100 g. Tên giữ trạng thái chế biến của nguồn khi sự khác biệt ảnh hưởng đến giá trị tham chiếu. [USDA FoodData Central](https://fdc.nal.usda.gov/download-datasets/)

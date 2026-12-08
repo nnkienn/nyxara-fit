@@ -1084,23 +1084,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/exercise-questions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Ask Exercise Question */
-        post: operations["askExerciseQuestion"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/coach/messages": {
         parameters: {
             query?: never;
@@ -1135,7 +1118,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/meals/recognition": {
+    "/meals/log": {
         parameters: {
             query?: never;
             header?: never;
@@ -1144,15 +1127,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Recognize Meal Text */
-        post: operations["recognizeMealText"];
+        /** Log Meal Text */
+        post: operations["logMealText"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/meals/recognition/photo": {
+    "/meals/log/photo": {
         parameters: {
             query?: never;
             header?: never;
@@ -1161,8 +1144,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Recognize Meal Photo */
-        post: operations["recognizeMealPhoto"];
+        /** Log Meal Photo */
+        post: operations["logMealPhoto"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1633,6 +1616,11 @@ export interface components {
             label: components["schemas"]["FoodLabel"];
             /** Aliases */
             aliases: string[];
+            /**
+             * Portions
+             * @default []
+             */
+            portions?: components["schemas"]["FoodPortion"][];
         };
         /** CatalogItemInput */
         CatalogItemInput: {
@@ -1645,6 +1633,10 @@ export interface components {
             food_id: string;
             /** Amount */
             amount: number;
+            /** Quantity */
+            quantity?: number | null;
+            /** Unit */
+            unit?: string | null;
         };
         /** ChangeEmailRequest */
         ChangeEmailRequest: {
@@ -1695,6 +1687,8 @@ export interface components {
              */
             suggestions?: components["schemas"]["MealSuggestion"][];
             weight?: components["schemas"]["CoachWeightDraft"] | null;
+            saved_weight?: components["schemas"]["WeighIn"] | null;
+            saved_water?: components["schemas"]["WaterEntry"] | null;
             pain?: components["schemas"]["CoachPainDraft"] | null;
             summary?: components["schemas"]["WeeklySummary"] | null;
             /**
@@ -1709,6 +1703,11 @@ export interface components {
             message: string;
             /** Exercise Id */
             exercise_id?: string | null;
+            /**
+             * History
+             * @default []
+             */
+            history?: components["schemas"]["CoachTurn"][];
         };
         /** CoachPainDraft */
         CoachPainDraft: {
@@ -1738,7 +1737,7 @@ export interface components {
              * Tool
              * @enum {string}
              */
-            tool: "today" | "guide" | "pain" | "meal" | "weight" | "week" | "abstain";
+            tool: "today" | "guide" | "pain" | "meal" | "weight" | "water" | "week" | "nutrition" | "abstain";
             /**
              * Status
              * @enum {string}
@@ -1746,6 +1745,16 @@ export interface components {
             status: "answered" | "review" | "urgent" | "insufficient" | "unavailable";
             /** Message */
             message: string;
+        };
+        /** CoachTurn */
+        CoachTurn: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+            /** Content */
+            content: string;
         };
         /** CoachWeightDraft */
         CoachWeightDraft: {
@@ -1851,21 +1860,6 @@ export interface components {
             /** Alternatives */
             alternatives: components["schemas"]["ExerciseAlternative"][];
         };
-        /** ExerciseAnswer */
-        ExerciseAnswer: {
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "answered" | "insufficient" | "urgent" | "unavailable";
-            /** Message */
-            message: string;
-            /**
-             * Sources
-             * @default []
-             */
-            sources?: components["schemas"]["Passage"][];
-        };
         /** ExerciseDetail */
         ExerciseDetail: {
             /** Id */
@@ -1881,13 +1875,6 @@ export interface components {
             image_credit: components["schemas"]["ImageCredit"] | null;
             /** Video Url */
             video_url: string | null;
-        };
-        /** ExerciseQuestionInput */
-        ExerciseQuestionInput: {
-            /** Question */
-            question: string;
-            /** Exercise Id */
-            exercise_id?: string | null;
         };
         /** FinishWorkoutInput */
         FinishWorkoutInput: {
@@ -1932,6 +1919,15 @@ export interface components {
             source_url?: string | null;
             /** @default {} */
             macros?: components["schemas"]["MealMacros"];
+        };
+        /** FoodPortion */
+        FoodPortion: {
+            /** Unit */
+            unit: string;
+            /** Grams */
+            grams: number;
+            /** Source */
+            source: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -2198,6 +2194,20 @@ export interface components {
             calories: number;
             /** @default {} */
             macros?: components["schemas"]["MealMacros"];
+            portion?: components["schemas"]["MealPortion"] | null;
+        };
+        /** MealLog */
+        MealLog: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "saved" | "review";
+            /** Suggestions */
+            suggestions: components["schemas"]["MealSuggestion"][];
+            meal?: components["schemas"]["Meal"] | null;
+            /** Remaining Calories */
+            remaining_calories?: number | null;
         };
         /** MealMacros */
         MealMacros: {
@@ -2207,6 +2217,15 @@ export interface components {
             fat_g?: number | null;
             /** Carb G */
             carb_g?: number | null;
+        };
+        /** MealPortion */
+        MealPortion: {
+            /** Food Id */
+            food_id: string;
+            /** Quantity */
+            quantity: number;
+            /** Unit */
+            unit: string;
         };
         /** MealPortionsInput */
         MealPortionsInput: {
@@ -2232,11 +2251,19 @@ export interface components {
              */
             candidates?: components["schemas"]["CatalogFood"][];
             macros?: components["schemas"]["MealMacros"] | null;
+            /** Quantity */
+            quantity?: number | null;
+            /** Unit */
+            unit?: string | null;
         };
         /** MealTextInput */
         MealTextInput: {
             /** Text */
             text: string;
+            /** Day */
+            day?: string | null;
+            /** Meal Type */
+            meal_type?: ("breakfast" | "lunch" | "dinner" | "snack") | null;
         };
         /** MessageResponse */
         MessageResponse: {
@@ -5302,39 +5329,6 @@ export interface operations {
             };
         };
     };
-    askExerciseQuestion: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ExerciseQuestionInput"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExerciseAnswer"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     sendCoachMessage: {
         parameters: {
             query?: never;
@@ -5401,7 +5395,7 @@ export interface operations {
             };
         };
     };
-    recognizeMealText: {
+    logMealText: {
         parameters: {
             query?: never;
             header?: never;
@@ -5420,7 +5414,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MealSuggestion"][];
+                    "application/json": components["schemas"]["MealLog"];
                 };
             };
             /** @description Validation Error */
@@ -5434,9 +5428,12 @@ export interface operations {
             };
         };
     };
-    recognizeMealPhoto: {
+    logMealPhoto: {
         parameters: {
-            query?: never;
+            query?: {
+                day?: string | null;
+                meal_type?: ("breakfast" | "lunch" | "dinner" | "snack") | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5455,7 +5452,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MealSuggestion"][];
+                    "application/json": components["schemas"]["MealLog"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

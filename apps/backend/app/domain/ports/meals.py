@@ -3,7 +3,7 @@ from datetime import date, datetime
 from typing import Protocol
 from uuid import UUID
 
-from app.domain.meals import FoodLabel, Meal, MealGroup, MealMacros
+from app.domain.meals import FoodLabel, Meal, MealGroup, MealMacros, MealPortion
 
 
 # nnkienn: tách nguồn dữ liệu mã vạch khỏi nghiệp vụ nhật ký
@@ -19,6 +19,10 @@ class MealStore(Protocol):
     async def save_portions(self, profile_id: UUID, meal: Meal) -> None: ...
     async def confirm(self, profile_id: UUID, meal_id: UUID, now: datetime) -> Meal: ...
     async def delete(self, profile_id: UUID, meal_id: UUID) -> None: ...
+    async def portions(self, profile_id: UUID) -> dict[tuple[str, str], float]: ...
+    async def remember_portions(
+        self, profile_id: UUID, portions: dict[MealPortion, float], now: datetime,
+    ) -> None: ...
     async def confirmed(
         self, profile_id: UUID, day: date, limit: int, offset: int
     ) -> tuple[int, MealMacros, int, tuple[Meal, ...], tuple[MealGroup, ...]]: ...

@@ -9,10 +9,19 @@ import { Button, ButtonSurface, Notice, useFitStyles } from "@/components/ui/pri
 import { Text, TextInput } from "@/components/ui/typography";
 import { fitMascot, FitMascotActivity } from "@/modules/health/components/fit-mascot-activity";
 
-type Answer = components["schemas"]["ExerciseAnswer"];
-type Turn = { id: number; question: string; answer?: Answer; error?: string };
+type Answer = components["schemas"]["CoachAnswer"];
+type Turn = { id: number; question: string; answer?: Answer; error?: string; undone?: boolean; undoError?: string };
+type History = components["schemas"]["CoachTurn"][];
 
-// nnkienn: giữ từng lượt hỏi và cho phép thử lại đúng tin nhắn qua API hiện có
+// nnkienn: 4 cặp hỏi–đáp gần nhất gửi kèm để coach hiểu ngữ cảnh (backend giới hạn 8 lượt)
+function chatHistory(turns: Turn[]): History {
+  return turns.filter(turn => turn.answer).slice(-4).flatMap(turn => [
+    { role: "user" as const, content: turn.question },
+    { role: "assistant" as const, content: turn.answer!.message.slice(0, 1000) },
+  ]);
+}
+
+// nnkienn: giữ từng lượt chat coach, thử lại đúng tin nhắn và hoàn tác bữa/cân vừa tự ghi
 export function useExerciseThread(exerciseId?: string, keepHistory = false) {
   const { t } = useLanguage();
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -30,8 +39,8 @@ export function useExerciseThread(exerciseId?: string, keepHistory = false) {
       ? current.map(item => item.id === retryId ? turn : item)
       : keepHistory ? [...current, turn] : [turn]);
     try {
-      const answer = apiData(await nativeApi.POST("/exercise-questions", {
-        body: { question: message, exercise_id: exerciseId },
+      const answer = apiData(await nativeApi.POST("/coach/messages", {
+        body: { message, exercise_id: exerciseId, history: chatHistory(turns.filter(item => item.id !== retryId)) },
       }));
       setTurns(current => current.map(item => item.id === turn.id ? { ...turn, answer } : item));
     } catch (failure) {
@@ -42,7 +51,21 @@ export function useExerciseThread(exerciseId?: string, keepHistory = false) {
     }
   }
 
-  return { turns, busy, ask };
+  // nnkienn: xóa bữa, số cân hoặc lần uống nước của lượt này bằng API Nhật ký sẵn có
+  async function undo(turn: Turn) {
+    const answer = turn.answer!;
+    try {
+      if (answer.meal) apiData(await nativeApi.DELETE("/meals/{meal_id}", { params: { path: { meal_id: answer.meal.id } } }));
+      if (answer.saved_weight) apiData(await nativeApi.DELETE("/weight-logs/{day}", { params: { path: { day: answer.saved_weight.day } } }));
+      if (answer.saved_water) apiData(await nativeApi.DELETE("/water-logs/{entry_id}", { params: { path: { entry_id: answer.saved_water.id } } }));
+      setTurns(current => current.map(item => item.id === turn.id ? { ...item, undone: true } : item));
+    } catch (failure) {
+      const undoError = nativeError(failure, t);
+      setTurns(current => current.map(item => item.id === turn.id ? { ...item, undoError } : item));
+    }
+  }
+
+  return { turns, busy, ask, undo };
 }
 
 // nnkienn: áp dụng token Fit cho hội thoại và giữ ô soạn tin ngoài vùng cuộn
@@ -79,11 +102,26 @@ function ExerciseSources({ sources, exerciseId }: { sources: Answer["sources"]; 
   </View>);
 }
 
-// nnkienn: dùng cùng hợp đồng hỏi đáp trên trang hướng dẫn bài tập
+// nnkienn: nút Hoàn tác cho bữa/cân đã tự ghi; việc cần xác nhận thì mở đúng màn
+function AnswerActions({ turn, undo }: { turn: Turn; undo: (turn: Turn) => void }) {
+  const styles = useFitStyles();
+  const { t } = useLanguage();
+  const answer = turn.answer!;
+  if (turn.undone) return <Text style={styles.muted}>{t.coach.undone}</Text>;
+  return <>
+    {turn.undoError && <Text accessibilityRole="alert" style={styles.dangerText}>{turn.undoError}</Text>}
+    {(answer.meal || answer.saved_weight || answer.saved_water) && <Button title={t.journal.undo} variant="secondary" onPress={() => undo(turn)} />}
+    {answer.status === "review" && <Button variant="secondary"
+      title={answer.pain ? t.coach.openWorkout : t.coach.openJournal}
+      onPress={() => router.push(answer.pain ? "/workout" : "/journal")} />}
+  </>;
+}
+
+// nnkienn: chat coach gắn với bài đang xem trên trang hướng dẫn
 export function ExerciseQuestions({ exerciseId }: { exerciseId?: string }) {
   const styles = useFitStyles();
   const { t } = useLanguage();
-  const { turns, busy, ask } = useExerciseThread(exerciseId);
+  const { turns, busy, ask, undo } = useExerciseThread(exerciseId);
   const [question, setQuestion] = useState("");
   const latest = turns.at(-1);
 
@@ -100,6 +138,7 @@ export function ExerciseQuestions({ exerciseId }: { exerciseId?: string }) {
     {latest?.answer && <>
       <Notice text={latest.answer.message} alert={latest.answer.status === "urgent"} />
       <ExerciseSources exerciseId={exerciseId} sources={latest.answer.sources} />
+      <AnswerActions turn={latest} undo={undo} />
     </>}
   </View>;
 }
@@ -109,7 +148,7 @@ export function ExerciseChat({ thread }: { thread: ReturnType<typeof useExercise
   const styles = useFitStyles();
   const ui = useThemeStyle(createChatStyles);
   const { t } = useLanguage();
-  const { turns, busy, ask } = thread;
+  const { turns, busy, ask, undo } = thread;
   const [draft, setDraft] = useState("");
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
 
@@ -138,6 +177,7 @@ export function ExerciseChat({ thread }: { thread: ReturnType<typeof useExercise
               accessibilityLiveRegion={turn.answer.status === "urgent" ? "assertive" : "polite"}
               style={styles.body}>{turn.answer.message}</Text>
             <ExerciseSources sources={turn.answer.sources} />
+            <AnswerActions turn={turn} undo={undo} />
           </View> : turn.error ? <View style={[ui.message, ui.error]}>
             <Text accessibilityRole="alert" accessibilityLiveRegion="assertive"
               style={[styles.body, styles.dangerText]}>{turn.error}</Text>

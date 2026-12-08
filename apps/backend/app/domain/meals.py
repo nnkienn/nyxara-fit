@@ -32,6 +32,14 @@ class FoodLabel:
     macros: MealMacros = MealMacros()
 
 
+# nnkienn: khẩu phần theo cách người dùng nói (1 chén cơm) để nhớ gram riêng của hồ sơ
+@dataclass(frozen=True)
+class MealPortion:
+    food_id: str
+    quantity: float
+    unit: str
+
+
 # nnkienn: bản chụp món và khẩu phần đã được tính ở backend
 @dataclass(frozen=True)
 class MealItem:
@@ -39,6 +47,7 @@ class MealItem:
     amount: float
     calories: int
     macros: MealMacros = MealMacros()
+    portion: MealPortion | None = None
 
 
 # nnkienn: bản nháp chỉ được tính vào nhật ký sau khi xác nhận
@@ -107,7 +116,7 @@ def sum_macros(values: Iterable[MealMacros]) -> MealMacros:
 
 
 # nnkienn: tính khẩu phần từ cùng một công thức cho món nhập tay và món tra mã
-def meal_item(label: FoodLabel, amount: float) -> MealItem:
+def meal_item(label: FoodLabel, amount: float, portion: MealPortion | None = None) -> MealItem:
     factor = Decimal(str(amount)) / Decimal(str(label.reference_amount))
     calories = int(round_half_up(Decimal(str(label.kcal)) * factor))
 
@@ -117,7 +126,7 @@ def meal_item(label: FoodLabel, amount: float) -> MealItem:
 
     return MealItem(label, amount, calories, MealMacros(
         scaled(label.macros.protein_g), scaled(label.macros.fat_g), scaled(label.macros.carb_g),
-    ))
+    ), portion)
 
 
 # nnkienn: giữ mã dưới dạng chuỗi và xác thực chữ số kiểm tra GS1

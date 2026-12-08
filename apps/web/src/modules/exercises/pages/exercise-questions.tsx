@@ -10,8 +10,17 @@ import { Link } from "@/i18n/navigation";
 import { FitMascotActivity } from "@/modules/health/components/fit-mascot-activity";
 import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
 
-type Answer = components["schemas"]["ExerciseAnswer"];
-type Turn = { id: number; question: string; answer?: Answer; error?: string };
+type Answer = components["schemas"]["CoachAnswer"];
+type Turn = { id: number; question: string; answer?: Answer; error?: string; undone?: boolean; undoError?: string };
+type History = components["schemas"]["CoachTurn"][];
+
+// nnkienn: 4 cặp hỏi–đáp gần nhất gửi kèm để coach hiểu ngữ cảnh (backend giới hạn 8 lượt)
+function chatHistory(turns: Turn[]): History {
+  return turns.filter(turn => turn.answer).slice(-4).flatMap(turn => [
+    { role: "user" as const, content: turn.question },
+    { role: "assistant" as const, content: turn.answer!.message.slice(0, 1000) },
+  ]);
+}
 
 // nnkienn: giữ đoạn dẫn và đường dẫn bài tập của từng câu trả lời
 function QuestionSources({ sources }: { sources: Answer["sources"] }) {
@@ -21,7 +30,21 @@ function QuestionSources({ sources }: { sources: Answer["sources"] }) {
   </div>);
 }
 
-// nnkienn: giữ các lượt hỏi trong popup và dùng cùng API với màn hướng dẫn bài
+// nnkienn: hoàn tác bữa/cân coach vừa tự ghi; việc cần xác nhận thì mở đúng màn
+function AnswerActions({ turn, onUndo }: { turn: Turn; onUndo: () => void }) {
+  const { t } = useFitCopy();
+  const answer = turn.answer!;
+  if (turn.undone) return <p role="status">{t.coach.undone}</p>;
+  return <>
+    {turn.undoError && <p role="alert">{turn.undoError}</p>}
+    {(answer.meal || answer.saved_weight || answer.saved_water) && <button className="text-button" type="button" onClick={onUndo}>{t.journal.undo}</button>}
+    {answer.status === "review" && (answer.pain
+      ? <Link href="/app/workout">{t.coach.openWorkout}</Link>
+      : <Link href="/app/journal">{t.coach.openJournal}</Link>)}
+  </>;
+}
+
+// nnkienn: chat coach dùng /coach/messages: ghi bữa, cân, xem lịch và hỏi bài trong một khung
 export function ExerciseQuestions({ exerciseId, embedded = false }: { exerciseId?: string; embedded?: boolean }) {
   const { t } = useFitCopy();
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -48,8 +71,8 @@ export function ExerciseQuestions({ exerciseId, embedded = false }: { exerciseId
       : embedded ? [...current, turn] : [turn]);
     if (embedded && retryId === undefined) setDraft("");
     try {
-      const answer = apiData(await browserApi.POST("/exercise-questions", {
-        body: { question: message, exercise_id: exerciseId },
+      const answer = apiData(await browserApi.POST("/coach/messages", {
+        body: { message, exercise_id: exerciseId, history: chatHistory(turns.filter(item => item.id !== retryId)) },
       }));
       setTurns(current => current.map(item => item.id === turn.id ? { ...turn, answer } : item));
     } catch (failure) {
@@ -57,6 +80,20 @@ export function ExerciseQuestions({ exerciseId, embedded = false }: { exerciseId
       setTurns(current => current.map(item => item.id === turn.id ? { ...turn, error } : item));
     } finally {
       writing.current = false;
+    }
+  }
+
+  // nnkienn: xóa bữa, số cân hoặc lần uống nước của lượt này bằng API Nhật ký sẵn có
+  async function undo(turn: Turn) {
+    const answer = turn.answer!;
+    try {
+      if (answer.meal) apiData(await browserApi.DELETE("/meals/{meal_id}", { params: { path: { meal_id: answer.meal.id } } }));
+      if (answer.saved_weight) apiData(await browserApi.DELETE("/weight-logs/{day}", { params: { path: { day: answer.saved_weight.day } } }));
+      if (answer.saved_water) apiData(await browserApi.DELETE("/water-logs/{entry_id}", { params: { path: { entry_id: answer.saved_water.id } } }));
+      setTurns(current => current.map(item => item.id === turn.id ? { ...item, undone: true } : item));
+    } catch (failure) {
+      const undoError = errorText(failure, t.error);
+      setTurns(current => current.map(item => item.id === turn.id ? { ...item, undoError } : item));
     }
   }
 
@@ -74,11 +111,12 @@ export function ExerciseQuestions({ exerciseId, embedded = false }: { exerciseId
     {latest?.answer && <>
       <Notice status={latest.answer.status === "urgent" ? "alert" : "status"}>{latest.answer.message}</Notice>
       <QuestionSources sources={latest.answer.sources} />
+      <AnswerActions turn={latest} onUndo={() => undo(latest)} />
     </>}
   </section>;
 
-  return <section className="fit-coach-chat" aria-label={t.guide.ask}>
-    <div className="fit-coach-transcript" ref={transcript} role="log" aria-label={t.guide.ask}>
+  return <section className="fit-coach-chat" aria-label={t.coach.name}>
+    <div className="fit-coach-transcript" ref={transcript} role="log" aria-label={t.coach.name}>
       <div className="fit-coach-incoming">
         <Image src={fitMascot} alt="" width={28} height={28} />
         <p className="fit-coach-message"><span className="sr-only">{t.coach.name}. </span>{t.coach.askHint}</p>
@@ -90,6 +128,7 @@ export function ExerciseQuestions({ exerciseId, embedded = false }: { exerciseId
           {turn.answer ? <div className="fit-coach-message" role={turn.answer.status === "urgent" ? "alert" : undefined}>
             <p><span className="sr-only">{t.coach.name}. </span>{turn.answer.message}</p>
             <QuestionSources sources={turn.answer.sources} />
+            <AnswerActions turn={turn} onUndo={() => undo(turn)} />
           </div> : turn.error ? <div className="fit-coach-message fit-coach-error">
             <p role="alert">{turn.error}</p>
             <button className="text-button" type="button" disabled={busy} onClick={() => ask(turn.question, turn.id)}>{t.retry}</button>

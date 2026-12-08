@@ -27,7 +27,7 @@ lint:
 	$(COMPOSE) run --build --rm --no-deps api ruff check --no-cache $(or $(BACKEND_FILES),.)
 
 eval:
-	$(COMPOSE) run --build --rm --no-deps -T api sh -ec 'python -m app.presentation.cli.eval_safety; if [ -n "$$LLM_LOCAL_BASE_URL" ]; then python -m app.presentation.cli.eval_exercise_retrieval; fi'
+	$(COMPOSE) run --build --rm --no-deps -T api sh -ec 'python -m app.presentation.cli.eval_safety; if [ -n "$$LLM_LOCAL_BASE_URL" ]; then python -m app.presentation.cli.eval_exercise_retrieval; python -m app.presentation.cli.eval_coach; fi'
 
 audit:
 	$(COMPOSE) run --build --rm --no-deps api sh -ec 'pip freeze --exclude nyxara-fit > /tmp/requirements-audit.txt && pip-audit --strict --disable-pip --no-deps -r /tmp/requirements-audit.txt'

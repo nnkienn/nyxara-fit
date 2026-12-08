@@ -49,7 +49,7 @@ thêm luồng "tập theo buổi" ở mức tối thiểu.
 | US4 | Là người dùng, tôi nhận lộ trình tuần có hướng dẫn từng bài | Mỗi bài có: các bước, 1 lỗi hay gặp, ảnh, video (nếu đã duyệt), lời giải thích vì sao chọn; **0 bài vi phạm chống chỉ định** |
 | US5 | Là người dùng, tôi tập theo buổi hôm nay | Đánh dấu set, đồng hồ nghỉ, chấm mức mệt cuối buổi; nút "Bị đau" ở mọi bài |
 | US6 | Là người dùng, tôi báo đau và được đổi bài | Bài bị báo đau không xuất hiện lại ở chỗ đó; đau ngực, khó thở → màn hình an toàn, không gọi LLM |
-| US7 | Là người dùng, tôi ghi bữa ăn bằng câu nói hoặc ảnh | Hiện danh sách món tách được để xác nhận trước khi lưu; món không có trong bảng thì hỏi lại, không bịa số |
+| US7 | Là người dùng, tôi ghi bữa ăn bằng câu nói hoặc ảnh | Món khớp kho và quy được gram (bảng khẩu phần USDA hoặc khẩu phần riêng đã xác nhận) thì tự lưu, báo calo vừa ghi và calo còn lại, kèm nút Hoàn tác; món không có trong bảng, số lượng mơ hồ ("ít", "một tô" chưa có gram) thì hỏi lại, không bịa số |
 | US8 | Là người dùng, tôi ghi cân nặng bằng số hoặc ảnh cân | Ảnh đọc ra số → hỏi "Có phải 77.4kg không?" trước khi lưu; số lệch > 3kg so với lần trước thì hỏi lại |
 | US9 | Là người dùng, tôi được nhắc tập đúng giờ mình chọn | App: thông báo cục bộ tới trong ±2 phút, đặt lại khi lộ trình đổi; bấm vào mở thẳng buổi hôm nay. Web: web push |
 | US10 | Là người dùng, tôi nhận tóm tắt tuần và calo được chỉnh | Chạy theo `adjust_calories`; lời nhắn do AI viết nhưng mọi con số lấy từ code |
@@ -274,17 +274,23 @@ Ca test: anh Nam, tuần trước trung bình 78.0, tuần này 77.85 → −0.1
 
 ## 5. Agent và tool
 
-Vòng lặp tool calling theo khuôn Nyxara Care: tin nhắn → **bộ nhận tín hiệu khẩn cấp (code)** → LLM chọn tool → code chạy tool →
-LLM trả lời. Tối đa 4 vòng tool mỗi tin nhắn. Đầu ra của LLM được kiểm bằng Pydantic, sai thì hỏi lại 1 lần rồi trả câu mặc định.
+Vòng lặp tool calling theo khuôn Nyxara Care: tin nhắn → **bộ nhận tín hiệu khẩn cấp (code)** → LLM chọn tool (tool calling gốc
+của API OpenAI-compatible) → code kiểm tham số bằng Pydantic rồi chạy tool → LLM trả lời. Tối đa 4 vòng tool mỗi tin nhắn. Tham số
+sai được trả lại cho LLM dưới dạng lỗi. System prompt có bối cảnh cá nhân do code tính (calo hôm nay, buổi tập hôm nay, bài đang
+xem); client gửi tối đa 8 lượt trước. Lời của LLM chỉ được dùng khi mọi con số có trong kết quả tool, bối cảnh hoặc lời người dùng
+và không có từ cấm §12.3; sai thì gửi lại lỗi cho LLM làm lại 1 lần, vẫn sai thì trả câu do code viết. Đau khi tập do code nhận trước LLM. Không có model (hoặc model lỗi trước khi chạy tool) thì dùng model dự phòng
+nếu hồ sơ đã đồng ý, cuối cùng là bộ tách câu lệnh không LLM.
 
 | Tool | Làm gì | Ghi chú |
 |---|---|---|
-| `get_today_plan()` | Buổi tập hôm nay | Danh tính người dùng lấy từ phiên đăng nhập, **không** lấy từ tham số LLM |
-| `explain_exercise(exercise_id, question)` | RAG trên kho hướng dẫn | Trả về kèm id bài làm nguồn |
-| `report_pain(exercise_id, joint, severity)` | Ghi nhận đau, đề xuất đổi bài | `severity` cao hoặc vị trí ngực → màn hình an toàn |
-| `log_meal(items)` | `items = [{name, quantity, unit}]` → tra bảng món → bản nháp chờ xác nhận | Không tìm thấy món thì trả `unmatched`, không tự bịa |
-| `log_weight(kg)` | Bản nháp chờ xác nhận | |
-| `get_week_summary()` | Số liệu tuần (code tính) | LLM chỉ viết lời |
+| `today_workout()` | Buổi tập hôm nay | Danh tính người dùng lấy từ phiên đăng nhập, **không** lấy từ tham số LLM |
+| `exercise_guide(question, compare)` | RAG trên kho hướng dẫn (BM25 + BGE-M3, RRF, cross-encoder; `compare` mở rộng theo đồ thị bài) | Trả đoạn nguồn; LLM viết lời từ đoạn nguồn |
+| `report_pain()` | Bản nháp báo đau của bài đang tập, chờ xác nhận | Vùng đau đọc từ lời người dùng; đau dữ dội → màn hình an toàn |
+| `log_meal(items)` | `items = [{name, quantity, unit}]` → tra bảng món → quy gram → tự lưu khi chắc chắn (Hoàn tác được) | Số lượng, đơn vị, tên món phải có trong lời người dùng; thiếu gram thì trả ứng viên |
+| `log_weight(weight_kg)` | Tự lưu (Hoàn tác được); lệch > 3 kg so với lần trước thì chờ xác nhận | Số cân phải có trong lời người dùng |
+| `log_water()` | Tự lưu lần uống (Hoàn tác được) | Lượng nước do code đọc từ lời người dùng (ml, lít, ly/cốc = 250 ml) |
+| `nutrition_today()` | Calo và đạm còn lại hôm nay (code tính) | |
+| `week_summary()` | Số liệu tuần (code tính) | LLM chỉ viết lời |
 
 Ngoài vòng chat, LLM còn được gọi trực tiếp ở 3 chỗ: chọn bài trong top-3 + viết lời giải thích khi tạo lộ trình; đọc ảnh món ăn
 và ảnh cân; viết lời nhắn tóm tắt tuần.

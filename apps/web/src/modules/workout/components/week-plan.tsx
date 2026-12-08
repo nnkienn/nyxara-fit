@@ -1,26 +1,27 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import Image from "next/image";
-import { apiData, FitApiError, formatPlanDate, previewPlanChange, savePlanChange,
+import { apiData, FitApiError, formatPlanDate, previewPlanChange, savePlanChange, shiftCalendarDay,
   type components, type PlanChange } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
-import { Notice } from "@/components/layout/shell";
+import { NavIcon, Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 import { Link } from "@/i18n/navigation";
-import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
 import "../week-plan.css";
 
 type Plan = components["schemas"]["Plan"];
 type Session = components["schemas"]["PlanSession"];
 type Item = components["schemas"]["PlanItem"];
-// nnkienn: bảng đang mở trong một buổi: dời ngày, thêm bài, hoặc đổi/sửa/bỏ một bài
-type Panel = { session: string; kind: "move" | "add" | "replace" | "load" | "remove"; position?: number };
+// nnkienn: bảng đang mở trong buổi đang xem: dời ngày, thêm bài, hoặc đổi/sửa/bỏ một bài
+type Panel = { kind: "move" | "add" | "replace" | "load" | "remove"; position?: number };
 
-// nnkienn: xem và chỉnh cùng một lộ trình cho chính chủ hoặc hồ sơ được quản lý
+// nnkienn: dải 7 ngày, xem gọn buổi của ngày đang chọn, bấm «Sửa buổi» mới hiện thao tác chỉnh
 export function WeekPlan({ plan, profileId, today, onChange }: {
   plan: Plan; profileId: string; today?: string; onChange: (plan: Plan | null) => void;
 }) {
   const { t, locale } = useFitCopy();
   const copy = t.planEdit;
+  const [selected, setSelected] = useState(() => (plan.sessions.find(item => item.day === today)
+    ?? plan.sessions.find(item => item.editable) ?? plan.sessions[0])?.day ?? plan.week_start);
+  const [editing, setEditing] = useState(false);
   const [panel, setPanel] = useState<Panel>();
   const [change, setChange] = useState<PlanChange>();
   const [busy, setBusy] = useState(false);
@@ -30,6 +31,10 @@ export function WeekPlan({ plan, profileId, today, onChange }: {
   const trigger = useRef<HTMLButtonElement>(null);
   const section = useRef<HTMLElement>(null);
   const number = new Intl.NumberFormat(locale);
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
+  const days = Array.from({ length: 7 }, (_, offset) => shiftCalendarDay(plan.week_start, offset));
+  const session = plan.sessions.find(item => item.day === selected);
+  const count = (item: Session) => item.items.filter(entry => entry.exercise_id).length;
 
   // nnkienn: trả tiêu điểm về nút đã bấm, nút bên cạnh nếu nó vừa bị khoá, hoặc đầu mục khi bài đã đổi
   useEffect(() => {
@@ -75,11 +80,11 @@ export function WeekPlan({ plan, profileId, today, onChange }: {
     setChange(undefined);
     setError("");
     setNotice("");
-    if (kind === "load" || kind === "remove") return setPanel({ session: session.id, kind, position });
+    if (kind === "load" || kind === "remove") return setPanel({ kind, position });
     void run(async () => {
       setChange(await previewPlanChange(browserApi, profileId, plan, session, locale,
         kind === "move" ? undefined : kind === "add" ? "add" : position));
-      setPanel({ session: session.id, kind, position });
+      setPanel({ kind, position });
     });
   }
 
@@ -96,11 +101,15 @@ export function WeekPlan({ plan, profileId, today, onChange }: {
   const revision = plan.revision ?? 0;
   const name = (item: Item) => item.name_vi ?? t.plan.patterns[item.pattern];
 
-  // nnkienn: áp dụng ngay lựa chọn ngày hoặc bài vừa chạm
+  // nnkienn: áp dụng ngay lựa chọn ngày hoặc bài vừa chạm; dời ngày thì dải ngày đi theo buổi
   function choose(value: string) {
     if (!change || !panel) return;
     const message = panel.kind === "move" ? copy.moved : panel.kind === "add" ? copy.added : copy.replaced;
-    save(message, () => savePlanChange(browserApi, change, value));
+    save(message, async () => {
+      const next = await savePlanChange(browserApi, change, value);
+      if (panel.kind === "move") setSelected(value);
+      return next;
+    });
   }
 
   // nnkienn: đổi chỗ bài với bài liền trước hoặc liền sau
@@ -157,114 +166,135 @@ export function WeekPlan({ plan, profileId, today, onChange }: {
     <button type="button" className="text-button" disabled={busy} onClick={() => setPanel(undefined)}>{t.security.cancel}</button>
   </div>;
 
-  return <section ref={section} className="panel dashboard-week" id="fit-week" tabIndex={-1} aria-labelledby="fit-week-title" aria-busy={busy}>
-    <header className="dashboard-section-header">
-      <div>
-        <h2 id="fit-week-title">{t.plan.title}</h2>
-        <p>{t.plan.from} <time dateTime={plan.week_start}>{formatPlanDate(plan.week_start, locale)}</time></p>
-      </div>
-      {today && <Image className="dashboard-week-mascot" src={fitMascot} alt="" width={49} height={49} />}
+  // nnkienn: đổi ngày đang xem thì đóng chế độ sửa và bảng đang mở
+  function pick(day: string) {
+    setSelected(day);
+    setEditing(false);
+    setPanel(undefined);
+    setNotice("");
+  }
+
+  return <section ref={section} className="panel dashboard-week fit-plan" id="fit-week" tabIndex={-1}
+    aria-labelledby="fit-week-title" aria-busy={busy}>
+    <header className="fit-plan-header">
+      <h2 id="fit-week-title">{t.plan.title}</h2>
+      <p>{t.plan.from} <time dateTime={plan.week_start}>{formatPlanDate(plan.week_start, locale)}</time></p>
     </header>
+    <div className="fit-plan-days" role="group" aria-label={t.dashboard.weekDays}>
+      {days.map(day => {
+        const item = plan.sessions.find(entry => entry.day === day);
+        return <button key={day} type="button" className="fit-plan-day" aria-pressed={day === selected}
+          data-session={!!item} data-today={day === today}
+          aria-label={`${formatPlanDate(day, locale)} · ${item
+            ? t.dashboard.exerciseCount.replace("{count}", number.format(count(item))) : copy.restDay}`}
+          onClick={() => pick(day)}>
+          <span>{weekday.format(new Date(`${day}T00:00:00Z`))}</span>
+          <strong>{number.format(Number(day.slice(8)))}</strong>
+          <i aria-hidden="true" />
+        </button>;
+      })}
+    </div>
     {error && <Notice status="alert">{error}</Notice>}
     {notice && <Notice>{notice}</Notice>}
     {busy && <p role="status" className="sr-only">{t.loading}</p>}
-    <div className="dashboard-week-sessions">
-      {plan.sessions.map(session => {
-        const here = panel?.session === session.id ? panel : undefined;
-        const exercises = session.items.filter(item => item.exercise_id).length;
-        return <details className="dashboard-session fit-plan-session" key={session.id} data-today={session.day === today}
-          data-editable={!!session.editable}>
-          <summary>
-            <span>
-              <time dateTime={session.day}>{formatPlanDate(session.day, locale)}</time>
-              {session.day === today && <small className="dashboard-session-today">{t.dashboard.today}</small>}
-            </span>
-            <span className="dashboard-session-count">
-              {t.dashboard.exerciseCount.replace("{count}", number.format(exercises))}
-            </span>
-          </summary>
-          <ol className="fit-plan-items">{session.items.map((item, index) => {
-            const mine = here?.position === item.position ? here : undefined;
-            return <li key={item.exercise_id ?? `slot-${item.position}`} className="fit-plan-item" data-open={!!mine}>
-              <div className="fit-plan-item-head">
-                <span className="fit-plan-number" aria-hidden="true">{number.format(index + 1)}</span>
-                <div className="fit-plan-item-text">
-                  <p className="dashboard-pattern">{t.plan.patterns[item.pattern]}</p>
-                  {item.exercise_id
-                    ? <Link href={`/exercises/${encodeURIComponent(item.exercise_id)}`}>{item.name_vi}</Link>
-                    : <p>{item.explanation}</p>}
-                  {item.exercise_id && <p className="fit-plan-dose" data-empty={!item.prescription}>{dose(item)}</p>}
+    <div className="fit-plan-day-view" key={selected}>
+      <div className="fit-plan-day-head">
+        <div>
+          <h3><time dateTime={selected}>{formatPlanDate(selected, locale)}</time></h3>
+          <p>{selected === today ? `${t.dashboard.today} · ` : ""}{session
+            ? t.dashboard.exerciseCount.replace("{count}", number.format(count(session))) : copy.restDay}</p>
+        </div>
+        {session?.editable && <button type="button" className={editing ? "button" : "secondary"} disabled={busy}
+          aria-pressed={editing} onClick={() => { setEditing(!editing); setPanel(undefined); }}>
+          {editing ? copy.finish : copy.editSession}</button>}
+      </div>
+      {!session ? <p className="fit-plan-empty">{copy.restHint}</p> : <>
+        {!session.editable && <p className="fit-plan-hint">{copy.locked}</p>}
+        <ol className="fit-plan-items" data-editing={editing || undefined}>{session.items.map((item, index) => {
+          const mine = panel?.position === item.position ? panel : undefined;
+          const text = <span className="fit-plan-text">
+            <small>{t.plan.patterns[item.pattern]}</small>
+            <strong>{item.exercise_id ? item.name_vi : item.explanation}</strong>
+            {item.exercise_id && <em data-empty={!item.prescription || undefined}>{dose(item)}</em>}
+          </span>;
+          return <li key={item.exercise_id ?? `slot-${item.position}`} className="fit-plan-item" data-open={!!mine || undefined}>
+            {!editing ? (item.exercise_id
+              ? <Link className="fit-plan-row" href={`/exercises/${encodeURIComponent(item.exercise_id)}`}>
+                <b className="fit-plan-number">{number.format(index + 1)}</b>{text}<NavIcon name="back" />
+              </Link>
+              : <div className="fit-plan-row"><b className="fit-plan-number">{number.format(index + 1)}</b>{text}</div>)
+              : <>
+                <div className="fit-plan-row">
+                  <div className="fit-plan-order">
+                    <button type="button" className="icon-button" disabled={busy || index === 0}
+                      aria-label={copy.moveUp.replace("{name}", name(item))}
+                      onClick={event => reorder(event.currentTarget, session, index, -1)}>
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6" /></svg>
+                    </button>
+                    <button type="button" className="icon-button" disabled={busy || index === session.items.length - 1}
+                      aria-label={copy.moveDown.replace("{name}", name(item))}
+                      onClick={event => reorder(event.currentTarget, session, index, 1)}>
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-6-6 6 6 6-6" /></svg>
+                    </button>
+                  </div>
+                  {text}
                 </div>
-                {session.editable && session.items.length > 1 && <div className="fit-plan-order">
-                  <button type="button" className="icon-button" disabled={busy || index === 0}
-                    aria-label={copy.moveUp.replace("{name}", name(item))}
-                    onClick={event => reorder(event.currentTarget, session, index, -1)}>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg>
+                <div className="fit-plan-actions" role="group" aria-label={copy.actionsFor.replace("{name}", name(item))}>
+                  {item.exercise_id && <button type="button" className="secondary" disabled={busy}
+                    onClick={event => open(event.currentTarget, session, "load", item.position)}>{copy.editLoad}</button>}
+                  <button type="button" className="secondary" disabled={busy}
+                    onClick={event => open(event.currentTarget, session, "replace", item.position)}>{copy.replace}</button>
+                  <button type="button" className="icon-button fit-plan-remove" disabled={busy}
+                    aria-label={`${copy.remove}: ${name(item)}`} title={copy.remove}
+                    onClick={event => open(event.currentTarget, session, "remove", item.position)}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>
                   </button>
-                  <button type="button" className="icon-button" disabled={busy || index === session.items.length - 1}
-                    aria-label={copy.moveDown.replace("{name}", name(item))}
-                    onClick={event => reorder(event.currentTarget, session, index, 1)}>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-                  </button>
-                </div>}
+                </div>
+              </>}
+            {mine?.kind === "replace" && choices(copy.chooseExercise, copy.noExercises)}
+            {mine?.kind === "load" && <form className="fit-plan-panel fit-plan-load"
+              aria-label={copy.editLoad} onSubmit={event => saveLoad(event, session, item.position)}>
+              <p className="fit-plan-panel-title">{copy.editLoad}</p>
+              <div className="fit-plan-fields">
+                <label>{copy.sets}<input name="sets" type="number" inputMode="numeric" min={1} max={30} required autoFocus
+                  defaultValue={item.prescription?.sets ?? 3} /></label>
+                <label>{copy.repMin}<input name="rep_min" type="number" inputMode="numeric" min={4} max={100} required
+                  defaultValue={item.prescription?.rep_min ?? 8} /></label>
+                <label>{copy.repMax}<input name="rep_max" type="number" inputMode="numeric" min={4} max={100} required
+                  defaultValue={item.prescription?.rep_max ?? 12} /></label>
+                <label>{copy.weight}<input name="weight_kg" type="number" inputMode="decimal" min={0.5} max={1000} step={0.5}
+                  defaultValue={item.prescription?.weight_kg ?? ""} /></label>
+                <label>{copy.weightStep}<input name="weight_step_kg" type="number" inputMode="decimal" min={0.5} max={1000} step={0.5}
+                  defaultValue={item.prescription?.weight_kg ? item.prescription.weight_step_kg : ""} /></label>
               </div>
-              {session.editable && <div className="fit-plan-actions" role="group"
-                aria-label={copy.actionsFor.replace("{name}", name(item))}>
-                {item.exercise_id && <button type="button" className="secondary" disabled={busy}
-                  onClick={event => open(event.currentTarget, session, "load", item.position)}>{copy.editLoad}</button>}
-                <button type="button" className="secondary" disabled={busy}
-                  onClick={event => open(event.currentTarget, session, "replace", item.position)}>{copy.replace}</button>
-                <button type="button" className="icon-button fit-plan-remove" disabled={busy}
-                  aria-label={`${copy.remove}: ${name(item)}`} title={copy.remove}
-                  onClick={event => open(event.currentTarget, session, "remove", item.position)}>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>
-                </button>
-              </div>}
-              {mine?.kind === "replace" && choices(copy.chooseExercise, copy.noExercises)}
-              {mine?.kind === "load" && <form className="fit-plan-panel fit-plan-load"
-                aria-label={copy.editLoad} onSubmit={event => saveLoad(event, session, item.position)}>
-                <p className="fit-plan-panel-title">{copy.editLoad}</p>
-                <div className="fit-plan-fields">
-                  <label>{copy.sets}<input name="sets" type="number" inputMode="numeric" min={1} max={30} required autoFocus
-                    defaultValue={item.prescription?.sets ?? 3} /></label>
-                  <label>{copy.repMin}<input name="rep_min" type="number" inputMode="numeric" min={4} max={100} required
-                    defaultValue={item.prescription?.rep_min ?? 8} /></label>
-                  <label>{copy.repMax}<input name="rep_max" type="number" inputMode="numeric" min={4} max={100} required
-                    defaultValue={item.prescription?.rep_max ?? 12} /></label>
-                  <label>{copy.weight}<input name="weight_kg" type="number" inputMode="decimal" min={0.5} max={1000} step={0.5}
-                    defaultValue={item.prescription?.weight_kg ?? ""} /></label>
-                  <label>{copy.weightStep}<input name="weight_step_kg" type="number" inputMode="decimal" min={0.5} max={1000} step={0.5}
-                    defaultValue={item.prescription?.weight_kg ? item.prescription.weight_step_kg : ""} /></label>
-                </div>
-                <p className="fit-plan-hint">{copy.weightHint}</p>
-                <div className="actions">
-                  <button className="button" disabled={busy}>{copy.save}</button>
-                  <button type="button" className="secondary" disabled={busy} onClick={() => setPanel(undefined)}>{t.security.cancel}</button>
-                </div>
-              </form>}
-              {mine?.kind === "remove" && <div className="fit-plan-panel fit-plan-confirm" role="group"
-                aria-label={copy.removeConfirm.replace("{name}", name(item))}>
-                <p className="fit-plan-panel-title">{copy.removeConfirm.replace("{name}", name(item))}</p>
-                <div className="actions">
-                  <button type="button" className="danger-button" disabled={busy} autoFocus
-                    onClick={() => remove(session, item.position)}>{copy.remove}</button>
-                  <button type="button" className="secondary" disabled={busy} onClick={() => setPanel(undefined)}>{copy.keep}</button>
-                </div>
-              </div>}
-            </li>;
-          })}</ol>
-          {session.editable && <>
-            {here?.kind === "add" && choices(copy.chooseAddition, copy.noAdditions)}
-            {here?.kind === "move" && choices(copy.chooseDay, copy.noDays)}
-            <div className="fit-plan-session-actions">
-              <button type="button" className="secondary" disabled={busy}
-                onClick={event => open(event.currentTarget, session, "add")}>+ {copy.add}</button>
-              <button type="button" className="secondary" disabled={busy}
-                onClick={event => open(event.currentTarget, session, "move")}>{copy.move}</button>
-            </div>
-          </>}
-        </details>;
-      })}
+              <p className="fit-plan-hint">{copy.weightHint}</p>
+              <div className="actions">
+                <button className="button" disabled={busy}>{copy.save}</button>
+                <button type="button" className="secondary" disabled={busy} onClick={() => setPanel(undefined)}>{t.security.cancel}</button>
+              </div>
+            </form>}
+            {mine?.kind === "remove" && <div className="fit-plan-panel fit-plan-confirm" role="group"
+              aria-label={copy.removeConfirm.replace("{name}", name(item))}>
+              <p className="fit-plan-panel-title">{copy.removeConfirm.replace("{name}", name(item))}</p>
+              <div className="actions">
+                <button type="button" className="danger-button" disabled={busy} autoFocus
+                  onClick={() => remove(session, item.position)}>{copy.remove}</button>
+                <button type="button" className="secondary" disabled={busy} onClick={() => setPanel(undefined)}>{copy.keep}</button>
+              </div>
+            </div>}
+          </li>;
+        })}</ol>
+        {editing && <>
+          {panel?.kind === "add" && choices(copy.chooseAddition, copy.noAdditions)}
+          {panel?.kind === "move" && choices(copy.chooseDay, copy.noDays)}
+          <div className="fit-plan-session-actions">
+            <button type="button" className="secondary" disabled={busy}
+              onClick={event => open(event.currentTarget, session, "add")}>+ {copy.add}</button>
+            <button type="button" className="secondary" disabled={busy}
+              onClick={event => open(event.currentTarget, session, "move")}>{copy.move}</button>
+          </div>
+        </>}
+      </>}
     </div>
   </section>;
 }

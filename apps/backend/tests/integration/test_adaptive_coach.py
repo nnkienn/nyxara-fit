@@ -14,11 +14,13 @@ from test_meals import prepare_health, sign_in
 from test_plan_edits import MONDAY, WORKOUT, make_plan, step
 
 from app.application import health_profile, today_workout, training_plan
+from app.application.coach import reply_problems
 from app.application.food_search import FoodSearch
-from app.application.prompts.coach import COACH_TOOL_V2
 from app.application.tracking import TrackingService
-from app.domain.ports.llm import LLMUnavailable
+from app.config import FIXTURE_DIRECTORY
+from app.domain.ports.llm import LLMUnavailable, ToolReply, ToolRequest
 from app.domain.push import encode_push_key
+from app.infrastructure.adapters.exercises.catalog import load_catalog, seed_catalog
 from app.infrastructure.adapters.health.store import SQLHealthStore
 from app.infrastructure.adapters.llm.fake import FakeLLM
 from app.infrastructure.adapters.push.push import public_push_key, send_reminder
@@ -109,9 +111,9 @@ async def test_weekly_calorie_review_updates_existing_targets(auth_case):
     assert summary.status_code == 200 and summary.json()["calorie_review"] == review.json()
 
 
-# nnkienn: chat áp luật khẩn cấp và không lưu bữa hay cân trước bước xác nhận
+# nnkienn: không có model vẫn chạy câu lệnh rõ ràng; bữa và cân chắc chắn tự lưu, hoàn tác được
 @pytest.mark.anyio
-async def test_coach_previews_and_confirms_through_existing_apis(auth_case):
+async def test_coach_logs_without_model_and_undoes(auth_case):
     client, mail, _ = auth_case
     profile, headers = await sign_in(client, mail)
     await prepare_health(client, profile, headers)
@@ -120,49 +122,74 @@ async def test_coach_previews_and_confirms_through_existing_apis(auth_case):
     assert urgent.json()["status"] == "urgent" and "115" in urgent.json()["message"]
     meal = await client.post(url, headers=headers, json={"message": "Mình ăn 150g cơm trắng"})
     assert meal.status_code == 200, meal.text
-    draft = meal.json()["meal"]
-    assert meal.json()["status"] == "review" and draft["calories"] == 195
-    assert (await client.get("/meals/today", headers=headers)).json()["consumed_calories"] == 0
-    confirmed = await client.put(f"/meals/{draft['id']}/confirmation", headers=headers)
-    assert confirmed.status_code == 200
-    preview = await client.post(url, headers=headers, json={"message": "Tôi cân 77,4 kg"})
-    weight = preview.json()["weight"]["reading"]
-    assert weight["weight_kg"] == 77.4
+    saved = meal.json()["meal"]
+    assert meal.json()["status"] == "answered" and saved["calories"] == 195
+    assert saved["confirmed_at"] is not None
+    assert (await client.get("/meals/today", headers=headers)).json()["consumed_calories"] == 195
+    weight = await client.post(url, headers=headers, json={"message": "Tôi cân 77,4 kg"})
+    reading = weight.json()["saved_weight"]
+    assert weight.json()["status"] == "answered" and reading["weight_kg"] == 77.4
+    assert [item["weight_kg"] for item in
+            (await client.get("/weight-logs", headers=headers)).json()] == [77.4]
+    jump = await client.post(url, headers=headers, json={"message": "Tôi cân 90 kg"})
+    assert jump.json()["status"] == "review" and jump.json()["saved_weight"] is None
+    assert jump.json()["weight"]["confirmed_previous"]["weight_kg"] == 77.4
+    undo = await client.delete(f"/weight-logs/{reading['day']}", headers=headers)
+    assert undo.status_code == 204
     assert (await client.get("/weight-logs", headers=headers)).json() == []
-    response = await client.put(f"/weight-logs/{weight['day']}", headers=headers,
-                                json={"weight_kg": weight["weight_kg"]})
-    assert response.status_code == 201, response.text
     summary = await client.post(url, headers=headers, json={"message": "Tóm tắt tuần"})
     assert summary.json()["summary"]["report"]["profile_id"] == profile
     combined = await client.post(url, headers=headers, json={
         "message": (
             "Mình ăn 150g cơm trắng; 80g chuối; mình ăn thêm 50g trứng luộc; "
-            "mình cân 77,4 kg; tóm tắt tuần"
+            "mình cân 77,4 kg; mình uống 2 ly nước; tóm tắt tuần"
         ),
     })
     assert combined.status_code == 200, combined.text
     result = combined.json()
-    assert [entry["tool"] for entry in result["results"]] == ["meal", "weight", "week"]
-    assert result["status"] == "review" and result["meal"]["confirmed_at"] is None
+    assert [entry["tool"] for entry in result["results"]] == ["meal", "weight", "water", "week"]
+    assert result["status"] == "answered" and result["meal"]["confirmed_at"] is not None
     assert len(result["meal"]["items"]) == 3 and result["meal"]["macros"]["protein_g"] > 4
-    assert result["weight"]["reading"]["weight_kg"] == 77.4
+    assert result["saved_weight"]["weight_kg"] == 77.4
+    assert result["saved_water"]["amount_ml"] == 500
     assert result["summary"]["report"]["profile_id"] == profile
 
 
-# nnkienn: giới hạn vòng tool, kiểm trích dẫn và không gọi AI khi có tín hiệu khẩn cấp
+# nnkienn: agent gọi nhiều công cụ qua nhiều vòng; tham số sai/không có trong tin nhắn bị chặn;
+# lời model có số bịa bị thay bằng câu mẫu; tín hiệu khẩn cấp không tới model
 @pytest.mark.anyio
-async def test_coach_routes_multiple_tools_with_verbatim_input(auth_case):
-    client, mail, _ = auth_case
+async def test_coach_agent_tool_calls_are_validated_and_grounded(auth_case):
+    client, mail, db = auth_case
     profile, headers = await sign_in(client, mail)
     await prepare_health(client, profile, headers)
+    async with AsyncSession(db, join_transaction_mode="create_savepoint") as seed, seed.begin():
+        await seed_catalog(seed, load_catalog(FIXTURE_DIRECTORY / "exercises.json"))
+
+    def call(name, arguments, index=0):
+        return ToolRequest(f"{name}-{index}", name, json.dumps(arguments, ensure_ascii=False))
+
+    meal = {"items": [{"name": "cơm trắng", "quantity": 150, "unit": "g"}]}
     model = FakeLLM(
-        '{"tool":"weight","quote":"99 kg"}',
-        '{"tool":"today","quote":"lịch của mình"}',
-        '{"tool":"today","quote":"lịch của mình"}',
-        '{"tool":"week","quote":"tóm kết cho mình"}',
+        ToolReply(None, (
+            call("log_weight", {"weight_kg": 99}),
+            call("today_workout", {"profile_id": profile}),  # Bỏ qua: danh tính lấy từ phiên.
+            call("log_weight", {"weight_kg": 999}, 2),
+            call("exercise_guide", {"question": "chống đẩy tường làm thế nào"}),
+        )),
+        ToolReply(None, (
+            call("log_weight", {"weight_kg": 77.4}, 1), call("log_meal", meal),
+            call("today_workout", {}, 1), call("week_summary", {}),
+            call("log_water", {}),
+        )),
         LLMUnavailable(),  # Lời động viên tuần rơi về câu mẫu.
-        '{"tool":"meal","quote":"150g cơm trắng"}',
-        '{"tool":"weight","quote":"77,4 kg"}',
+        ToolReply("Chống đẩy tường: giữ thân thẳng, hạ ngực về phía tường.", ()),
+        ToolReply(None, (call("exercise_guide", {"question": "chống đẩy tường"}),)),
+        ToolReply("Tập 45 phút mỗi ngày để đảm bảo giảm cân.", ()),
+        ToolReply("Tập 30 phút mỗi ngày.", ()),  # Viết lại vẫn bịa số → câu do code viết.
+        ToolReply("Gà kho chỉ 180 kcal.", ()),
+        ToolReply("Bỏ da gà và kho ít dầu là nhẹ hơn nhiều.", ()),  # Viết lại đạt.
+        ToolReply("Đã ghi 1 ly nước rồi nhé!", ()),  # Nói đã ghi mà chưa gọi công cụ.
+        ToolReply(None, (call("log_water", {}, 3),)),
     )
     client._transport.app.state.llm = model
     url = "/coach/messages"
@@ -171,18 +198,46 @@ async def test_coach_routes_multiple_tools_with_verbatim_input(auth_case):
     })
     assert emergency.json()["status"] == "urgent"
     assert emergency.json()["results"] == [] and model.calls == []
-    message = "Mức 77,4 kg, phần 150g cơm trắng, lịch của mình, tóm kết cho mình"
-    response = await client.post(url, headers=headers, json={"message": message})
+
+    message = ("Mức 77,4 kg, phần 150g cơm trắng, uống 1 ly nước, lịch của mình, tóm kết tuần, "
+               "chống đẩy tường?")
+    response = await client.post(url, headers=headers, json={
+        "message": message, "history": [{"role": "user", "content": "Chào coach"}],
+    })
     assert response.status_code == 200, response.text
     answer = response.json()
-    assert [item["tool"] for item in answer["results"]] == ["today", "week", "meal", "weight"]
-    requests = [json.loads(call.prompt) for call in model.calls if call.system == COACH_TOOL_V2]
-    assert len(model.calls) == 7
-    assert [len(item["completed"]) for item in requests] == [0, 0, 1, 1, 2, 3]
-    assert answer["weight"]["reading"]["weight_kg"] == 77.4
+    assert len(model.calls) == 4
+    assert "Chào coach" in model.calls[0].prompt and "calo_hom_nay" in model.calls[0].system
+    tool_messages = [item for item in json.loads(model.calls[1].prompt) if item["role"] == "tool"]
+    assert len(json.loads(model.calls[3].prompt)) == 2 + (1 + 4) + (1 + 5)  # 2 tin + 2 vòng
+    assert json.loads(tool_messages[0]["content"])["status"] == "insufficient"  # 99 kg không có
+    assert json.loads(tool_messages[1]["content"])["status"] == "answered"
+    assert json.loads(tool_messages[2]["content"])["status"] == "error"  # 999 kg sai schema
+    assert {item["tool"] for item in answer["results"]} == {
+        "weight", "today", "guide", "meal", "week", "water"}
+    assert answer["saved_weight"]["weight_kg"] == 77.4
     assert answer["meal"]["macros"]["protein_g"] == 4.04
-    assert (await client.get("/weight-logs", headers=headers)).json() == []
-    assert (await client.get("/meals/today", headers=headers)).json()["total"] == 0
+    assert answer["saved_water"]["amount_ml"] == 250
+    assert answer["sources"][0]["exercise_id"] == "wall-push-up"
+    assert answer["message"].endswith("hạ ngực về phía tường.")
+    assert (await client.get("/meals/today", headers=headers)).json()["total"] == 1
+
+    invented = await client.post(url, headers=headers, json={"message": "chống đẩy tường?"})
+    assert invented.json()["message"] == "Theo hướng dẫn trong kho bài tập:"
+    assert invented.json()["sources"]
+
+    retry = json.loads(model.calls[6].prompt)[-1]["content"]
+    assert "đảm bảo giảm" in retry and "45" in retry
+    chat = await client.post(url, headers=headers, json={"message": "Gà kho sao cho nhẹ?"})
+    assert chat.json()["status"] == "answered" and chat.json()["results"] == []
+    assert chat.json()["message"] == "Bỏ da gà và kho ít dầu là nhẹ hơn nhiều."
+    assert len(model.calls) == 9
+
+    water = await client.post(url, headers=headers, json={
+        "message": "vừa uống 1 ly nước, tập bị đau gối"})
+    assert [item["tool"] for item in water.json()["results"]] == ["pain", "water"]
+    assert water.json()["saved_water"]["amount_ml"] == 250 and len(model.calls) == 11
+    assert "chưa gọi công cụ" in json.loads(model.calls[10].prompt)[-1]["content"]
 
 
 # nnkienn: cổng đồng ý chặn gọi dự phòng trước khi chọn và sau khi thu hồi
@@ -353,3 +408,12 @@ async def test_food_search_preserves_exact_before_semantic():
     search = FoodSearch(labels, FakeEmbedding())
     assert await search.search("gạo đã nấu", 1) == ["rice"]
     assert await search.search("Táo", 1) == ["apple"]
+
+
+# nnkienn: lời model lộ tên công cụ nội bộ hoặc có số không nguồn thì bị loại
+def test_coach_reply_guard():
+    assert reply_problems("Bỏ da gà, kho ít dầu và ăn kèm 2 đĩa rau.", "") == []
+    assert reply_problems("Bạn dùng exercise_guide để hỏi nhé.", "") == [
+        "có từ không được dùng «exercise_guide»"]
+    assert reply_problems("Gà kho chỉ 180 kcal.", "") == ["có số không có trong dữ liệu: 180"]
+    assert reply_problems("Còn 1880 kcal.", '{"con_lai": 1880}') == []

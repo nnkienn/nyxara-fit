@@ -80,13 +80,13 @@ export function Screen({ children, compact = false, ref, style, refreshControl }
 }
 
 // nnkienn: dùng chung phản hồi chạm và trạng thái vô hiệu hóa cho mọi nút native
-export function ButtonSurface({ style, pressedStyle, accessibilityRole = "button", accessibilityState, disabled = accessibilityState?.disabled, ...props }:
-  Omit<PressableProps, "style"> & { style?: StyleProp<ViewStyle>; pressedStyle?: StyleProp<ViewStyle> }) {
+export function ButtonSurface({ style, pressedStyle, scaleOnPress = true, accessibilityRole = "button", accessibilityState, disabled = accessibilityState?.disabled, ...props }:
+  Omit<PressableProps, "style"> & { style?: StyleProp<ViewStyle>; pressedStyle?: StyleProp<ViewStyle>; scaleOnPress?: boolean }) {
   const styles = useFitStyles();
   return <Pressable {...props} accessibilityRole={accessibilityRole}
     accessibilityState={{ ...accessibilityState, disabled: !!disabled }} disabled={disabled}
     style={({ pressed }) => [styles.control, style,
-      disabled ? styles.controlDisabled : pressed && [pressedStyle ?? styles.secondaryPressed, { transform: [{ scale: .97 }] }]]} />;
+      disabled ? styles.controlDisabled : pressed && [pressedStyle ?? styles.secondaryPressed, scaleOnPress && { transform: [{ scale: .97 }] }]]} />;
 }
 
 const icons = {
@@ -142,13 +142,13 @@ export function Rise({ delay = 0, style, children }: { delay?: number; style?: S
 }
 
 // nnkienn: nút native có nhãn rõ và vùng bấm đủ rộng
-export function Button({ title, onPress, disabled = false, variant = "primary", large = false, icon }: {
+export function Button({ title, onPress, disabled = false, variant = "primary", large = false, icon, scaleOnPress, testID }: {
   title: string; onPress: () => void; disabled?: boolean; variant?: "primary" | "secondary" | "destructive";
-  large?: boolean; icon?: ImageSourcePropType;
+  large?: boolean; icon?: ImageSourcePropType; scaleOnPress?: boolean; testID?: string;
 }) {
   const styles = useFitStyles();
   const largePrimary = large && variant === "primary";
-  return <ButtonSurface disabled={disabled} onPress={onPress} accessibilityLabel={title}
+  return <ButtonSurface disabled={disabled} onPress={onPress} accessibilityLabel={title} scaleOnPress={scaleOnPress} testID={testID}
     style={[styles.button, styles[variant], large && styles.large, largePrimary && styles.largePrimary]}
     pressedStyle={largePrimary ? styles.largePrimary : styles[`${variant}Pressed`]}>
     {!!icon && <Image source={icon} style={styles.providerIcon} accessible={false} importantForAccessibility="no" />}

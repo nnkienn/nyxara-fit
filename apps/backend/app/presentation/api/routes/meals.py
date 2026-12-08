@@ -17,6 +17,7 @@ from app.application.meals import (
     CatalogFood,
     CatalogPortion,
     ManualPortion,
+    MealLog,
     MealSuggestion,
 )
 from app.domain.meals import (
@@ -30,8 +31,8 @@ from app.domain.meals import (
     normalize_barcode,
 )
 from app.presentation.api.auth_dependencies import CurrentActor
-from app.presentation.api.dependencies import Meals
-from app.presentation.api.photo_upload import PHOTO_REQUEST, local_photo
+from app.presentation.api.dependencies import BackupAI, Meals
+from app.presentation.api.photo_upload import PHOTO_REQUEST, read_photo_upload
 
 router = APIRouter(tags=["Nhật ký bữa ăn"])
 Barcode = Annotated[str, AfterValidator(normalize_barcode)]
@@ -101,10 +102,12 @@ class CatalogItemInput(BaseModel):
     source: Literal["catalog"]
     food_id: Annotated[str, StringConstraints(min_length=1, max_length=100)]
     amount: Amount
+    quantity: Annotated[float, Field(gt=0, le=100, allow_inf_nan=False)] | None = None
+    unit: Annotated[str, StringConstraints(min_length=1, max_length=20)] | None = None
 
-    # nnkienn: kho backend quyết định nhãn và calo nguồn
+    # nnkienn: kho backend quyết định nhãn và calo nguồn; số lượng/đơn vị để nhớ khẩu phần riêng
     def portion(self) -> CatalogPortion:
-        return CatalogPortion(self.food_id, self.amount)
+        return CatalogPortion(self.food_id, self.amount, self.quantity, self.unit)
 
 
 ItemInput = Annotated[
@@ -121,11 +124,13 @@ class DraftInput(BaseModel):
     meal_type: MealType | None = None
 
 
-# nnkienn: giới hạn văn bản từ bàn phím hoặc mic của thiết bị
+# nnkienn: giới hạn văn bản từ bàn phím hoặc mic của thiết bị, ngày và loại bữa đang chọn
 class MealTextInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=800)]
+    day: date | None = None
+    meal_type: MealType | None = None
 
 
 # nnkienn: chỉ cập nhật lượng theo thứ tự các món đã lưu trong bữa
@@ -146,26 +151,28 @@ async def search_foods(
     return await service.find_foods(actor, q, limit, offset)
 
 
-# nnkienn: xem trước từng món trong câu nhập và số gram nếu người dùng đã nói rõ
-@router.post("/meals/recognition", operation_id="recognizeMealText")
-async def recognize_meal_text(
-    payload: MealTextInput, actor: CurrentActor, service: Meals, response: Response,
-) -> tuple[MealSuggestion, ...]:
+# nnkienn: "trưa nay ăn 1 chén cơm" → tự lưu khi chắc chắn, trả gợi ý khi cần chọn lại
+@router.post("/meals/log", operation_id="logMealText")
+async def log_meal_text(
+    payload: MealTextInput, actor: CurrentActor, service: Meals, backup: BackupAI,
+    request: Request, response: Response,
+) -> MealLog:
     response.headers["Cache-Control"] = "no-store"
-    return await service.recognize_text(actor, payload.text)
+    return await service.log(actor, payload.text, None, request.app.state.llm, backup,
+                             payload.day, payload.meal_type)
 
 
-# nnkienn: nhận dạng tên món từ ảnh, để người dùng chọn món và nhập gram trước khi lưu
-@router.post("/meals/recognition/photo", operation_id="recognizeMealPhoto",
-             openapi_extra=PHOTO_REQUEST)
-async def recognize_meal_photo(
-    request: Request, actor: CurrentActor, service: Meals, response: Response,
-) -> tuple[MealSuggestion, ...]:
+# nnkienn: ảnh bữa ăn → cùng luồng tự lưu; ảnh đã bỏ metadata và thu nhỏ trước khi tới model
+@router.post("/meals/log/photo", operation_id="logMealPhoto", openapi_extra=PHOTO_REQUEST)
+async def log_meal_photo(
+    request: Request, actor: CurrentActor, service: Meals, backup: BackupAI, response: Response,
+    day: date | None = None, meal_type: MealType | None = None,
+) -> MealLog:
     await service.require_recognition(actor)
-    vision, image = await local_photo(request, str(actor.profile_id))
-    result = await service.recognize_photo(vision, image)
+    image = await read_photo_upload(request, str(actor.profile_id))
     response.headers["Cache-Control"] = "no-store"
-    return result
+    return await service.log(actor, None, image, request.app.state.food_tracking_vision, backup,
+                             day, meal_type)
 
 
 # nnkienn: trả nhãn, đơn vị và nguồn để kiểm lại trước khi lập biên nhận khẩu phần

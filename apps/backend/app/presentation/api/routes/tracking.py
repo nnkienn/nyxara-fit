@@ -12,7 +12,7 @@ from app.domain.calories import CalorieReview, WeighIn, WeightTrend
 from app.domain.tracking import MAX_WATER_ENTRY_ML, ActivityReport, Period, WaterDay, WaterEntry
 from app.presentation.api.auth_dependencies import CurrentActor
 from app.presentation.api.dependencies import Tracking
-from app.presentation.api.photo_upload import PHOTO_REQUEST, local_photo
+from app.presentation.api.photo_upload import PHOTO_REQUEST, local_vision, read_photo_upload
 
 router = APIRouter()
 
@@ -118,7 +118,8 @@ async def recognize_weight_photo(
     request: Request, actor: CurrentActor, service: Tracking, response: Response,
 ) -> WeightPhotoReading:
     await service.weight_photo_access(actor)
-    vision, image = await local_photo(request, str(actor.profile_id))
+    vision = local_vision(request)
+    image = await read_photo_upload(request, str(actor.profile_id))
     response.headers["Cache-Control"] = "no-store"
     return await service.recognize_photo(vision, image)
 

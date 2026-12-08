@@ -1,27 +1,19 @@
-from collections.abc import Awaitable, Callable
-from functools import partial
-
-from app.application.ai_preferences import AIBackup
 from app.application.authorization import authorize
-from app.application.exercise_agent import select_exercise_tool
-from app.application.exercise_questions import ExerciseAnswer, ExerciseQuestions
+from app.application.exercise_graph import related_passages
+from app.application.exercise_retrieval import ExerciseRetriever, Passage, guide_passages
 from app.application.training_plan import TrainingPlanService
 from app.domain.auth import Actor
 from app.domain.catalog import CatalogExercise
 from app.domain.errors import NotFound
 from app.domain.ports.health import HealthStore
-from app.domain.safety import URGENT_ADVICE, has_urgent_signal
 
 
-# nnkienn: trả chi tiết bài và điều phối hỏi đáp theo quyền của phiên
+# nnkienn: trả chi tiết bài, lịch hôm nay và nguồn hướng dẫn theo quyền của phiên
 class ExerciseGuidanceService:
-    # nnkienn: dùng kho hướng dẫn, lộ trình hiện hành và lựa chọn AI dự phòng
-    def __init__(
-        self, store: HealthStore, plans: TrainingPlanService, ai_backup: AIBackup | None = None,
-    ) -> None:
+    # nnkienn: dùng kho hướng dẫn và lộ trình hiện hành
+    def __init__(self, store: HealthStore, plans: TrainingPlanService) -> None:
         self.store = store
         self.plans = plans
-        self.ai_backup = ai_backup
 
     # nnkienn: lấy chi tiết bài từ cùng kho dùng để lên lộ trình
     async def exercise(self, actor: Actor, exercise_id: str) -> CatalogExercise:
@@ -32,46 +24,31 @@ class ExerciseGuidanceService:
                 raise NotFound("Không tìm thấy bài tập.")
             return entry
 
-    # nnkienn: trả lịch hôm nay từ lộ trình lưu sẵn cho cả chat và hỏi đáp
-    async def today_plan_answer(self, actor: Actor) -> ExerciseAnswer:
+    # nnkienn: câu lịch hôm nay lấy từ lộ trình lưu sẵn, dùng cho chat và bối cảnh agent
+    async def today_plan_answer(self, actor: Actor) -> str:
         plan = await self.plans.current_plan(actor, actor.profile_id)
         session = plan.today_session if plan else None
         names = ", ".join(item.name_vi for item in session.items if item.name_vi) \
             if session else ""
         if not names:
-            return ExerciseAnswer("answered", "Hôm nay bạn chưa có bài tập trong lộ trình.")
-        return ExerciseAnswer("answered", f"Buổi tập hôm nay gồm {names}.")
+            return "Hôm nay bạn chưa có bài tập trong lộ trình."
+        return f"Buổi tập hôm nay gồm {names}."
 
-    # nnkienn: kiểm quyền và dấu hiệu khẩn cấp trước khi cấp lượt hỏi Ollama
-    async def answer_exercise_question(
-        self,
-        actor: Actor,
-        question: str,
-        exercise_id: str | None,
-        knowledge: ExerciseQuestions | None,
-        limit: Callable[[str], Awaitable[None]] | None,
-    ) -> ExerciseAnswer:
+    # nnkienn: tìm lai BM25 + vector (RRF, rerank nếu có) trong kho hướng dẫn; khi so sánh thì
+    # thêm đoạn của bài cùng nhóm chuyển động/dụng cụ (đồ thị bài liên quan)
+    async def guide_sources(
+        self, actor: Actor, retriever: ExerciseRetriever, question: str,
+        exercise_id: str | None, compare: bool = False,
+    ) -> tuple[Passage, ...]:
         authorize(actor, "chat", actor.profile_id)
-        if has_urgent_signal(question):
-            return ExerciseAnswer("urgent", URGENT_ADVICE)
-        if knowledge is None:
-            return ExerciseAnswer("unavailable", "Hỏi đáp bài tập tạm thời chưa khả dụng.")
-        if limit is not None:
-            await limit(str(actor.profile_id))
-        tool = (await select_exercise_tool(knowledge.router, question, exercise_id)
-                if knowledge.router is not None else "lookup_guide")
-        if tool == "abstain":
-            return ExerciseAnswer(
-                "insufficient", "Mình có thể trả lời về bài tập hoặc buổi hôm nay."
-            )
-        if tool == "today_plan":
-            return await self.today_plan_answer(actor)
         async with self.store.transaction():
             catalog = await self.store.catalog()
         if exercise_id and not any(entry.exercise.id == exercise_id for entry in catalog):
             raise NotFound("Không tìm thấy bài tập.")
-        return await knowledge.answer(
-            question, catalog, exercise_id, compare=tool == "compare_guides",
-            backup=partial(self.ai_backup.backup_for, actor, actor.profile_id)
-            if self.ai_backup else None,
-        )
+        passages = guide_passages(catalog)
+        found = await retriever.search(question, passages, exercise_id)
+        top = found[:2 if exercise_id else 3]
+        if compare and not exercise_id:
+            top = list({p.id: p for p in (*top, *related_passages(catalog, passages, top[:2])[:2])}
+                       .values())
+        return tuple(top)

@@ -9,27 +9,98 @@ from test_meals import prepare_health, sign_in
 from app.infrastructure.adapters.llm.fake import FakeLLM
 
 
-# nnkienn: kiểm tên tiếng Việt, calo có nguồn, lịch sử và sửa khẩu phần trong báo cáo
+# nnkienn: ghi bữa bằng lời: tự lưu khi chắc chắn, hỏi lại khi thiếu, nhớ khẩu phần riêng, hoàn tác
 @pytest.mark.anyio
-async def test_text_food_history_and_portion_edit(auth_case):
+async def test_text_meal_log_portions_and_undo(auth_case):
     client, mail, _ = auth_case
     profile, headers = await sign_in(client, mail)
     other_profile, other = await sign_in(client, mail)
     await prepare_health(client, profile, headers)
     await prepare_health(client, other_profile, other)
-    response = await client.post("/meals/recognition", headers=headers, json={
+    response = await client.post("/meals/log", headers=headers, json={
         "text": "Mình ăn 150g cơm trắng và chuối 80,5 g, món nhà làm, một tô phở bò",
     })
     assert response.status_code == 200, response.text
-    rice, banana, unknown, pho = response.json()
+    assert response.json()["status"] == "review" and response.json()["meal"] is None
+    rice, banana, unknown, pho = response.json()["suggestions"]
     assert (rice["food_id"], rice["calories"]) == ("com-trang", 195)
     assert rice["macros"] == {"protein_g": 4.04, "fat_g": 0.42, "carb_g": 42.26}
-    assert rice["food"]["macros"] == {"protein_g": 2.69, "fat_g": 0.28, "carb_g": 28.17}
     assert (banana["amount_g"], banana["calories"]) == (80.5, 72)
     assert unknown["food_id"] is None and unknown["calories"] is None
-    assert pho["food_id"] == "pho-thit" and pho["portion_text"] == "một tô"
-    assert pho["amount_g"] is None and pho["calories"] is None
-    assert pho["macros"] is None and pho["food"]["macros"]["protein_g"] > 0
+    assert pho["food_id"] == "pho-thit" and pho["portion_text"] == "1 tô"
+    assert (pho["quantity"], pho["unit"], pho["amount_g"]) == (1, "tô", None)
+    assert (await client.get("/meals/today", headers=headers)).json()["total"] == 0
+
+    # Chén và quả quy gram theo bảng USDA, loại bữa đọc từ "trưa", calo do code tính.
+    saved = await client.post("/meals/log", headers=headers, json={
+        "text": "trưa nay ăn 1 chén cơm, 2 quả trứng luộc",
+    })
+    result = saved.json()
+    assert result["status"] == "saved", saved.text
+    meal = result["meal"]
+    assert [item["amount"] for item in meal["items"]] == [158, 100]
+    assert meal["calories"] == 205 + 155 and meal["meal_type"] == "lunch"
+    assert meal["confirmed_at"] is not None
+    today = (await client.get("/meals/today", headers=headers)).json()
+    assert result["remaining_calories"] == today["remaining_calories"]
+    assert today["consumed_calories"] == 360
+
+    # Sửa gram của 1 chén → lần sau "1 chén cơm" dùng khẩu phần riêng của hồ sơ này.
+    edited = await client.put(f"/meals/{meal['id']}/portions", headers=headers,
+                              json={"amounts": [200, 100]})
+    assert edited.status_code == 200 and edited.json()["items"][0]["portion"]["unit"] == "chén"
+    again = (await client.post("/meals/log", headers=headers, json={"text": "1 chén cơm"})).json()
+    assert again["meal"]["items"][0]["amount"] == 200
+    theirs = (await client.post("/meals/log", headers=other, json={"text": "1 chén cơm"})).json()
+    assert theirs["meal"]["items"][0]["amount"] == 158
+
+    # "Tô" không có trong bảng: người dùng nhập gram một lần rồi được nhớ.
+    draft = await client.post("/meals/drafts", headers=headers, json={"items": [{
+        "source": "catalog", "food_id": "pho-thit", "amount": 450, "quantity": 1, "unit": "tô",
+    }]})
+    await client.put(f"/meals/{draft.json()['id']}/confirmation", headers=headers)
+    bowls = (await client.post("/meals/log", headers=headers, json={"text": "2 tô phở bò"})).json()
+    assert bowls["status"] == "saved" and bowls["meal"]["items"][0]["amount"] == 900
+
+    # Hoàn tác = xóa bữa vừa tự lưu.
+    before = (await client.get("/meals/today", headers=headers)).json()["consumed_calories"]
+    undo = await client.delete(f"/meals/{bowls['meal']['id']}", headers=headers)
+    assert undo.status_code == 204
+    after = (await client.get("/meals/today", headers=headers)).json()["consumed_calories"]
+    assert after == before - bowls["meal"]["calories"]
+
+
+# nnkienn: model chỉ tách món; số lượng/đơn vị không có trong lời người dùng bị bỏ, không tự lưu
+@pytest.mark.anyio
+async def test_model_meal_log_keeps_only_stated_numbers(auth_case):
+    client, mail, _ = auth_case
+    profile, headers = await sign_in(client, mail)
+    await prepare_health(client, profile, headers)
+    model = FakeLLM(
+        '{"items":[{"name":"cơm","quantity":1,"unit":"chén"},'
+        '{"name":"chuối","quantity":0.5,"unit":"quả"}]}',
+        '{"items":[{"name":"cơm","quantity":1,"unit":"chén"}]}',
+    )
+    client._transport.app.state.llm = model
+    text = "trưa nay mình ăn 1 chén cơm với ít chuối"
+    review = (await client.post("/meals/log", headers=headers, json={"text": text})).json()
+    rice, banana = review["suggestions"]
+    assert review["status"] == "review" and rice["amount_g"] == 158
+    assert banana["food_id"] == "chuoi" and banana["quantity"] is None
+    saved = (await client.post("/meals/log", headers=headers, json={"text": "1 chén cơm"})).json()
+    assert saved["status"] == "saved" and model.calls[0].prompt == text
+    assert (await client.get("/meals/today", headers=headers)).json()["total"] == 1
+
+
+# nnkienn: lịch sử, sửa khẩu phần và báo cáo dùng bữa đã xác nhận
+@pytest.mark.anyio
+async def test_food_history_and_portion_edit(auth_case):
+    client, mail, _ = auth_case
+    profile, headers = await sign_in(client, mail)
+    other_profile, other = await sign_in(client, mail)
+    await prepare_health(client, profile, headers)
+    await prepare_health(client, other_profile, other)
+    rice = {"macros": {"protein_g": 4.04, "fat_g": 0.42, "carb_g": 42.26}}
     found = await client.get("/foods", headers=headers, params={"q": "pho bo", "limit": 1})
     assert found.json()[0]["id"] == "pho-thit"
 
@@ -61,6 +132,7 @@ async def test_text_food_history_and_portion_edit(auth_case):
     assert history_page.json() == {
         "day": str(day), "consumed_calories": 260, "total": 1, "meals": [],
         "consumed_macros": macros,
+        "groups": [{"meal_type": None, "calories": 260, "count": 1}],
     }
     report = await client.get(f"/profiles/{profile}/reports?period=day&day={day}", headers=headers)
     nutrition = report.json()["current"]["totals"]["nutrition"]
@@ -100,13 +172,13 @@ async def test_weight_history_and_confirmation(auth_case):
     assert exactly_three.status_code == 200
 
 
-# nnkienn: kiểm ảnh loại metadata, đầu ra model qua schema và không tự ghi nhật ký
+# nnkienn: ảnh bỏ metadata, đầu ra model qua schema, chỉ tự lưu khi mọi món quy được gram
 @pytest.mark.anyio
-async def test_photo_recognition_requires_review(auth_case):
+async def test_photo_meal_log(auth_case):
     client, mail, _ = auth_case
     profile, headers = await sign_in(client, mail)
     await prepare_health(client, profile, headers)
-    image = Image.new("RGB", (16, 16))
+    image = Image.new("RGB", (1600, 1200))
     exif = image.getexif()
     exif[270] = "private test metadata"
     data = BytesIO()
@@ -114,34 +186,38 @@ async def test_photo_recognition_requires_review(auth_case):
     headers = {**headers, "Content-Type": "image/jpeg"}
     state = client._transport.app.state
     weight_url = "/weight-logs/recognition/photo"
-    meal_url = "/meals/recognition/photo"
-    unavailable = await client.post(weight_url, headers=headers, content=data.getvalue())
-    assert unavailable.status_code == 503
+    meal_url = "/meals/log/photo"
+    for url in (weight_url, meal_url):
+        assert (await client.post(url, headers=headers, content=data.getvalue())).status_code == 503
 
     model = FakeLLM(
-        '{"names":["chuối","món lạ"]}', '{"weight_kg":77.4}', '{"names":["chuối"],"calories":90}',
+        '{"items":[{"name":"chuối","quantity":1,"unit":"quả"},'
+        '{"name":"món lạ","quantity":2,"unit":"g"}]}',
+        '{"items":[{"name":"chuối","quantity":1,"unit":"trái"}]}',
+        '{"weight_kg":77.4}',
+        '{"names":["chuối"]}', '{"items":"chuối"}',
     )
     state.food_tracking_vision = model
     assert (await client.post(meal_url, headers=headers, content=b"bad image")).status_code == 422
-    meal = await client.post(meal_url, headers=headers, content=data.getvalue())
-    banana, unknown = meal.json()
-    assert banana["food_id"] == "chuoi" and banana["calories"] is None
-    assert banana["macros"] is None and banana["food"]["macros"]["carb_g"] == 22.84
-    assert unknown["food_id"] is None
+    review = (await client.post(meal_url, headers=headers, content=data.getvalue())).json()
+    banana, unknown = review["suggestions"]
+    assert review["status"] == "review" and banana["amount_g"] == 118
+    assert unknown["food_id"] is None and unknown["quantity"] is None
+    saved = await client.post(meal_url + "?meal_type=snack", headers=headers,
+                              content=data.getvalue())
+    assert saved.json()["status"] == "saved" and saved.json()["meal"]["calories"] == 105
+    assert saved.json()["meal"]["meal_type"] == "snack"
     weight = await client.post(weight_url, headers=headers, content=data.getvalue())
     assert weight.json() == {"weight_kg": 77.4}
     assert (await client.get("/weight-logs", headers=headers)).json() == []
-    assert (await client.get("/meals/today", headers=headers)).json()["total"] == 0
     malformed = await client.post(meal_url, headers=headers, content=data.getvalue())
     assert malformed.status_code == 503
-    meal_call, weight_call, invalid_call = model.calls
-    assert "Kho tham chiếu:" in meal_call.prompt and "Chuối tươi" in meal_call.prompt
-    assert "mặt cân" in weight_call.system
-    assert invalid_call.prompt == meal_call.prompt
+    assert (await client.get("/meals/today", headers=headers)).json()["total"] == 1
     for call in model.calls:
         assert call.image is not None
         with Image.open(BytesIO(call.image)) as cleaned:
             assert cleaned.format == "JPEG" and not cleaned.getexif()
+            assert max(cleaned.size) == 768
 
 
 # nnkienn: từ chối ảnh trước khi đọc body nếu chưa xác minh hoặc chưa có hồ sơ
@@ -157,7 +233,7 @@ async def test_photo_recognition_checks_access_before_reading_body(auth_case):
         calls.append(True)
         yield b"bad image"
 
-    for path in ("/weight-logs/recognition/photo", "/meals/recognition/photo"):
+    for path in ("/weight-logs/recognition/photo", "/meals/log/photo"):
         for headers, status in ((unverified, 403), (missing_health, 409)):
             response = await client.post(
                 path, headers={**headers, "Content-Type": "image/jpeg"}, content=body(),

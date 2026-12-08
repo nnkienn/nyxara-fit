@@ -11,8 +11,23 @@ export function JournalCamera({ onCapture, onClose }: { onCapture: (base64: stri
   const camera = useRef<CameraView>(null);
   const capturing = useRef(false);
   const [ready, setReady] = useState(false);
+  const [pictureSize, setPictureSize] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  // nnkienn: chọn cỡ chụp nhỏ nhất có cạnh ngắn ≥ 720 px để ảnh tải lên nhẹ; máy chủ còn thu về 768 px
+  async function cameraReady() {
+    try {
+      const sizes = await camera.current?.getAvailablePictureSizesAsync() ?? [];
+      const small = sizes.map(size => ({ size, match: /(\d+)x(\d+)/.exec(size) }))
+        .filter(item => item.match && Math.min(Number(item.match[1]), Number(item.match[2])) >= 720)
+        .sort((a, b) => Number(a.match![1]) * Number(a.match![2]) - Number(b.match![1]) * Number(b.match![2]));
+      setPictureSize(small[0]?.size);
+    } catch {
+      setPictureSize(undefined);
+    }
+    setReady(true);
+  }
 
   // nnkienn: kiểm tra ảnh theo giới hạn API trước khi gửi
   async function takePhoto() {
@@ -37,7 +52,7 @@ export function JournalCamera({ onCapture, onClose }: { onCapture: (base64: stri
 
   return <View style={styles.row}>
     <CameraView ref={camera} style={{ height: 250, borderRadius: 12, overflow: "hidden" }}
-      onCameraReady={() => setReady(true)} onMountError={() => setError(t.journal.photoInvalid)} />
+      pictureSize={pictureSize} onCameraReady={() => { void cameraReady(); }} onMountError={() => setError(t.journal.photoInvalid)} />
     {!!error && <Notice text={error} alert />}
     <Button title={t.journal.takePhoto} onPress={takePhoto} disabled={!ready || busy} />
     <Button title={t.journal.cancel} onPress={onClose} disabled={busy} variant="secondary" />

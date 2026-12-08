@@ -43,15 +43,22 @@ class FoodSearch:
             with suppress(asyncio.CancelledError):
                 await self.index_task
 
-    # nnkienn: món gần nghĩa luôn cần người dùng chọn trước khi backend dùng nhãn calo
-    async def search(self, text: str, limit: int, offset: int = 0) -> list[str]:
+    # nnkienn: khớp chữ sau chuẩn hóa dấu: trùng nguyên tên trước, chứa cụm từ sau
+    def lexical(self, text: str) -> tuple[list[str], list[str]]:
         needle = " ".join(terms(text))
         if not needle:
-            return []
+            return [], []
         exact = [key for key, names in self.normalized.items() if needle in names]
         partial = [key for key, names in self.normalized.items()
                    if key not in exact and any(needle in name for name in names)]
+        return exact, partial
+
+    # nnkienn: món gần nghĩa luôn cần người dùng chọn trước khi backend dùng nhãn calo
+    async def search(self, text: str, limit: int, offset: int = 0) -> list[str]:
+        exact, partial = self.lexical(text)
         matches = exact + partial
+        if not terms(text):
+            return []
         if self.embedder is None or len(matches) >= offset + limit:
             return matches[offset:offset + limit]
         try:

@@ -17,6 +17,7 @@ import { NutritionMeter, NutritionSkeleton, NutritionSummary, useNutritionStyles
 
 type Meal = components["schemas"]["Meal"];
 type Suggestion = components["schemas"]["MealSuggestion"];
+type MealLog = components["schemas"]["MealLog"];
 type WeighIn = components["schemas"]["WeighIn"];
 type FoodChoice = { suggestion: Suggestion; id: string; amount: string };
 type MealDay = components["schemas"]["DailyMeals" | "MealHistoryDay"];
@@ -87,6 +88,7 @@ export function JournalScreen() {
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [message, setMessage] = useState("");
+  const [undoable, setUndoable] = useState<Meal>();
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const writing = useRef(false);
@@ -187,17 +189,44 @@ export function JournalScreen() {
     setBusy(true);
     setError("");
     setMessage("");
+    setUndoable(undefined);
     try { await action(); }
     catch (failure) { setError(nativeError(failure, t)); }
     finally { writing.current = false; setBusy(false); }
   }
 
-  // nnkienn: hiện tên món và lượng đã tìm được để người dùng kiểm tra
+  // nnkienn: bữa backend đã tự lưu thì đóng biểu mẫu, báo calo còn lại và cho hoàn tác; còn lại hiện món để chọn
+  async function applyLog(result: MealLog) {
+    if (result.status !== "saved" || !result.meal) {
+      setFoods(result.suggestions.map(suggestion => ({ suggestion, id: suggestion.food_id ?? "", amount: suggestion.amount_g?.toString() ?? "" })));
+      return;
+    }
+    void impactAsync(ImpactFeedbackStyle.Light);
+    setMealText("");
+    setFoods(undefined);
+    setComposer(undefined);
+    setUndoable(result.meal);
+    setMessage(!pastDay && result.remaining_calories != null
+      ? copy.mealLogged.replace("{calories}", number.format(result.meal.calories))
+        .replace("{remaining}", number.format(result.remaining_calories))
+      : copy.mealSaved);
+    await load();
+  }
+
+  // nnkienn: gửi nguyên câu cho backend tách món, quy gram và tự lưu khi chắc chắn
   function analyze() {
     void run(async () => {
       setFoods(undefined);
-      const result = apiData(await nativeApi.POST("/meals/recognition", { body: { text: mealText.trim() } }));
-      setFoods(result.map(suggestion => ({ suggestion, id: suggestion.food_id ?? "", amount: suggestion.amount_g?.toString() ?? "" })));
+      await applyLog(apiData(await nativeApi.POST("/meals/log", { body: { text: mealText.trim(), day } })));
+    });
+  }
+
+  // nnkienn: hoàn tác bữa vừa tự lưu bằng API xóa có sẵn
+  function undo(meal: Meal) {
+    void run(async () => {
+      apiData(await nativeApi.DELETE("/meals/{meal_id}", { params: { path: { meal_id: meal.id } } }));
+      setMessage(copy.mealUndone);
+      await load();
     });
   }
 
@@ -250,8 +279,7 @@ export function JournalScreen() {
     void run(async () => {
       if (kind === "meal") {
         setFoods(undefined);
-        const result = apiData(await nativeApi.POST("/meals/recognition/photo", options));
-        setFoods(result.map(suggestion => ({ suggestion, id: suggestion.food_id ?? "", amount: suggestion.amount_g?.toString() ?? "" })));
+        await applyLog(apiData(await nativeApi.POST("/meals/log/photo", { ...options, params: { query: { day } } })));
       } else {
         const result = apiData(await nativeApi.POST("/weight-logs/recognition/photo", options));
         if (result.weight_kg == null) setError(copy.photoInvalid);
@@ -273,7 +301,8 @@ export function JournalScreen() {
     if (!foods?.length || !day) return;
     void run(async () => {
       setDraft(apiData(await nativeApi.POST("/meals/drafts", { body: {
-        day, items: foods.map(food => ({ source: "catalog" as const, food_id: food.id, amount: Number(food.amount.replace(",", ".")) })),
+        day, items: foods.map(food => ({ source: "catalog" as const, food_id: food.id, amount: Number(food.amount.replace(",", ".")),
+          quantity: food.suggestion.quantity ?? undefined, unit: food.suggestion.unit ?? undefined })),
       } })));
     });
   }
@@ -391,6 +420,7 @@ export function JournalScreen() {
     {busy && <Notice text={copy.working} />}
     {!!error && <Notice text={error} alert />}
     {!!message && <Notice text={message} />}
+    {undoable && <Button title={copy.undo} variant="secondary" disabled={busy} onPress={() => undo(undoable)} />}
     {day && section === "meal" && <View style={[styles.panel, ui.card]}>
       <View style={ui.row}>
         <Text accessibilityRole="header" style={styles.header}>{copy.meals}</Text>

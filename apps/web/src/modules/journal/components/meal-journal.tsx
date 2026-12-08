@@ -13,6 +13,7 @@ import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
 type Meal = components["schemas"]["Meal"];
 type MealType = NonNullable<Meal["meal_type"]>;
 type Suggestion = components["schemas"]["MealSuggestion"];
+type MealLog = components["schemas"]["MealLog"];
 const pageSize = 10;
 const mealTypes: readonly MealType[] = ["breakfast", "lunch", "dinner", "snack"];
 const portionSteps = [0.5, 1, 1.5, 2];
@@ -61,6 +62,7 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [message, setMessage] = useState("");
+  const [undoable, setUndoable] = useState<Meal>();
   const number = new Intl.NumberFormat(locale);
   const time = new Intl.DateTimeFormat(locale, { timeStyle: "short" });
 
@@ -111,23 +113,54 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
     setBusy(true);
     setError("");
     setMessage("");
+    setUndoable(undefined);
     try { await action(); }
     catch (failure) { setError(errorText(failure, t.error)); }
     finally { writing.current = false; setBusy(false); }
   }
 
-  // nnkienn: để máy chủ tìm món thay vì tách hoặc dự đoán tên món trong giao diện
+  // nnkienn: bữa backend đã tự lưu thì đóng ô ghi, báo calo còn lại và cho hoàn tác; còn lại hiện món để chọn
+  async function applyLog(result: MealLog) {
+    if (result.status !== "saved" || !result.meal) {
+      setSuggestions(result.suggestions);
+      return;
+    }
+    setSuggestions(undefined);
+    composer.current?.close();
+    setUndoable(result.meal);
+    setMessage(today && result.remaining_calories != null
+      ? copy.mealLogged.replace("{calories}", number.format(result.meal.calories))
+        .replace("{remaining}", number.format(result.remaining_calories))
+      : copy.mealSaved);
+    onChange();
+    if (offset === 0) await load();
+    else setOffset(0);
+  }
+
+  // nnkienn: gửi nguyên câu cho backend tách món, quy gram và tự lưu khi chắc chắn
   function analyze(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const text = String(new FormData(event.currentTarget).get("meal")).trim();
+    const form = event.currentTarget;
+    const text = String(new FormData(form).get("meal")).trim();
     if (!text) return;
     void run(async () => {
       setSuggestions(undefined);
-      setSuggestions(apiData(await browserApi.POST("/meals/recognition", { body: { text } })));
+      await applyLog(apiData(await browserApi.POST("/meals/log", { body: { text, day, meal_type: mealType } })));
+      form.reset();
     });
   }
 
-  // nnkienn: nén và bỏ metadata ảnh trước khi gửi đến API nhận dạng hiện có
+  // nnkienn: hoàn tác bữa vừa tự lưu bằng API xóa có sẵn
+  function undo(meal: Meal) {
+    void run(async () => {
+      apiData(await browserApi.DELETE("/meals/{meal_id}", { params: { path: { meal_id: meal.id } } }));
+      setMessage(copy.mealUndone);
+      onChange();
+      await load();
+    });
+  }
+
+  // nnkienn: nén còn 768 px và bỏ metadata ảnh trước khi gửi đến API ghi bữa
   function analyzePhoto(file: File) {
     void run(async () => {
       setSuggestions(undefined);
@@ -137,14 +170,14 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
         const bitmap = await createImageBitmap(file);
         const canvas = document.createElement("canvas");
         try {
-          const scale = Math.min(1, 1024 / Math.max(bitmap.width, bitmap.height));
+          const scale = Math.min(1, 768 / Math.max(bitmap.width, bitmap.height));
           canvas.width = Math.max(1, Math.round(bitmap.width * scale));
           canvas.height = Math.max(1, Math.round(bitmap.height * scale));
           const context = canvas.getContext("2d", { alpha: false });
           if (!context) throw new Error();
           context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
           image = await new Promise<Blob>((resolve, reject) => {
-            canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error()), "image/jpeg", 0.85);
+            canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error()), "image/jpeg", 0.8);
           });
         } finally {
           bitmap.close();
@@ -153,7 +186,8 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
         setError(copy.photoInvalid);
         return;
       }
-      setSuggestions(apiData(await browserApi.POST("/meals/recognition/photo", {
+      await applyLog(apiData(await browserApi.POST("/meals/log/photo", {
+        params: { query: { day, meal_type: mealType } },
         headers: { "Content-Type": "image/jpeg" }, body: "", bodySerializer: () => image,
       })));
     });
@@ -173,8 +207,10 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
   function preview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
+    // nnkienn: gửi kèm số lượng và đơn vị người dùng đã nói để backend nhớ khẩu phần riêng
     const items = fields.getAll("food").map((food, index) => ({ source: "catalog" as const,
       food_id: String(food), amount: Number(fields.getAll("amount")[index]),
+      quantity: suggestions?.[index]?.quantity ?? undefined, unit: suggestions?.[index]?.unit ?? undefined,
     }));
     void run(async () => {
       setDraft(apiData(await browserApi.POST("/meals/drafts", { body: { day, items, meal_type: mealType } })));
@@ -307,7 +343,9 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
     </dialog>
     {busy && <Notice>{copy.working}</Notice>}
     {error && <Notice status="alert">{error}</Notice>}
-    {message && <Notice>{message}</Notice>}
+    {message && <div className="actions"><Notice>{message}</Notice>
+      {undoable && <button type="button" className="secondary" disabled={busy} onClick={() => undo(undoable)}>{copy.undo}</button>}
+    </div>}
     {log?.total === 0 && <div className="fit-meal-empty">
       <Image src={fitMascot} alt="" sizes="72px" />
       <p><strong>{copy.mealsEmpty}</strong><span>{copy.mealsEmptyHint}</span></p>

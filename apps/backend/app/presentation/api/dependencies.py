@@ -68,11 +68,11 @@ def today_workout_service(store: HealthStorage) -> TodayWorkoutService:
 TodayWorkouts = Annotated[TodayWorkoutService, Depends(today_workout_service)]
 
 
-# nnkienn: dùng lộ trình hiện hành và cùng cấu hình đồng ý cho hỏi đáp
+# nnkienn: dùng lộ trình hiện hành để tra hướng dẫn cho chat coach
 def exercise_guidance_service(
-    store: HealthStorage, plans: TrainingPlans, backup: BackupAI,
+    store: HealthStorage, plans: TrainingPlans,
 ) -> ExerciseGuidanceService:
-    return ExerciseGuidanceService(store, plans, backup)
+    return ExerciseGuidanceService(store, plans)
 
 
 ExerciseGuidance = Annotated[ExerciseGuidanceService, Depends(exercise_guidance_service)]

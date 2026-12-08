@@ -78,8 +78,10 @@ Chạy riêng test một hàm lõi bằng `make test-hand FILE=tests/hand_coded/
   ~~~
 
   `make eval` so Hit@5, MRR@5, NDCG@5 và độ trễ trên cùng bộ câu hỏi. Dùng Compose mặc định
-  để đo BM25 và Hybrid RRF khi chỉ chạy Ollama. Nếu cross-encoder gián đoạn, hệ thống vẫn chấm
-  nguồn sau RRF. Sau lượt thử lại, API báo rõ nếu câu hỏi thiếu bằng chứng.
+  để đo BM25 và Hybrid RRF khi chỉ chạy Ollama. Nếu cross-encoder gián đoạn, hệ thống vẫn xếp
+  nguồn theo RRF. Sau đó `eval_coach` chấm agent trên 58 câu (chọn công cụ, tham số, lời trả lời)
+  và báo lỗi nếu dưới ngưỡng; kết quả các lần đo ở
+  [system-design](docs/architecture/system-design.md#chat-coach-agent-gọi-công-cụ).
 
   Lần đo local trên 10 câu, 120 đoạn:
 
@@ -93,14 +95,13 @@ Chạy riêng test một hàm lõi bằng `make test-hand FILE=tests/hand_coded/
 
 ### Agent và vận hành model
 
-- Agent điều phối công cụ theo phiên đăng nhập. Hỏi lịch hôm nay đi thẳng tới lộ trình đã lưu.
-  Hỏi kỹ thuật dùng kho hướng dẫn. Hỏi so sánh mở rộng theo đồ thị bài, nhóm chuyển động và dụng cụ.
+- Chat coach là agent gọi công cụ theo phiên đăng nhập: ghi bữa, ghi cân, báo đau, xem buổi tập,
+  calo hôm nay, tóm tắt tuần và tra kho hướng dẫn (so sánh mở rộng theo đồ thị bài).
 - Quản trị viên đã qua 2FA có thể đọc `/api/admin/ai-metrics` theo định dạng Prometheus. Số đo gồm
   số lượt và độ trễ tổng hợp của API tạo lộ trình và hỏi đáp.
 - Thử huấn luyện bộ định tuyến công cụ bằng LoRA và chấm trên câu chưa dùng để huấn luyện theo
   [hướng dẫn thí nghiệm](experiments/lora/README.md). Cổng duyệt kiểm checksum và ngưỡng đánh giá
-  trước khi cho phép xem xét đổi model. Có thể cài router đã duyệt qua `LLM_ROUTER_MODEL`.
-  `LLM_CHAT_MODEL` tiếp tục chọn model cho lộ trình và chấm nguồn.
+  trước khi cho phép xem xét đổi model. Model đã duyệt thay `LLM_CHAT_MODEL`.
 
 ### Homepage và quản trị
 

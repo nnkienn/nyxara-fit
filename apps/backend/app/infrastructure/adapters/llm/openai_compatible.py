@@ -1,9 +1,10 @@
+import json
 from base64 import b64encode
 from math import isfinite
 
 import httpx
 
-from app.domain.ports.llm import LLMUnavailable
+from app.domain.ports.llm import LLMUnavailable, ToolReply, ToolRequest
 
 
 # nnkienn: dùng JSON mode của Ollama qua API chat tương thích OpenAI
@@ -12,8 +13,10 @@ class OpenAICompatibleLLM:
         self.client = client
         self.model = model
 
-    # nnkienn: giới hạn độ dài và ánh xạ lỗi của dịch vụ model
-    async def complete_json(self, system: str, prompt: str, *, image: bytes | None = None) -> str:
+    # nnkienn: giới hạn độ dài, ép đúng JSON Schema khi có và ánh xạ lỗi của dịch vụ model
+    async def complete_json(
+        self, system: str, prompt: str, *, image: bytes | None = None, schema: dict | None = None,
+    ) -> str:
         content = prompt if image is None else [
             {"type": "text", "text": prompt},
             {"type": "image_url", "image_url": {
@@ -30,7 +33,10 @@ class OpenAICompatibleLLM:
                         {"role": "system", "content": system},
                         {"role": "user", "content": content},
                     ],
-                    "response_format": {"type": "json_object"},
+                    "response_format": {"type": "json_object"} if schema is None else {
+                        "type": "json_schema",
+                        "json_schema": {"name": "answer", "schema": schema, "strict": True},
+                    },
                     "temperature": 0,
                     "max_tokens": 1400 if image is None else 256,
                 },
@@ -43,6 +49,31 @@ class OpenAICompatibleLLM:
         if not isinstance(content, str) or not content.strip():
             raise LLMUnavailable
         return content
+
+
+    # nnkienn: một lượt tool calling; tham số công cụ giữ nguyên chuỗi JSON để tầng trên kiểm
+    async def complete_tools(self, messages: list[dict], tools: list[dict]) -> ToolReply:
+        try:
+            response = await self.client.post("chat/completions", json={
+                "model": self.model, "messages": messages, "tools": tools,
+                "temperature": 0, "max_tokens": 700,
+            })
+            response.raise_for_status()
+            message = response.json()["choices"][0]["message"]
+            calls = tuple(
+                ToolRequest(
+                    str(call.get("id") or f"call-{index}"), call["function"]["name"],
+                    arguments if isinstance(arguments := call["function"].get("arguments") or "{}",
+                                            str) else json.dumps(arguments, ensure_ascii=False),
+                )
+                for index, call in enumerate(message.get("tool_calls") or [])
+            )
+            text = message.get("content")
+        except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as error:
+            raise LLMUnavailable from error
+        if not calls and not (isinstance(text, str) and text.strip()):
+            raise LLMUnavailable
+        return ToolReply(text.strip() if isinstance(text, str) else None, calls)
 
 
 # nnkienn: lấy embedding theo lô và kiểm tra thứ tự do Ollama trả về

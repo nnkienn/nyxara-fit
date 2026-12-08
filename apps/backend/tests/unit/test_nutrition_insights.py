@@ -5,7 +5,7 @@ from app.config import FIXTURE_DIRECTORY
 from app.domain.calories import WeighIn, weight_trend
 from app.infrastructure.adapters.meals.catalog import load_foods
 
-FOODS = load_foods(FIXTURE_DIRECTORY / "foods.json")
+FOODS = load_foods(FIXTURE_DIRECTORY / "foods.json", FIXTURE_DIRECTORY / "food_portions.json")
 TODAY = date(2026, 12, 7)
 
 
