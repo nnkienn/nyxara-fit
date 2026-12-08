@@ -26,9 +26,10 @@ function Navigation({ fontFamily }: { fontFamily?: string }) {
     headerBackTitle: t.back,
     headerRight: LanguageSwitch,
   }}>
-    <Stack.Screen name="index" options={{ title: t.brand }} />
-    <Stack.Screen name="workout" options={{ title: t.workout.title }} />
-    <Stack.Screen name="journal" options={{ title: t.journal.title }} />
+    {/* nnkienn: ba màn chính đổi qua thanh tab nên không có nút lùi, không vuốt lùi và chuyển bằng mờ dần */}
+    <Stack.Screen name="index" options={{ title: t.brand, animation: "fade" }} />
+    <Stack.Screen name="workout" options={{ title: t.workout.title, animation: "fade", headerBackVisible: false, gestureEnabled: false }} />
+    <Stack.Screen name="journal" options={{ title: t.journal.title, animation: "fade", headerBackVisible: false, gestureEnabled: false }} />
     <Stack.Screen name="exercise/[exerciseId]" options={{ title: t.exercise }} />
     <Stack.Screen name="delete-account" options={{ title: t.security.deleteAccount }} />
     <Stack.Screen name="managed-login" options={{ title: t.security.managedLogin }} />

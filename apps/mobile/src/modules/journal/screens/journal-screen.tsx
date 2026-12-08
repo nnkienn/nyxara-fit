@@ -9,7 +9,8 @@ import { Text, TextInput } from "@/components/ui/typography";
 import { apiData, FitApiError, formatPlanDate, shiftCalendarDay, waterProgressData, type components } from "@nyxara-fit/shared";
 import { nativeApi, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
-import { ButtonSurface, Button, Notice, Screen, useFitStyles } from "@/components/ui/primitives";
+import { ButtonSurface, Button, Icon, Notice, Rise, Screen, useFitStyles } from "@/components/ui/primitives";
+import { FitTabBar } from "@/components/navigation/fit-tab-bar";
 import { useFitAppearance } from "@/components/ui/appearance";
 import { JournalCamera } from "../components/journal-camera";
 import { NutritionMeter, NutritionSkeleton, NutritionSummary, useNutritionStyles } from "../components/nutrition-summary";
@@ -41,7 +42,7 @@ function JournalSheet({ title, close, locked, children }: {
         <View style={ui.sheetHeading}>
           <Text accessibilityRole="header" style={[styles.header, { flex: 1 }]}>{title}</Text>
           <ButtonSurface accessibilityLabel={t.journal.cancel}
-            onPress={close} disabled={locked} style={[styles.iconButton, styles.secondary]}>
+            onPress={close} disabled={locked} style={styles.iconButton}>
             <Text style={ui.dateArrowText}>×</Text>
           </ButtonSurface>
         </View>
@@ -71,7 +72,8 @@ export function JournalScreen() {
   const [draft, setDraft] = useState<Meal>();
   const [camera, setCamera] = useState<"meal" | "weight">();
   const [section, setSection] = useState<"meal" | "water">("meal");
-  const [composer, setComposer] = useState<Section | undefined>(shortcut === "meal" || shortcut === "weight" ? shortcut : undefined);
+  const [composer, setComposer] = useState<Section>();
+  const [openMeal, setOpenMeal] = useState<string>();
   const [weightHistory, setWeightHistory] = useState(false);
   const [editingMeal, setEditingMeal] = useState<{ id: string; amounts: string[] }>();
   const [editingWater, setEditingWater] = useState<string>();
@@ -91,6 +93,7 @@ export function JournalScreen() {
   const pendingWater = useRef(new Map<string, string>());
   const number = new Intl.NumberFormat(locale);
   const time = new Intl.DateTimeFormat(locale, { timeStyle: "short" });
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
   const day = pastDay ?? today;
 
   // nnkienn: đọc tổng hôm nay theo múi giờ máy chủ và giữ nhật ký tách khỏi chế độ đơn giản
@@ -232,6 +235,14 @@ export function JournalScreen() {
     if (capture === "meal" && meals && permission && !busy && !draft) openMealShortcut();
   }, [capture, meals, permission, busy, draft]);
 
+  // nnkienn: mở đúng biểu mẫu khi chọn từ bảng ghi nhanh, kể cả khi đang đứng ở Dinh dưỡng
+  useEffect(() => {
+    if (shortcut !== "meal" && shortcut !== "water" && shortcut !== "weight") return;
+    setSection(shortcut === "water" ? "water" : "meal");
+    setComposer(shortcut);
+    router.setParams({ entry: undefined });
+  }, [shortcut]);
+
   // nnkienn: mở bản xem trước hoặc điền số cân để người dùng tự kiểm tra và lưu
   function recognizePhoto(kind: "meal" | "weight", base64: string) {
     setCamera(undefined);
@@ -345,36 +356,33 @@ export function JournalScreen() {
 
   const sections = [["meal", copy.meals], ["water", t.dashboard.water]] as const;
   const latest = weights?.[0];
-  return <Screen style={ui.screen} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshDay} tintColor={theme.primary} colors={[theme.primary]} />}>
-    {day && <View>
-      <View style={ui.calendar}>
-        <ButtonSurface accessibilityLabel={copy.previousDay} disabled={busy || refreshing || !!draft}
-          onPress={() => selectDay(shiftCalendarDay(day, -1))}
-          style={styles.iconButton}>
-          <Text accessible={false} style={ui.dateArrowText}>‹</Text>
-        </ButtonSurface>
-        <View style={ui.dateLabel}>
-          {day === today && <Text style={ui.label}>{t.dashboard.today}</Text>}
-          <Text accessibilityLiveRegion="polite" style={ui.date}>{formatPlanDate(day, locale)}</Text>
-        </View>
-        <ButtonSurface accessibilityLabel={copy.nextDay} disabled={busy || refreshing || !!draft || day === today}
-          onPress={() => selectDay(shiftCalendarDay(day, 1))}
-          style={styles.iconButton}>
-          <Text accessible={false} style={ui.dateArrowText}>›</Text>
-        </ButtonSurface>
-      </View>
-      {pastDay && today && <ButtonSurface disabled={busy || refreshing || !!draft}
-        onPress={() => selectDay(today)} style={ui.todayButton}>
-        <Text style={styles.link}>{t.dashboard.today}</Text>
-      </ButtonSurface>}
-    </View>}
+  return <View style={{ flex: 1, backgroundColor: theme.background }}><Screen style={ui.screen} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshDay} tintColor={theme.primary} colors={[theme.primary]} />}>
+    {day && today && <Rise><View style={ui.dayStrip}>
+      <ButtonSurface accessibilityLabel={copy.previousDay} disabled={busy || refreshing || !!draft}
+        onPress={() => selectDay(shiftCalendarDay(day, -1))} style={ui.dayArrow}>
+        <Icon name="back" size={18} color={theme.primaryStrong} />
+      </ButtonSurface>
+      {Array.from({ length: 7 }, (_, offset) => shiftCalendarDay(day <= shiftCalendarDay(today, -7) ? shiftCalendarDay(day, 3) : today, offset - 6)).map(value => {
+        const selected = value === day;
+        return <ButtonSurface key={value} accessibilityLabel={formatPlanDate(value, locale)} accessibilityState={{ selected }}
+          disabled={busy || refreshing || !!draft} onPress={() => selectDay(value)}
+          style={[ui.dayItem, selected && ui.dayItemActive]} pressedStyle={selected ? ui.dayItemActive : undefined}>
+          <Text style={[ui.dayWeek, selected && ui.dayTextActive]}>{weekday.format(new Date(value + "T00:00:00Z"))}</Text>
+          <Text style={[ui.dayNumber, selected && ui.dayTextActive]}>{value.slice(8)}</Text>
+        </ButtonSurface>;
+      })}
+      <ButtonSurface accessibilityLabel={copy.nextDay} disabled={busy || refreshing || !!draft || day === today}
+        onPress={() => selectDay(shiftCalendarDay(day, 1))} style={ui.dayArrow}>
+        <Icon name="back" size={18} color={theme.primaryStrong} style={{ transform: [{ scaleX: -1 }] }} />
+      </ButtonSurface>
+    </View></Rise>}
     {draft && <Notice text={copy.discardMeal} />}
     {!entry && !meals && <NutritionSkeleton />}
     {!!loadError && <><Notice text={loadError} alert /><Button title={t.retry} onPress={() => load()} disabled={busy} variant="secondary" /></>}
-    {meals && <NutritionSummary meals={meals} />}
-    {day && <View style={ui.sections}>
-      {sections.map(([key, label]) => <ButtonSurface key={key} accessibilityState={{ selected: key === section }}
-        onPress={() => { setCamera(undefined); setSection(key); }} style={[ui.section, key === section && styles.controlSelected]}>
+    {meals && <Rise delay={60}><NutritionSummary meals={meals} /></Rise>}
+    {day && <View style={ui.sections} accessibilityRole="tablist">
+      {sections.map(([key, label]) => <ButtonSurface key={key} accessibilityRole="tab" accessibilityState={{ selected: key === section }}
+        onPress={() => { setCamera(undefined); setSection(key); }} style={[ui.section, key === section && ui.sectionActive]} pressedStyle={ui.sectionActive}>
         <Text style={[ui.sectionText, key === section && ui.activeSectionText]}>{label}
           {key === "water" && water && ` · ${number.format(water.total_ml)} ${t.dashboard.milliliter}`}
         </Text>
@@ -383,7 +391,7 @@ export function JournalScreen() {
     {busy && <Notice text={copy.working} />}
     {!!error && <Notice text={error} alert />}
     {!!message && <Notice text={message} />}
-    {day && section === "meal" && <View style={ui.card}>
+    {day && section === "meal" && <View style={[styles.panel, ui.card]}>
       <View style={ui.row}>
         <Text accessibilityRole="header" style={styles.header}>{copy.meals}</Text>
         {meals && <Text style={ui.label}>{copy.savedMeals} · {number.format(meals.total)}</Text>}
@@ -432,11 +440,26 @@ export function JournalScreen() {
       {busy && <Notice text={copy.working} />}
       </JournalSheet>}
       {meals?.meals.length === 0 && <View style={ui.empty}><Text style={styles.muted}>{copy.mealsEmpty}</Text></View>}
-      {meals?.meals.map(meal => <View key={meal.id} style={ui.record}>
-        <View style={ui.row}>
-          <Text style={ui.label}>{time.format(new Date(meal.created_at))}</Text>
-          <Text style={ui.calories}>{number.format(meal.calories)} {t.plan.calorieUnit}</Text>
-        </View>
+      {meals?.meals.map((meal, index) => <Rise key={meal.id} delay={100 + index * 40} style={ui.record}>
+        <ButtonSurface accessibilityState={{ expanded: openMeal === meal.id }} disabled={busy}
+          accessibilityLabel={`${meal.items.map(item => item.food.name).join(", ")}, ${number.format(meal.calories)} ${t.plan.calorieUnit}`}
+          onPress={() => setOpenMeal(current => current === meal.id ? undefined : meal.id)} style={ui.mealRow}>
+          <View style={[ui.mealIcon, { backgroundColor: theme.energy + "24" }]}><Icon name="plate" color={theme.energy} /></View>
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text style={ui.mealName} numberOfLines={2}>{meal.items.map(item => item.food.name).join(", ")}</Text>
+            <Text style={ui.label}>{time.format(new Date(meal.created_at))}{meal.items.length === 1 &&
+              ` · ${number.format(meal.items[0].amount)} ${copy.units[meal.items[0].food.unit]}`}</Text>
+            <View style={ui.chips}>
+              {([["protein_g", theme.protein, t.plan.protein], ["carb_g", theme.carbs, copy.carbsShort], ["fat_g", theme.fat, copy.fatShort]] as const)
+                .map(([key, color, label]) => meal.macros?.[key] == null ? null
+                  : <Text key={key} style={[ui.chip, { backgroundColor: color + "2b" }]}>{label} {number.format(meal.macros[key])} {t.plan.gram}</Text>)}
+            </View>
+          </View>
+          <View style={{ alignItems: "flex-end" }}>
+            <Text style={ui.mealKcal}>{number.format(meal.calories)}</Text>
+            <Text style={ui.label}>{t.plan.calorieUnit}</Text>
+          </View>
+        </ButtonSurface>
         {editingMeal?.id === meal.id ? <View style={ui.form}>
           {meal.items.map((item, index) => <View key={index} style={styles.row}>
             <Text style={styles.body}>{item.food.name} ({copy.units[item.food.unit]})</Text>
@@ -450,7 +473,7 @@ export function JournalScreen() {
             return !Number.isFinite(amount) || amount < .01 || amount > 3000;
           })} />
           <Button title={copy.cancel} variant="secondary" disabled={busy} onPress={() => setEditingMeal(undefined)} />
-        </View> : <>
+        </View> : openMeal === meal.id && <View style={ui.form}>
           {meal.items.map((item, index) => <View key={index} style={ui.row}>
             <Text style={styles.body}>{item.food.name}</Text>
             <Text style={ui.label}>{number.format(item.amount)} {copy.units[item.food.unit]}</Text>
@@ -461,15 +484,15 @@ export function JournalScreen() {
               params: { path: { meal_id: meal.id } },
             }))} />
           </View>
-        </>}
-      </View>)}
+        </View>}
+      </Rise>)}
       {meals && meals.total > mealLimit && mealLimit < 100 && <Button title={copy.more} disabled={busy} variant="secondary" onPress={() => setMealLimit(mealLimit + 10)} />}
     </View>}
-    {section === "water" && water && <View style={ui.card}>
+    {section === "water" && water && <View style={[styles.panel, ui.card]}>
       <Text accessibilityRole="header" style={styles.header}>{t.dashboard.water}</Text>
       <View style={ui.waterSummary}>
         <Text style={ui.stat}>{number.format(water.total_ml)} <Text style={ui.waterText}>/ {number.format(water.goal_ml)} {t.dashboard.milliliter}</Text></Text>
-        <NutritionMeter value={water.total_ml} goal={water.goal_ml} color={theme.progress} />
+        <NutritionMeter value={water.total_ml} goal={water.goal_ml} color={theme.water} />
         <Text style={ui.waterText}>{water.remaining_ml > 0
           ? t.dashboard.waterRemaining.replace("{amount}", number.format(water.remaining_ml)) : t.dashboard.waterGoalReached}</Text>
       </View>
@@ -502,7 +525,7 @@ export function JournalScreen() {
       </View>)}
       {water.total > waterLimit && waterLimit < 100 && <Button title={copy.more} disabled={busy} variant="secondary" onPress={() => setWaterLimit(waterLimit + 10)} />}
     </View>}
-    {day && <View style={ui.card}>
+    {day && <View style={[styles.panel, ui.card]}>
       <View style={ui.weightActions}>
         <View style={ui.weightSummary}>
           <Text accessibilityRole="header" style={styles.header}>{copy.weight}</Text>
@@ -550,5 +573,7 @@ export function JournalScreen() {
         }))} />
       </View>)}
     </View>}
-  </Screen>;
+  </Screen>
+  <FitTabBar active="journal" />
+  </View>;
 }

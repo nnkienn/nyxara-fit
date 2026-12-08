@@ -1,25 +1,20 @@
 import { useEffect, useState } from "react";
-import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from "react-native";
+import { Animated, Easing, StyleSheet, View } from "react-native";
 import { Text } from "@/components/ui/typography";
 import { fitRepMs, startFitRoutine, type FitTheme, type FitMove } from "@nyxara-fit/shared";
 import { useThemeStyle } from "@/components/ui/appearance";
+import { useReducedMotion } from "@/components/ui/primitives";
 
 export const fitMascot = require("../../../../../../packages/shared/assets/fit-mascot.png");
 
 // nnkienn: cùng linh vật và bộ bài tập với web, dùng animation native và dừng khi giảm chuyển động
 export function FitMascotActivity({ complete = false, compact = false }: { complete?: boolean; compact?: boolean }) {
   const look = useThemeStyle(createLook);
-  const [reduceMotion, setReduceMotion] = useState(true);
+  const reduceMotion = useReducedMotion();
   const [move, setMove] = useState<FitMove>("press");
   const [rep] = useState(() => new Animated.Value(0));
   const activity = complete ? "press" : move;
 
-  useEffect(() => {
-    let active = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then(value => { if (active) setReduceMotion(value); });
-    const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduceMotion);
-    return () => { active = false; subscription.remove(); };
-  }, []);
   useEffect(() => {
     if (!reduceMotion && !complete) return startFitRoutine(setMove);
   }, [complete, reduceMotion]);
@@ -94,3 +89,21 @@ const createLook = (theme: FitTheme) => StyleSheet.create({
   badge: { position: "absolute", top: 8, right: 8, width: 32, height: 32, lineHeight: 32, textAlign: "center",
     backgroundColor: theme.mascotInk, color: "#fff", borderRadius: 16, overflow: "hidden", fontWeight: "800" },
 });
+
+// nnkienn: linh vật nhún nhẹ tại chỗ trên các thẻ, đứng yên khi người dùng giảm chuyển động
+export function FitMascotIdle({ size }: { size: number }) {
+  const reduce = useReducedMotion();
+  const [beat] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (reduce) return;
+    const motion = Animated.loop(Animated.timing(beat, {
+      toValue: 1, duration: 2800, easing: Easing.inOut(Easing.sin), useNativeDriver: true, isInteraction: false,
+    }));
+    motion.start();
+    return () => { motion.stop(); beat.setValue(0); };
+  }, [beat, reduce]);
+  return <Animated.Image source={fitMascot} accessible={false} style={{ width: size, height: size * 339 / 384, transform: [
+    { translateY: beat.interpolate({ inputRange: [0, .45, .6, 1], outputRange: [0, -3, 0, 0] }) },
+    { scaleY: beat.interpolate({ inputRange: [0, .45, .6, 1], outputRange: [1, 1.03, .97, 1] }) },
+  ] }} />;
+}

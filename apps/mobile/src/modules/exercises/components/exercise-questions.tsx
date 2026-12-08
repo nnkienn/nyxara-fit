@@ -1,66 +1,163 @@
 import { router } from "expo-router";
-import { useState } from "react";
-import { Pressable, View } from "react-native";
-import { Text, TextInput } from "@/components/ui/typography";
-import { apiData, type components } from "@nyxara-fit/shared";
+import { useRef, useState, type ComponentRef } from "react";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { apiData, type components, type FitTheme } from "@nyxara-fit/shared";
 import { nativeApi, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
-import { Button, Notice, useFitStyles } from "@/components/ui/primitives";
-import { CoachBubble } from "@/modules/health/components/coach-setup";
-import { FitMascotActivity } from "@/modules/health/components/fit-mascot-activity";
+import { useThemeStyle } from "@/components/ui/appearance";
+import { Button, ButtonSurface, Notice, useFitStyles } from "@/components/ui/primitives";
+import { Text, TextInput } from "@/components/ui/typography";
+import { fitMascot, FitMascotActivity } from "@/modules/health/components/fit-mascot-activity";
 
-// nnkienn: hỏi đáp bản native dùng cùng hợp đồng và nguồn đã được backend kiểm tra
-export function ExerciseQuestions({ exerciseId, embedded = false }: { exerciseId?: string; embedded?: boolean }) {
-  const styles = useFitStyles();
+type Answer = components["schemas"]["ExerciseAnswer"];
+type Turn = { id: number; question: string; answer?: Answer; error?: string };
+
+// nnkienn: giữ từng lượt hỏi và cho phép thử lại đúng tin nhắn qua API hiện có
+export function useExerciseThread(exerciseId?: string, keepHistory = false) {
   const { t } = useLanguage();
-  const [answer, setAnswer] = useState<components["schemas"]["ExerciseAnswer"]>();
-  const [question, setQuestion] = useState("");
-  const [sent, setSent] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const nextId = useRef(0);
+  const writing = useRef(false);
+  const busy = turns.some(turn => !turn.answer && !turn.error);
 
-  // nnkienn: giữ câu hỏi trong màn hiện tại và chỉ gửi khi người dùng bấm
-  async function ask() {
+  // nnkienn: khóa lượt gửi và gắn phản hồi vào đúng lượt hỏi
+  async function ask(question: string, retryId?: number) {
     const message = question.trim();
-    if (!message || busy) return;
-    setAnswer(undefined);
-    setError("");
-    setBusy(true);
-    if (embedded) setSent(message);
+    if (!message || writing.current) return;
+    writing.current = true;
+    const turn = { id: retryId ?? ++nextId.current, question: message };
+    setTurns(current => retryId !== undefined
+      ? current.map(item => item.id === retryId ? turn : item)
+      : keepHistory ? [...current, turn] : [turn]);
     try {
-      setAnswer(apiData(await nativeApi.POST("/exercise-questions", {
+      const answer = apiData(await nativeApi.POST("/exercise-questions", {
         body: { question: message, exercise_id: exerciseId },
-      })));
-      if (embedded) setQuestion("");
+      }));
+      setTurns(current => current.map(item => item.id === turn.id ? { ...turn, answer } : item));
     } catch (failure) {
-      setError(nativeError(failure, t));
+      const error = nativeError(failure, t);
+      setTurns(current => current.map(item => item.id === turn.id ? { ...turn, error } : item));
     } finally {
-      setBusy(false);
+      writing.current = false;
     }
   }
 
-  return <View style={embedded ? styles.row : styles.panel}>
-    {!embedded && <Text accessibilityRole="header" style={styles.header}>{exerciseId ? t.guide.askThis : t.guide.ask}</Text>}
-    {embedded && sent ? <CoachBubble text={sent} reply /> : null}
-    {(busy || embedded && answer) ? <View style={styles.row} accessibilityRole={answer?.status === "urgent" ? "alert" : undefined}
-      accessibilityLiveRegion={answer?.status === "urgent" ? "assertive" : "polite"}>
-      {busy && <FitMascotActivity compact />}
-      <CoachBubble text={busy ? t.coach.thinking : answer?.message ?? ""} />
-    </View> : null}
+  return { turns, busy, ask };
+}
+
+// nnkienn: áp dụng token Fit cho hội thoại và giữ ô soạn tin ngoài vùng cuộn
+const createChatStyles = (theme: FitTheme) => StyleSheet.create({
+  root: { flex: 1, minHeight: 0, backgroundColor: theme.background },
+  transcript: { gap: 12, padding: 12 },
+  turn: { gap: 8 },
+  incoming: { flexDirection: "row", alignItems: "flex-end", gap: 6 },
+  avatar: { width: 28, height: 28, borderRadius: 14, backgroundColor: theme.accent },
+  message: { flexShrink: 1, maxWidth: "88%", paddingHorizontal: 12, paddingVertical: 9, borderRadius: 17,
+    borderBottomLeftRadius: 5, backgroundColor: theme.surface, gap: 6 },
+  outgoing: { alignSelf: "flex-end", borderBottomLeftRadius: 17, borderBottomRightRadius: 5, backgroundColor: theme.primary },
+  outgoingText: { color: theme.primaryText },
+  error: { backgroundColor: theme.dangerSurface },
+  composer: { flexDirection: "row", alignItems: "flex-end", gap: 8, padding: 10, backgroundColor: theme.surface,
+    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.surfaceBorder },
+  input: { flex: 1, minHeight: 44, maxHeight: 96, paddingVertical: 8, borderRadius: 20, backgroundColor: theme.raised },
+  send: { width: theme.buttonIconSize, height: theme.buttonIconSize, alignItems: "center", justifyContent: "center", borderRadius: 22 },
+  sendText: { fontSize: 22, fontWeight: "700", color: theme.primaryText },
+  retry: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center", paddingHorizontal: 6 },
+});
+
+// nnkienn: dẫn nguồn cho từng lượt trả lời, giữ link mở bài tập
+function ExerciseSources({ sources, exerciseId }: { sources: Answer["sources"]; exerciseId?: string }) {
+  const styles = useFitStyles();
+  return sources?.map(source => <View style={styles.row} key={source.id}>
+    {source.exercise_id === exerciseId
+      ? <Text style={styles.header}>{source.title}</Text>
+      : <Pressable accessibilityRole="link" style={{ minHeight: 44, justifyContent: "center" }}
+          onPress={() => router.push({ pathname: "/exercise/[exerciseId]", params: { exerciseId: source.exercise_id } })}>
+          <Text style={styles.link}>{source.title}</Text>
+        </Pressable>}
+    <Text style={styles.body}>{source.text}</Text>
+  </View>);
+}
+
+// nnkienn: dùng cùng hợp đồng hỏi đáp trên trang hướng dẫn bài tập
+export function ExerciseQuestions({ exerciseId }: { exerciseId?: string }) {
+  const styles = useFitStyles();
+  const { t } = useLanguage();
+  const { turns, busy, ask } = useExerciseThread(exerciseId);
+  const [question, setQuestion] = useState("");
+  const latest = turns.at(-1);
+
+  return <View style={styles.panel}>
+    <Text accessibilityRole="header" style={styles.header}>{exerciseId ? t.guide.askThis : t.guide.ask}</Text>
+    {busy && <View style={styles.row} accessibilityLiveRegion="polite">
+      <FitMascotActivity compact /><Text style={styles.muted}>{t.coach.thinking}</Text>
+    </View>}
     <Text style={styles.body}>{t.guide.question}</Text>
     <TextInput accessibilityLabel={t.guide.question} style={styles.input} value={question}
       onChangeText={setQuestion} maxLength={400} editable={!busy} />
-    <Button title={busy ? t.loading : t.guide.sendQuestion} disabled={busy || !question.trim()} onPress={ask} />
-    {error ? <Notice text={error} alert /> : null}
-    {!embedded && answer && <Notice text={answer.message} alert={answer.status === "urgent"} />}
-    {answer?.sources?.map((source) => <View style={styles.row} key={source.id}>
-      {source.exercise_id === exerciseId
-        ? <Text style={styles.header}>{source.title}</Text>
-        : <Pressable accessibilityRole="link" style={{ minHeight: 44, justifyContent: "center" }}
-            onPress={() => router.push({ pathname: "/exercise/[exerciseId]", params: { exerciseId: source.exercise_id } })}>
-            <Text style={styles.link}>{source.title}</Text>
-          </Pressable>}
-      <Text style={styles.body}>{source.text}</Text>
-    </View>)}
+    <Button title={busy ? t.loading : t.guide.sendQuestion} disabled={busy || !question.trim()} onPress={() => ask(question)} />
+    {latest?.error && <Notice text={latest.error} alert />}
+    {latest?.answer && <>
+      <Notice text={latest.answer.message} alert={latest.answer.status === "urgent"} />
+      <ExerciseSources exerciseId={exerciseId} sources={latest.answer.sources} />
+    </>}
+  </View>;
+}
+
+// nnkienn: hiển thị cuộc trò chuyện và cuộn tới tin mới trong popup
+export function ExerciseChat({ thread }: { thread: ReturnType<typeof useExerciseThread> }) {
+  const styles = useFitStyles();
+  const ui = useThemeStyle(createChatStyles);
+  const { t } = useLanguage();
+  const { turns, busy, ask } = thread;
+  const [draft, setDraft] = useState("");
+  const list = useRef<ComponentRef<typeof ScrollView>>(null);
+
+  // nnkienn: gửi tin bằng nút hoặc bàn phím mà không làm mất bản nháp lúc đang chờ
+  function send() {
+    if (busy || !draft.trim()) return;
+    void ask(draft);
+    setDraft("");
+  }
+
+  return <View style={ui.root}>
+    <ScrollView ref={list} contentContainerStyle={ui.transcript} keyboardShouldPersistTaps="handled"
+      onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}>
+      <View style={ui.incoming}>
+        <Image source={fitMascot} style={ui.avatar} accessible={false} />
+        <View style={ui.message}><Text style={styles.body}>{t.coach.askHint}</Text></View>
+      </View>
+      {turns.map(turn => <View key={turn.id} style={ui.turn}>
+        <View style={[ui.message, ui.outgoing]}>
+          <Text style={[styles.body, ui.outgoingText]} accessibilityLabel={`${t.coach.you}. ${turn.question}`}>{turn.question}</Text>
+        </View>
+        <View style={ui.incoming}>
+          <Image source={fitMascot} style={ui.avatar} accessible={false} />
+          {turn.answer ? <View style={ui.message}>
+            <Text accessibilityRole={turn.answer.status === "urgent" ? "alert" : undefined}
+              accessibilityLiveRegion={turn.answer.status === "urgent" ? "assertive" : "polite"}
+              style={styles.body}>{turn.answer.message}</Text>
+            <ExerciseSources sources={turn.answer.sources} />
+          </View> : turn.error ? <View style={[ui.message, ui.error]}>
+            <Text accessibilityRole="alert" accessibilityLiveRegion="assertive"
+              style={[styles.body, styles.dangerText]}>{turn.error}</Text>
+            <ButtonSurface style={ui.retry} disabled={busy} onPress={() => ask(turn.question, turn.id)}>
+              <Text style={styles.dangerText}>{t.retry}</Text>
+            </ButtonSurface>
+          </View> : <View style={ui.message}>
+            <Text accessibilityLiveRegion="polite" style={styles.muted}>{t.coach.thinking}</Text>
+          </View>}
+        </View>
+      </View>)}
+    </ScrollView>
+    <View style={ui.composer} accessibilityState={{ busy }}>
+      <TextInput accessibilityLabel={t.guide.question} style={[styles.input, ui.input]}
+        placeholder={t.coach.chatPlaceholder} value={draft} onChangeText={setDraft}
+        maxLength={400} multiline submitBehavior="submit" returnKeyType="send" onSubmitEditing={send} />
+      <ButtonSurface accessibilityLabel={t.guide.sendQuestion} style={[styles.primary, ui.send]}
+        pressedStyle={styles.primaryPressed} disabled={busy || !draft.trim()} onPress={send}>
+        <Text style={ui.sendText} accessible={false}>↑</Text>
+      </ButtonSurface>
+    </View>
   </View>;
 }
