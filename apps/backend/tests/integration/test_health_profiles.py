@@ -310,7 +310,7 @@ async def test_nam_can_create_and_read_plan(auth_case, monkeypatch, model_mode):
         assert len(model.calls) == (1 if model_mode in ("offline", "park") else 2)
 
 
-# nnkienn: lưu hiệp, khôi phục nghỉ, thay bài và giữ chặn an toàn qua lần tạo lộ trình mới
+# nnkienn: xem đúng bài trước khi tập, lưu hiệp, khôi phục nghỉ và giữ chặn an toàn
 @pytest.mark.anyio
 @pytest.mark.parametrize("case", ["finish", "urgent"])
 async def test_today_workout_progress_and_safety(auth_case, case):
@@ -341,6 +341,14 @@ async def test_today_workout_progress_and_safety(auth_case, case):
     assert (await client.get(endpoint)).status_code == 401
     state = (await client.get(endpoint, headers=headers)).json()
     assert state["status"] == "ready"
+    assert state["preview"] is None
+    preview_state = (await client.get(endpoint, params={"preview": "true"}, headers=headers)).json()
+    preview = preview_state["preview"]
+    assert preview["setting"] == profile["setting"]
+    assert 1 <= preview["session_number"] <= preview["session_count"] == 7
+    assert len(preview["exercises"]) == state["exercise_count"]
+    assert all(item["image_url"] for item in preview["exercises"])
+    assert preview_state["revision"] == state["revision"]
 
     # nnkienn: gửi đúng khóa và revision từ phản hồi trước
     async def step(view, action, **extra):
@@ -354,6 +362,8 @@ async def test_today_workout_progress_and_safety(auth_case, case):
     assert started.status_code == 200, started.text
     active = started.json()
     assert active["status"] == "exercise" and active["revision"] == 1
+    assert active["exercise"]["exercise_id"] == preview["exercises"][0]["exercise_id"]
+    assert (await client.get(endpoint, params={"preview": "true"}, headers=headers)).json() == active
     assert (await step(active, "record_set", day="1900-01-01")).status_code == 409
     recorded = await step(active, "record_set")
     assert recorded.status_code == 200, recorded.text

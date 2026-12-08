@@ -23,6 +23,8 @@ from app.domain.workout import (
     TodayWorkout,
     Workout,
     WorkoutExercise,
+    WorkoutPreview,
+    WorkoutPreviewExercise,
     advance_workout,
     workout_view,
 )
@@ -35,12 +37,28 @@ class TodayWorkoutService:
         self.store = store
 
     # nnkienn: lấy buổi tập trong ngày từ phiên của chính người đang tập
-    async def today_workout(self, actor: Actor) -> TodayWorkout:
+    async def today_workout(self, actor: Actor, preview: bool = False) -> TodayWorkout:
         authorize(actor, "read", actor.profile_id)
         async with self.store.transaction():
             await self.store.lock_profile(actor.profile_id)
-            view, _, _, _ = await self._workout_locked(actor.profile_id)
-            return view
+            view, workout, health, plan = await self._workout_locked(actor.profile_id)
+            if (not preview or view.status != "ready" or workout is None
+                    or health is None or plan is None):
+                return view
+            guides = {entry.exercise.id: entry.guide for entry in await self.store.catalog()}
+            exercises = []
+            for item in workout.items:
+                guide = guides.get(item.exercise_id)
+                exercises.append(WorkoutPreviewExercise(
+                    item.exercise_id, item.name_vi, item.prescription,
+                    guide.image_url if guide else None, guide.image_credit if guide else None,
+                ))
+            session_number = next(
+                i for i, session in enumerate(plan.sessions, 1) if session.day == view.day
+            )
+            return replace(view, preview=WorkoutPreview(
+                health.setting, session_number, len(plan.sessions), tuple(exercises),
+            ))
 
     # nnkienn: chỉ gợi ý đổi bài đang thực hiện sau khi kiểm trạng thái và an toàn
     async def workout_exercise_options(self, actor: Actor) -> ExerciseAlternatives:

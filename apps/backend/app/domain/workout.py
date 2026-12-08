@@ -3,8 +3,10 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
+from app.domain.catalog import ImageCredit
 from app.domain.errors import HealthConflict
 from app.domain.exercises import Joint, Pattern
+from app.domain.health import Setting
 from app.domain.training import Prescription, SetLog
 
 Effort = Literal[1, 2, 3]
@@ -75,7 +77,26 @@ class Workout:
         ) else 0
 
 
-# nnkienn: hợp đồng chỉ trả ô hiện tại và dữ liệu UI cần hiển thị
+# nnkienn: bài trong danh sách xem trước, kèm minh họa từ kho bài
+@dataclass(frozen=True)
+class WorkoutPreviewExercise:
+    exercise_id: str
+    name_vi: str
+    prescription: Prescription | None
+    image_url: str | None
+    image_credit: ImageCredit | None
+
+
+# nnkienn: thông tin hiển thị trước khi bắt đầu buổi tập
+@dataclass(frozen=True)
+class WorkoutPreview:
+    setting: Setting
+    session_number: int
+    session_count: int
+    exercises: tuple[WorkoutPreviewExercise, ...]
+
+
+# nnkienn: hợp đồng trả trạng thái hiện tại và bản xem trước khi được yêu cầu
 @dataclass(frozen=True)
 class TodayWorkout:
     day: date
@@ -91,6 +112,7 @@ class TodayWorkout:
     stopped: StopReason | None = None
     swapped: bool = False
     skipped: bool = False
+    preview: WorkoutPreview | None = None
 
 
 # nnkienn: lựa chọn thay cùng nhóm động tác để frontend hiện danh sách đã lọc

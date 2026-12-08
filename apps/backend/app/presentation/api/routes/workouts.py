@@ -80,10 +80,12 @@ class WorkoutSwapInput(WorkoutActionInput):
                                                   max_length=80)]
 
 
-# nnkienn: đọc buổi hôm nay của phiên đang đăng nhập
+# nnkienn: đọc buổi hôm nay và bản xem trước khi tab Tập luyện yêu cầu
 @router.get("/workouts/today", operation_id="getTodayWorkout")
-async def get_today_workout(actor: CurrentActor, service: TodayWorkouts) -> TodayWorkout:
-    return await service.today_workout(actor)
+async def get_today_workout(
+    actor: CurrentActor, service: TodayWorkouts, preview: bool = False,
+) -> TodayWorkout:
+    return await service.today_workout(actor, preview)
 
 
 # nnkienn: đọc danh sách thay thế cho bài đang mở ở buổi tập hôm nay
