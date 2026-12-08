@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.application.food_tracking_photos import WeightPhotoReading
 from app.application.weekly_summary import WeeklySummary
-from app.domain.calories import CalorieReview, WeighIn
+from app.domain.calories import CalorieReview, WeighIn, WeightTrend
 from app.domain.tracking import MAX_WATER_ENTRY_ML, ActivityReport, Period, WaterDay, WaterEntry
 from app.presentation.api.auth_dependencies import CurrentActor
 from app.presentation.api.dependencies import Tracking
@@ -100,6 +100,15 @@ async def list_weight_logs(
 ) -> tuple[WeighIn, ...]:
     response.headers["Cache-Control"] = "no-store"
     return await service.weight_history(actor, through, limit, offset)
+
+
+# nnkienn: chênh lần cân gần nhất và xu hướng hai tuần cho thẻ dao động cân
+@router.get("/weight-logs/trend", tags=["Nhật ký cân nặng"], operation_id="getWeightTrend")
+async def weight_log_trend(
+    actor: CurrentActor, service: Tracking, response: Response, through: date | None = None,
+) -> WeightTrend:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.weight_trend(actor, through)
 
 
 # nnkienn: đọc số trên mặt cân để người dùng kiểm tra trước khi gọi API ghi

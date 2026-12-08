@@ -15,7 +15,14 @@ from app.application.health_profile import HEALTH_CONSENT_VERSION, require_healt
 from app.application.prompts.food_tracking import SCALE_PHOTO_V1
 from app.application.weekly_summary import WeeklySummary, weekly_message, weekly_streak
 from app.domain.auth import Actor
-from app.domain.calories import CalorieReview, WeighIn, WeightConfirmationRequired, adjust_calories
+from app.domain.calories import (
+    CalorieReview,
+    WeighIn,
+    WeightConfirmationRequired,
+    WeightTrend,
+    adjust_calories,
+    weight_trend,
+)
 from app.domain.errors import InvalidTrackingDate, UnsafeGoal
 from app.domain.health import body_profile
 from app.domain.nutrition import basal_metabolic_rate, calc_targets, calorie_floor
@@ -117,6 +124,12 @@ class TrackingService:
         async with self._profile(actor, "read", actor.profile_id) as (timezone, now):
             through = tracking_day(through, now.astimezone(ZoneInfo(timezone)).date())
             return await self.store.weights(actor.profile_id, through, limit, offset)
+
+    # nnkienn: xu hướng cân tới ngày đã chọn, đọc đủ 14 lần cân gần nhất cho hai cửa sổ tuần
+    async def weight_trend(self, actor: Actor, through: date | None) -> WeightTrend:
+        async with self._profile(actor, "read", actor.profile_id) as (timezone, now):
+            through = tracking_day(through, now.astimezone(ZoneInfo(timezone)).date())
+            return weight_trend(await self.store.weights(actor.profile_id, through, 14, 0), through)
 
     # nnkienn: kiểm quyền trước khi tiếp nhận ảnh cân cá nhân
     async def weight_photo_access(self, actor: Actor) -> None:

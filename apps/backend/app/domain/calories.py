@@ -24,6 +24,36 @@ class WeightConfirmationRequired(HealthConflict):
         self.previous = previous
 
 
+# nnkienn: chênh lần cân gần nhất và xu hướng hai tuần cho thẻ dao động cân
+@dataclass(frozen=True)
+class WeightTrend:
+    latest: WeighIn | None
+    day_change_kg: float | None
+    trend_kg: float | None
+    fluctuation: bool
+
+
+# nnkienn: chênh so với lần cân trước trong 7 ngày, xu hướng theo cửa sổ §4.4 (01 §3.2)
+def weight_trend(weigh_ins: Sequence[WeighIn], today: date) -> WeightTrend:
+    readings = sorted((item for item in weigh_ins if item.day <= today),
+                      key=lambda item: item.day, reverse=True)
+    if not readings:
+        return WeightTrend(None, None, None, False)
+    latest = readings[0]
+    day_change = None
+    if len(readings) > 1 and (latest.day - readings[1].day).days <= 7:
+        day_change = round_half_up(
+            Decimal(str(latest.weight_kg)) - Decimal(str(readings[1].weight_kg)), 2,
+        )
+    recent = [Decimal(str(item.weight_kg)) for item in readings if (today - item.day).days <= 6]
+    previous = [Decimal(str(item.weight_kg)) for item in readings
+                if 7 <= (today - item.day).days <= 13]
+    trend = None
+    if min(len(recent), len(previous)) >= 3:
+        trend = round_half_up(sum(recent) / len(recent) - sum(previous) / len(previous), 2)
+    return WeightTrend(latest, day_change, trend, day_change is not None and abs(day_change) >= 0.5)
+
+
 # nnkienn: quyết định chỉnh mục tiêu calo hằng tuần
 @dataclass(frozen=True)
 class CalorieAdjustment:

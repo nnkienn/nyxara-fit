@@ -25,6 +25,7 @@ from app.domain.meals import (
     Meal,
     MealHistoryDay,
     MealMacros,
+    MealType,
     MealUnit,
     normalize_barcode,
 )
@@ -111,12 +112,13 @@ ItemInput = Annotated[
 ]
 
 
-# nnkienn: giới hạn một lần lập nháp để không gửi quá nhiều mã ra nguồn tra cứu
+# nnkienn: giới hạn một lần lập nháp, loại bữa để trống thì bữa thuộc nhóm chưa phân loại
 class DraftInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     items: Annotated[list[ItemInput], Field(min_length=1, max_length=12)]
     day: date | None = None
+    meal_type: MealType | None = None
 
 
 # nnkienn: giới hạn văn bản từ bàn phím hoặc mic của thiết bị
@@ -182,7 +184,9 @@ async def draft_meal(
     payload: DraftInput, actor: CurrentActor, service: Meals, response: Response,
 ) -> Meal:
     response.headers["Cache-Control"] = "no-store"
-    return await service.draft(actor, [item.portion() for item in payload.items], payload.day)
+    return await service.draft(
+        actor, [item.portion() for item in payload.items], payload.day, payload.meal_type,
+    )
 
 
 # nnkienn: xác nhận idempotent, không nhận lại giá trị calo từ client
@@ -203,6 +207,15 @@ async def today_meals(
 ) -> DailyMeals:
     response.headers["Cache-Control"] = "no-store"
     return await service.today(actor, limit, offset)
+
+
+# nnkienn: gợi ý món vừa phần calo còn lại hôm nay, đặt trước route theo mã bữa
+@router.get("/meals/rescue", operation_id="getMealRescue")
+async def meal_rescue(
+    actor: CurrentActor, service: Meals, response: Response,
+) -> tuple[MealSuggestion, ...]:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.rescue(actor)
 
 
 # nnkienn: đọc lịch sử bữa đã xác nhận theo ngày, trả tổng ngoài giới hạn trang

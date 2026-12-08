@@ -8,6 +8,7 @@ from uuid import UUID
 from app.domain.numbers import round_half_up
 
 MealUnit = Literal["g", "ml", "serving"]
+MealType = Literal["breakfast", "lunch", "dinner", "snack"]
 
 
 # nnkienn: tách giá trị chưa biết khỏi lượng dinh dưỡng bằng 0
@@ -50,6 +51,15 @@ class Meal:
     calories: int
     confirmed_at: datetime | None = None
     macros: MealMacros = MealMacros()
+    meal_type: MealType | None = None
+
+
+# nnkienn: tổng calo theo loại bữa trên cả ngày, None là bản ghi cũ chưa phân loại
+@dataclass(frozen=True)
+class MealGroup:
+    meal_type: MealType | None
+    calories: int
+    count: int
 
 
 # nnkienn: tổng ngày độc lập với số dòng được trả về
@@ -64,6 +74,7 @@ class DailyMeals:
     macro_targets: MealMacros
     consumed_macros: MealMacros
     remaining_macros: MealMacros
+    groups: tuple[MealGroup, ...]
 
 
 # nnkienn: lịch sử chỉ trả lượng thực tế đã ghi ở ngày được chọn
@@ -74,6 +85,7 @@ class MealHistoryDay:
     total: int
     meals: tuple[Meal, ...]
     consumed_macros: MealMacros
+    groups: tuple[MealGroup, ...]
 
 
 # nnkienn: chỉ trả tổng khi mọi phần đều có số liệu cho chất dinh dưỡng đó

@@ -7,6 +7,7 @@ from sqlalchemy import (
     Index,
     Integer,
     Table,
+    Text,
     Uuid,
     text,
 )
@@ -27,6 +28,10 @@ meal_logs = Table(
     Column("items", JSONB, nullable=False),
     Column("calories", Integer, nullable=False),
     Column("macros", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    Column("meal_type", Text),
     CheckConstraint("calories >= 0", name="ck_meal_logs_calories"),
+    CheckConstraint(
+        "meal_type IN ('breakfast', 'lunch', 'dinner', 'snack')", name="ck_meal_logs_meal_type",
+    ),
     Index("ix_meal_logs_profile_day", "profile_id", "day"),
 )

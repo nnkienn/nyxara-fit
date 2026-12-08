@@ -20,6 +20,7 @@ from app.domain.meals import (
     Meal,
     MealHistoryDay,
     MealMacros,
+    MealType,
     MealUnit,
     meal_item,
     sum_macros,
@@ -98,6 +99,41 @@ def food_suggestion(
         return MealSuggestion(name, food.id, food.label)
     item = meal_item(food.label, amount_g)
     return MealSuggestion(name, food.id, food.label, amount_g, item.calories, macros=item.macros)
+
+
+# nnkienn: món chín ăn được ngay dùng cho gợi ý theo phần calo còn lại (docs/product/01 §3.2)
+RESCUE_FOODS = (
+    "uc-ga-nuong", "ca-ro-phi-nuong", "tom-nau-bang-nhiet-am", "thit-than-heo-nuong",
+    "trung-luoc", "dau-phu", "sua-chua-hy-lap-khong-beo-nguyen-vi", "muc-nang-nau-bang-nhiet-am",
+)
+
+
+# nnkienn: tối đa 3 món vừa ngân sách calo còn lại, ưu tiên đạm khi còn thiếu, món nhẹ khi đã đủ
+def rescue_suggestions(
+    foods: dict[str, CatalogFood], remaining_calories: int, protein_missing: bool,
+) -> tuple[MealSuggestion, ...]:
+    if remaining_calories < 150:
+        return ()
+    budget = Decimal(min(remaining_calories, 500))
+    menu = [foods[key] for key in RESCUE_FOODS]
+    if protein_missing:
+        menu.sort(key=lambda food: -Decimal(str(food.label.macros.protein_g or 0))
+                  / Decimal(str(food.label.kcal)))
+    else:
+        menu.sort(key=lambda food: food.label.kcal)
+    result = []
+    for food in menu:
+        label = food.label
+        grams = budget * Decimal(str(label.reference_amount)) / Decimal(str(label.kcal))
+        amount = min(200, int(grams // 10 * 10))
+        if amount < 50:
+            continue
+        item = meal_item(label, amount)
+        result.append(MealSuggestion(label.name, food.id, label, amount, item.calories,
+                                     macros=item.macros))
+        if len(result) == 3:
+            break
+    return tuple(result)
 
 
 # nnkienn: đọc lượng gram nói hoặc gõ rõ ràng, giữ lại cả đoạn chưa nhận dạng
@@ -187,10 +223,10 @@ class MealService:
         )
         return tuple(food_suggestion(name, self.foods) for name in dict.fromkeys(result.names))
 
-    # nnkienn: ngày và thông tin khẩu phần được chốt tại thời điểm tạo bản nháp
+    # nnkienn: ngày, loại bữa và thông tin khẩu phần được chốt tại thời điểm tạo bản nháp
     async def draft(
         self, actor: Actor, portions: Sequence[ManualPortion | BarcodePortion | CatalogPortion],
-        day: date | None = None,
+        day: date | None = None, meal_type: MealType | None = None,
     ) -> Meal:
         profile_id = actor.profile_id
         authorize(actor, "write_meal", profile_id)
@@ -223,7 +259,7 @@ class MealService:
             day = tracking_day(day, now.astimezone(ZoneInfo(profile.timezone)).date())
             meal = Meal(
                 uuid4(), day, now, tuple(items), sum(item.calories for item in items),
-                macros=sum_macros(item.macros for item in items),
+                macros=sum_macros(item.macros for item in items), meal_type=meal_type,
             )
             await self.meals.add(profile_id, meal)
         return meal
@@ -281,7 +317,7 @@ class MealService:
             day = datetime.now(ZoneInfo(profile.timezone)).date()
             targets = await effective_targets(self.health, profile_id, profile, revision, day)
             goal = targets.calories
-            calories, macros, count, meals = await self.meals.confirmed(
+            calories, macros, count, meals, groups = await self.meals.confirmed(
                 profile_id, day, limit, offset,
             )
 
@@ -299,7 +335,15 @@ class MealService:
                 remaining(targets.fat_g, macros.fat_g),
                 remaining(targets.carb_g, macros.carb_g),
             ),
+            groups,
         )
+
+    # nnkienn: gợi ý món từ phần calo và đạm còn lại của hôm nay do tổng ngày tính
+    async def rescue(self, actor: Actor) -> tuple[MealSuggestion, ...]:
+        daily = await self.today(actor, 1, 0)
+        protein = daily.remaining_macros.protein_g
+        missing = protein is None or protein > 0
+        return rescue_suggestions(self.foods, daily.remaining_calories, missing)
 
     # nnkienn: trả lịch sử bữa đã xác nhận theo ngày địa phương và phân trang
     async def history(self, actor: Actor, day: date, limit: int, offset: int) -> MealHistoryDay:
@@ -309,7 +353,7 @@ class MealService:
             await self.health.lock_profile(profile_id)
             profile, _ = await require_health(self.health, profile_id)
             tracking_day(day, datetime.now(ZoneInfo(profile.timezone)).date())
-            calories, macros, count, meals = await self.meals.confirmed(
+            calories, macros, count, meals, groups = await self.meals.confirmed(
                 profile_id, day, limit, offset,
             )
-        return MealHistoryDay(day, calories, count, meals, macros)
+        return MealHistoryDay(day, calories, count, meals, macros, groups)

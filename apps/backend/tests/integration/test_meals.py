@@ -84,6 +84,29 @@ async def test_meal_confirmation_and_daily_total(auth_case):
     assert page["consumed_macros"] == meal["macros"]
     assert page["remaining_macros"]["fat_g"] == page["macro_targets"]["fat_g"]
     assert page["remaining_macros"]["carb_g"] is None
+    assert page["groups"] == [{"meal_type": None, "calories": 152, "count": 1}]
+
+    # nnkienn: loại bữa được lưu và tổng nhóm xếp theo thứ tự trong ngày, chưa phân loại cuối
+    assert (await client.post("/meals/drafts", headers=headers, json={
+        "items": [MANUAL], "meal_type": "brunch",
+    })).status_code == 422
+    lunch = (await client.post("/meals/drafts", headers=headers, json={
+        "items": [MANUAL], "meal_type": "lunch",
+    })).json()
+    assert lunch["meal_type"] == "lunch"
+    confirmed = await client.put(f"/meals/{lunch['id']}/confirmation", headers=headers)
+    assert confirmed.status_code == 200
+    grouped = (await client.get("/meals/today?limit=1", headers=headers)).json()
+    assert grouped["groups"] == [
+        {"meal_type": "lunch", "calories": 152, "count": 1},
+        {"meal_type": None, "calories": 152, "count": 1},
+    ]
+    assert (await client.delete(f"/meals/{lunch['id']}", headers=headers)).status_code == 204
+    rescue = await client.get("/meals/rescue", headers=headers)
+    assert rescue.status_code == 200 and 1 <= len(rescue.json()) <= 3
+    trend = await client.get("/weight-logs/trend", headers=headers)
+    assert trend.status_code == 200
+    assert set(trend.json()) == {"latest", "day_change_kg", "trend_kg", "fluctuation"}
 
     # nnkienn: một bữa lưu từ schema cũ không có macro trong bản chụp nhãn
     legacy = meal["items"][0]

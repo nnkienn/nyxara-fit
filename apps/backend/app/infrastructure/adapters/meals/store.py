@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from typing import get_args
 from uuid import UUID
 
 from pydantic import TypeAdapter
@@ -6,11 +7,12 @@ from sqlalchemy import Numeric, Select, case, delete, func, insert, select, upda
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.errors import NotFound
-from app.domain.meals import Meal, MealMacros
+from app.domain.meals import Meal, MealGroup, MealMacros, MealType
 from app.infrastructure.adapters.meals.models import meal_logs
 
 meal_schema = TypeAdapter(Meal)
 macro_schema = TypeAdapter(MealMacros)
+GROUP_ORDER = (*get_args(MealType), None)
 
 
 # nnkienn: giữ tổng ngày là null nếu có bữa thiếu dữ liệu cho chất đó
@@ -78,9 +80,10 @@ class SQLMealStore:
         ))
 
     # nnkienn: chỉ cộng bữa đã xác nhận, kể cả các dòng ngoài trang hiện tại
+    # tổng theo loại bữa xếp sáng → phụ, chưa phân loại cuối
     async def confirmed(
         self, profile_id: UUID, day: date, limit: int, offset: int
-    ) -> tuple[int, MealMacros, int, tuple[Meal, ...]]:
+    ) -> tuple[int, MealMacros, int, tuple[Meal, ...], tuple[MealGroup, ...]]:
         conditions = (
             meal_logs.c.profile_id == profile_id, meal_logs.c.day == day,
             meal_logs.c.confirmed_at.is_not(None),
@@ -93,9 +96,18 @@ class SQLMealStore:
             .order_by(meal_logs.c.created_at.desc(), meal_logs.c.id.desc())
             .limit(limit).offset(offset)
         )).mappings()
+        meals = tuple(meal_schema.validate_python(dict(row)) for row in rows)
+        groups = (await self.db.execute(
+            select(meal_logs.c.meal_type, func.sum(meal_logs.c.calories), func.count())
+            .where(*conditions).group_by(meal_logs.c.meal_type)
+        )).all()
         return (
             totals["consumed_calories"],
             macro_schema.validate_python(dict(totals)),
             totals["confirmed_meals"],
-            tuple(meal_schema.validate_python(dict(row)) for row in rows),
+            meals,
+            tuple(sorted(
+                (MealGroup(kind, int(calories), count) for kind, calories, count in groups),
+                key=lambda group: GROUP_ORDER.index(group.meal_type),
+            )),
         )
