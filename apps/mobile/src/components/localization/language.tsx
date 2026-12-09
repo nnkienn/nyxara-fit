@@ -1,17 +1,19 @@
 import * as SecureStore from "expo-secure-store";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { Alert } from "react-native";
 import { Text } from "@/components/ui/typography";
 import { ButtonSurface } from "@/components/ui/primitives";
 import { interfaceCopy, languageNames, type Locale } from "@nyxara-fit/shared";
 import { useFitAppearance } from "@/components/ui/appearance";
 
 const preference = "nyxara-fit.language";
-const LanguageContext = createContext<{ locale: Locale; changeLanguage: (locale: Locale) => Promise<void> } | null>(null);
+const LanguageContext = createContext<{
+  locale: Locale; languageError: boolean; changeLanguage: (locale: Locale) => Promise<void>;
+} | null>(null);
 
 // nnkienn: đọc lựa chọn trên thiết bị trước khi mở giao diện
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [locale, setLocale] = useState<Locale>();
+  const [languageError, setLanguageError] = useState(false);
   const saving = useRef(false);
 
   useEffect(() => {
@@ -26,17 +28,18 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   async function changeLanguage(next: Locale) {
     if (next === locale || saving.current) return;
     saving.current = true;
+    setLanguageError(false);
     try {
       await SecureStore.setItemAsync(preference, next);
       setLocale(next);
     } catch {
-      Alert.alert(interfaceCopy(locale ?? "vi").t.error);
+      setLanguageError(true);
     } finally {
       saving.current = false;
     }
   }
 
-  return locale && <LanguageContext.Provider value={{ locale, changeLanguage }}>
+  return locale && <LanguageContext.Provider value={{ locale, languageError, changeLanguage }}>
     {children}
   </LanguageContext.Provider>;
 }

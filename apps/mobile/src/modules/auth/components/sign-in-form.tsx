@@ -128,7 +128,7 @@ export function SignInForm({ onSignedIn, checkingSession, sessionError, initialM
     : Boolean(email.trim()) && (mode === "forgot" || password.length >= (mode === "register" ? 8 : 1));
   return <>
     {loginForm && <View style={styles.welcome}>
-      <Text style={styles.welcomeTitle}>{t.entry.headline} <Text style={styles.welcomeAccent}>{t.entry.headlineAccent}</Text></Text>
+      <Text style={styles.welcomeTitle}>{t.entry.headline} {t.entry.headlineAccent}</Text>
     </View>}
     <View style={styles.panel}>
       <Text accessibilityRole="header" style={styles.title}>{title}</Text>

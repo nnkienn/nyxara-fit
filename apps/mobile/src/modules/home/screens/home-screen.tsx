@@ -1,11 +1,13 @@
 import { LanguageSwitch, useLanguage } from "@/components/localization/language";
 import { randomUUID } from "expo-crypto";
 import { impactAsync, ImpactFeedbackStyle } from "expo-haptics";
-import { router, useFocusEffect, useNavigation } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams, useNavigation } from "expo-router";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from "react";
-import { Alert, Image, ImageBackground, View, RefreshControl, ScrollView, StyleSheet } from "react-native";
+import { View, RefreshControl, ScrollView, StyleSheet, useWindowDimensions } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useReduceMotion } from "@/components/a11y/system";
 import { Text } from "@/components/ui/typography";
-import { apiData, FitApiError, formatPlanDate, shiftCalendarDay, type FitTheme, todayAction, waterProgressData, type components } from "@nyxara-fit/shared";
+import { apiData, FitApiError, formatPlanDate, languageNames, type FitTheme, todayAction, waterProgressData, type components } from "@nyxara-fit/shared";
 import { useFitAppearance, useThemeStyle } from "@/components/ui/appearance";
 import { apiUrl, nativeApi, nativeError, storedSession } from "@/client/api";
 import { logout } from "@/modules/auth/services/auth";
@@ -13,14 +15,16 @@ import { useLocalLock } from "@/modules/auth/components/local-lock";
 import { SignInForm } from "@/modules/auth/components/sign-in-form";
 import { CoachConsent, CoachHeader, CoachProfile, CoachScreening, PlanBuildStatus, PlanReview } from "@/modules/health/components/coach-setup";
 import { WeekPlan } from "@/modules/workout/components/week-plan";
-import { ButtonSurface, Button, Icon, Notice, Rise, Screen, useFitStyles } from "@/components/ui/primitives";
+import { ButtonSurface, Button, dawnGradient, Icon, Notice, Screen, useFitStyles } from "@/components/ui/primitives";
+import { useConfirmDialog } from "@/components/ui/confirm-dialog";
 import { AppearanceSettings } from "@/components/ui/appearance-settings";
 import { FitTabBar } from "@/components/navigation/fit-tab-bar";
+import { FitTopBar } from "@/components/navigation/fit-top-bar";
+import { parseStringParam } from "@/components/navigation/route-param";
 import { FitMascotIdle } from "@/modules/health/components/fit-mascot-activity";
-import { NutritionHero, NutritionSkeleton } from "@/modules/journal/components/nutrition-summary";
+import { NutritionSummary, NutritionSkeleton } from "@/modules/journal/components/nutrition-summary";
 
-const trainingPhoto = require("../../../../../web/public/images/dashboard-training.webp");
-const shadeLeft = require("../../../../../../packages/shared/assets/shade-left.png");
+import { useWorkoutWeek, WeekDots, WeekReport } from "@/modules/workout/components/week-progress";
 
 type Mode = components["schemas"]["ProfileResponse"]["ui_mode"];
 type Status = components["schemas"]["HealthStatus"];
@@ -30,43 +34,37 @@ type Overview = {
   workout?: components["schemas"]["TodayWorkout"];
   meals?: components["schemas"]["DailyMeals"];
   water?: components["schemas"]["WaterDay"];
+  weight?: components["schemas"]["WeighIn"] | null;
   errors: string[];
 };
 
-// nnkienn: thẻ ảnh buổi tập phủ tối, tiến độ tuần bằng chấm ngày, thẻ nước có ô màu và ly nước
+// nnkienn: dải Bình minh, thẻ buổi tập và các ô nước, tiến độ
 const createOverviewStyles = (theme: FitTheme) => StyleSheet.create({
-  heroSkeleton: { marginHorizontal: -12, marginTop: -12, padding: 16, paddingTop: 4, backgroundColor: theme.brand,
-    borderBottomLeftRadius: 32, borderBottomRightRadius: 32 },
-  photo: { minHeight: 210, justifyContent: "flex-end", overflow: "hidden", borderRadius: 24, backgroundColor: theme.ink },
-  photoImage: { borderRadius: 24 },
-  photoCopy: { maxWidth: "78%", padding: 18, gap: 6 },
-  kicker: { color: theme.onInk, fontSize: 12, fontWeight: "800", letterSpacing: .8, textTransform: "uppercase" },
-  photoTitle: { color: theme.onInk, fontSize: 26, fontWeight: "800", letterSpacing: -.8, lineHeight: 30 },
-  photoText: { color: theme.onInk, fontSize: 15, lineHeight: 21 },
-  photoCount: { color: theme.onInk, fontSize: 14, fontWeight: "700" },
-  pill: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, marginTop: 6,
-    paddingHorizontal: 18, borderRadius: 99, backgroundColor: theme.onInk },
-  pillText: { color: theme.ink, fontSize: 15, fontWeight: "700" },
-  cardTitle: { flexShrink: 1, color: theme.text, fontSize: 17, fontWeight: "800" },
-  progressHeading: { flexDirection: "row", alignItems: "center", gap: 12 },
-  days: { flexDirection: "row", justifyContent: "space-between" },
-  day: { alignItems: "center", gap: 6 },
-  dot: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: theme.track },
-  dotDone: { backgroundColor: theme.primary },
-  dotPlanned: { backgroundColor: theme.surface, borderWidth: 1.5, borderColor: theme.inputBorder },
-  dotToday: { borderWidth: 2.5, borderColor: theme.primary },
-  dotCheck: { color: theme.primaryText, fontSize: 15, fontWeight: "800" },
-  dayLabel: { color: theme.muted, fontSize: 12, fontWeight: "700" },
-  dayLabelToday: { color: theme.primaryStrong },
-  waterHeading: { flexDirection: "row", alignItems: "center", gap: 12 },
-  chip: { width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center" },
-  waterTotal: { color: theme.muted, fontSize: 14, fontVariant: ["tabular-nums"] },
-  waterValue: { color: theme.text, fontSize: 16, fontWeight: "800" },
-  waterAdd: { borderRadius: 99, paddingHorizontal: 16 },
-  glasses: { flexDirection: "row", flexWrap: "wrap", gap: 7 },
-  glass: { width: 26, height: 34, justifyContent: "flex-end", overflow: "hidden", borderTopLeftRadius: 6, borderTopRightRadius: 6,
-    borderBottomLeftRadius: 10, borderBottomRightRadius: 10, backgroundColor: theme.track },
-  glassFill: { backgroundColor: theme.water },
+  band: { ...dawnGradient(theme), marginHorizontal: -12, marginTop: -12,
+    borderBottomLeftRadius: 34, borderBottomRightRadius: 34, padding: 12, paddingBottom: 16, gap: 10 },
+  greeting: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", gap: 8 },
+  greetingText: { flex: 1, gap: 3 },
+  session: { padding: 12, gap: 8, borderRadius: 22 },
+  tagRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  tag: { alignSelf: "flex-start", paddingHorizontal: 10, paddingVertical: 4, borderRadius: theme.buttonRadius,
+    overflow: "hidden", color: theme.accentText, backgroundColor: theme.accent, fontWeight: "600", fontSize: 13 },
+  skyTag: { backgroundColor: theme.waterSurface, color: theme.waterStrong },
+  weekTag: { backgroundColor: theme.surface },
+  exerciseRow: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 28 },
+  exerciseNumber: { minWidth: 26, textAlign: "center", paddingHorizontal: 4 },
+  exerciseName: { flex: 1, fontSize: 14, fontWeight: "600" },
+  skeleton: { minHeight: 64, borderRadius: 16, backgroundColor: theme.raised },
+  tiles: { flexDirection: "row", gap: 8 },
+  tile: { flex: 1, padding: 12, gap: 6, borderRadius: 20 },
+  water: { backgroundColor: theme.waterSurface },
+  waterNumber: { color: theme.waterStrong, fontWeight: "700", fontSize: 24, fontVariant: ["tabular-nums"] },
+  waterLabel: { color: theme.waterStrong, fontSize: 13 },
+  waterButton: { paddingHorizontal: 8, alignSelf: "flex-start" },
+  weekNumber: { color: theme.primary, fontWeight: "700", fontSize: 24, fontVariant: ["tabular-nums"] },
+  simpleHero: { ...dawnGradient(theme), padding: 16, borderRadius: theme.radius, gap: 12 },
+  simpleTitle: { fontSize: 40, lineHeight: 45, letterSpacing: -.8, fontWeight: "700" },
+  simpleWeek: { backgroundColor: theme.waterSurface, borderRadius: 20, gap: 8, padding: 16 },
+  simpleWeekNumber: { color: theme.waterStrong, fontSize: 40, fontWeight: "700", fontVariant: ["tabular-nums"] },
 });
 
 // nnkienn: giữ bố cục và dùng màu từ cài đặt giao diện
@@ -79,7 +77,6 @@ const createSettingsStyles = (theme: FitTheme) => StyleSheet.create({
   itemCopy: { flex: 1, gap: 2 },
   itemTitle: { color: theme.text, fontSize: 16, fontWeight: "700" },
   itemDetail: { color: theme.muted, fontSize: 14, lineHeight: 20 },
-  chevron: { color: theme.primaryStrong, fontSize: 23 },
 });
 
 // nnkienn: cả hàng có thể bấm và trạng thái nhấn rõ trên thiết bị cảm ứng
@@ -87,6 +84,7 @@ function SettingRow({ title, detail, onPress, divided = false, disabled = false 
   title: string; detail?: string; onPress: () => void; divided?: boolean; disabled?: boolean;
 }) {
   const settingsStyles = useThemeStyle(createSettingsStyles);
+  const { theme } = useFitAppearance();
   return <ButtonSurface accessibilityLabel={detail ? `${title}. ${detail}` : title}
     disabled={disabled} onPress={onPress}
     style={[settingsStyles.item, divided && settingsStyles.separator]}>
@@ -94,7 +92,7 @@ function SettingRow({ title, detail, onPress, divided = false, disabled = false 
       <Text style={settingsStyles.itemTitle}>{title}</Text>
       {detail && <Text style={settingsStyles.itemDetail}>{detail}</Text>}
     </View>
-    <Text accessible={false} importantForAccessibility="no" style={settingsStyles.chevron}>›</Text>
+    <Icon name="back" size={18} color={theme.primary} style={{ transform: [{ scaleX: -1 }] }} />
   </ButtonSurface>;
 }
 
@@ -104,15 +102,21 @@ export default function Home() {
   const settingsStyles = useThemeStyle(createSettingsStyles);
   const styles = useFitStyles();
   const { theme, dark } = useFitAppearance();
-  const { t, easy, locale } = useLanguage();
+  const { t, easy, locale, changeLanguage } = useLanguage();
+  const { top } = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
+  const reduce = useReduceMotion();
   const lock = useLocalLock();
   const navigation = useNavigation();
+  const settingsShortcut = parseStringParam(useLocalSearchParams().view, ["settings"]);
   const [mode, setMode] = useState<Mode>("standard");
-  const [view, setView] = useState<"home" | "settings" | "account" | "device">("home");
+  const [askConfirmation, dialog] = useConfirmDialog();
+  const [view, setView] = useState<"home" | "settings" | "account" | "device" | "report">("home");
   const [id, setId] = useState<string>();
   const [status, setStatus] = useState<Status>();
   const [plan, setPlan] = useState<Plan | null>(null);
   const [planReadFailed, setPlanReadFailed] = useState(false);
+  const [weekChangeError, setWeekChangeError] = useState("");
   const [creating, setCreating] = useState(false);
   const [planReady, setPlanReady] = useState(false);
   const [verify, setVerify] = useState(false);
@@ -129,9 +133,16 @@ export default function Home() {
   const writingGlass = useRef(false);
   const page = useRef<ComponentRef<typeof ScrollView>>(null);
   const weekOffset = useRef(0);
+  const week = useWorkoutWeek(id && plan ? id : undefined, plan?.revision);
+  useEffect(() => {
+    if (!settingsShortcut || !id || !status) return;
+    setView("settings");
+    router.setParams({ view: undefined });
+  }, [id, settingsShortcut, status]);
   // nnkienn: đọc phiên và bước hiện tại của hồ sơ từ backend
   const load = useCallback(async (afterSave?: "saved") => {
     setError("");
+    setWeekChangeError("");
     setBusy(true);
     try {
       const session = await storedSession();
@@ -212,13 +223,15 @@ export default function Home() {
 
   // nnkienn: dùng cùng luồng tải khi quay lại màn hình và kéo để làm mới
   const loadOverview = useCallback((signal?: AbortSignal) => {
-    if (!id || !plan || mode !== "standard" || view !== "home") return;
+    if (!id || !plan || view !== "home") return;
+    const standard = mode === "standard";
     return Promise.allSettled([
-      nativeApi.GET("/workouts/today", { signal }).then(apiData),
-      nativeApi.GET("/meals/today", { params: { query: { limit: 1 } }, signal }).then(apiData),
-      nativeApi.GET("/water-logs", { params: { query: { limit: 1 } }, signal })
-        .then(result => waterProgressData(result, t.dashboard.waterProgressError)),
-    ]).then(([workout, meals, water]) => {
+      nativeApi.GET("/workouts/today", { params: { query: { preview: standard } }, signal }).then(apiData),
+      standard ? nativeApi.GET("/meals/today", { params: { query: { limit: 1 } }, signal }).then(apiData) : undefined,
+      standard ? nativeApi.GET("/water-logs", { params: { query: { limit: 1 } }, signal })
+        .then(result => waterProgressData(result, t.dashboard.waterProgressError)) : undefined,
+      standard ? nativeApi.GET("/weight-logs", { params: { query: { limit: 1 } }, signal }).then(apiData) : undefined,
+    ]).then(([workout, meals, water, weights]) => {
       if (signal?.aborted) return;
       const errors: string[] = [];
       if (workout.status === "rejected") errors.push(t.dashboard.workoutLoadError);
@@ -226,11 +239,13 @@ export default function Home() {
       if (water.status === "rejected") errors.push(nativeError(water.reason, {
         sessionExpired: t.sessionExpired, error: t.dashboard.waterLoadError,
       }));
+      if (weights.status === "rejected") errors.push(nativeError(weights.reason, t));
       setOverview({
         profile: id, errors,
         workout: workout.status === "fulfilled" ? workout.value : undefined,
         meals: meals.status === "fulfilled" ? meals.value : undefined,
         water: water.status === "fulfilled" ? water.value : undefined,
+        weight: weights.status === "fulfilled" ? (weights.value?.[0] ?? null) : undefined,
       });
     });
   }, [id, mode, plan?.id, plan?.revision, t, view]);
@@ -245,37 +260,33 @@ export default function Home() {
   async function refreshOverview() {
     if (refreshing || waterSaving) return;
     setRefreshing(true);
+    week.retry();
     try { await loadOverview(); } finally { setRefreshing(false); }
   }
 
+  const dashboard = view === "home" && status?.stage === "ready" && !!plan && !creating && !planReady && !edit && !verify;
   useLayoutEffect(() => {
     const parent = view === "device" && mode === "simple" ? "account" : view === "account" || view === "device" ? "settings" : "home";
-    const overviewHeader = view === "home" && id && status && mode === "standard" && !edit && !verify && Boolean(plan);
     navigation.setOptions({
-      title: overviewHeader ? t.dashboard.today : view === "home" ? t.brand : easy.settings,
-      headerStyle: { backgroundColor: overviewHeader ? theme.brand : theme.surface },
-      headerTintColor: overviewHeader ? theme.onBrand : theme.text,
-      headerShadowVisible: !overviewHeader,
-      statusBarStyle: overviewHeader || dark ? "light" : "dark",
-      headerRight: view === "home" && id && status && mode === "standard" && !edit && !verify
-        ? () => <ButtonSurface accessibilityLabel={easy.settings} onPress={() => setView("settings")}
-            style={[styles.iconButton, overviewHeader && { backgroundColor: theme.brandTrack, boxShadow: "none" }]}>
-            <Icon name="account" color={overviewHeader ? theme.onBrand : theme.text} />
-          </ButtonSurface>
-        : LanguageSwitch,
+      title: view === "report" ? t.journal.reports : view === "home" ? t.brand : easy.settings,
+      headerShown: !dashboard,
+      headerStyle: { backgroundColor: theme.surface },
+      headerTintColor: theme.text,
+      statusBarStyle: dark ? "light" : "dark",
+      headerRight: id && mode === "simple" ? () => null : LanguageSwitch,
       headerLeft: view !== "home" || edit || verify
-        ? () => <ButtonSurface onPress={() => {
+        ? () => <ButtonSurface accessibilityLabel={easy.back} onPress={() => {
             if (edit) setEdit(undefined);
             else if (verify) setVerify(false);
             else setView(parent);
             setError("");
           }}
-            style={{ minHeight: 44, justifyContent: "center" }}>
-            <Text style={styles.link}>{easy.back}</Text>
+            style={{ minHeight: mode === "simple" ? theme.buttonLargeHeight : theme.buttonIconSize, justifyContent: "center" }}>
+            <Text style={mode === "simple" ? styles.simpleBody : styles.link}>{easy.back}</Text>
           </ButtonSurface>
         : undefined,
     });
-  }, [navigation, view, mode, edit, verify, id, status, plan, easy.back, easy.settings, t.brand, t.dashboard.today, styles, theme, dark]);
+  }, [navigation, view, mode, edit, verify, dashboard, id, easy, t, styles, theme, dark]);
 
   // nnkienn: thoát phiên và dọn dữ liệu đang hiển thị
   async function signOut() {
@@ -314,25 +325,41 @@ export default function Home() {
   }
 
   // nnkienn: xác nhận lựa chọn và lưu cách hiển thị chung với web
-  function changeMode(profileId: string) {
-    Alert.alert(t.entry.changeMode, t.entry.confirmMode, [
-      { text: t.security.cancel, style: "cancel" },
-      { text: mode === "simple" ? t.entry.standard : t.entry.simple, onPress: async () => {
-        setBusy(true);
-        setError("");
-        try {
-          const me = apiData(await nativeApi.PATCH("/profiles/{profile_id}", {
-            params: { path: { profile_id: profileId } },
-            body: { ui_mode: mode === "simple" ? "standard" : "simple" },
-          }));
-          setMode(me.ui_mode);
-        } catch (failure) {
-          setError(nativeError(failure, t));
-        } finally {
-          setBusy(false);
-        }
-      } },
-    ]);
+  async function changeMode(profileId: string) {
+    const next = mode === "simple" ? "standard" : "simple";
+    const result = await askConfirmation({
+      title: t.entry.confirmMode, detail: t.entry[next], cancelLabel: t.security.cancel,
+      actionLabel: t.entry.changeMode, large: mode === "simple",
+    });
+    if (result !== "confirmed") return;
+    setBusy(true);
+    setError("");
+    try {
+      const me = apiData(await nativeApi.PATCH("/profiles/{profile_id}", {
+        params: { path: { profile_id: profileId } },
+        body: { ui_mode: next },
+      }));
+      setMode(me.ui_mode);
+    } catch (failure) {
+      setError(nativeError(failure, t));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // nnkienn: xác nhận đăng xuất trước khi thu hồi phiên trên thiết bị
+  async function confirmSignOut() {
+    const result = await askConfirmation({
+      title: t.settings.confirmLogout, cancelLabel: t.security.cancel,
+      actionLabel: t.logout, destructive: true, large: mode === "simple",
+    });
+    if (result === "confirmed") await signOut();
+  }
+
+  // nnkienn: giữ lỗi chỉnh lịch ngay cả khi lộ trình cũ bị thay thế
+  function updateWeekPlan(next: Plan | null, conflict = "") {
+    setPlan(next);
+    setWeekChangeError(conflict);
   }
 
   if (!apiUrl) return <Screen><Notice text={t.apiMissing} alert /></Screen>;
@@ -345,14 +372,15 @@ export default function Home() {
   }
 
   const simple = mode === "simple";
+  if (view === "report") return <Screen>
+    <Text accessibilityRole="header" style={styles.title}>{t.journal.reports}</Text>
+    <WeekReport week={week} plan={plan ?? undefined} />
+  </Screen>;
   if (view !== "home" && !edit) {
     const title = view === "settings" ? easy.settings
       : view === "account" ? t.security.title : t.security.deviceOptions;
-    // nnkienn: xác nhận đăng xuất trước khi thu hồi phiên trên thiết bị
-    const confirmSignOut = () => Alert.alert(t.logout, t.settings.confirmLogout, [
-      { text: t.security.cancel, style: "cancel" }, { text: t.logout, style: "destructive", onPress: signOut },
-    ]);
     if (!simple) return <Screen>
+      {dialog}
       <View style={settingsStyles.heading}>
         <Text accessibilityRole="header" style={styles.title}>{title}</Text>
         {view === "settings" && <Text style={styles.muted}>{t.settings.description}</Text>}
@@ -392,22 +420,31 @@ export default function Home() {
           onPress={() => router.push("/delete-account")} disabled={busy} />}
       </View>}
     </Screen>;
+    const nextLanguage = locale === "vi" ? "en" : "vi";
+    const choices = view === "account" ? [
+      { title: t.security.deviceOptions, open: () => setView("device") },
+      { title: t.logout, open: confirmSignOut },
+    ] : view === "device" ? [
+      { title: lock.enabled ? t.security.disableBiometrics : t.security.enableBiometrics,
+        open: async () => { setError(await lock.toggle()); } },
+      ...(managed ? [] : [{ title: t.security.deleteAccount, open: () => router.push("/delete-account") }]),
+    ] : [
+      { title: t.entry.changeMode, open: () => changeMode(id) },
+      { title: t.security.title, open: () => setView("account") },
+      { title: `${t.settings.language}: ${languageNames[nextLanguage]}`, open: async () => {
+        const result = await askConfirmation({
+          title: t.settings.language, detail: languageNames[nextLanguage], large: true,
+          cancelLabel: t.security.cancel, actionLabel: t.coach.continue,
+        });
+        if (result === "confirmed") await changeLanguage(nextLanguage);
+      } },
+    ];
     return <Screen>
+      {dialog}
       <Text accessibilityRole="header" style={styles.title}>{title}</Text>
       {!!error && <Notice text={error} alert large />}
-      {view === "account" ? <>
-        <Button large={simple} title={t.security.deviceOptions} onPress={() => setView("device")} />
-        <Button large={simple} title={t.logout} onPress={confirmSignOut} disabled={busy} variant="secondary" />
-      </> : view === "device" ? <>
-        <Button large={simple} title={lock.enabled ? t.security.disableBiometrics : t.security.enableBiometrics}
-          disabled={busy} onPress={async () => { setError(await lock.toggle()); }} />
-        {!managed && <Button large={simple} title={t.security.deleteAccount} variant="destructive"
-          onPress={() => router.push("/delete-account")} disabled={busy} />}
-      </> : <>
-        <Text style={simple ? styles.simpleBody : styles.body}>{simple ? t.entry.simple : t.entry.standard}</Text>
-        <Button large={simple} title={t.entry.changeMode} onPress={() => changeMode(id)} disabled={busy} />
-        <Button large={simple} title={t.security.title} onPress={() => setView("account")} variant="secondary" />
-      </>}
+      {view === "settings" && <Text style={styles.simpleBody}>{t.entry.simple}</Text>}
+      <SimpleSettings key={view} title={title} choices={choices} busy={busy} />
     </Screen>;
   }
 
@@ -438,132 +475,159 @@ export default function Home() {
     <Button title={busy ? t.loading : t.retry} large={simple} disabled={busy} onPress={load} />
   </View></Screen>;
 
-  const body = simple ? styles.simpleBody : styles.body;
   if (creating || (planReady && plan)) {
     return <PlanBuildStatus simple={simple} onOpen={plan ? () => setPlanReady(false) : undefined} />;
   }
-  if (!plan) return <PlanReview status={status} simple={simple} error={error} busy={busy}
+  if (!plan) return <PlanReview status={status} simple={simple} error={error || weekChangeError} busy={busy}
     onCreate={() => generate(id)} onEdit={() => setEdit("profile")} />;
 
+  const ui = overviewStyles;
+  const current = overview?.profile === id ? overview : undefined;
+  const { workout, meals, water, weight } = current ?? {};
+  const preview = workout?.preview;
+  const activity = workout && todayAction(t, workout.status);
+  const day = workout?.day ?? meals?.day ?? water?.day;
+  const number = new Intl.NumberFormat(locale);
+  const goal = status.health?.sessions_per_week;
+  const done = week.report?.current.totals.completed_workouts;
+  const values = done !== undefined && goal !== undefined
+    ? { done: number.format(done), planned: number.format(goal) } : undefined;
+  const caution = status.screening?.result === "caution" && <Notice text={status.screening.advice} large={simple} />;
+  const overviewErrors = current?.errors.length ? <>
+    {current.errors.map(message => <Notice key={message} text={message} alert large={simple} />)}
+    <Button title={t.retry} variant="secondary" onPress={refreshOverview} busy={refreshing} large={simple} />
+  </> : null;
+
   if (simple) return <Screen>
-    <View style={styles.panel}>
-      <CoachHeader title={easy.home} hint={t.coach.simpleDashboard} simple />
-      {status.screening?.result === "caution" && <Notice text={status.screening.advice} large />}
+    <View style={{ paddingTop: top }}><FitTopBar simple onSettings={() => setView("settings")} /></View>
+    <View style={ui.simpleHero}>
+      <FitMascotIdle size={78} />
+      <Text accessibilityRole="header" style={ui.simpleTitle}>{easy.home}</Text>
+      <Text style={styles.simpleBody}>{activity && workout?.status !== "ready" ? activity.hint : t.coach.simpleDashboard}</Text>
+      {caution}
       {error ? <Notice text={error} alert large /> : null}
-      {plan.today_session?.items.length ? <Button large title={t.workout.open} onPress={() => router.push("/workout")} />
-        : <Text style={body}>{plan.today_session ? easy.noExercise : easy.rest}</Text>}
-      <Button large variant="secondary" title={easy.settings} onPress={() => setView("settings")} />
+      {current?.errors.map(message => <Notice key={message} text={message} alert large />)}
+      <Button large minimumHeight={72} title={activity?.destination === "workout" ? activity.label : t.workout.open}
+        onPress={() => router.push("/workout")} />
+      <Button large minimumHeight={64} variant="secondary" title={t.journal.logMeal} onPress={() => router.push("/journal")} />
     </View>
+    <View style={ui.simpleWeek}>
+      <Text style={styles.simpleBody}>{easy.weekTitle}</Text>
+      {values ? <Text style={ui.simpleWeekNumber}>{easy.weekTotal.replace("{done}", values.done).replace("{planned}", values.planned)}</Text>
+        : <Text style={styles.simpleBody}>{week.error ? easy.weekUnavailable : easy.loading}</Text>}
+    </View>
+    <Text style={styles.simpleBody}>{t.medicalNote}</Text>
   </Screen>;
 
-  const current = overview?.profile === id ? overview : undefined;
-  const workout = current?.workout;
-  const meals = current?.meals;
-  const water = current?.water;
-  const activity = workout && todayAction(t, workout.status);
-  const number = new Intl.NumberFormat(locale);
-
   return <View style={{ flex: 1, backgroundColor: theme.background }}>
-    <Screen ref={page} compact refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshOverview} tintColor={theme.onBrand} />}>
-      {meals ? <Rise><NutritionHero meals={meals} date={formatPlanDate(meals.day, locale)} /></Rise>
-        : !current && <View style={overviewStyles.heroSkeleton}><NutritionSkeleton /></View>}
-      {error ? <Notice text={error} alert /> : null}
-      {status.screening?.result === "caution" && <Notice text={status.screening.advice} />}
-      <Rise delay={80}><ImageBackground source={trainingPhoto} resizeMode="cover" style={overviewStyles.photo} imageStyle={overviewStyles.photoImage}>
-        <Image source={shadeLeft} resizeMode="stretch" style={StyleSheet.absoluteFill} accessible={false} />
-        <View style={overviewStyles.photoCopy}>
-          <Text style={overviewStyles.kicker}>{t.dashboard.nextAction}</Text>
-          <Text accessibilityRole="header" style={overviewStyles.photoTitle}>{workout?.exercise?.name_vi ?? t.dashboard.training}</Text>
-          {activity && <Text style={overviewStyles.photoText}>{activity.hint}</Text>}
-          {workout?.status === "ready" && workout.exercise_count !== undefined && <Text style={overviewStyles.photoCount}>
-            {t.dashboard.exerciseCount.replace("{count}", number.format(workout.exercise_count))}
-          </Text>}
-          {!current && <Text style={overviewStyles.photoText}>{t.loading}</Text>}
-          {(activity || current) && <ButtonSurface accessibilityLabel={activity?.label ?? t.workout.open} style={overviewStyles.pill}
-            pressedStyle={{ backgroundColor: theme.onInk }} onPress={() => {
-              if (activity?.destination === "week") page.current?.scrollTo({ y: weekOffset.current, animated: true });
-              else router.navigate("/workout");
-            }}>
-            <Icon name="play" size={14} color={theme.ink} />
-            <Text style={overviewStyles.pillText}>{activity?.label ?? t.workout.open}</Text>
-          </ButtonSurface>}
-        </View>
-      </ImageBackground></Rise>
-      <Rise delay={140}><WeekProgress plan={plan} profileId={id} today={meals?.day ?? water?.day} /></Rise>
-      <Rise delay={200}><View style={styles.panel}>
-        <View style={overviewStyles.waterHeading}>
-          <View style={[overviewStyles.chip, { backgroundColor: theme.waterSurface }]}><Icon name="water" color={theme.water} /></View>
-          <View style={{ flex: 1 }}>
-            <Text accessibilityRole="header" style={overviewStyles.cardTitle}>{t.dashboard.water}</Text>
-            {water && <Text accessibilityLiveRegion="polite" style={overviewStyles.waterTotal}>
-              <Text style={overviewStyles.waterValue}>{number.format(water.total_ml)}</Text> / {number.format(water.goal_ml)} {t.dashboard.milliliter}
+    <Screen ref={page} compact tabbed refreshControl={
+      <RefreshControl refreshing={refreshing} onRefresh={refreshOverview} tintColor={theme.primary} colors={[theme.primary]} />
+    }>
+      <View style={[ui.band, { paddingTop: top + 4 }]}>
+        <FitTopBar onSettings={() => setView("settings")} />
+        <View style={ui.greeting}>
+          <View style={ui.greetingText}>
+            {day && <Text style={styles.muted}>{formatPlanDate(day, locale)}</Text>}
+            <Text accessibilityRole="header" style={styles.title}>{t.dashboard.today}</Text>
+            {values && <Text style={[ui.tag, ui.weekTag]}>
+              {t.dashboard.weekProgress.replace("{done}", values.done).replace("{planned}", values.planned)}
             </Text>}
           </View>
-          {water && <ButtonSurface accessibilityState={{ busy: waterSaving }} disabled={waterSaving} onPress={logGlass}
-            accessibilityLabel={waterError ? t.retry : t.dashboard.waterQuickAdd.replace("{amount}", number.format(water.glass_ml))}
-            style={[styles.button, styles.secondary, overviewStyles.waterAdd]}>
-            <Text style={[styles.buttonText, styles.secondaryText]}>{waterError ? t.retry : `+ ${number.format(water.glass_ml)} ${t.dashboard.milliliter}`}</Text>
-          </ButtonSurface>}
+          <FitMascotIdle size={68} />
         </View>
-        {water && <View style={overviewStyles.glasses} accessible={false}>
-          {water.glasses_ml.map((ml, index) => <View key={index} style={overviewStyles.glass}>
-            <View style={[overviewStyles.glassFill, { height: `${ml / water.glass_ml * 100}%` }]} />
-          </View>)}
-        </View>}
-        {water && <Text style={styles.muted}>{t.dashboard.waterTrackingGoal} · {water.remaining_ml === 0
-          ? t.dashboard.waterGoalReached
-          : t.dashboard.waterRemaining.replace("{amount}", number.format(water.remaining_ml))}</Text>}
-        {!!waterError && <Notice text={waterError} alert />}
-        {current?.errors.map(message => <Notice key={message} text={message} alert />)}
-        {!!current?.errors.length && <Button title={t.retry} variant="secondary" onPress={refreshOverview} disabled={refreshing} />}
-      </View></Rise>
-      <Rise delay={260}><View onLayout={event => { weekOffset.current = event.nativeEvent.layout.y; }}>
-        <WeekPlan key={plan.id} plan={plan} profileId={id} onChange={setPlan} />
-      </View></Rise>
+        <View style={[styles.panel, ui.session]}>
+          {preview && <View style={ui.tagRow}>
+            <Text style={ui.tag}>{t.workout.sessionPosition.replace("{number}", number.format(preview.session_number))
+              .replace("{total}", number.format(preview.session_count))}</Text>
+            <Text style={[ui.tag, ui.skyTag]}>{t.profileForm.settings[preview.setting]}</Text>
+          </View>}
+          <Text accessibilityRole="header" style={styles.header}>{t.workout.title}</Text>
+          {preview?.exercises.length ? <ScrollView nestedScrollEnabled style={{ maxHeight: Math.max(64, 64 * fontScale) }}
+            accessibilityLabel={t.workout.title}>
+            {preview.exercises.map((item, index) => <View key={item.exercise_id + ":" + index} style={ui.exerciseRow}>
+              <Text style={[ui.tag, ui.exerciseNumber]}>{number.format(index + 1)}</Text>
+              <Text style={ui.exerciseName}>{item.name_vi}</Text>
+            </View>)}
+          </ScrollView> : activity && <>
+            {workout.exercise && <Text style={ui.exerciseName}>{workout.exercise.name_vi}</Text>}
+            <Text style={styles.body}>{activity.hint}</Text>
+            {workout.status === "complete" && workout.completed_sets !== undefined && <Text style={styles.muted}>
+              {t.workout.completedSets.replace("{count}", number.format(workout.completed_sets))}
+            </Text>}
+          </>}
+          {activity ? <Button title={workout.status === "ready" ? t.workout.startTraining : activity.label} accessibilityLabel={activity.label} onPress={() => {
+            if (activity.destination === "week") page.current?.scrollTo({ y: weekOffset.current, animated: !reduce });
+            else router.navigate("/workout");
+          }} /> : !current ? <View style={ui.skeleton} accessible accessibilityRole="progressbar" accessibilityLabel={t.loading} />
+            : <Button title={t.retry} variant="secondary" busy={refreshing} onPress={refreshOverview} />}
+        </View>
+      </View>
+      {error ? <Notice text={error} alert /> : null}
+      {caution}
+      {meals ? <NutritionSummary meals={meals} title={t.dashboard.todayNutrition} /> : !current && <NutritionSkeleton />}
+      <View style={fontScale <= 1.3 ? ui.tiles : { gap: 8 }}>
+        <View style={[styles.panel, ui.tile, fontScale > 1.3 && { flex: 0 }, ui.water]}>
+          <Text accessibilityRole="header" style={styles.header}>{t.dashboard.water}</Text>
+          {water ? <>
+            <Text accessibilityLiveRegion="polite" style={ui.waterNumber}>
+              {number.format(water.total_ml)} <Text style={ui.waterLabel}>{t.dashboard.milliliter}</Text>
+            </Text>
+            <Text style={ui.waterLabel}>{t.dashboard.waterGoal.replace("{amount}", number.format(water.goal_ml))}</Text>
+            <Button variant="water" style={ui.waterButton} leadingIcon={waterError ? undefined : "plus"}
+              title={waterError ? t.retry : t.dashboard.waterQuickAmount.replace("{amount}", number.format(water.glass_ml))}
+              accessibilityLabel={waterError ? t.retry : t.dashboard.waterQuickAdd.replace("{amount}", number.format(water.glass_ml))}
+              busy={waterSaving} onPress={logGlass} />
+            <Text style={ui.waterLabel}>{water.remaining_ml === 0 ? t.dashboard.waterGoalReached
+              : t.dashboard.waterRemaining.replace("{amount}", number.format(water.remaining_ml))}</Text>
+          </> : !current && <View style={ui.skeleton} accessible accessibilityRole="progressbar" accessibilityLabel={t.loading} />}
+          {!!waterError && <Notice text={waterError} alert />}
+        </View>
+        <ButtonSurface accessibilityRole="link" accessibilityLabel={t.journal.viewReport} onPress={() => setView("report")}
+          style={[styles.panel, ui.tile, fontScale > 1.3 && { flex: 0 }]}>
+          <Text accessibilityRole="header" style={styles.header}>{t.dashboard.weekTitle}</Text>
+          {done !== undefined ? <>
+            <Text style={ui.weekNumber}>{values ? t.dashboard.weekTotal.replace("{done}", values.done)
+              .replace("{planned}", values.planned) : number.format(done)}</Text>
+            <Text style={styles.muted}>{t.dashboard.weekCompletedLabel}</Text>
+            {goal !== undefined && <WeekDots done={done} goal={goal} />}
+          </> : <Text style={styles.muted}>{week.error || t.loading}</Text>}
+        </ButtonSurface>
+      </View>
+      {overviewErrors}
+      <View onLayout={event => { weekOffset.current = event.nativeEvent.layout.y; }}>
+        {!!weekChangeError && <Notice text={weekChangeError} alert />}
+        <WeekPlan key={plan.id} plan={plan} profileId={id} onChange={updateWeekPlan} />
+      </View>
+      <View style={styles.panel}>
+        <Text accessibilityRole="header" style={styles.header}>{t.journal.weight}</Text>
+        {weight ? <><Text style={ui.waterNumber}>{number.format(weight.weight_kg)} <Text style={styles.muted}>{t.journal.kg}</Text></Text>
+          <Text style={styles.muted}>{formatPlanDate(weight.day, locale)}</Text></>
+          : weight === null && <Text style={styles.muted}>{t.journal.weightEmpty}</Text>}
+        <Button title={t.dashboard.logWeight} variant="secondary" leadingIcon="weight"
+          onPress={() => router.navigate({ pathname: "/journal", params: { entry: "weight" } })} />
+      </View>
       <Text style={styles.muted}>{t.medicalNote}</Text>
     </Screen>
     <FitTabBar active="today" />
   </View>;
 }
 
-// nnkienn: số buổi đã tập lấy từ báo cáo tuần, ngày có lịch lấy từ lộ trình, đủ bảy ngày theo start_day của backend
-function WeekProgress({ plan, profileId, today }: { plan: Plan; profileId: string; today?: string }) {
-  const ui = useThemeStyle(createOverviewStyles);
+// nnkienn: hiện các mục cài đặt thành lựa chọn, giữ một nút thao tác và Quay lại trên thanh đầu
+function SimpleSettings({ title, choices, busy }: {
+  title: string; choices: { title: string; open: () => unknown }[]; busy: boolean;
+}) {
+  const { t } = useLanguage();
   const styles = useFitStyles();
-  const { t, locale } = useLanguage();
-  const [report, setReport] = useState<components["schemas"]["ActivityReport"]>();
-  useEffect(() => {
-    if (!today) return;
-    const controller = new AbortController();
-    void nativeApi.GET("/profiles/{profile_id}/reports", {
-      params: { path: { profile_id: profileId }, query: { period: "week", day: today } }, signal: controller.signal,
-    }).then(apiData).then(result => { if (!controller.signal.aborted) setReport(result); }).catch(() => undefined);
-    return () => controller.abort();
-  }, [profileId, today, plan.revision]);
-  if (!report) return null;
-  const planned = new Set(plan.sessions.map(session => session.day));
-  const done = new Set(report.days.filter(entry => entry.completed_workouts > 0).map(entry => entry.day));
-  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
-  return <View style={styles.panel}>
-    <View style={ui.progressHeading}>
-      <FitMascotIdle size={44} />
-      <Text accessibilityRole="header" style={ui.cardTitle}>{t.dashboard.weekProgress
-        .replace("{done}", String(report.current.totals.completed_workouts)).replace("{planned}", String(plan.sessions.length))}</Text>
+  const [selected, setSelected] = useState<string>();
+  const choice = choices.find(option => option.title === selected);
+  return <>
+    <View accessibilityRole="radiogroup" accessibilityLabel={title} style={styles.row}>
+      {choices.map(option => <ButtonSurface key={option.title} accessibilityRole="radio"
+        accessibilityState={{ checked: selected === option.title }} disabled={busy} onPress={() => setSelected(option.title)}
+        style={[styles.button, styles.secondary, styles.large, selected === option.title && styles.controlSelected]}>
+        <Text style={styles.simpleBody}>{option.title}</Text>
+      </ButtonSurface>)}
     </View>
-    <View style={ui.days} accessibilityLabel={t.dashboard.weekDays}>
-      {Array.from({ length: 7 }, (_, offset) => shiftCalendarDay(report.current.start_day, offset)).map((day, index) => {
-        const state = done.has(day) ? "done" : planned.has(day) ? "planned" : "rest";
-        const label = state === "done" ? t.dashboard.weekDone : state === "planned" ? t.dashboard.weekPlanned : t.dashboard.weekRest;
-        const current = day === today;
-        return <Rise key={day} delay={200 + index * 40} style={ui.day}>
-          <View accessible accessibilityLabel={`${formatPlanDate(day, locale)}: ${label}`} style={ui.day}>
-            <View style={[ui.dot, state === "done" && ui.dotDone, state === "planned" && ui.dotPlanned, current && ui.dotToday]}>
-              {state === "done" && <Text style={ui.dotCheck}>✓</Text>}
-            </View>
-            <Text style={[ui.dayLabel, current && ui.dayLabelToday]}>{weekday.format(new Date(day + "T00:00:00Z"))}</Text>
-          </View>
-        </Rise>;
-      })}
-    </View>
-  </View>;
+    <Button title={t.coach.continue} large busy={busy} disabled={!choice} onPress={() => { void choice?.open(); }} />
+  </>;
 }

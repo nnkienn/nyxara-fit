@@ -1,11 +1,11 @@
 import { router } from "expo-router";
 import { useRef, useState, type ComponentRef } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Image, ScrollView, StyleSheet, View } from "react-native";
 import { apiData, type components, type FitTheme } from "@nyxara-fit/shared";
 import { nativeApi, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
-import { useThemeStyle } from "@/components/ui/appearance";
-import { Button, ButtonSurface, Notice, useFitStyles } from "@/components/ui/primitives";
+import { useFitAppearance, useThemeStyle } from "@/components/ui/appearance";
+import { Button, ButtonSurface, Icon, Notice, useFitStyles } from "@/components/ui/primitives";
 import { Text, TextInput } from "@/components/ui/typography";
 import { fitMascot, FitMascotActivity } from "@/modules/health/components/fit-mascot-activity";
 
@@ -84,7 +84,6 @@ const createChatStyles = (theme: FitTheme) => StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.surfaceBorder },
   input: { flex: 1, minHeight: 44, maxHeight: 96, paddingVertical: 8, borderRadius: 20, backgroundColor: theme.raised },
   send: { width: theme.buttonIconSize, height: theme.buttonIconSize, alignItems: "center", justifyContent: "center", borderRadius: 22 },
-  sendText: { fontSize: 22, fontWeight: "700", color: theme.primaryText },
   retry: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center", paddingHorizontal: 6 },
 });
 
@@ -94,10 +93,10 @@ function ExerciseSources({ sources, exerciseId }: { sources: Answer["sources"]; 
   return sources?.map(source => <View style={styles.row} key={source.id}>
     {source.exercise_id === exerciseId
       ? <Text style={styles.header}>{source.title}</Text>
-      : <Pressable accessibilityRole="link" style={{ minHeight: 44, justifyContent: "center" }}
+      : <ButtonSurface accessibilityRole="link" style={{ minHeight: 44, justifyContent: "center" }}
           onPress={() => router.push({ pathname: "/exercise/[exerciseId]", params: { exerciseId: source.exercise_id } })}>
           <Text style={styles.link}>{source.title}</Text>
-        </Pressable>}
+        </ButtonSurface>}
     <Text style={styles.body}>{source.text}</Text>
   </View>);
 }
@@ -147,6 +146,7 @@ export function ExerciseQuestions({ exerciseId }: { exerciseId?: string }) {
 export function ExerciseChat({ thread }: { thread: ReturnType<typeof useExerciseThread> }) {
   const styles = useFitStyles();
   const ui = useThemeStyle(createChatStyles);
+  const { theme } = useFitAppearance();
   const { t } = useLanguage();
   const { turns, busy, ask, undo } = thread;
   const [draft, setDraft] = useState("");
@@ -196,7 +196,7 @@ export function ExerciseChat({ thread }: { thread: ReturnType<typeof useExercise
         maxLength={400} multiline submitBehavior="submit" returnKeyType="send" onSubmitEditing={send} />
       <ButtonSurface accessibilityLabel={t.guide.sendQuestion} style={[styles.primary, ui.send]}
         pressedStyle={styles.primaryPressed} disabled={busy || !draft.trim()} onPress={send}>
-        <Text style={ui.sendText} accessible={false}>↑</Text>
+        <Icon name="back" color={theme.primaryText} style={{ transform: [{ rotate: "90deg" }] }} />
       </ButtonSurface>
     </View>
   </View>;

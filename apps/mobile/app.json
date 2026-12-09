@@ -8,6 +8,7 @@
     "platforms": ["ios", "android"],
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
+    "experiments": { "typedRoutes": true },
     "ios": { "bundleIdentifier": "com.nyxara.fit", "usesAppleSignIn": true },
     "android": {
       "package": "com.nyxara.fit",

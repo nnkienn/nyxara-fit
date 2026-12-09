@@ -1,17 +1,23 @@
 import { randomUUID } from "expo-crypto";
 import { impactAsync, ImpactFeedbackStyle } from "expo-haptics";
 import { useCameraPermissions } from "expo-camera";
-import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
-import { Alert, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { router, useFocusEffect, useLocalSearchParams, useNavigation } from "expo-router";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { KeyboardAvoidingView, Linking, Modal, Platform, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text, TextInput } from "@/components/ui/typography";
 import { apiData, FitApiError, formatPlanDate, shiftCalendarDay, waterProgressData, type components } from "@nyxara-fit/shared";
 import { nativeApi, nativeError } from "@/client/api";
+import { useReduceMotion } from "@/components/a11y/system";
 import { useLanguage } from "@/components/localization/language";
-import { ButtonSurface, Button, Icon, Notice, Rise, Screen, useFitStyles } from "@/components/ui/primitives";
+import { ButtonSurface, Button, Icon, Notice, Screen, useFitStyles } from "@/components/ui/primitives";
 import { FitTabBar } from "@/components/navigation/fit-tab-bar";
+import { FitTopBar } from "@/components/navigation/fit-top-bar";
+import { parseStringParam } from "@/components/navigation/route-param";
+import { RouteUnavailable } from "@/components/navigation/route-unavailable";
 import { useFitAppearance } from "@/components/ui/appearance";
+import { useConfirmDialog } from "@/components/ui/confirm-dialog";
+import { FitMascotIdle } from "@/modules/health/components/fit-mascot-activity";
 import { JournalCamera } from "../components/journal-camera";
 import { NutritionMeter, NutritionSkeleton, NutritionSummary, useNutritionStyles } from "../components/nutrition-summary";
 
@@ -22,6 +28,8 @@ type WeighIn = components["schemas"]["WeighIn"];
 type FoodChoice = { suggestion: Suggestion; id: string; amount: string };
 type MealDay = components["schemas"]["DailyMeals" | "MealHistoryDay"];
 type Section = "meal" | "water" | "weight";
+type MealType = NonNullable<Meal["meal_type"]>;
+const mealTypes = ["breakfast", "lunch", "dinner", "snack"] as const satisfies readonly MealType[];
 
 // nnkienn: chuyển dữ liệu ảnh của camera thành thân JPEG cho API sinh từ OpenAPI
 function serializePhoto(body: unknown) {
@@ -35,8 +43,10 @@ function JournalSheet({ title, close, locked, children }: {
   const ui = useNutritionStyles();
   const styles = useFitStyles();
   const { t } = useLanguage();
+  const { theme } = useFitAppearance();
+  const reduce = useReduceMotion();
   const { bottom } = useSafeAreaInsets();
-  return <Modal transparent animationType="slide" onRequestClose={() => { if (!locked) close(); }}>
+  return <Modal transparent animationType={reduce ? "none" : "slide"} onRequestClose={() => { if (!locked) close(); }}>
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={ui.scrim}>
       <Pressable style={ui.scrimTap} onPress={close} disabled={locked} accessible={false} />
       <View style={[ui.sheet, { paddingBottom: Math.max(12, bottom) }]} accessibilityViewIsModal>
@@ -44,7 +54,7 @@ function JournalSheet({ title, close, locked, children }: {
           <Text accessibilityRole="header" style={[styles.header, { flex: 1 }]}>{title}</Text>
           <ButtonSurface accessibilityLabel={t.journal.cancel}
             onPress={close} disabled={locked} style={styles.iconButton}>
-            <Text style={ui.dateArrowText}>×</Text>
+            <Icon name="close" color={theme.text} />
           </ButtonSurface>
         </View>
         <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={ui.sheetBody}>
@@ -55,14 +65,31 @@ function JournalSheet({ title, close, locked, children }: {
   </Modal>;
 }
 
-// nnkienn: bảng dinh dưỡng trên Expo, ghi theo ngày hồ sơ và đọc lại số tổng từ API
+// nnkienn: kiểm tra lối ghi nhanh từ URL trước khi mở nhật ký
 export function JournalScreen() {
+  const params = useLocalSearchParams();
+  const capture = parseStringParam(params.capture, ["meal"]);
+  const shortcut = parseStringParam(params.entry, ["meal", "water", "weight"]);
+  if ((params.capture !== undefined && !capture) || (params.entry !== undefined && !shortcut) || (capture && shortcut)) {
+    return <RouteUnavailable />;
+  }
+  return <Journal capture={!!capture} shortcut={shortcut} />;
+}
+
+// nnkienn: bảng dinh dưỡng trên Expo, ghi theo ngày hồ sơ và đọc lại số tổng từ API
+function Journal({ capture, shortcut }: { capture: boolean; shortcut?: Section }) {
   const styles = useFitStyles();
   const ui = useNutritionStyles();
   const { theme } = useFitAppearance();
-  const { t, locale, easy } = useLanguage();
-  const { capture, entry: shortcut } = useLocalSearchParams<{ capture?: string; entry?: string }>();
+  const { t, easy, locale } = useLanguage();
+  const navigation = useNavigation();
+  const { top } = useSafeAreaInsets();
+  const [askConfirmation, dialog] = useConfirmDialog();
   const copy = t.journal;
+  const [simple, setSimple] = useState<boolean>();
+  const [mealType, setMealType] = useState<MealType>();
+  const [describeMeal, setDescribeMeal] = useState(false);
+  const [foodIndex, setFoodIndex] = useState(0);
   const [today, setToday] = useState<string>();
   const [pastDay, setPastDay] = useState<string>();
   const [meals, setMeals] = useState<MealDay>();
@@ -93,18 +120,21 @@ export function JournalScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const writing = useRef(false);
   const pendingWater = useRef(new Map<string, string>());
+  const days = useRef<ComponentRef<typeof ScrollView>>(null);
   const number = new Intl.NumberFormat(locale);
+  const grams = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
   const time = new Intl.DateTimeFormat(locale, { timeStyle: "short" });
   const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
   const day = pastDay ?? today;
 
-  // nnkienn: đọc tổng hôm nay theo múi giờ máy chủ và giữ nhật ký tách khỏi chế độ đơn giản
+  // nnkienn: đọc chế độ hồ sơ trước khi tải nhật ký chi tiết của ngày theo máy chủ
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoadError("");
     try {
       const profile = apiData(await nativeApi.GET("/profiles/me", { signal }));
       if (signal?.aborted) return;
-      if (profile.ui_mode === "simple") { router.replace("/"); return; }
+      setSimple(profile.ui_mode === "simple");
+      if (profile.ui_mode === "simple") return;
       const mealsRequest = pastDay
         ? nativeApi.GET("/meals", { params: { query: { day: pastDay, limit: mealLimit } }, signal }).then(apiData)
         : nativeApi.GET("/meals/today", { params: { query: { limit: mealLimit } }, signal }).then(apiData);
@@ -141,6 +171,10 @@ export function JournalScreen() {
     return () => { controller.abort(); setCamera(undefined); };
   }, [load]));
 
+  useLayoutEffect(() => {
+    navigation.setOptions({ headerShown: false });
+  }, [navigation]);
+
   // nnkienn: tải lại nhật ký hiện tại, giữ nguyên bản nháp và ngày đang chọn
   async function refreshDay() {
     if (refreshing || busy) return;
@@ -171,6 +205,7 @@ export function JournalScreen() {
     setCamera(undefined);
     setComposer(undefined);
     setFoods(undefined);
+    setMealType(undefined);
     setMealText("");
     setWeightAmount("");
     setWeightConfirmation(undefined);
@@ -189,7 +224,7 @@ export function JournalScreen() {
     setBusy(true);
     setError("");
     setMessage("");
-    setUndoable(undefined);
+    if (!simple) setUndoable(undefined);
     try { await action(); }
     catch (failure) { setError(nativeError(failure, t)); }
     finally { writing.current = false; setBusy(false); }
@@ -198,6 +233,7 @@ export function JournalScreen() {
   // nnkienn: bữa backend đã tự lưu thì đóng biểu mẫu, báo calo còn lại và cho hoàn tác; còn lại hiện món để chọn
   async function applyLog(result: MealLog) {
     if (result.status !== "saved" || !result.meal) {
+      setFoodIndex(0);
       setFoods(result.suggestions.map(suggestion => ({ suggestion, id: suggestion.food_id ?? "", amount: suggestion.amount_g?.toString() ?? "" })));
       return;
     }
@@ -206,27 +242,35 @@ export function JournalScreen() {
     setFoods(undefined);
     setComposer(undefined);
     setUndoable(result.meal);
-    setMessage(!pastDay && result.remaining_calories != null
+    setMessage(!simple && !pastDay && result.remaining_calories != null
       ? copy.mealLogged.replace("{calories}", number.format(result.meal.calories))
         .replace("{remaining}", number.format(result.remaining_calories))
       : copy.mealSaved);
-    await load();
+    if (!simple) await load();
   }
 
   // nnkienn: gửi nguyên câu cho backend tách món, quy gram và tự lưu khi chắc chắn
   function analyze() {
     void run(async () => {
       setFoods(undefined);
-      await applyLog(apiData(await nativeApi.POST("/meals/log", { body: { text: mealText.trim(), day } })));
+      await applyLog(apiData(await nativeApi.POST("/meals/log", { body: { text: mealText.trim(), day, meal_type: mealType } })));
     });
   }
 
   // nnkienn: hoàn tác bữa vừa tự lưu bằng API xóa có sẵn
-  function undo(meal: Meal) {
-    void run(async () => {
+  async function undo(meal: Meal) {
+    if (simple) {
+      const result = await askConfirmation({
+        title: easy.meal.cancel, detail: easy.meal.confirmCancel, cancelLabel: t.security.cancel,
+        actionLabel: easy.meal.cancel, destructive: true, large: true,
+      });
+      if (result !== "confirmed") return;
+    }
+    await run(async () => {
       apiData(await nativeApi.DELETE("/meals/{meal_id}", { params: { path: { meal_id: meal.id } } }));
-      setMessage(copy.mealUndone);
-      await load();
+      setUndoable(undefined);
+      setMessage(simple ? easy.meal.deleted : copy.mealUndone);
+      if (!simple) await load();
     });
   }
 
@@ -238,10 +282,12 @@ export function JournalScreen() {
       if (access.granted) setCamera(kind);
       else {
         setError(copy.photoDenied);
-        if (!access.canAskAgain) Alert.alert(copy.photoDenied, undefined, [
-          { text: copy.cancel, style: "cancel" },
-          { text: easy.settings, onPress: () => { void Linking.openSettings().catch(() => setError(copy.photoDenied)); } },
-        ]);
+        if (!access.canAskAgain) {
+          const result = await askConfirmation({
+            title: copy.photoDenied, cancelLabel: copy.cancel, actionLabel: copy.openCameraSettings,
+          });
+          if (result === "confirmed") await Linking.openSettings();
+        }
       }
     } catch {
       setError(copy.photoDenied);
@@ -249,28 +295,32 @@ export function JournalScreen() {
   }
 
   // nnkienn: mở camera món từ Tổng quan và giải thích trước khi xin quyền
-  const openMealShortcut = useEffectEvent(() => {
-    setSection("meal");
-    setComposer("meal");
+  const openMealShortcut = useEffectEvent(async () => {
     router.setParams({ capture: undefined });
-    if (permission?.granted) void openCamera("meal");
-    else Alert.alert(copy.mealPhoto, copy.mealPhotoHint, [
-      { text: copy.cancel, style: "cancel" },
-      { text: copy.takePhoto, onPress: () => { void openCamera("meal"); } },
-    ]);
+    if (!permission?.granted) {
+      const result = await askConfirmation({
+        title: copy.mealPhotoHint, cancelLabel: copy.cancel, actionLabel: copy.takePhoto,
+      });
+      if (result !== "confirmed") return;
+    }
+    await openCamera("meal");
+    setSection("meal");
+    setMealType(undefined);
+    setComposer("meal");
   });
 
   useEffect(() => {
-    if (capture === "meal" && meals && permission && !busy && !draft) openMealShortcut();
-  }, [capture, meals, permission, busy, draft]);
+    if (simple === false && capture && meals && permission && !busy && !draft) void openMealShortcut();
+  }, [simple, capture, meals, permission, busy, draft]);
 
   // nnkienn: mở đúng biểu mẫu khi chọn từ bảng ghi nhanh, kể cả khi đang đứng ở Dinh dưỡng
   useEffect(() => {
-    if (shortcut !== "meal" && shortcut !== "water" && shortcut !== "weight") return;
+    if (!shortcut || simple === undefined) return;
+    setMealType(undefined);
     setSection(shortcut === "water" ? "water" : "meal");
     setComposer(shortcut);
     router.setParams({ entry: undefined });
-  }, [shortcut]);
+  }, [shortcut, simple]);
 
   // nnkienn: mở bản xem trước hoặc điền số cân để người dùng tự kiểm tra và lưu
   function recognizePhoto(kind: "meal" | "weight", base64: string) {
@@ -279,7 +329,7 @@ export function JournalScreen() {
     void run(async () => {
       if (kind === "meal") {
         setFoods(undefined);
-        await applyLog(apiData(await nativeApi.POST("/meals/log/photo", { ...options, params: { query: { day } } })));
+        await applyLog(apiData(await nativeApi.POST("/meals/log/photo", { ...options, params: { query: { day, meal_type: mealType } } })));
       } else {
         const result = apiData(await nativeApi.POST("/weight-logs/recognition/photo", options));
         if (result.weight_kg == null) setError(copy.photoInvalid);
@@ -298,10 +348,10 @@ export function JournalScreen() {
 
   // nnkienn: gửi món đã chọn lên backend để xem trước dinh dưỡng
   function preview() {
-    if (!foods?.length || !day) return;
+    if (!foods?.length || (!day && !simple)) return;
     void run(async () => {
       setDraft(apiData(await nativeApi.POST("/meals/drafts", { body: {
-        day, items: foods.map(food => ({ source: "catalog" as const, food_id: food.id, amount: Number(food.amount.replace(",", ".")),
+        day, meal_type: mealType, items: foods.map(food => ({ source: "catalog" as const, food_id: food.id, amount: Number(food.amount.replace(",", ".")),
           quantity: food.suggestion.quantity ?? undefined, unit: food.suggestion.unit ?? undefined })),
       } })));
     });
@@ -312,13 +362,14 @@ export function JournalScreen() {
     const params = { path: { meal_id: meal.id } };
     void run(async () => {
       if (confirm) {
-        apiData(await nativeApi.PUT("/meals/{meal_id}/confirmation", { params }));
+        const saved = apiData(await nativeApi.PUT("/meals/{meal_id}/confirmation", { params }));
+        if (simple) setUndoable(saved);
         void impactAsync(ImpactFeedbackStyle.Light);
         setMealText("");
         setFoods(undefined);
         setComposer(undefined);
         setMessage(copy.mealSaved);
-        await load();
+        if (!simple) await load();
       } else apiData(await nativeApi.DELETE("/meals/{meal_id}", { params }));
       setDraft(undefined);
     });
@@ -362,12 +413,11 @@ export function JournalScreen() {
   }
 
   // nnkienn: xác nhận xóa rồi làm mới tổng và lịch sử từ máy chủ
-  function confirmRemove(action: () => Promise<{ response: Response; error?: unknown }>) {
-    Alert.alert(copy.remove, copy.confirmDelete, [
-      { text: copy.cancel, style: "cancel" }, { text: copy.remove, style: "destructive", onPress: () => {
-        void run(async () => { apiData(await action()); await load(); });
-      } },
-    ]);
+  async function confirmRemove(action: () => Promise<{ response: Response; error?: unknown }>) {
+    const result = await askConfirmation({
+      title: copy.confirmDelete, cancelLabel: copy.cancel, actionLabel: copy.remove, destructive: true,
+    });
+    if (result === "confirmed") await run(async () => { apiData(await action()); await load(); });
   }
 
   // nnkienn: sửa khẩu phần bằng API, cập nhật tổng từ phản hồi ngày
@@ -383,14 +433,174 @@ export function JournalScreen() {
     });
   }
 
+  // nnkienn: xác nhận hủy bản nháp trước khi quay về bước sửa khẩu phần
+  async function cancelSimpleDraft(meal: Meal) {
+    const result = await askConfirmation({
+      title: copy.confirmDelete, cancelLabel: t.security.cancel, actionLabel: copy.cancel, destructive: true, large: true,
+    });
+    if (result === "confirmed") finishMeal(meal, false);
+  }
+
+  if (simple === undefined) return <Screen>
+    <View style={{ paddingTop: top }}>
+      {loadError ? <><Notice text={loadError} alert /><Button title={t.retry} onPress={() => load()} /></> : <NutritionSkeleton />}
+    </View>
+  </Screen>;
+
+  if (simple) {
+    const food = foods?.[foodIndex];
+    const choices = food?.suggestion.candidates ?? [];
+    const quantity = Number(food?.amount.replace(",", "."));
+    const valid = !!food?.id && quantity >= .01 && quantity <= 3000;
+    const lastFood = foodIndex === (foods?.length ?? 0) - 1;
+    // nnkienn: quay lại từng bước mà không xóa bản nháp hay bữa đã lưu
+    function goBack() {
+      setError("");
+      if (draft) void cancelSimpleDraft(draft);
+      else if (foods) {
+        if (foodIndex > 0) setFoodIndex(foodIndex - 1);
+        else setFoods(undefined);
+      } else if (describeMeal && !message && !undoable) setDescribeMeal(false);
+      else router.dismissTo("/");
+    }
+    const title = draft ? easy.meal.confirm : undoable ? easy.meal.saved : message || (foods
+      ? easy.meal.review : describeMeal ? easy.meal.describe : easy.meal.choose);
+    return <Screen>
+      {dialog}
+      <View style={[styles.panel, { marginTop: top }]}>
+        <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+        {error ? <Notice text={error} alert large /> : null}
+        {draft ? <>
+          <Text style={styles.simpleBody}>{draft.items.map(item => item.food.name).join(", ")}</Text>
+          <Text style={styles.simpleBody}>{easy.meal.confirmHint}</Text>
+          <Button title={copy.save} large busy={busy} onPress={() => finishMeal(draft, true)} />
+        </> : undoable ? <>
+          <Text style={styles.simpleBody}>{undoable.items.map(item => item.food.name).join(", ")}</Text>
+          <Button title={easy.meal.cancel} variant="destructive" large busy={busy} onPress={() => undo(undoable)} />
+        </> : message ? null : foods ? food && (food.suggestion.food_id || choices.length) ? <>
+          <Text style={styles.simpleBody}>{food.suggestion.name}</Text>
+          {!food.suggestion.food_id && <View accessibilityRole="radiogroup" accessibilityLabel={easy.meal.select} style={styles.row}>
+            {choices.map(choice => <ButtonSurface key={choice.id} accessibilityRole="radio" accessibilityState={{ checked: food.id === choice.id }}
+              disabled={busy} onPress={() => changeFood(foodIndex, { id: choice.id })}
+              style={[styles.button, styles.secondary, styles.large, food.id === choice.id && styles.controlSelected]}>
+              <Text style={styles.simpleBody}>{choice.label.name}</Text>
+            </ButtonSurface>)}
+          </View>}
+          {food.suggestion.portion_text && <Text style={styles.simpleBody}>{food.suggestion.portion_text}</Text>}
+          <Text style={styles.simpleBody}>{easy.meal.amount}</Text>
+          <TextInput accessibilityLabel={easy.meal.amount} keyboardType="decimal-pad" maxLength={8} editable={!busy}
+            style={[styles.input, styles.simpleInput]} value={food.amount} onChangeText={amount => changeFood(foodIndex, { amount })} />
+          <Button title={t.coach.continue} large busy={busy} disabled={!valid}
+            onPress={() => { if (lastFood) preview(); else setFoodIndex(foodIndex + 1); }} />
+        </> : <Text style={styles.simpleBody}>{easy.meal.noMatch}</Text> : describeMeal ? <>
+          <Text style={styles.simpleBody}>{easy.meal.input}</Text>
+          <TextInput accessibilityLabel={easy.meal.input} placeholder={easy.meal.example} multiline maxLength={800}
+            value={mealText} onChangeText={setMealText} editable={!busy} style={[styles.input, ui.mealText, styles.simpleInput]} />
+          <Button title={copy.logMeal} large busy={busy} disabled={!mealText.trim()} onPress={analyze} />
+        </> : <>
+          <View accessibilityRole="radiogroup" accessibilityLabel={easy.meal.choose} style={styles.row}>
+            {mealTypes.map(type => <ButtonSurface key={type} accessibilityRole="radio" accessibilityState={{ checked: mealType === type }}
+              onPress={() => setMealType(type)} style={[styles.button, styles.secondary, styles.large, mealType === type && styles.controlSelected]}>
+              <Text style={styles.simpleBody}>{copy.mealTypes[type]}</Text>
+            </ButtonSurface>)}
+          </View>
+          <Button title={t.coach.continue} large disabled={!mealType} onPress={() => setDescribeMeal(true)} />
+        </>}
+        <Button title={easy.back} large variant="secondary" disabled={busy} onPress={goBack} />
+      </View>
+    </Screen>;
+  }
+
   const sections = [["meal", copy.meals], ["water", t.dashboard.water]] as const;
   const latest = weights?.[0];
-  return <View style={{ flex: 1, backgroundColor: theme.background }}><Screen style={ui.screen} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshDay} tintColor={theme.primary} colors={[theme.primary]} />}>
-    {day && today && <Rise><View style={ui.dayStrip}>
-      <ButtonSurface accessibilityLabel={copy.previousDay} disabled={busy || refreshing || !!draft}
-        onPress={() => selectDay(shiftCalendarDay(day, -1))} style={ui.dayArrow}>
-        <Icon name="back" size={18} color={theme.primaryStrong} />
+  const mealSheet = !!day && section === "meal" && composer === "meal";
+  const weightSheet = !!day && composer === "weight";
+  const groups = new Map(meals?.groups.map(group => [group.meal_type ?? null, group]));
+  const mealGroups: (MealType | null)[] = groups.has(null) ? [...mealTypes, null] : [...mealTypes];
+
+  // nnkienn: mở cùng biểu mẫu ghi bữa và chuyển loại bữa được chọn cho API
+  function openMealComposer(type?: MealType) {
+    setError("");
+    setCamera(undefined);
+    setMealType(type);
+    setComposer("meal");
+  }
+
+  // nnkienn: giữ thao tác xem, sửa và xóa của từng bữa trong nhóm do API trả
+  function renderMeal(meal: Meal) {
+    const names = meal.items.map(item => item.food.name).join(", ");
+    return <View key={meal.id} style={ui.record}>
+      <ButtonSurface accessibilityState={{ expanded: openMeal === meal.id }} disabled={busy}
+        accessibilityLabel={`${names}, ${number.format(meal.calories)} ${t.plan.calorieUnit}`}
+        onPress={() => setOpenMeal(current => current === meal.id ? undefined : meal.id)} style={ui.mealRow}>
+        <View style={[ui.mealIcon, { backgroundColor: theme.accent }]}><Icon name="plate" color={theme.accentText} /></View>
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text style={ui.mealName} numberOfLines={2}>{names}</Text>
+          <View style={ui.chips}>
+            <Text style={ui.label}>{time.format(new Date(meal.created_at))}</Text>
+            {meal.items.length === 1 && <Text style={ui.label}>{number.format(meal.items[0].amount)} {copy.units[meal.items[0].food.unit]}</Text>}
+          </View>
+          <View style={ui.chips}>
+            {([["protein_g", theme.protein, t.plan.protein], ["carb_g", theme.carbs, copy.carbsShort], ["fat_g", theme.fat, copy.fatShort]] as const)
+              .map(([key, color, label]) => meal.macros?.[key] == null ? null
+                : <Text key={key} style={[ui.chip, { backgroundColor: color + "2b" }]}>{label} {grams.format(meal.macros[key])} {t.plan.gram}</Text>)}
+          </View>
+        </View>
+        <View style={{ alignItems: "flex-end" }}>
+          <Text style={ui.mealKcal}>{number.format(meal.calories)}</Text>
+          <Text style={ui.label}>{t.plan.calorieUnit}</Text>
+        </View>
       </ButtonSurface>
+      {editingMeal?.id === meal.id ? <View style={ui.form}>
+        {meal.items.map((item, index) => <View key={index} style={styles.row}>
+          <Text style={styles.body}>{item.food.name} ({copy.units[item.food.unit]})</Text>
+          <TextInput accessibilityLabel={`${copy.amount} ${item.food.name}`} value={editingMeal.amounts[index]}
+            keyboardType="decimal-pad" maxLength={8} editable={!busy} style={styles.input} onChangeText={amount => {
+              setEditingMeal(current => current && { ...current, amounts: current.amounts.map((value, position) => position === index ? amount : value) });
+            }} />
+        </View>)}
+        <Button title={copy.save} onPress={savePortions} disabled={busy || editingMeal.amounts.some(value => {
+          const amount = Number(value.replace(",", "."));
+          return !Number.isFinite(amount) || amount < .01 || amount > 3000;
+        })} />
+        <Button title={copy.cancel} variant="secondary" disabled={busy} onPress={() => setEditingMeal(undefined)} />
+      </View> : openMeal === meal.id && <View style={ui.form}>
+        {meal.items.map((item, index) => <View key={index} style={ui.row}>
+          <Text style={styles.body}>{item.food.name}</Text>
+          <Text style={ui.label}>{number.format(item.amount)} {copy.units[item.food.unit]}</Text>
+        </View>)}
+        <View style={ui.row}>
+          <Button title={copy.edit} onPress={() => setEditingMeal({ id: meal.id, amounts: meal.items.map(item => String(item.amount)) })}
+            disabled={busy} variant="secondary" />
+          <Button title={copy.remove} variant="destructive" disabled={busy} onPress={() => confirmRemove(() => nativeApi.DELETE("/meals/{meal_id}", {
+            params: { path: { meal_id: meal.id } },
+          }))} />
+        </View>
+      </View>}
+    </View>;
+  }
+
+  return <View style={{ flex: 1, backgroundColor: theme.background }}><Screen tabbed style={ui.screen}
+    refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshDay} tintColor={theme.primary} colors={[theme.primary]} />}>
+    {!mealSheet && !weightSheet && dialog}
+    <View style={{ paddingTop: top }}><FitTopBar /></View>
+    <View style={ui.row}>
+      <Text accessibilityRole="header" style={styles.title}>{copy.title}</Text>
+      {day && today && <View style={ui.weightActions}>
+        <ButtonSurface accessibilityLabel={copy.previousDay} disabled={busy || refreshing || !!draft}
+          onPress={() => selectDay(shiftCalendarDay(day, -1))} style={styles.iconButton}>
+          <Icon name="back" size={18} color={theme.text} />
+        </ButtonSurface>
+        <ButtonSurface accessibilityLabel={copy.nextDay} disabled={busy || refreshing || !!draft || day === today}
+          onPress={() => selectDay(shiftCalendarDay(day, 1))} style={styles.iconButton}>
+          <Icon name="back" size={18} color={theme.text} style={{ transform: [{ scaleX: -1 }] }} />
+        </ButtonSurface>
+      </View>}
+    </View>
+    {day && today && <ScrollView ref={days} horizontal contentContainerStyle={ui.dayStrip}
+      showsHorizontalScrollIndicator={false} onContentSizeChange={() => {
+        if (day > shiftCalendarDay(today, -4)) days.current?.scrollToEnd({ animated: false });
+      }}>
       {Array.from({ length: 7 }, (_, offset) => shiftCalendarDay(day <= shiftCalendarDay(today, -7) ? shiftCalendarDay(day, 3) : today, offset - 6)).map(value => {
         const selected = value === day;
         return <ButtonSurface key={value} accessibilityLabel={formatPlanDate(value, locale)} accessibilityState={{ selected }}
@@ -400,35 +610,31 @@ export function JournalScreen() {
           <Text style={[ui.dayNumber, selected && ui.dayTextActive]}>{value.slice(8)}</Text>
         </ButtonSurface>;
       })}
-      <ButtonSurface accessibilityLabel={copy.nextDay} disabled={busy || refreshing || !!draft || day === today}
-        onPress={() => selectDay(shiftCalendarDay(day, 1))} style={ui.dayArrow}>
-        <Icon name="back" size={18} color={theme.primaryStrong} style={{ transform: [{ scaleX: -1 }] }} />
-      </ButtonSurface>
-    </View></Rise>}
+    </ScrollView>}
     {draft && <Notice text={copy.discardMeal} />}
     {!entry && !meals && <NutritionSkeleton />}
     {!!loadError && <><Notice text={loadError} alert /><Button title={t.retry} onPress={() => load()} disabled={busy} variant="secondary" /></>}
-    {meals && <Rise delay={60}><NutritionSummary meals={meals} /></Rise>}
+    {meals && <NutritionSummary meals={meals} />}
     {day && <View style={ui.sections} accessibilityRole="tablist">
       {sections.map(([key, label]) => <ButtonSurface key={key} accessibilityRole="tab" accessibilityState={{ selected: key === section }}
-        onPress={() => { setCamera(undefined); setSection(key); }} style={[ui.section, key === section && ui.sectionActive]} pressedStyle={ui.sectionActive}>
-        <Text style={[ui.sectionText, key === section && ui.activeSectionText]}>{label}
-          {key === "water" && water && ` · ${number.format(water.total_ml)} ${t.dashboard.milliliter}`}
-        </Text>
+        onPress={() => { setCamera(undefined); setSection(key); }} style={[ui.section, key === section && styles.controlSelected]} pressedStyle={styles.controlSelected}>
+        <Text style={[ui.sectionText, key === section && ui.activeSectionText]}>{label}</Text>
+        {key === "water" && water && <Text style={ui.waterText}>{number.format(water.total_ml)} {t.dashboard.milliliter}</Text>}
       </ButtonSurface>)}
     </View>}
     {busy && <Notice text={copy.working} />}
     {!!error && <Notice text={error} alert />}
     {!!message && <Notice text={message} />}
     {undoable && <Button title={copy.undo} variant="secondary" disabled={busy} onPress={() => undo(undoable)} />}
-    {day && section === "meal" && <View style={[styles.panel, ui.card]}>
+    {day && section === "meal" && <View style={ui.card}>
       <View style={ui.row}>
         <Text accessibilityRole="header" style={styles.header}>{copy.meals}</Text>
-        {meals && <Text style={ui.label}>{copy.savedMeals} · {number.format(meals.total)}</Text>}
+        <Button title={copy.logMeal} variant="secondary" leadingIcon="plus" disabled={busy || refreshing || !!draft}
+          onPress={() => openMealComposer()} />
       </View>
-      <Button title={copy.logMeal} disabled={busy || refreshing || !!draft}
-        onPress={() => { setError(""); setCamera(undefined); setComposer("meal"); }} />
-      {composer === "meal" && <JournalSheet title={copy.logMeal} locked={busy || !!draft} close={closeComposer}>
+      {meals && <Text style={ui.label}>{copy.savedMeals}: {number.format(meals.total)}</Text>}
+      {mealSheet && <JournalSheet title={mealType ? copy.logMealType.replace("{meal}", copy.mealTypes[mealType].toLowerCase()) : copy.logMeal} locked={busy || !!draft} close={closeComposer}>
+      {dialog}
       {!draft && <>
         {camera === "meal" ? <JournalCamera onCapture={photo => recognizePhoto("meal", photo)} onClose={() => setCamera(undefined)} />
           : <><Text style={styles.muted}>{copy.mealPhotoHint}</Text>
@@ -459,7 +665,8 @@ export function JournalScreen() {
       {draft && <View style={ui.form}>
         <Text accessibilityRole="header" style={styles.header}>{copy.preview}</Text>
         {draft.items.map((item, index) => <View key={index} style={ui.row}>
-          <Text style={styles.body}>{item.food.name} · {number.format(item.amount)} {copy.units[item.food.unit]}</Text>
+          <Text style={styles.body}>{item.food.name}</Text>
+          <Text style={ui.label}>{number.format(item.amount)} {copy.units[item.food.unit]}</Text>
           <Text style={ui.calories}>{number.format(item.calories)} {t.plan.calorieUnit}</Text>
         </View>)}
         <Text style={ui.calories}>{number.format(draft.calories)} {t.plan.calorieUnit}</Text>
@@ -469,65 +676,40 @@ export function JournalScreen() {
       {!!error && <Notice text={error} alert />}
       {busy && <Notice text={copy.working} />}
       </JournalSheet>}
-      {meals?.meals.length === 0 && <View style={ui.empty}><Text style={styles.muted}>{copy.mealsEmpty}</Text></View>}
-      {meals?.meals.map((meal, index) => <Rise key={meal.id} delay={100 + index * 40} style={ui.record}>
-        <ButtonSurface accessibilityState={{ expanded: openMeal === meal.id }} disabled={busy}
-          accessibilityLabel={`${meal.items.map(item => item.food.name).join(", ")}, ${number.format(meal.calories)} ${t.plan.calorieUnit}`}
-          onPress={() => setOpenMeal(current => current === meal.id ? undefined : meal.id)} style={ui.mealRow}>
-          <View style={[ui.mealIcon, { backgroundColor: theme.energy + "24" }]}><Icon name="plate" color={theme.energy} /></View>
-          <View style={{ flex: 1, gap: 3 }}>
-            <Text style={ui.mealName} numberOfLines={2}>{meal.items.map(item => item.food.name).join(", ")}</Text>
-            <Text style={ui.label}>{time.format(new Date(meal.created_at))}{meal.items.length === 1 &&
-              ` · ${number.format(meal.items[0].amount)} ${copy.units[meal.items[0].food.unit]}`}</Text>
-            <View style={ui.chips}>
-              {([["protein_g", theme.protein, t.plan.protein], ["carb_g", theme.carbs, copy.carbsShort], ["fat_g", theme.fat, copy.fatShort]] as const)
-                .map(([key, color, label]) => meal.macros?.[key] == null ? null
-                  : <Text key={key} style={[ui.chip, { backgroundColor: color + "2b" }]}>{label} {number.format(meal.macros[key])} {t.plan.gram}</Text>)}
-            </View>
-          </View>
-          <View style={{ alignItems: "flex-end" }}>
-            <Text style={ui.mealKcal}>{number.format(meal.calories)}</Text>
-            <Text style={ui.label}>{t.plan.calorieUnit}</Text>
-          </View>
-        </ButtonSurface>
-        {editingMeal?.id === meal.id ? <View style={ui.form}>
-          {meal.items.map((item, index) => <View key={index} style={styles.row}>
-            <Text style={styles.body}>{item.food.name} ({copy.units[item.food.unit]})</Text>
-            <TextInput accessibilityLabel={`${copy.amount} ${item.food.name}`} value={editingMeal.amounts[index]}
-              keyboardType="decimal-pad" maxLength={8} editable={!busy} style={styles.input} onChangeText={amount => {
-                setEditingMeal(current => current && { ...current, amounts: current.amounts.map((value, position) => position === index ? amount : value) });
-              }} />
-          </View>)}
-          <Button title={copy.save} onPress={savePortions} disabled={busy || editingMeal.amounts.some(value => {
-            const amount = Number(value.replace(",", "."));
-            return !Number.isFinite(amount) || amount < .01 || amount > 3000;
-          })} />
-          <Button title={copy.cancel} variant="secondary" disabled={busy} onPress={() => setEditingMeal(undefined)} />
-        </View> : openMeal === meal.id && <View style={ui.form}>
-          {meal.items.map((item, index) => <View key={index} style={ui.row}>
-            <Text style={styles.body}>{item.food.name}</Text>
-            <Text style={ui.label}>{number.format(item.amount)} {copy.units[item.food.unit]}</Text>
-          </View>)}
+      {meals?.meals.length === 0 && <View style={[styles.panel, ui.row]}>
+        <FitMascotIdle size={48} /><Text style={[styles.muted, { flex: 1 }]}>{copy.mealsEmpty}</Text>
+      </View>}
+      {meals && mealGroups.map(type => {
+        const group = groups.get(type);
+        const name = type ? copy.mealTypes[type] : copy.unclassifiedMeals;
+        return <View key={type ?? "unclassified"} style={[styles.panel, ui.card]}>
           <View style={ui.row}>
-            <Button title={copy.edit} onPress={() => setEditingMeal({ id: meal.id, amounts: meal.items.map(item => String(item.amount)) })} disabled={busy} variant="secondary" />
-            <Button title={copy.remove} variant="destructive" disabled={busy} onPress={() => confirmRemove(() => nativeApi.DELETE("/meals/{meal_id}", {
-              params: { path: { meal_id: meal.id } },
-            }))} />
+            <Text accessibilityRole="header" style={[styles.header, { flex: 1 }]}>{name}</Text>
+            {group && <Text style={ui.calories}>{number.format(group.calories)} {t.plan.calorieUnit}</Text>}
+            {type && <ButtonSurface accessibilityLabel={copy.logMealType.replace("{meal}", name.toLowerCase())}
+              disabled={busy || refreshing || !!draft} onPress={() => openMealComposer(type)} style={[styles.iconButton, ui.mealAdd]}>
+              <Icon name="plus" color={theme.accentText} />
+            </ButtonSurface>}
           </View>
-        </View>}
-      </Rise>)}
+          {meals.meals.filter(meal => (meal.meal_type ?? null) === type).map(renderMeal)}
+        </View>;
+      })}
       {meals && meals.total > mealLimit && mealLimit < 100 && <Button title={copy.more} disabled={busy} variant="secondary" onPress={() => setMealLimit(mealLimit + 10)} />}
     </View>}
-    {section === "water" && water && <View style={[styles.panel, ui.card]}>
+    {water && <View style={[styles.panel, ui.card, ui.waterCard]}>
       <Text accessibilityRole="header" style={styles.header}>{t.dashboard.water}</Text>
       <View style={ui.waterSummary}>
-        <Text style={ui.stat}>{number.format(water.total_ml)} <Text style={ui.waterText}>/ {number.format(water.goal_ml)} {t.dashboard.milliliter}</Text></Text>
+        <Text style={ui.waterNumber} accessibilityLiveRegion="polite">{number.format(water.total_ml)} <Text style={ui.waterText}>{t.dashboard.milliliter}</Text></Text>
+        <Text style={ui.waterText}>{t.dashboard.waterGoal.replace("{amount}", number.format(water.goal_ml))}</Text>
         <NutritionMeter value={water.total_ml} goal={water.goal_ml} color={theme.water} />
         <Text style={ui.waterText}>{water.remaining_ml > 0
           ? t.dashboard.waterRemaining.replace("{amount}", number.format(water.remaining_ml)) : t.dashboard.waterGoalReached}</Text>
       </View>
-      {composer !== "water" && <Button title={t.dashboard.waterQuickAdd.replace("{amount}", number.format(water.glass_ml))}
-        disabled={busy} onPress={() => saveWater(water.glass_ml)} />}
+      {composer !== "water" && <Button title={t.dashboard.waterQuickAmount.replace("{amount}", number.format(water.glass_ml))}
+        accessibilityLabel={t.dashboard.waterQuickAdd.replace("{amount}", number.format(water.glass_ml))}
+        variant="water" leadingIcon="plus" busy={busy} onPress={() => saveWater(water.glass_ml)} />}
+      {section === "meal" && <Button title={t.dashboard.waterHistory} variant="secondary" onPress={() => setSection("water")} />}
+      {section === "water" && <>
       <Button title={composer === "water" ? copy.cancel : copy.customWater} disabled={busy} variant="secondary" onPress={() => {
         setComposer(composer === "water" ? undefined : "water"); setEditingWater(undefined); setWaterAmount("");
       }} />
@@ -554,25 +736,26 @@ export function JournalScreen() {
         </View>}
       </View>)}
       {water.total > waterLimit && waterLimit < 100 && <Button title={copy.more} disabled={busy} variant="secondary" onPress={() => setWaterLimit(waterLimit + 10)} />}
+      </>}
     </View>}
     {day && <View style={[styles.panel, ui.card]}>
       <View style={ui.weightActions}>
         <View style={ui.weightSummary}>
           <Text accessibilityRole="header" style={styles.header}>{copy.weight}</Text>
           {latest ? <>
-            <Text style={ui.label} accessibilityLiveRegion="polite">
-              {number.format(latest.weight_kg)} {copy.kg} · {formatPlanDate(latest.day, locale)}
-            </Text>
+            <Text style={ui.stat} accessibilityLiveRegion="polite">{number.format(latest.weight_kg)} <Text style={ui.label}>{copy.kg}</Text></Text>
+            <Text style={ui.label}>{formatPlanDate(latest.day, locale)}</Text>
           </> : weights && <Text style={ui.label}>{copy.weightEmpty}</Text>}
         </View>
         <ButtonSurface accessibilityState={{ expanded: composer === "weight" }} disabled={busy}
           style={[styles.button, styles.secondary]}
           onPress={() => { setError(""); setCamera(undefined); setWeightConfirmation(undefined); setComposer("weight"); }}>
-          <View style={ui.weightIcon} accessible={false}><View style={ui.weightDial} /></View>
+          <Icon name="weight" size={18} color={theme.text} />
           <Text style={ui.sectionText}>{t.dashboard.logWeight}</Text>
         </ButtonSurface>
       </View>
-      {composer === "weight" && <JournalSheet title={t.dashboard.logWeight} locked={busy} close={closeComposer}>
+      {weightSheet && <JournalSheet title={t.dashboard.logWeight} locked={busy} close={closeComposer}>
+        {dialog}
         <View style={ui.row}>
           <Text style={ui.label}>{formatPlanDate(day, locale)}</Text>
           <Text style={ui.label}>{copy.weightBasis}</Text>
@@ -594,7 +777,7 @@ export function JournalScreen() {
       {!!weights?.length && <ButtonSurface accessibilityState={{ expanded: weightHistory }}
         onPress={() => setWeightHistory(current => !current)} style={ui.historyToggle}>
         <Text style={ui.sectionText}>{copy.weightHistory}</Text>
-        <Text accessible={false} style={ui.sectionText}>{weightHistory ? "−" : "+"}</Text>
+        <Icon name="back" size={18} color={theme.text} style={{ transform: [{ rotate: weightHistory ? "90deg" : "-90deg" }] }} />
       </ButtonSurface>}
       {weightHistory && weights?.map(weight => <View key={weight.day} style={[ui.record, ui.row]}>
         <View><Text style={styles.body}>{number.format(weight.weight_kg)} {copy.kg}</Text><Text style={ui.label}>{formatPlanDate(weight.day, locale)}</Text></View>

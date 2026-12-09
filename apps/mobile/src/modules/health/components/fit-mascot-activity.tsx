@@ -1,16 +1,17 @@
-import { useEffect, useState } from "react";
-import { Animated, Easing, StyleSheet, View } from "react-native";
-import { Text } from "@/components/ui/typography";
+import { useEffect, useRef, useState } from "react";
+import { Animated, Easing, Image, StyleSheet, View } from "react-native";
+import { Icon } from "@/components/ui/primitives";
 import { fitRepMs, startFitRoutine, type FitTheme, type FitMove } from "@nyxara-fit/shared";
-import { useThemeStyle } from "@/components/ui/appearance";
-import { useReducedMotion } from "@/components/ui/primitives";
+import { useFitAppearance, useThemeStyle } from "@/components/ui/appearance";
+import { useReduceMotion } from "@/components/a11y/system";
 
 export const fitMascot = require("../../../../../../packages/shared/assets/fit-mascot.png");
 
 // nnkienn: cùng linh vật và bộ bài tập với web, dùng animation native và dừng khi giảm chuyển động
 export function FitMascotActivity({ complete = false, compact = false }: { complete?: boolean; compact?: boolean }) {
   const look = useThemeStyle(createLook);
-  const reduceMotion = useReducedMotion();
+  const { theme } = useFitAppearance();
+  const reduceMotion = useReduceMotion();
   const [move, setMove] = useState<FitMove>("press");
   const [rep] = useState(() => new Animated.Value(0));
   const activity = complete ? "press" : move;
@@ -59,7 +60,7 @@ export function FitMascotActivity({ complete = false, compact = false }: { compl
       <Animated.Image source={fitMascot} style={[look.art, { transform: [
         { translateY: rope ? jump : bodyLift }, { rotate: bodyAngle }, { scale: pushup ? .83 : 1 },
       ] }]} />
-      {complete && <Text style={look.badge}>✓</Text>}
+      {complete && <View style={look.badge}><Icon name="check" size={18} color={theme.onBrand} /></View>}
     </View>
   </View>;
 }
@@ -86,24 +87,26 @@ const createLook = (theme: FitTheme) => StyleSheet.create({
   weightLeft: { left: -13 },
   weightRight: { right: -13 },
   weightPlate: { width: 11, height: 25, borderRadius: 5, backgroundColor: theme.mascotInk },
-  badge: { position: "absolute", top: 8, right: 8, width: 32, height: 32, lineHeight: 32, textAlign: "center",
-    backgroundColor: theme.mascotInk, color: "#fff", borderRadius: 16, overflow: "hidden", fontWeight: "800" },
+  badge: { position: "absolute", top: 8, right: 8, width: 32, height: 32, alignItems: "center", justifyContent: "center",
+    backgroundColor: theme.mascotInk, borderRadius: 16 },
 });
 
-// nnkienn: linh vật nhún nhẹ tại chỗ trên các thẻ, đứng yên khi người dùng giảm chuyển động
-export function FitMascotIdle({ size }: { size: number }) {
-  const reduce = useReducedMotion();
-  const [beat] = useState(() => new Animated.Value(0));
+// nnkienn: linh vật đứng yên, chỉ nảy một lần khi hoàn tất và cho phép chuyển động
+export function FitMascotIdle({ size, celebrate = false }: { size: number; celebrate?: boolean }) {
+  const reduce = useReduceMotion();
+  const [lift] = useState(() => new Animated.Value(0));
+  const played = useRef(false);
   useEffect(() => {
-    if (reduce) return;
-    const motion = Animated.loop(Animated.timing(beat, {
-      toValue: 1, duration: 2800, easing: Easing.inOut(Easing.sin), useNativeDriver: true, isInteraction: false,
-    }));
-    motion.start();
-    return () => { motion.stop(); beat.setValue(0); };
-  }, [beat, reduce]);
-  return <Animated.Image source={fitMascot} accessible={false} style={{ width: size, height: size * 339 / 384, transform: [
-    { translateY: beat.interpolate({ inputRange: [0, .45, .6, 1], outputRange: [0, -3, 0, 0] }) },
-    { scaleY: beat.interpolate({ inputRange: [0, .45, .6, 1], outputRange: [1, 1.03, .97, 1] }) },
-  ] }} />;
+    if (!celebrate || reduce) { lift.setValue(0); return; }
+    if (played.current) return;
+    const motion = Animated.sequence([
+      Animated.timing(lift, { toValue: -8, duration: 150, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.timing(lift, { toValue: 0, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+    ]);
+    motion.start(({ finished }) => { if (finished) played.current = true; });
+    return () => motion.stop();
+  }, [celebrate, lift, reduce]);
+  const style = { width: size, height: size * 339 / 384 };
+  return celebrate ? <Animated.Image source={fitMascot} accessible={false} style={[style, { transform: [{ translateY: lift }] }]} />
+    : <Image source={fitMascot} accessible={false} style={style} />;
 }

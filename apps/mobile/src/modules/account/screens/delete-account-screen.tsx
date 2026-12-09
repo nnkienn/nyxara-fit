@@ -1,18 +1,20 @@
 import { useLanguage } from "@/components/localization/language";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 import { Text, TextInput } from "@/components/ui/typography";
 import { apiData, type components } from "@nyxara-fit/shared";
 import { nativeApi, nativeError } from "@/client/api";
 import { deleteAccount } from "@/modules/auth/services/auth";
 import { Button, Notice, Screen, useFitStyles } from "@/components/ui/primitives";
+import { useConfirmDialog } from "@/components/ui/confirm-dialog";
 import { availableProviders, deleteWithProvider, type Provider } from "@/modules/auth/services/provider-login";
 
 // nnkienn: mở luồng xóa và xác thực lại ngay trong ứng dụng
 export default function DeleteAccountScreen() {
   const styles = useFitStyles();
   const { t } = useLanguage();
+  const [askConfirmation, dialog] = useConfirmDialog();
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [requiresCode, setRequiresCode] = useState<boolean>();
@@ -62,15 +64,15 @@ export default function DeleteAccountScreen() {
     }
   }
 
-  // nnkienn: yêu cầu xác nhận thao tác xóa vĩnh viễn bằng hộp thoại nền tảng
-  function confirm(provider?: Provider) {
-    Alert.alert(t.security.deleteAccount, t.security.deleteConfirm, [
-      { text: t.security.cancel, style: "cancel" },
-      { text: t.security.deleteAccount, style: "destructive", onPress: () => void remove(provider) },
-    ]);
+  // nnkienn: yêu cầu xác nhận thao tác xóa vĩnh viễn
+  async function confirm(provider?: Provider) {
+    const result = await askConfirmation({ title: t.security.deleteConfirm, cancelLabel: t.security.cancel,
+      actionLabel: t.security.deleteAccount, destructive: true, large: true });
+    if (result === "confirmed") await remove(provider);
   }
 
   return <Screen>
+    {dialog}
     <View style={styles.panel}>
       <Text accessibilityRole="header" style={styles.title}>{t.security.deleteTitle}</Text>
       {done ? <>

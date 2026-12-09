@@ -1,13 +1,13 @@
 import { router } from "expo-router";
 import { useRef, useState } from "react";
-import { Alert, StyleSheet, TextInput, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { apiData, FitApiError, formatPlanDate, previewPlanChange, savePlanChange,
   type components, type PlanChange } from "@nyxara-fit/shared";
 import { nativeApi, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
 import { useFitAppearance } from "@/components/ui/appearance";
-import { Button, ButtonSurface, Notice, useFitStyles } from "@/components/ui/primitives";
-import { Text } from "@/components/ui/typography";
+import { Button, ButtonSurface, Icon, Notice, useFitStyles } from "@/components/ui/primitives";
+import { Text, TextInput } from "@/components/ui/typography";
 
 type Plan = components["schemas"]["Plan"];
 type Session = components["schemas"]["PlanSession"];
@@ -21,7 +21,7 @@ type Panel = { planId: string; sessionId: string; revision: number } & (
 type WeekPlanProps = {
   readonly plan: Plan;
   readonly profileId: string;
-  readonly onChange: (plan: Plan | null) => void;
+  readonly onChange: (plan: Plan | null, error?: string) => void;
 };
 
 const ui = StyleSheet.create({
@@ -33,7 +33,7 @@ const ui = StyleSheet.create({
   itemDetails: { flex: 1 },
   number: { minWidth: 28, height: 28, paddingHorizontal: 4, borderRadius: 14, textAlign: "center", fontVariant: ["tabular-nums"] },
   link: { minHeight: 44, justifyContent: "center" },
-  actions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
+  actions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
   iconButton: { width: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
   editor: { gap: 8, padding: 10, borderRadius: 12 },
   chip: { minHeight: 44, maxWidth: "100%", borderRadius: 999, paddingHorizontal: 12 },
@@ -87,9 +87,9 @@ export function WeekPlan({ plan, profileId, onChange }: WeekPlanProps) {
             params: { path: { profile_id: profileId } },
           }));
           const message = nativeError(failure, { error: copy.changed, sessionExpired: t.sessionExpired });
-          onChange(next);
-          if (next?.id === plan.id) setError(message);
-          else Alert.alert(message);
+          const replaced = next?.id !== plan.id;
+          onChange(next, replaced ? message : undefined);
+          if (!replaced) setError(message);
         } catch (refreshError) {
           setError(nativeError(refreshError, { error: t.setup.loadError, sessionExpired: t.sessionExpired }));
         }
@@ -196,7 +196,7 @@ export function WeekPlan({ plan, profileId, onChange }: WeekPlanProps) {
     const reps = rx.rep_min === rx.rep_max ? number.format(rx.rep_min)
       : `${number.format(rx.rep_min)}–${number.format(rx.rep_max)}`;
     const text = t.workout.prescription.replace("{sets}", number.format(rx.sets)).replace("{reps}", reps);
-    return rx.weight_kg === null ? text : `${text} · ${copy.weightValue.replace("{weight}", number.format(rx.weight_kg))}`;
+    return rx.weight_kg === null ? text : `${text}\n${copy.weightValue.replace("{weight}", number.format(rx.weight_kg))}`;
   }
 
   // nnkienn: hiển thị chip áp dụng ngay tại thẻ đang chỉnh
@@ -244,7 +244,7 @@ export function WeekPlan({ plan, profileId, onChange }: WeekPlanProps) {
             setOpenSession(expanded ? undefined : session.id);
           }} style={ui.sessionHeader}>
           <Text style={[styles.header, ui.sessionTitle]}>{title}</Text>
-          <Text accessible={false} importantForAccessibility="no" style={styles.link}>{expanded ? "−" : "+"}</Text>
+          <Icon name="back" size={18} color={theme.text} style={{ transform: [{ rotate: expanded ? "90deg" : "-90deg" }] }} />
         </ButtonSurface>
         {expanded && <View style={ui.session}>
           {session.items.map((item, index) => {
@@ -279,19 +279,19 @@ export function WeekPlan({ plan, profileId, onChange }: WeekPlanProps) {
                 <ButtonSurface {...locked} accessibilityLabel={`${copy.remove}, ${name}`}
                   testID={`${itemTestID}.remove-button`} onPress={() => handleOpenItem(session.id, item, "remove")}
                   style={[ui.iconButton, styles.destructive]} pressedStyle={styles.destructivePressed}>
-                  <Text accessible={false} importantForAccessibility="no" style={[styles.header, styles.destructiveText]}>🗑︎</Text>
+                  <Icon name="trash" color={theme.danger} />
                 </ButtonSurface>
                 {session.items.length > 1 && <>
                   <ButtonSurface {...locked} disabled={busy || index === 0} accessibilityLabel={copy.moveUp.replace("{name}", name)}
                     testID={`${itemTestID}.up-button`} style={[ui.iconButton, styles.secondary]}
                     onPress={() => handleReorder(session, index, -1)}>
-                    <Text accessible={false} importantForAccessibility="no" style={[styles.header, styles.secondaryText]}>↑</Text>
+                    <Icon name="back" color={theme.text} style={{ transform: [{ rotate: "90deg" }] }} />
                   </ButtonSurface>
                   <ButtonSurface {...locked} disabled={busy || index === session.items.length - 1}
                     accessibilityLabel={copy.moveDown.replace("{name}", name)}
                     testID={`${itemTestID}.down-button`} style={[ui.iconButton, styles.secondary]}
                     onPress={() => handleReorder(session, index, 1)}>
-                    <Text accessible={false} importantForAccessibility="no" style={[styles.header, styles.secondaryText]}>↓</Text>
+                    <Icon name="back" color={theme.text} style={{ transform: [{ rotate: "-90deg" }] }} />
                   </ButtonSurface>
                 </>}
               </View>}
@@ -326,7 +326,7 @@ export function WeekPlan({ plan, profileId, onChange }: WeekPlanProps) {
           })}
           {sessionChoices && renderChoices(sessionChoices)}
           {session.editable && <View style={ui.actions}>
-            <Button {...locked} title={`+ ${copy.add}`} variant="secondary" testID={`${testID}.add-button`}
+            <Button {...locked} title={copy.add} leadingIcon="plus" variant="secondary" testID={`${testID}.add-button`}
               onPress={() => handlePreview(session, "add")} />
             <Button {...locked} title={copy.move} variant="secondary" testID={`${testID}.move-button`}
               onPress={() => handlePreview(session)} />
