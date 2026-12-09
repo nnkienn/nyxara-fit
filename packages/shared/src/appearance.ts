@@ -13,19 +13,20 @@ export function parseAppearance(saved?: string | null): Appearance {
   return { mode: appearanceModes.find(option => option === mode) ?? defaultAppearance.mode };
 }
 
-// nnkienn: dùng teal và coral trên nền trung tính trong chế độ tối
+// nnkienn: dùng bảng màu Bình minh trên nền xanh than trong chế độ tối
 export function appearanceTheme(mode: "light" | "dark"): FitTheme {
   if (mode === "light") return theme;
   return {
     ...theme,
-    background: "#0b0f14", surface: "#151b22", raised: "#1c232c",
-    text: "#f3f5f7", muted: "#8b95a3", border: "#262e38", surfaceBorder: "#1f2630",
-    inputBorder: "#6b7583", primary: "#2dd4bf", primaryStrong: "#5eead4", primaryText: "#04211d",
-    primaryPressed: "#5eead4", accent: "#12312c", accentOutline: "#1f4a43", accentText: "#ccf3ec",
-    progress: "#2dd4bf", soft: "#132522", hero: "#132522",
+    background: "#0f1522", surface: "#182133", raised: "#1f2a3f",
+    text: "#f3f1ee", muted: "#b9bfcc", border: "#2a3448", surfaceBorder: "#232d40",
+    inputBorder: "#8a93a6", primary: "#ff8a73", primaryStrong: "#ffb3a3", primaryText: "#2b0b06",
+    primaryPressed: "#ffb3a3", accent: "#3a1f24", accentOutline: "#5c3038", accentText: "#ffd4ca",
+    progress: "#ff8a73", soft: "#1d2236", hero: "#2a1f2c",
     danger: "#ff8a80", dangerSurface: "#3a1d1b", dangerPressed: "#4a2522",
-    energy: "#ff6b57", protein: "#ff7a95", carbs: "#f5b83d", fat: "#9b8cff",
-    water: "#4fb0ff", waterSurface: "#1d3041", track: "#262e38", streak: "#ffb38f", streakSurface: "#3a2219",
-    brand: "#0d5f55", onBrand: "#ffffff", brandTrack: "#ffffff38",
+    energy: "#ff7a62", protein: "#6cb4ff", carbs: "#f5a25d", fat: "#f2cf6b",
+    water: "#6cb4ff", waterSurface: "#132a45", track: "#2a3448", streak: "#ffb38f", streakSurface: "#3a2219",
+    primaryBright: "#ff8a73", pink: "#ff9aa5", waterStrong: "#9fd0ff", waterSoft: "#24446a", disabled: "#2a3448",
+    dawnFrom: "#3a1f24", dawnMid: "#1d2236", dawnTo: "#132a45",
   };
 }

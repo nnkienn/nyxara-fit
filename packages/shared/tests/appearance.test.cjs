@@ -29,7 +29,7 @@ test("appearance preserves legacy light/dark preferences and uses one legible br
   assert.deepEqual(parseAppearance("invalid:invalid"), { mode: "system" });
   for (const mode of ["light", "dark"]) {
     const theme = appearanceTheme(mode);
-    assert.equal(theme.accent, mode === "light" ? "#e6f4f1" : "#12312c");
+    assert.equal(theme.accent, mode === "light" ? "#ffebe5" : "#3a1f24");
     assert.ok(theme.buttonIconSize >= 44);
     assert.ok(theme.buttonHeight >= 44);
     assert.ok(theme.buttonLargeHeight >= 56);
@@ -47,6 +47,24 @@ test("appearance preserves legacy light/dark preferences and uses one legible br
       const levels = [luminance(theme[fg]), luminance(theme[bg])];
       const contrast = (Math.max(...levels) + 0.05) / (Math.min(...levels) + 0.05);
       assert.ok(contrast >= minimum, `${mode} ${fg}/${bg}: ${contrast.toFixed(3)} < ${minimum}`);
+    }
+  }
+});
+
+
+// nnkienn: kiểm tra đúng cặp màu nút, liên kết và chữ Đơn giản ở sáng và tối
+test("simple mode text and action colors reach 7:1", () => {
+  for (const mode of ["light", "dark"]) {
+    const palette = appearanceTheme(mode);
+    for (const [fg, bg] of [
+      ["primaryText", "primaryStrong"], ["primaryStrong", "surface"], ["primaryStrong", "background"],
+      ["waterStrong", "waterSurface"], ["text", "dawnFrom"], ["text", "dawnTo"],
+      ["danger", "surface"], ["text", "disabled"], ["muted", "background"],
+      ["text", "surface"], ["text", "background"], ["text", "accent"], ["text", "soft"], ["text", "dangerSurface"],
+    ]) {
+      const levels = [luminance(palette[fg]), luminance(palette[bg])];
+      const contrast = (Math.max(...levels) + 0.05) / (Math.min(...levels) + 0.05);
+      assert.ok(contrast >= 7, `${mode} simple ${fg}/${bg}: ${contrast.toFixed(3)}`);
     }
   }
 });
