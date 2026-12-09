@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useRef, type ReactNode } from "react";
 import { interfaceCopy, type Locale } from "@nyxara-fit/shared";
 import { localizedPaths } from "@/app/localized-paths";
 import { getPathname } from "@/i18n/navigation";
 import { useWebSession } from "@/modules/auth/hooks/use-web-session";
 import { LanguageSwitch } from "./language-switch";
 import { FitBrand } from "./fit-brand";
+import { NavIcon } from "./nav-icon";
 
 const PublicDestination = createContext<string | undefined>(undefined);
 
@@ -24,23 +25,36 @@ export function PublicShell({ children, locale, page = "home" }: {
   children: ReactNode; locale: Locale; page?: "home" | "guide";
 }) {
   const { t } = interfaceCopy(locale);
+  const menu = useRef<HTMLDetailsElement>(null);
   const copy = t.entry;
   const home = localizedPaths.home[locale];
+  const isLanding = page === "home";
   const destination = useWebSession()?.entry?.destination;
   const accountHref = destination ? getPathname({ href: destination, locale }) : localizedPaths.login[locale];
   const headerNavigation = [
-    { label: copy.nutritionNav, href: home + "#nutrition" },
     { label: copy.explore, href: home + "#features" },
+    { label: copy.nutritionNav, href: home + "#nutrition" },
     { label: copy.guide, href: localizedPaths.guide[locale] },
-    { label: copy.faq, href: home + "#questions" },
+    { label: isLanding ? copy.questions : copy.faq, href: home + "#questions" },
   ];
   const navigation = [...headerNavigation, { label: copy.modes, href: home + "#display" }];
-  return <div className="landing">
+  // nnkienn: đóng menu và trả focus về nút mở khi chọn mục hoặc nhấn Escape
+  function closeMenu() {
+    if (!menu.current?.open) return;
+    menu.current.open = false;
+    menu.current.querySelector("summary")?.focus({ preventScroll: true });
+  }
+
+  return <div className="landing" data-public-page={page} onKeyDown={event => {
+    if (event.key !== "Escape" || !menu.current?.open) return;
+    event.preventDefault();
+    closeMenu();
+  }}>
     <a className="skip-link" href="#landing-main">{copy.skip}</a>
     <header className="landing-header">
       <div className="landing-wrap landing-bar">
-        <Link href={home} className="landing-brand" aria-label={t.brand + " · " + copy.home}>
-          <FitBrand />
+        <Link href={home} className="landing-brand" aria-label={t.brand}>
+          <FitBrand app={isLanding} />
         </Link>
         <nav className="landing-nav" aria-label={copy.navigation}>
           {headerNavigation.map(({ label, href }) => <Link key={href} href={href}>{label}</Link>)}
@@ -49,15 +63,17 @@ export function PublicShell({ children, locale, page = "home" }: {
           <LanguageSwitch paths={localizedPaths[page]} />
           {!destination && <Link href={accountHref} className="landing-login">{t.login}</Link>}
           <Link href={destination ? accountHref : localizedPaths.register[locale]} className="button landing-header-cta">
-            {destination ? copy.open : copy.startPlan}<span aria-hidden="true">→</span>
+            {isLanding || destination ? copy.open : copy.startPlan}
           </Link>
         </div>
-        <details className="landing-menu">
+        <details className="landing-menu" ref={menu}>
           <summary>
             <span className="landing-menu-label">{copy.menu}</span>
-            <svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+            <NavIcon name="menu" />
           </summary>
-          <nav aria-label={copy.navigation}>
+          <nav aria-label={copy.navigation} onClick={event => {
+            if (event.target instanceof Element && event.target.closest("a")) closeMenu();
+          }}>
             {navigation.map(({ label, href }) => <Link key={href} href={href}>{label}</Link>)}
             {!destination && <Link href={accountHref}>{t.login}</Link>}
             <LanguageSwitch paths={localizedPaths[page]} />
@@ -72,7 +88,7 @@ export function PublicShell({ children, locale, page = "home" }: {
       <div className="landing-wrap landing-footer-grid">
         <div className="landing-footer-brand">
           <Link href={home} className="landing-brand" aria-label={t.brand}>
-            <FitBrand />
+            <FitBrand app={isLanding} />
           </Link>
           <p>{copy.footerSummary}</p>
         </div>
