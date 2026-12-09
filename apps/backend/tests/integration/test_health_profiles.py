@@ -363,7 +363,8 @@ async def test_today_workout_progress_and_safety(auth_case, case):
     active = started.json()
     assert active["status"] == "exercise" and active["revision"] == 1
     assert active["exercise"]["exercise_id"] == preview["exercises"][0]["exercise_id"]
-    assert (await client.get(endpoint, params={"preview": "true"}, headers=headers)).json() == active
+    previewed = await client.get(endpoint, params={"preview": "true"}, headers=headers)
+    assert previewed.json() == active
     assert (await step(active, "record_set", day="1900-01-01")).status_code == 409
     recorded = await step(active, "record_set")
     assert recorded.status_code == 200, recorded.text
