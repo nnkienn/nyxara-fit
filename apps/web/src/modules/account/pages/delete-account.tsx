@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirmation } from "@/components/layout/confirm-dialog";
 import { useFitCopy } from "@/i18n/copy";
 import { Link } from "@/i18n/navigation";
 import { useEffect, useState, type FormEvent } from "react";
@@ -11,6 +12,7 @@ import { OAuthButtons } from "@/modules/auth/components/oauth-buttons";
 
 // nnkienn: người dùng có thể tự xóa tài khoản trên web kể cả khi đã gỡ ứng dụng
 export default function DeleteAccount() {
+  const { requestConfirmation, confirmation } = useConfirmation();
   const { t } = useFitCopy();
   const [stage, setStage] = useState<"checking" | "login" | "confirm" | "done">("checking");
   const [busy, setBusy] = useState(false);
@@ -39,10 +41,10 @@ export default function DeleteAccount() {
   // nnkienn: xác nhận ý định và xác thực lại trước khi API xóa dữ liệu
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!window.confirm(t.security.deleteConfirm)) return;
     const fields = new FormData(event.currentTarget);
     const password = String(fields.get("password"));
     const code = requiresCode ? String(fields.get("code")).trim() : undefined;
+    if (!await requestConfirmation(t.security.deleteConfirm, t.security.deleteAccount, true)) return;
     setBusy(true);
     setError("");
     try {
@@ -75,8 +77,8 @@ export default function DeleteAccount() {
             {requiresCode && <label>{t.security.twoFactorCode}<input name="code"
               autoComplete="one-time-code" autoCapitalize="none" minLength={6} maxLength={16} required />
             </label>}
-            <button className="danger-button" disabled={busy}>
-              {busy ? t.loading : t.security.deleteAccount}
+            <button className="danger-button" disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined}>
+              {t.security.deleteAccount}
             </button>
           </form>}
           {stage === "confirm" && methods && methods.providers.length > 0 && <>
@@ -88,5 +90,6 @@ export default function DeleteAccount() {
       </section>
       {stage === "login" && <AuthPanel signedIn={load} allowRegistration={false} />}
     </div>
+    {confirmation}
   </Shell>;
 }

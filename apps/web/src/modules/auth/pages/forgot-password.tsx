@@ -37,7 +37,7 @@ export default function ForgotPassword({ locale = "vi" }: { locale?: Locale }) {
       {message ? <Notice>{message}</Notice> : <form method="post" className="flow" onSubmit={submit}>
         <label>{t.email}<input type="email" name="email" autoComplete="email" required /></label>
         {error && <Notice status="alert">{error}</Notice>}
-        <button className="button" disabled={busy}>{busy ? t.loading : t.security.sendReset}</button>
+        <button className="button" disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined}>{t.security.sendReset}</button>
       </form>}
       <Link href={localizedPaths.login[locale]}>{t.login}</Link>
     </section>

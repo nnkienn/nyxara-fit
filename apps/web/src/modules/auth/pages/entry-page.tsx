@@ -6,7 +6,7 @@ import { localizedPaths } from "@/app/localized-paths";
 import { browserApi } from "@/client/api";
 import { LanguageSwitch } from "@/components/layout/language-switch";
 import { useRouter } from "@/i18n/navigation";
-import { Notice, Shell } from "@/components/layout/shell";
+import { Loading, Notice, Shell } from "@/components/layout/shell";
 import { AuthPanel } from "../components/auth-panel";
 import { useWebSession } from "../hooks/use-web-session";
 
@@ -28,7 +28,7 @@ export function EntryPage({ mode = "login", locale = "vi" }: { mode?: "login" | 
   }
 
   return <Shell actions={<LanguageSwitch paths={localizedPaths[mode]} />}>
-    {!session || destination ? <Notice>{t.loading}</Notice> : <>
+    {!session || destination ? <Loading /> : <>
       {session.failed && <Notice status="alert">{t.error}</Notice>}
       <AuthPanel locale={locale} initialMode={mode} standalone signedIn={signedIn} />
     </>}

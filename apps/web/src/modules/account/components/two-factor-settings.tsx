@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirmation } from "@/components/layout/confirm-dialog";
 import { useFitCopy } from "@/i18n/copy";
 import { useEffect, useState, type FormEvent } from "react";
 import { apiData, type components } from "@nyxara-fit/shared";
@@ -10,6 +11,7 @@ type Status = components["schemas"]["TotpStatus"];
 
 // nnkienn: thiết lập TOTP và hiển thị mã dự phòng chỉ trong lần vừa xác nhận
 export function TwoFactorSettings({ onChanged }: { onChanged: () => Promise<void> }) {
+  const { requestConfirmation, confirmation } = useConfirmation();
   const { t } = useFitCopy();
   const [status, setStatus] = useState<Status>();
   const [secret, setSecret] = useState<string>();
@@ -33,7 +35,7 @@ export function TwoFactorSettings({ onChanged }: { onChanged: () => Promise<void
     const fields = new FormData(form);
     const password = String(fields.get("password") ?? "");
     const code = String(fields.get("code") ?? "").trim();
-    if (status?.enabled && !window.confirm(t.security.twoFactorDisableConfirm)) return;
+    if (status?.enabled && !await requestConfirmation(t.security.twoFactorDisableConfirm, t.security.twoFactorDisable, true)) return;
     setBusy(true);
     setError("");
     try {
@@ -82,7 +84,7 @@ export function TwoFactorSettings({ onChanged }: { onChanged: () => Promise<void
           <input name="code" autoComplete="one-time-code" autoCapitalize="none"
             minLength={6} maxLength={secret ? 6 : 16} required />
         </label>}
-        <button className="button" disabled={busy}>{busy ? t.loading : status.enabled
+        <button className="button" disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined}>{status.enabled
           ? t.security.twoFactorDisable : secret ? t.security.twoFactorEnable : t.security.twoFactorSetup}
         </button>
         {secret && <button className="secondary" type="button" disabled={busy} onClick={() => setSecret(undefined)}>
@@ -90,5 +92,6 @@ export function TwoFactorSettings({ onChanged }: { onChanged: () => Promise<void
         </button>}
       </form>}
     </> : !error && <Notice>{t.loading}</Notice>}
+    {confirmation}
   </section>;
 }

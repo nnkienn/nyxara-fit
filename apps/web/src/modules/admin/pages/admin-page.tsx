@@ -1,11 +1,12 @@
 "use client";
 
+import { useConfirmation } from "@/components/layout/confirm-dialog";
 import { useFitCopy } from "@/i18n/copy";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { apiData, FitApiError, type components, type InterfaceCopy } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
-import { Notice, Shell } from "@/components/layout/shell";
+import { Loading, Notice, Shell } from "@/components/layout/shell";
 
 type Video = components["schemas"]["VideoReview"];
 
@@ -16,6 +17,7 @@ function videoStatus(video: Video, copy: InterfaceCopy["admin"]) {
 
 // nnkienn: quản trị danh mục video dựa trên quyền và dữ liệu từ backend
 export default function AdminPage() {
+  const { requestConfirmation, confirmation } = useConfirmation();
   const { t } = useFitCopy();
   const copy = t.admin;
   const router = useRouter();
@@ -58,8 +60,8 @@ export default function AdminPage() {
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
     const action = submitter?.getAttribute("value");
     const approve = action !== "unpublish" && action !== "save";
-    if (action === "unpublish" && !window.confirm(copy.confirmUnpublish)) return;
     const url = String(new FormData(event.currentTarget).get("video_url") ?? "").trim();
+    if (action === "unpublish" && !await requestConfirmation(copy.confirmUnpublish, copy.unpublish, true)) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -98,10 +100,10 @@ export default function AdminPage() {
     <button className="secondary" disabled={busy} onClick={logout}>{t.logout}</button>
   </>}>
     <div className="flow">
-      <header className="flow admin-intro"><p className="eyebrow">{copy.title}</p><h1>{copy.videos}</h1><p>{copy.intro}</p></header>
+      <header className="flow admin-intro"><h1>{copy.title}</h1><p>{copy.intro}</p></header>
       {error && <Notice status="alert">{error}</Notice>}
       {notice && <Notice>{notice}</Notice>}
-      {!videos && (error ? <button className="secondary" onClick={load}>{t.retry}</button> : <Notice>{t.loading}</Notice>)}
+      {!videos && (error ? <button className="secondary" onClick={load}>{t.retry}</button> : <Loading />)}
       {videos && <div className="admin-grid">
         <section className="panel flow">
           <h2>{copy.all}</h2>
@@ -118,8 +120,9 @@ export default function AdminPage() {
           {!shown?.length && <p>{copy.noResults}</p>}
         </section>
         <section className="panel flow admin-editor">
+          <h2>{copy.videos}</h2>
           {selected ? <form key={selected.id + selected.video_url} onSubmit={save} className="flow">
-            <h2>{selected.name_vi}</h2><p>{videoStatus(selected, copy)}</p>
+            <h3>{selected.name_vi}</h3><p>{videoStatus(selected, copy)}</p>
             <label>{copy.videoUrl}<input name="video_url" type="url" maxLength={2048}
               defaultValue={selected.video_url ?? ""} required /></label>
             {selected.video_url && <a className="text-button" href={selected.video_url} target="_blank"
@@ -133,5 +136,6 @@ export default function AdminPage() {
         </section>
       </div>}
     </div>
+    {confirmation}
   </Shell>;
 }

@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { apiData, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
-import { Notice } from "@/components/layout/shell";
+import { NavIcon, Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 import { Link } from "@/i18n/navigation";
 import { FitMascotActivity } from "@/modules/health/components/fit-mascot-activity";
@@ -45,13 +45,16 @@ function AnswerActions({ turn, onUndo }: { turn: Turn; onUndo: () => void }) {
 }
 
 // nnkienn: chat coach dùng /coach/messages: ghi bữa, cân, xem lịch và hỏi bài trong một khung
-export function ExerciseQuestions({ exerciseId, embedded = false }: { exerciseId?: string; embedded?: boolean }) {
+export function ExerciseQuestions({ exerciseId, embedded = false, suggestions }: {
+  exerciseId?: string; embedded?: boolean; suggestions?: readonly string[];
+}) {
   const { t } = useFitCopy();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const nextId = useRef(0);
   const writing = useRef(false);
   const transcript = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   const latest = turns.at(-1);
   const busy = turns.some(turn => !turn.answer && !turn.error);
 
@@ -121,6 +124,12 @@ export function ExerciseQuestions({ exerciseId, embedded = false }: { exerciseId
         <Image src={fitMascot} alt="" width={28} height={28} />
         <p className="fit-coach-message"><span className="sr-only">{t.coach.name}. </span>{t.coach.askHint}</p>
       </div>
+      {!turns.length && suggestions && <div className="fit-coach-suggestions">
+        {suggestions.map(question => <button key={question} type="button" className="secondary" onClick={() => {
+          input.current?.focus();
+          void ask(question);
+        }}>{question}</button>)}
+      </div>}
       {turns.map(turn => <div className="fit-coach-turn" key={turn.id}>
         <p className="fit-coach-message fit-coach-outgoing"><span className="sr-only">{t.coach.you}. </span>{turn.question}</p>
         <div className="fit-coach-incoming">
@@ -138,7 +147,7 @@ export function ExerciseQuestions({ exerciseId, embedded = false }: { exerciseId
     </div>
     <form method="post" className="fit-coach-composer" aria-busy={busy}
       onSubmit={event => { event.preventDefault(); void ask(draft); }}>
-      <textarea name="question" aria-label={t.guide.question} placeholder={t.coach.chatPlaceholder}
+      <textarea ref={input} name="question" aria-label={t.guide.question} placeholder={t.coach.chatPlaceholder}
         value={draft} rows={1} maxLength={400} enterKeyHint="send"
         onChange={event => setDraft(event.target.value)} onKeyDown={event => {
           if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
@@ -146,8 +155,7 @@ export function ExerciseQuestions({ exerciseId, embedded = false }: { exerciseId
           void ask(draft);
         }} />
       <button className="button icon-button" type="submit" aria-label={t.guide.sendQuestion} disabled={busy || !draft.trim()}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-          strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6" /></svg>
+        <NavIcon name="up" />
       </button>
     </form>
   </section>;

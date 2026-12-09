@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirmation } from "@/components/layout/confirm-dialog";
 import { useFitCopy } from "@/i18n/copy";
 import { getPathname, Link } from "@/i18n/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -10,6 +11,7 @@ import { takeOAuthProof, type OAuthProof } from "../services/oauth";
 
 // nnkienn: nhận lại quyền điều khiển sau xác thực mà không chuyền token qua URL
 export default function OAuthReturn() {
+  const { requestConfirmation, confirmation } = useConfirmation();
   const { t, locale } = useFitCopy();
   const started = useRef(false);
   const [proof, setProof] = useState<OAuthProof>();
@@ -54,7 +56,7 @@ export default function OAuthReturn() {
     event.preventDefault();
     if (!proof) return;
     const code = String(new FormData(event.currentTarget).get("code") ?? "").trim();
-    if (proof.purpose === "delete" && !window.confirm(t.security.deleteConfirm)) return;
+    if (proof.purpose === "delete" && !await requestConfirmation(t.security.deleteConfirm, t.security.deleteAccount, true)) return;
     setBusy(true);
     setError("");
     try {
@@ -84,8 +86,9 @@ export default function OAuthReturn() {
       {removing && <p>{t.security.deleteDetails}</p>}
       {(challenge || requiresCode) && <label>{t.security.twoFactorCode}<input name="code"
         autoComplete="one-time-code" minLength={6} maxLength={16} required /></label>}
-      <button className={removing ? "danger-button" : "button"} disabled={busy}>{removing ? t.security.deleteAccount : t.confirmCode}</button>
+      <button className={removing ? "danger-button" : "button"} disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined}>{removing ? t.security.deleteAccount : t.confirmCode}</button>
     </form>}
     <Link href={removing ? "/delete-account" : "/login"}>{t.back}</Link>
+    {confirmation}
   </section></Shell>;
 }

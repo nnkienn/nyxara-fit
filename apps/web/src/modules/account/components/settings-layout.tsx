@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { apiData, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
-import { Notice } from "@/components/layout/shell";
+import { NavIcon, Notice } from "@/components/layout/shell";
+import { useConfirmation } from "@/components/layout/confirm-dialog";
 import { useFitCopy } from "@/i18n/copy";
 import { Link, useRouter } from "@/i18n/navigation";
 
@@ -26,7 +27,7 @@ export function SettingsLayout({ section, children, family = false, title, descr
   return <div className="fit-settings">
     {destination !== "/account/security" && <aside className="fit-settings-sidebar">
       <Link className="fit-settings-back" href={destination === "/admin" ? destination : section === "overview" ? "/app" : "/account"}>
-        <span aria-hidden="true">←</span>{destination === "/admin" ? t.admin.title : section === "overview" ? t.dashboard.today : easy.settings}
+        <NavIcon name="back" />{destination === "/admin" ? t.admin.title : section === "overview" ? t.dashboard.today : easy.settings}
       </Link>
       {destination === "/app" && <nav aria-label={easy.settings}>
         {links.map(({ key, href, label }) => <Link key={key} href={href}
@@ -45,6 +46,7 @@ export function SettingsLayout({ section, children, family = false, title, descr
 
 // nnkienn: dùng cùng thao tác đăng xuất trên tổng quan và trang bảo mật
 export function SignOutButton({ asRow = false }: { asRow?: boolean }) {
+  const { requestConfirmation, confirmation } = useConfirmation();
   const { t } = useFitCopy();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -52,7 +54,7 @@ export function SignOutButton({ asRow = false }: { asRow?: boolean }) {
 
   // nnkienn: xác nhận rồi thu hồi đúng phiên đang sử dụng
   async function signOut() {
-    if (!window.confirm(t.settings.confirmLogout)) return;
+    if (!await requestConfirmation(t.settings.confirmLogout, t.logout)) return;
     setBusy(true);
     setError("");
     try {
@@ -65,9 +67,10 @@ export function SignOutButton({ asRow = false }: { asRow?: boolean }) {
   }
 
   return <div>
-    <button className={asRow ? "fit-setting-row fit-setting-danger" : "secondary"} type="button" disabled={busy} onClick={signOut}>
-      {asRow ? <span><strong>{busy ? t.loading : t.logout}</strong><small>{t.settings.logoutHint}</small></span> : busy ? t.loading : t.logout}
+    <button className={asRow ? "fit-setting-row fit-setting-danger" : "secondary"} type="button" disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined} aria-haspopup="dialog" onClick={signOut}>
+      {asRow ? <span><strong>{t.logout}</strong><small>{t.settings.logoutHint}</small></span> : t.logout}
     </button>
     {error && <Notice status="alert">{error}</Notice>}
+    {confirmation}
   </div>;
 }

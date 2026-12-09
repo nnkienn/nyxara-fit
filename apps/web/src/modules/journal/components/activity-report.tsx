@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { apiData, formatPlanDate, type components } from "@nyxara-fit/shared";
-import { browserApi, errorText } from "@/client/api";
-import { Notice } from "@/components/layout/shell";
+import { useState, type FormEvent } from "react";
+import { formatPlanDate, type components } from "@nyxara-fit/shared";
+import { useActivityReport } from "../use-activity-report";
+import { Loading, Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 
 type Report = components["schemas"]["ActivityReport"];
@@ -14,28 +14,17 @@ export function ActivityReport({ profileId }: { profileId: string }) {
   const { t, locale } = useFitCopy();
   const copy = t.journal;
   const [filter, setFilter] = useState<{ period: Report["period"]; day?: string }>({ period: "week" });
-  const [report, setReport] = useState<Report>();
-  const [error, setError] = useState("");
-  const [attempt, setAttempt] = useState(0);
+  const { report, error, retry } = useActivityReport(profileId, filter.period, filter.day);
   const number = new Intl.NumberFormat(locale);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    setReport(undefined);
-    setError("");
-    void browserApi.GET("/profiles/{profile_id}/reports", { params: { path: { profile_id: profileId }, query: filter }, signal })
-      .then(apiData).then(result => { if (!signal.aborted) setReport(result); })
-      .catch((failure: unknown) => { if (!signal.aborted) setError(errorText(failure, t.error)); });
-    return () => controller.abort();
-  }, [attempt, filter, profileId, t.error]);
 
   // nnkienn: gửi khoảng lọc để backend quyết định biên kỳ và kỳ đối chiếu
   function select(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
     const period = periods.find(value => value === fields.get("period"));
-    if (period) setFilter({ period, day: String(fields.get("day")) || undefined });
+    const day = String(fields.get("day")) || undefined;
+    if (period === filter.period && day === filter.day) retry();
+    else if (period) setFilter({ period, day });
   }
 
   // nnkienn: tách dữ liệu thiếu khỏi số không trong báo cáo
@@ -50,8 +39,8 @@ export function ActivityReport({ profileId }: { profileId: string }) {
       <label>{copy.date}<input name="day" type="date" /></label>
       <button className="button">{copy.viewReport}</button>
     </form>
-    {error && <><Notice status="alert">{error}</Notice><button className="secondary" onClick={() => setAttempt(current => current + 1)}>{t.retry}</button></>}
-    {!report && !error && <Notice>{t.loading}</Notice>}
+    {error && <><Notice status="alert">{error}</Notice><button className="secondary" onClick={retry}>{t.retry}</button></>}
+    {!report && !error && <Loading />}
     {report && <>
       <div className="fit-report-grid">
         {[report.current, report.previous].map((window, index) => <section className="panel flow" key={index}>

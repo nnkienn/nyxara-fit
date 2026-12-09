@@ -13,7 +13,7 @@ export async function generateMetadata(props: LocaleParams): Promise<Metadata> {
 // nnkienn: trang offline không giữ hồ sơ hay lộ trình riêng tư trong cache
 export default async function Offline(props: LocaleParams) {
   const { t } = interfaceCopy(await routeLocale(props));
-  return <Shell><section className="panel flow">
+  return <Shell screen="offline"><section className="panel narrow flow">
     <h1>{t.offline}</h1><p>{t.offlineBody}</p><Link className="button" href="/app">{t.retry}</Link>
   </section></Shell>;
 }

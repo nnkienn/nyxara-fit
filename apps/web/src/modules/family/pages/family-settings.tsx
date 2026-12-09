@@ -1,11 +1,12 @@
 "use client";
 
+import { useConfirmation } from "@/components/layout/confirm-dialog";
 import { useFitCopy } from "@/i18n/copy";
 import { useEffect, useState, type FormEvent } from "react";
 import QRCode from "qrcode";
 import { apiData, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
-import { Notice, Shell } from "@/components/layout/shell";
+import { Loading, Notice, Shell } from "@/components/layout/shell";
 import { WeekPlan } from "@/modules/workout/components/week-plan";
 import { SettingsLayout } from "@/modules/account/components/settings-layout";
 import { ActivityReport } from "@/modules/journal/components/activity-report";
@@ -34,13 +35,14 @@ function ManagedWeekPlan({ profileId }: { profileId: string }) {
     <Notice status="alert">{error}</Notice>
     <button className="secondary" onClick={() => setAttempt(attempt + 1)}>{t.retry}</button>
   </>;
-  if (plan === undefined) return <Notice>{t.loading}</Notice>;
+  if (plan === undefined) return <Loading />;
   if (!plan) return <Notice>{t.plan.empty}</Notice>;
   return <WeekPlan plan={plan} profileId={profileId} onChange={setPlan} />;
 }
 
 // nnkienn: quản lý hồ sơ, mã đăng nhập và phiên thiết bị của gia đình
 export default function FamilySettings() {
+  const { requestConfirmation, confirmation } = useConfirmation();
   const { t, locale } = useFitCopy();
   const [members, setMembers] = useState<Member[]>();
   const [invite, setInvite] = useState<{ profile: string; code: string; qr: string; expires: string }>();
@@ -97,8 +99,8 @@ export default function FamilySettings() {
   }
 
   // nnkienn: thu hồi cả lời mời chưa dùng và các phiên của hồ sơ đã chọn
-  function revoke(profile: Member) {
-    if (!window.confirm(t.security.revokeManaged)) return;
+  async function revoke(profile: Member) {
+    if (!await requestConfirmation(t.security.revokeManaged, t.security.revokeAll)) return;
     void run(async () => {
       apiData(await browserApi.DELETE("/auth/managed-profiles/{profile_id}/sessions", {
         params: { path: { profile_id: profile.id } },
@@ -108,12 +110,13 @@ export default function FamilySettings() {
   }
 
   // nnkienn: xác nhận lại trước khi xóa hồ sơ cùng dữ liệu cá nhân
-  function deleteMember(event: FormEvent<HTMLFormElement>) {
+  async function deleteMember(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!remove || !window.confirm(t.security.deleteManagedConfirm)) return;
+    if (!remove) return;
     const fields = new FormData(event.currentTarget);
     const password = String(fields.get("password"));
     const code = requiresCode ? String(fields.get("code")).trim() : undefined;
+    if (!await requestConfirmation(t.security.deleteManagedConfirm, t.security.deleteManaged, true)) return;
     void run(async () => {
       apiData(await browserApi.POST("/auth/managed-profiles/{profile_id}/delete", {
         params: { path: { profile_id: remove.id } }, body: { password, code },
@@ -127,7 +130,7 @@ export default function FamilySettings() {
   return <Shell appChrome navigation={members ? "settings" : undefined}>
     <SettingsLayout section="family" title={t.security.family} description={t.settings.familyHint} family={!!members}>
     {error && <Notice status="alert">{error}</Notice>}
-    {!members && (error ? <button className="secondary" disabled={busy} onClick={() => run(load)}>{t.retry}</button> : <Notice>{t.loading}</Notice>)}
+    {!members && (error ? <button className="secondary" disabled={busy} onClick={() => run(load)}>{t.retry}</button> : <Loading />)}
     {members && <>
       <form method="post" className="panel flow" onSubmit={addMember}>
         <label>{t.security.managedName}<input name="name" maxLength={80} required /></label>
@@ -152,7 +155,8 @@ export default function FamilySettings() {
         {invite?.profile === profile.id && <div className="flow">
           <p>{t.security.managedInviteHelp}</p>
           <img src={invite.qr} alt={t.security.managedQr} width={200} height={200} />
-          <strong>{invite.code} · <time dateTime={invite.expires}>{new Date(invite.expires).toLocaleTimeString(locale)}</time></strong>
+          <strong className="fit-number">{invite.code}</strong>
+          <time dateTime={invite.expires}>{new Date(invite.expires).toLocaleTimeString(locale)}</time>
         </div>}
         {remove?.id === profile.id && <form method="post" className="flow" onSubmit={deleteMember}>
           <label>{t.security.oldPassword}<input name="password" type="password" autoComplete="current-password" required /></label>
@@ -165,5 +169,6 @@ export default function FamilySettings() {
       </section>)}
     </>}
     </SettingsLayout>
+    {confirmation}
   </Shell>;
 }

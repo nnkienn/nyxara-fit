@@ -5,17 +5,17 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState, type FormEven
 import { apiData, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { NavIcon, Notice } from "@/components/layout/shell";
+import { useConfirmation } from "@/components/layout/confirm-dialog";
 import { useFitCopy } from "@/i18n/copy";
 import { useMealCapture } from "../meal-capture";
+import { mealDraftItem, mealTypes, useMealActions, type MealType } from "../use-meal-actions";
 import { NutritionSummary } from "./nutrition-summary";
 import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
 
 type Meal = components["schemas"]["Meal"];
-type MealType = NonNullable<Meal["meal_type"]>;
 type Suggestion = components["schemas"]["MealSuggestion"];
 type MealLog = components["schemas"]["MealLog"];
 const pageSize = 10;
-const mealTypes: readonly MealType[] = ["breakfast", "lunch", "dinner", "snack"];
 const portionSteps = [0.5, 1, 1.5, 2];
 
 // nnkienn: ô khẩu phần kèm nút chọn nhanh ½–2 lần lượng gợi ý, calo vẫn do backend tính khi xem trước
@@ -43,12 +43,14 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
   day: string; today: boolean; targetVersion: number; onLockChange: (state: "busy" | "draft" | undefined) => void;
   onChange: () => void;
 }) {
+  const { requestConfirmation, confirmation } = useConfirmation();
   const { t, locale } = useFitCopy();
   const copy = t.journal;
   const { photo, setPhoto } = useMealCapture();
   const processedPhoto = useRef<File>(undefined);
   const composer = useRef<HTMLDialogElement>(null);
-  const writing = useRef(false);
+  const meal = useMealActions();
+  const { busy, error, setError } = meal;
   const [history, setHistory] = useState<components["schemas"]["MealHistoryDay"]>();
   const [daily, setDaily] = useState<components["schemas"]["DailyMeals"]>();
   const [suggestions, setSuggestions] = useState<Suggestion[]>();
@@ -58,12 +60,11 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
   const [rescue, setRescue] = useState<Suggestion[]>();
   const [rescueError, setRescueError] = useState("");
   const [offset, setOffset] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [message, setMessage] = useState("");
   const [undoable, setUndoable] = useState<Meal>();
   const number = new Intl.NumberFormat(locale);
+  const macroGrams = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
   const time = new Intl.DateTimeFormat(locale, { timeStyle: "short" });
 
   // nnkienn: đọc tổng cả ngày và đúng trang danh sách từ API
@@ -107,16 +108,11 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
   }, [busy, draft, onLockChange]);
 
   // nnkienn: gom lỗi thao tác nhưng giữ trạng thái tải lịch sử riêng
-  async function run(action: () => Promise<void>) {
-    if (writing.current) return;
-    writing.current = true;
-    setBusy(true);
-    setError("");
-    setMessage("");
-    setUndoable(undefined);
-    try { await action(); }
-    catch (failure) { setError(errorText(failure, t.error)); }
-    finally { writing.current = false; setBusy(false); }
+  function run(action: () => Promise<void>) {
+    return meal.run(async () => {
+      setMessage("");
+      await action();
+    });
   }
 
   // nnkienn: bữa backend đã tự lưu thì đóng ô ghi, báo calo còn lại và cho hoàn tác; còn lại hiện món để chọn
@@ -145,15 +141,16 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
     if (!text) return;
     void run(async () => {
       setSuggestions(undefined);
-      await applyLog(apiData(await browserApi.POST("/meals/log", { body: { text, day, meal_type: mealType } })));
+      await applyLog(await meal.log({ text, day, meal_type: mealType }));
       form.reset();
     });
   }
 
   // nnkienn: hoàn tác bữa vừa tự lưu bằng API xóa có sẵn
-  function undo(meal: Meal) {
+  function undo(entry: Meal) {
     void run(async () => {
-      apiData(await browserApi.DELETE("/meals/{meal_id}", { params: { path: { meal_id: meal.id } } }));
+      await meal.remove(entry.id);
+      setUndoable(undefined);
       setMessage(copy.mealUndone);
       onChange();
       await load();
@@ -207,20 +204,16 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
   function preview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
-    // nnkienn: gửi kèm số lượng và đơn vị người dùng đã nói để backend nhớ khẩu phần riêng
-    const items = fields.getAll("food").map((food, index) => ({ source: "catalog" as const,
-      food_id: String(food), amount: Number(fields.getAll("amount")[index]),
-      quantity: suggestions?.[index]?.quantity ?? undefined, unit: suggestions?.[index]?.unit ?? undefined,
-    }));
+    const items = fields.getAll("food").map((_, index) => mealDraftItem(fields, suggestions?.[index], index));
     void run(async () => {
-      setDraft(apiData(await browserApi.POST("/meals/drafts", { body: { day, items, meal_type: mealType } })));
+      setDraft(await meal.createDraft({ day, items, meal_type: mealType }));
     });
   }
 
   // nnkienn: xác nhận cùng mã bản nháp để thao tác có thể gửi lại an toàn
-  function confirm(meal: Meal) {
+  function confirm(entry: Meal) {
     void run(async () => {
-      apiData(await browserApi.PUT("/meals/{meal_id}/confirmation", { params: { path: { meal_id: meal.id } } }));
+      setUndoable(await meal.confirm(entry.id));
       setDraft(undefined);
       setSuggestions(undefined);
       setMessage(copy.mealSaved);
@@ -232,17 +225,18 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
   }
 
   // nnkienn: xác nhận xóa bữa đã ghi, cho hủy nháp ngay từ màn xem trước
-  function remove(meal: Meal) {
-    if (meal.id !== draft?.id && !window.confirm(copy.confirmDelete)) return;
+  async function remove(entry: Meal) {
+    if (entry.id !== draft?.id && !await requestConfirmation(copy.confirmDelete, copy.remove, true)) return;
     void run(async () => {
-      apiData(await browserApi.DELETE("/meals/{meal_id}", { params: { path: { meal_id: meal.id } } }));
-      if (draft?.id === meal.id) setDraft(undefined);
+      await meal.remove(entry.id);
+      if (undoable?.id === entry.id) setUndoable(undefined);
+      if (draft?.id === entry.id) setDraft(undefined);
       else {
         onChange();
         if (offset > 0 && (history ?? daily)?.meals.length === 1) setOffset(current => current - pageSize);
         else await load();
       }
-      if (editing?.id === meal.id) setEditing(undefined);
+      if (editing?.id === entry.id) setEditing(undefined);
     });
   }
 
@@ -277,7 +271,7 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
       <h2 id="meals-title">{copy.meals}</h2>
       <button type="button" className="text-button fit-nutrition-action" data-entry-open aria-haspopup="dialog" disabled={busy}
         onClick={() => openComposer()}>
-        <span aria-hidden="true">+</span> {copy.logMeal}
+        <NavIcon name="plus" /> {copy.logMeal}
       </button>
     </header>
     <dialog className="fit-weight-dialog" ref={composer} aria-labelledby="meal-dialog-title"
@@ -285,7 +279,7 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
       <header className="fit-weight-dialog-heading">
         <h2 id="meal-dialog-title">{copy.logMeal}</h2>
         <button type="button" className="secondary icon-button" disabled={busy || !!draft} aria-label={copy.cancel}
-          onClick={() => composer.current?.close()}>×</button>
+          onClick={() => composer.current?.close()}><NavIcon name="close" /></button>
       </header>
       <div className="flow fit-meal-dialog-body">
     {!draft && <fieldset className="fit-meal-types">
@@ -327,9 +321,10 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
     </form> : <p className="muted">{copy.noSuggestions}</p>)}
     {draft && <div className="fit-meal-suggestion flow">
       {photo && <Notice>{copy.pendingMealPhoto}</Notice>}
-      <h3>{copy.preview}{draft.meal_type && ` · ${copy.mealTypes[draft.meal_type]}`}</h3>
+      <h3>{copy.preview}</h3>
+      {draft.meal_type && <span className="fit-tag">{copy.mealTypes[draft.meal_type]}</span>}
       <ul>{draft.items.map((item, index) => <li key={index}>
-        {item.food.name} · {number.format(item.amount)} {copy.units[item.food.unit]} · {number.format(item.calories)} {t.plan.calorieUnit}
+        {item.food.name}, {number.format(item.amount)} {copy.units[item.food.unit]}, {number.format(item.calories)} {t.plan.calorieUnit}
       </li>)}</ul>
       <p><strong>{number.format(draft.calories)} {t.plan.calorieUnit}</strong></p>
       <div className="actions">
@@ -343,20 +338,28 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
     </dialog>
     {busy && <Notice>{copy.working}</Notice>}
     {error && <Notice status="alert">{error}</Notice>}
-    {message && <div className="actions"><Notice>{message}</Notice>
+    {(message || undoable) && <div className="actions">{message && <Notice>{message}</Notice>}
       {undoable && <button type="button" className="secondary" disabled={busy} onClick={() => undo(undoable)}>{copy.undo}</button>}
     </div>}
     {log?.total === 0 && <div className="fit-meal-empty">
       <Image src={fitMascot} alt="" sizes="72px" />
-      <p><strong>{copy.mealsEmpty}</strong><span>{copy.mealsEmptyHint}</span></p>
+      <div className="fit-meal-empty-copy">
+        <p><strong>{copy.mealsEmpty}</strong></p>
+        <button type="button" className="secondary" aria-haspopup="dialog" disabled={busy || !!draft}
+          onClick={() => openComposer()}>{copy.logMeal}</button>
+      </div>
     </div>}
     {/* nnkienn: gợi ý món vừa phần còn lại, bấm để đi qua bước xem trước như ghi bữa thường */}
     {daily && rescue && rescue.length > 0 && <section className="fit-rescue" aria-labelledby="rescue-title">
       <h3 id="rescue-title">{copy.rescueTitle.replace("{amount}", number.format(daily.remaining_calories))}</h3>
       <ul>{rescue.map(item => <li key={item.food_id}>
         <span className="fit-rescue-name"><strong>{item.name}</strong>
-          <small>{number.format(item.amount_g ?? 0)} {gram} · {number.format(item.calories ?? 0)} {t.plan.calorieUnit}
-            {item.macros?.protein_g != null && <> · {copy.rescueProtein.replace("{amount}", number.format(Math.round(item.macros.protein_g)))}</>}</small>
+          <small className="fit-rescue-meta">
+            {item.amount_g != null && <span>{number.format(item.amount_g)} {gram}</span>}
+            {item.calories != null && <span>{number.format(item.calories)} {t.plan.calorieUnit}</span>}
+            {item.macros?.protein_g != null &&
+              <span>{copy.rescueProtein.replace("{amount}", macroGrams.format(item.macros.protein_g))}</span>}
+          </small>
         </span>
         <button type="button" className="secondary" disabled={busy || !!draft}
           onClick={() => { openComposer(); setSuggestions([item]); }}>{copy.rescueLog}</button>
@@ -373,7 +376,7 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
           <h3>{name}</h3>
           {group && <span className="fit-meal-group-total">{number.format(group.calories)} {t.plan.calorieUnit}</span>}
           {type && <button type="button" className="icon-button fit-meal-group-add" aria-haspopup="dialog" disabled={busy}
-            aria-label={copy.logMealType.replace("{meal}", name.toLowerCase())} onClick={() => openComposer(type)}>+</button>}
+            aria-label={copy.logMealType.replace("{meal}", name.toLowerCase())} onClick={() => openComposer(type)}><NavIcon name="plus" /></button>}
         </header>
         {meals.length > 0 && <ul className="fit-meal-history">
           {meals.map(meal => <li className="fit-nutrition-card" key={meal.id}><details>
@@ -382,7 +385,7 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
           <span className="fit-meal-description">
             <strong>{meal.items.map(item => item.food.name).join(", ") || copy.meals}</strong>
             <span className="fit-meal-meta"><time dateTime={meal.created_at}>{time.format(new Date(meal.created_at))}</time>
-              {meal.items.length === 1 && <> · {number.format(meal.items[0].amount)} {copy.units[meal.items[0].food.unit]}</>}
+              {meal.items.length === 1 && <span>{number.format(meal.items[0].amount)} {copy.units[meal.items[0].food.unit]}</span>}
             </span>
             <span className="fit-meal-macros">
               {([
@@ -392,12 +395,12 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
               ] as const).map(([key, metric, label, shortLabel]) => {
                 const amount = meal.macros?.[key];
                 return amount == null ? null : <span key={key} data-metric={metric}>
-                  <span aria-hidden="true">{shortLabel}</span><span className="sr-only">{label}</span> {number.format(amount)}&nbsp;{gram}
+                  <span aria-hidden="true">{shortLabel}</span><span className="sr-only">{label}</span> {macroGrams.format(amount)}&nbsp;{gram}
                 </span>;
               })}
             </span>
           </span>
-          <span className="fit-meal-calories"><strong>{number.format(meal.calories)}</strong><small>{t.plan.calorieUnit}</small></span>
+          <span className="fit-meal-calories"><strong>{number.format(meal.calories)}</strong><small>{t.plan.calorieUnit}</small></span><NavIcon name="chevronDown" />
         </summary>
         <div className="flow fit-meal-detail">
         {editing?.id === meal.id ? <form className="flow" onSubmit={event => savePortions(event, meal)}>
@@ -410,7 +413,7 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
         </form> : <>
           <ul className="fit-nutrition-log">{meal.items.map((item, index) => <li key={index}>
             <span>{item.food.name}</span>
-            <span>{number.format(item.amount)} {copy.units[item.food.unit]} · {number.format(item.calories)} {t.plan.calorieUnit}</span>
+            <span>{number.format(item.amount)} {copy.units[item.food.unit]}, {number.format(item.calories)} {t.plan.calorieUnit}</span>
           </li>)}</ul>
           <div className="actions">
             <button className="secondary" onClick={() => setEditing(meal)} disabled={busy}>{copy.edit}</button>
@@ -427,5 +430,6 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
       {offset + pageSize < log.total && <button className="secondary" onClick={() => setOffset(current => current + pageSize)} disabled={busy}>{copy.more}</button>}
     </div>}
     </section>
+    {confirmation}
   </>;
 }

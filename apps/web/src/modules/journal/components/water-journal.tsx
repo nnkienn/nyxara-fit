@@ -4,12 +4,14 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { apiData, waterProgressData, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { NavIcon, Notice } from "@/components/layout/shell";
+import { useConfirmation } from "@/components/layout/confirm-dialog";
 import { useFitCopy } from "@/i18n/copy";
 
 const pageSize = 10;
 
 // nnkienn: ghi, sửa và xóa nước uống, hiển thị tổng do backend trả
 export function WaterJournal({ day, onChange }: { day: string; onChange: () => void }) {
+  const { requestConfirmation, confirmation } = useConfirmation();
   const { t, locale } = useFitCopy();
   const { dashboard: copy, journal } = t;
   const [data, setData] = useState<components["schemas"]["WaterDay"]>();
@@ -19,7 +21,6 @@ export function WaterJournal({ day, onChange }: { day: string; onChange: () => v
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [message, setMessage] = useState("");
-  const [celebration, setCelebration] = useState(0);
   const pendingId = useRef<string>(undefined);
   const composer = useRef<HTMLDetailsElement>(null);
   const history = useRef<HTMLDialogElement>(null);
@@ -66,7 +67,6 @@ export function WaterJournal({ day, onChange }: { day: string; onChange: () => v
       // nnkienn: chỉ ăn mừng khi lần ghi này đưa tổng nước qua mục tiêu do backend tính
       const next = await load();
       const crossed = !reached && !!next && next.remaining_ml <= 0;
-      if (crossed) setCelebration(current => current + 1);
       setMessage(crossed ? journal.waterCelebrate : copy.waterSaved);
     } catch (failure) {
       setError(errorText(failure, t.error));
@@ -78,7 +78,7 @@ export function WaterJournal({ day, onChange }: { day: string; onChange: () => v
 
   // nnkienn: xóa lần ghi và lấy lại tổng chính thức sau khi API xác nhận
   async function remove(id: string) {
-    if (busy || !window.confirm(journal.confirmDelete)) return;
+    if (busy || !await requestConfirmation(journal.confirmDelete, journal.remove, true)) return;
     setBusy(true);
     setError("");
     setMessage("");
@@ -103,15 +103,12 @@ export function WaterJournal({ day, onChange }: { day: string; onChange: () => v
       <span className="dashboard-chip" data-tone="water"><NavIcon name="water" /></span>
       <div>
         <p className="fit-nutrition-stat"><strong>{number.format(data.total_ml)}</strong> / {number.format(data.goal_ml)}&nbsp;<small>{copy.milliliter}</small></p>
-        {data.remaining_ml <= 0 && <span className="fit-water-goal" aria-hidden="true">✓ {copy.waterGoalReached}</span>}
+        {data.remaining_ml <= 0 && <span className="fit-water-goal" aria-hidden="true"><NavIcon name="check" /> {copy.waterGoalReached}</span>}
         <p className="sr-only">{data.remaining_ml > 0 ? copy.waterRemaining.replace("{amount}", number.format(data.remaining_ml)) : copy.waterGoalReached}</p>
       </div>
-      <button className="secondary fit-water-quick" type="button" disabled={busy || !!editing} onClick={() => save(data.glass_ml)}
-        aria-label={copy.waterQuickAdd.replace("{amount}", number.format(data.glass_ml))}>+ {number.format(data.glass_ml)}</button>
-      {/* nnkienn: hàng ly nước dùng chung với Hôm nay, ly mới rót đầy khi ghi thêm */}
-      {celebration > 0 && <span className="fit-water-burst" key={celebration} aria-hidden="true">
-        {Array.from({ length: 12 }, (_, index) => <span key={index} style={{ "--i": index } as CSSProperties} />)}
-      </span>}
+      <button className="button fit-water-quick" type="button" disabled={busy || !!editing} aria-disabled={busy || !!editing} onClick={() => save(data.glass_ml)}
+        aria-label={copy.waterQuickAdd.replace("{amount}", number.format(data.glass_ml))}><NavIcon name="plus" />{copy.waterQuickAmount.replace("{amount}", number.format(data.glass_ml))}</button>
+      {/* nnkienn: hàng ly nước biểu diễn lượng đã ghi */}
       <span className="dashboard-glass-row" aria-hidden="true">
         {data.glasses_ml.map((ml, index) => <span key={index} style={{ "--glass-fill": ml / data.glass_ml } as CSSProperties} />)}
       </span>
@@ -125,11 +122,11 @@ export function WaterJournal({ day, onChange }: { day: string; onChange: () => v
       <header className="fit-weight-dialog-heading">
         <h2 id="water-history-title">{journal.waterEntries}</h2>
         <button className="secondary icon-button" type="button" onClick={() => history.current?.close()}
-          aria-label={journal.cancel} disabled={busy}>×</button>
+          aria-label={journal.cancel} disabled={busy}><NavIcon name="close" /></button>
       </header>
       <div className="flow fit-meal-dialog-body">
     <details className="fit-nutrition-disclosure" ref={composer}>
-      <summary className="fit-nutrition-toggle">{editing ? `${journal.edit} · ${copy.water}` : journal.customWater}</summary>
+      <summary className="fit-nutrition-toggle">{editing ? journal.edit : journal.customWater}<NavIcon name="chevronDown" /></summary>
       <form className="flow fit-nutrition-form" onSubmit={event => {
         event.preventDefault();
         const form = event.currentTarget;
@@ -166,5 +163,6 @@ export function WaterJournal({ day, onChange }: { day: string; onChange: () => v
     </>}
       </div>
     </dialog>
+    {confirmation}
   </section>;
 }

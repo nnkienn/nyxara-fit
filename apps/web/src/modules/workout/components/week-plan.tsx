@@ -14,8 +14,8 @@ type Item = components["schemas"]["PlanItem"];
 type Panel = { kind: "move" | "add" | "replace" | "load" | "remove"; position?: number };
 
 // nnkienn: dải 7 ngày, xem gọn buổi của ngày đang chọn, bấm «Sửa buổi» mới hiện thao tác chỉnh
-export function WeekPlan({ plan, profileId, today, onChange }: {
-  plan: Plan; profileId: string; today?: string; onChange: (plan: Plan | null) => void;
+export function WeekPlan({ plan, profileId, today, onChange, fromWorkout = false }: {
+  plan: Plan; profileId: string; today?: string; fromWorkout?: boolean; onChange: (plan: Plan | null) => void;
 }) {
   const { t, locale } = useFitCopy();
   const copy = t.planEdit;
@@ -151,7 +151,7 @@ export function WeekPlan({ plan, profileId, today, onChange }: {
     const reps = rx.rep_min === rx.rep_max ? number.format(rx.rep_min)
       : `${number.format(rx.rep_min)}–${number.format(rx.rep_max)}`;
     const text = t.workout.prescription.replace("{sets}", number.format(rx.sets)).replace("{reps}", reps);
-    return rx.weight_kg ? `${text} · ${copy.weightValue.replace("{weight}", number.format(rx.weight_kg))}` : text;
+    return rx.weight_kg ? `${text}, ${copy.weightValue.replace("{weight}", number.format(rx.weight_kg))}` : text;
   };
 
   const choices = (label: string, empty: string) => <div className="fit-plan-panel" role="group" aria-label={label}>
@@ -185,7 +185,7 @@ export function WeekPlan({ plan, profileId, today, onChange }: {
         const item = plan.sessions.find(entry => entry.day === day);
         return <button key={day} type="button" className="fit-plan-day" aria-pressed={day === selected}
           data-session={!!item} data-today={day === today}
-          aria-label={`${formatPlanDate(day, locale)} · ${item
+          aria-label={`${formatPlanDate(day, locale)}, ${item
             ? t.dashboard.exerciseCount.replace("{count}", number.format(count(item))) : copy.restDay}`}
           onClick={() => pick(day)}>
           <span>{weekday.format(new Date(`${day}T00:00:00Z`))}</span>
@@ -201,7 +201,8 @@ export function WeekPlan({ plan, profileId, today, onChange }: {
       <div className="fit-plan-day-head">
         <div>
           <h3><time dateTime={selected}>{formatPlanDate(selected, locale)}</time></h3>
-          <p>{selected === today ? `${t.dashboard.today} · ` : ""}{session
+          {selected === today && <span className="fit-tag">{t.dashboard.today}</span>}
+          <p>{session
             ? t.dashboard.exerciseCount.replace("{count}", number.format(count(session))) : copy.restDay}</p>
         </div>
         {session?.editable && <button type="button" className={editing ? "button" : "secondary"} disabled={busy}
@@ -219,8 +220,8 @@ export function WeekPlan({ plan, profileId, today, onChange }: {
           </span>;
           return <li key={item.exercise_id ?? `slot-${item.position}`} className="fit-plan-item" data-open={!!mine || undefined}>
             {!editing ? (item.exercise_id
-              ? <Link className="fit-plan-row" href={`/exercises/${encodeURIComponent(item.exercise_id)}`}>
-                <b className="fit-plan-number">{number.format(index + 1)}</b>{text}<NavIcon name="back" />
+              ? <Link className="fit-plan-row" href={`/exercises/${encodeURIComponent(item.exercise_id)}${fromWorkout ? "?from=workout" : ""}`}>
+                <b className="fit-plan-number">{number.format(index + 1)}</b>{text}<NavIcon name="forward" />
               </Link>
               : <div className="fit-plan-row"><b className="fit-plan-number">{number.format(index + 1)}</b>{text}</div>)
               : <>
@@ -229,12 +230,12 @@ export function WeekPlan({ plan, profileId, today, onChange }: {
                     <button type="button" className="icon-button" disabled={busy || index === 0}
                       aria-label={copy.moveUp.replace("{name}", name(item))}
                       onClick={event => reorder(event.currentTarget, session, index, -1)}>
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6" /></svg>
+                      <NavIcon name="up" />
                     </button>
                     <button type="button" className="icon-button" disabled={busy || index === session.items.length - 1}
                       aria-label={copy.moveDown.replace("{name}", name(item))}
                       onClick={event => reorder(event.currentTarget, session, index, 1)}>
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-6-6 6 6 6-6" /></svg>
+                      <NavIcon name="down" />
                     </button>
                   </div>
                   {text}
@@ -247,7 +248,7 @@ export function WeekPlan({ plan, profileId, today, onChange }: {
                   <button type="button" className="icon-button fit-plan-remove" disabled={busy}
                     aria-label={`${copy.remove}: ${name(item)}`} title={copy.remove}
                     onClick={event => open(event.currentTarget, session, "remove", item.position)}>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>
+                    <NavIcon name="trash" />
                   </button>
                 </div>
               </>}

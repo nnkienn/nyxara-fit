@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { apiData, formatPlanDate, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
-import { Notice } from "@/components/layout/shell";
+import { NavIcon, Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 
 type WeighIn = components["schemas"]["WeighIn"];
@@ -125,7 +125,7 @@ export function WeightJournal({ day, onWeightChange }: { day: string; onWeightCh
       </> : history && <p>{copy.weightEmpty}</p>}
     </div>
     <button type="button" className="secondary fit-weight-trigger" data-entry-open ref={trigger} onClick={openForm}
-      aria-haspopup="dialog"><span className="fit-weight-icon" aria-hidden="true" />{t.dashboard.logWeight}</button>
+      aria-haspopup="dialog"><NavIcon name="weight" />{t.dashboard.logWeight}</button>
     {/* nnkienn: thẻ dao động cân hiện theo cờ backend, không nêu nguyên nhân riêng cho từng người */}
     {trend?.fluctuation && trend.day_change_kg != null && <aside className="fit-weight-insight" aria-label={copy.weight}>
       <strong>{copy.weightChange.replace("{amount}", signed.format(trend.day_change_kg))}</strong>
@@ -140,7 +140,7 @@ export function WeightJournal({ day, onWeightChange }: { day: string; onWeightCh
           <time dateTime={day}>{formatPlanDate(day, locale)}</time>
           <p>{copy.weightBasis}</p>
         </div>
-        <button className="secondary icon-button" type="button" aria-label={copy.closeWeight} disabled={busy} onClick={() => composer.current?.close()}>×</button>
+        <button className="secondary icon-button" type="button" aria-label={copy.closeWeight} disabled={busy} onClick={() => composer.current?.close()}><NavIcon name="close" /></button>
       </header>
       <form className="fit-weight-edit" onSubmit={save}>
         <label>{copy.weight}

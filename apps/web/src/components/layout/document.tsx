@@ -34,7 +34,14 @@ const appearanceScript = `(()=>{const key=${JSON.stringify(appearanceKey)};const
 // nnkienn: dùng màu và chữ chung ở gốc ứng dụng web
 export function Document({ children, locale }: { children: ReactNode; locale: Locale }) {
   return <html lang={locale} suppressHydrationWarning>
-    <head><style>{appearanceCss}</style><script dangerouslySetInnerHTML={{ __html: appearanceScript }} /></head>
+    <head>
+      <style>{appearanceCss}</style>
+      <script dangerouslySetInnerHTML={{ __html: appearanceScript }} />
+      {["be-vietnam-pro-400", "lexend"].flatMap(font => ["vietnamese", "latin"].map(subset => {
+        const href = `/fonts/${font}-${subset}.woff2`;
+        return <link key={href} rel="preload" href={href} as="font" type="font/woff2" crossOrigin="anonymous" />;
+      }))}
+    </head>
     <body>{children}<RegisterWorker /></body>
   </html>;
 }

@@ -49,7 +49,7 @@ export default function ResetPassword() {
             autoComplete="new-password" minLength={8} maxLength={128} required /></label>
           <small>{t.passwordHint}</small>
           {error && <Notice status="alert">{error}</Notice>}
-          <button className="button" disabled={busy}>{busy ? t.loading : t.security.resetPassword}</button>
+          <button className="button" disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined}>{t.security.resetPassword}</button>
         </form> : <Notice status="alert">{t.security.invalidReset}</Notice>}
       <Link href={done ? "/login" : "/forgot-password"}>{done ? t.login : t.security.forgotPassword}</Link>
     </section>

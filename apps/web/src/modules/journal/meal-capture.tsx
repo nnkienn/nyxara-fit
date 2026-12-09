@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useId, useState, type ReactNode } from "react";
+import { NavIcon } from "@/components/layout/nav-icon";
 import { useFitCopy } from "@/i18n/copy";
 import { usePathname, useRouter } from "@/i18n/navigation";
 
@@ -36,10 +37,7 @@ export function MealCaptureButton({ className }: { className: string }) {
         if (pathname !== "/app/journal") router.push("/app/journal#meal-entry");
       }} />
     <label className="secondary fit-meal-photo-label" htmlFor={id}>
-      <span><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-        strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M3 7h4l2-3h6l2 3h4v13H3z" /><circle cx="12" cy="13" r="3" />
-      </svg></span>{t.journal.captureMeal}
+      <span><NavIcon name="camera" /></span>{t.journal.captureMeal}
     </label>
     <span id={id + "-hint"} className="sr-only">{t.journal.mealPhotoHint}</span>
   </div>;

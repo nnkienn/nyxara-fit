@@ -6,19 +6,27 @@ import { browserApi, errorText } from "@/client/api";
 import { NavIcon, Notice, Shell } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 import { useRouter } from "@/i18n/navigation";
+import { SimpleMealJournal } from "../components/simple-meal-journal";
 import { NutritionSummary } from "../components/nutrition-summary";
 import { MealJournal } from "../components/meal-journal";
 import { WaterJournal } from "../components/water-journal";
 import { WeightJournal } from "../components/weight-journal";
+import { loadActivityReport } from "../use-activity-report";
 import { useJournalProfile } from "../use-journal-profile";
 import { useMealCapture } from "../meal-capture";
 import "../nutrition.css";
 
-// nnkienn: dùng ngày hiện tại do máy chủ xác định theo múi giờ của hồ sơ
+// nnkienn: mở nhật ký theo chế độ của hồ sơ đã xác thực
 export function JournalPage() {
+  const { profile, error, retry } = useJournalProfile();
+  if (profile?.ui_mode === "simple") return <SimpleMealJournal />;
+  return <StandardJournal profileId={profile?.id} sessionError={error} retry={retry} />;
+}
+
+// nnkienn: dùng ngày hiện tại do máy chủ xác định theo múi giờ của hồ sơ
+function StandardJournal({ profileId, sessionError, retry }: { profileId?: string; sessionError: string; retry: () => void }) {
   const { t, locale } = useFitCopy();
   const router = useRouter();
-  const { profileId, error: sessionError, retry } = useJournalProfile();
   const { photo } = useMealCapture();
   const [today, setToday] = useState<string>();
   const [day, setDay] = useState<string>();
@@ -31,7 +39,6 @@ export function JournalPage() {
   const [calendarError, setCalendarError] = useState("");
   const [logVersion, setLogVersion] = useState(0);
   const [entry, setEntry] = useState<"meal-entry" | "water-entry" | "weight-entry">();
-  const [direction, setDirection] = useState<"next" | "prev">();
   const selected = day ?? today;
   const end = calendarEnd ?? today;
   const first = end && shiftCalendarDay(end, -6);
@@ -61,12 +68,9 @@ export function JournalPage() {
     const { signal } = controller;
     setCalendarError("");
     void (async () => {
-      const report = await browserApi.GET("/profiles/{profile_id}/reports", {
-        params: { path: { profile_id: profileId }, query: { period: "week", day: end } }, signal,
-      }).then(apiData);
-      const previous = first < report.current.start_day ? await browserApi.GET("/profiles/{profile_id}/reports", {
-        params: { path: { profile_id: profileId }, query: { period: "week", day: first } }, signal,
-      }).then(apiData) : undefined;
+      const report = await loadActivityReport(profileId, "week", end, signal);
+      const previous = first < report.current.start_day
+        ? await loadActivityReport(profileId, "week", first, signal) : undefined;
       if (!signal.aborted) setLoggedDays(new Set([...(previous?.days ?? []), ...report.days]
         .filter(({ nutrition }) => nutrition && ((nutrition.confirmed_meals ?? 0) > 0 || (nutrition.water_entries ?? 0) > 0))
         .map(item => item.day)));
@@ -106,12 +110,6 @@ export function JournalPage() {
     showDay(value, event.currentTarget);
   }
 
-  // nnkienn: ghi hướng đổi ngày để nội dung trượt theo chiều thời gian
-  function goTo(value: string) {
-    if (selected && value !== selected) setDirection(value > selected ? "next" : "prev");
-    setDay(value);
-  }
-
   // nnkienn: đặt lại dải bảy ngày khi chọn mốc qua lịch
   function showDay(value: string, form: HTMLFormElement) {
     const picker = form.closest("details");
@@ -119,7 +117,7 @@ export function JournalPage() {
       picker.open = false;
       picker.querySelector("summary")?.focus();
     }
-    goTo(value);
+    setDay(value);
     setCalendarEnd(value);
   }
 
@@ -149,7 +147,7 @@ export function JournalPage() {
           const logged = loggedDays.has(date);
           return <button key={date} type="button" aria-pressed={selected === date} disabled={!!mealLock}
             aria-label={`${formatPlanDate(date, locale)}${logged ? `, ${t.journal.loggedDay}` : ""}`}
-            data-logged={logged} onClick={() => goTo(date)}>
+            data-logged={logged} onClick={() => setDay(date)}>
             <span>{weekday.format(formatted)}</span><time dateTime={date}>{dayOfMonth.format(formatted)}</time>
             <span className="fit-nutrition-day-dot" aria-hidden="true" />
           </button>;
@@ -161,7 +159,7 @@ export function JournalPage() {
       {sessionError && <><Notice status="alert">{sessionError}</Notice><button className="secondary" onClick={retry}>{t.retry}</button></>}
       {error && <><Notice status="alert">{error}</Notice><button className="secondary" onClick={() => setAttempt(current => current + 1)}>{t.retry}</button></>}
       {!selected && !error && !sessionError && <NutritionSummary title={t.journal.summary} compact loading /> }
-      {selected && <div className="fit-nutrition-day-content" key={selected} data-direction={direction}>
+      {selected && <div className="fit-nutrition-day-content" key={selected}>
         <div className="fit-nutrition-grid">
           <MealJournal day={selected} today={selected === today} targetVersion={targetVersion} onLockChange={setMealLock} onChange={refreshCalendar} />
           <WaterJournal day={selected} onChange={refreshCalendar} />

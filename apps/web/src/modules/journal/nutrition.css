@@ -3,14 +3,13 @@
   --nutrition-ink: var(--fit-text);
   --nutrition-muted: var(--fit-muted);
   --nutrition-accent: var(--fit-primaryStrong);
-  --nutrition-soft: var(--fit-soft);
   --nutrition-line: var(--fit-border);
-  --nutrition-space: clamp(.8rem, 2vw, 1.3rem);
+  --nutrition-space: 16px;
   display: grid;
   gap: var(--nutrition-space);
   width: min(100%, 760px);
   margin-inline: auto;
-  color: var(--nutrition-ink);
+  color: var(--nutrition-ink, var(--fit-text));
   font-variant-numeric: tabular-nums;
 }
 .fit-nutrition-header, .fit-nutrition-section-heading {
@@ -20,18 +19,17 @@
   flex-wrap: wrap;
   gap: .65rem;
 }
-.fit-nutrition .muted { color: var(--nutrition-muted); }
-.fit-nutrition :is(button, input, a):focus-visible { outline-color: var(--nutrition-accent); }
-.fit-nutrition-header h1 { font-size: clamp(1.9rem, 6.8vw, 2.5rem); font-weight: 800; letter-spacing: -.045em; }
-.fit-nutrition-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(0rem, 1vw, .5rem); }
+.fit-nutrition .muted { color: var(--nutrition-muted, var(--fit-muted)); }
+.fit-nutrition :is(button, input, a):focus-visible { outline-color: var(--focus-ring); }
+.fit-nutrition-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .fit-nutrition-days button {
   display: grid; justify-items: center; align-content: center; gap: .25rem;
-  min-height: 66px; min-width: 0; border-radius: 16px; color: var(--fit-muted); font-size: .75rem; font-weight: 700;
+  min-height: 64px; min-width: 0; border-radius: var(--radius-pill); border: 1px solid var(--fit-border); background: var(--fit-surface); color: var(--fit-muted); font-size: .75rem; font-weight: 700;
 }
-.fit-nutrition-days time { color: var(--fit-text); font-size: 1.14rem; font-weight: 800; }
+.fit-nutrition-days time { color: var(--fit-text); font: 600 1rem/1.2 var(--font-display); }
 .fit-nutrition-days [aria-pressed="true"] {
   color: var(--fit-primaryText); background: var(--fit-primary);
-  box-shadow: 0 6px 15px color-mix(in srgb, var(--fit-primary) 28%, transparent);
+  box-shadow: var(--shadow-primary);
 }
 .fit-nutrition-days [aria-pressed="true"] time { color: inherit; }
 .fit-nutrition-day-dot { width: 5px; height: 5px; border-radius: 50%; }
@@ -53,42 +51,13 @@
 }
 .fit-nutrition-grid, .fit-nutrition-day-content { display: grid; gap: var(--nutrition-space); min-width: 0; }
 /* nnkienn: các thẻ nhật ký dùng cùng cạnh và bóng với tổng quan */
-.fit-nutrition .fit-energy-card, .fit-nutrition-card, .fit-weight-dialog, .fit-nutrition-date-picker form {
+.fit-nutrition-card, .fit-weight-dialog, .fit-nutrition-date-picker form {
   border: 1px solid var(--panel-edge);
   box-shadow: var(--panel-shadow);
 }
-.fit-nutrition .fit-energy-card, .fit-nutrition-card {
-  background: var(--fit-surface); border-radius: 23px; padding: clamp(1rem, 2.5vw, 1.5rem);
+.fit-nutrition-card, .fit-meal-group {
+  background: var(--fit-surface); border-radius: var(--radius-card); padding: 16px;
 }
-/* nnkienn: thẻ calo dạng hero: đã ăn, vòng còn lại, mục tiêu trên một hàng, ba macro chia cột bên dưới */
-.fit-nutrition .fit-energy-card[data-compact="true"] { grid-template-columns: minmax(0, 1fr); gap: 1.15rem; }
-.fit-nutrition .fit-energy-skeleton, .fit-nutrition .fit-energy-card > .flow { grid-column: 1 / -1; }
-.fit-nutrition .fit-energy-row {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: .5rem; text-align: center;
-}
-.fit-nutrition .fit-energy-values { display: contents; }
-.fit-nutrition .fit-energy-values > :first-child { grid-row: 1; grid-column: 1; }
-.fit-nutrition .fit-energy-main { grid-row: 1; grid-column: 2; }
-.fit-nutrition .fit-energy-values > :last-child { grid-column: 3; }
-.fit-nutrition .fit-energy-values dd { color: var(--fit-text); font-size: clamp(1.05rem, 4.4vw, 1.4rem); font-weight: 800; letter-spacing: -.03em; }
-.fit-nutrition .fit-energy-values dd small { display: block; }
-.fit-nutrition .fit-energy-main[data-goal="true"] {
-  width: clamp(7.6rem, 34vw, 9.8rem); min-height: clamp(7.6rem, 34vw, 9.8rem); padding: .3rem; border-width: 10px;
-  background: linear-gradient(color-mix(in srgb, var(--fit-energy) 5%, var(--fit-surface)), var(--fit-surface)) padding-box,
-    conic-gradient(color-mix(in srgb, var(--fit-energy) 50%, var(--fit-carbs)), var(--fit-energy) calc(var(--energy-fill) * 1turn), var(--fit-track) 0) border-box;
-  box-shadow: 0 12px 28px -16px color-mix(in srgb, var(--fit-energy) 70%, transparent);
-}
-.fit-nutrition .fit-energy-main dd { grid-row: 1; font-size: clamp(1.6rem, 7vw, 2.2rem); font-weight: 850; letter-spacing: -.04em; }
-.fit-nutrition .fit-energy-main dt { font-size: clamp(.66rem, 2.75vw, .8rem); }
-.fit-nutrition .fit-energy-macros {
-  grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(.6rem, 3vw, 1.1rem);
-  padding-block-start: 1rem; border-block-start: 1px solid var(--nutrition-line);
-}
-.fit-nutrition .fit-energy-macros > div { grid-template-rows: none; align-content: start; gap: .12rem; }
-.fit-nutrition .fit-energy-macros dd { grid-template-rows: none; }
-.fit-nutrition .fit-energy-macros dt { font-size: .78rem; font-weight: 700; }
-.fit-nutrition .fit-energy-macros dd > span { color: var(--fit-text); font-size: clamp(.84rem, 3.4vw, .98rem); font-weight: 780; }
-.fit-nutrition .fit-energy-macros meter { margin-block-start: .4rem; }
 .fit-nutrition-card {
   display: grid;
   gap: .9rem;
@@ -100,7 +69,7 @@
 .fit-nutrition-meals, .fit-nutrition-water, .fit-meal-history { display: grid; gap: .55rem; min-width: 0; }
 .fit-nutrition summary { list-style: none; cursor: pointer; }
 .fit-nutrition summary::-webkit-details-marker { display: none; }
-.fit-nutrition :is(summary, textarea):focus-visible { outline: 3px solid var(--nutrition-accent); outline-offset: 3px; }
+.fit-nutrition :is(summary, textarea):focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 .fit-nutrition-toggle {
   display: flex;
   align-items: center;
@@ -110,36 +79,26 @@
   font-size: .9rem;
   font-weight: 710;
 }
-.fit-nutrition-toggle::after {
-  content: "";
-  margin-inline-start: auto;
-  width: .47rem;
-  height: .47rem;
-  border: solid currentColor;
-  border-width: 0 2px 2px 0;
-  rotate: 45deg;
-}
-.fit-nutrition-disclosure[open] > .fit-nutrition-toggle::after { rotate: 225deg; }
-.fit-nutrition-form, .fit-meal-suggestion { min-width: 0; padding: .85rem; border-radius: 12px; background: var(--fit-background); }
+.fit-nutrition-toggle svg { margin-inline-start: auto; }
+.fit-nutrition-disclosure[open] > .fit-nutrition-toggle svg { rotate: 180deg; }
+.fit-nutrition-form, .fit-meal-suggestion { min-width: 0; padding: .85rem; border-radius: var(--radius-field); background: var(--fit-background); }
 .fit-nutrition-form { margin-block-start: .7rem; gap: .85rem; }
 .fit-nutrition-form .flow { gap: .65rem; }
 .fit-nutrition-photo { grid-template-columns: minmax(0, 1fr); justify-items: start; }
-.fit-nutrition textarea { width: 100%; min-height: 5rem; padding: .65rem .7rem; border: 1px solid var(--fit-inputBorder); border-radius: 10px; background: var(--fit-surface); resize: vertical; }
-.fit-nutrition-empty { padding: .75rem .85rem; background: var(--fit-background); border-radius: 11px; color: var(--nutrition-muted); font-size: .92rem; }
-.fit-meal-history > li { padding: .9rem; }
+.fit-nutrition textarea { width: 100%; min-height: 5rem; padding: .65rem .7rem; border: 1.5px solid var(--fit-inputBorder); border-radius: var(--radius-field); background: var(--fit-surface); resize: vertical; }
+.fit-nutrition-empty { padding: .75rem .85rem; background: var(--fit-background); border-radius: 11px; color: var(--nutrition-muted, var(--fit-muted)); font-size: .92rem; }
+.fit-meal-history > li { padding: 8px 0; border: 0; border-block-start: 1px solid var(--fit-border); border-radius: 0; box-shadow: none; }
 /* nnkienn: mũi tên cho biết thẻ bữa mở được, xoay khi mở */
 .fit-meal-heading { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: .65rem; min-height: 48px; }
-.fit-meal-heading::after {
-  content: ""; width: .45rem; height: .45rem; margin-inline: .15rem; translate: 0 -2px;
-  border: solid var(--fit-muted); border-width: 0 2px 2px 0; rotate: 45deg;
-}
-.fit-meal-history details[open] > .fit-meal-heading::after { rotate: 225deg; translate: 0 2px; }
+.fit-meal-heading > svg { color: var(--fit-muted); }
+.fit-meal-history details[open] > .fit-meal-heading > svg { rotate: 180deg; }
 .fit-meal-icon {
-  display: grid; place-items: center; width: clamp(2.25rem, 12vw, 3.45rem); aspect-ratio: 1; border-radius: 50%;
+  display: grid; place-items: center; width: 40px; aspect-ratio: 1; border-radius: 50%;
   background: color-mix(in srgb, var(--fit-energy) 14%, var(--fit-surface)); color: var(--fit-text);
 }
 .fit-meal-description { display: grid; gap: .12rem; overflow-wrap: anywhere; }
 .fit-meal-description > strong, .fit-meal-calories > strong { font-size: 1.06rem; font-weight: 800; }
+.fit-meal-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; }
 .fit-meal-meta, .fit-meal-calories small { color: var(--fit-muted); font-size: .8rem; }
 .fit-meal-calories { display: grid; justify-items: end; }
 .fit-meal-detail { padding-block-start: .75rem; margin-block-start: .75rem; border-block-start: 1px solid var(--fit-border); }
@@ -152,22 +111,23 @@
 .fit-nutrition-records > li, .fit-nutrition-log > li {
   display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .2rem .7rem;
 }
-.fit-nutrition-log li > :last-child, .fit-nutrition-records time { color: var(--nutrition-muted); font-size: .88rem; }
+.fit-nutrition-log li > :last-child, .fit-nutrition-records time { color: var(--nutrition-muted, var(--fit-muted)); font-size: .88rem; }
 .fit-nutrition-log { display: grid; gap: .28rem; }
-.fit-nutrition-records > li { align-items: center; border-block-start: 1px solid var(--nutrition-line); padding-block: .45rem; }
+.fit-nutrition-records > li { align-items: center; border-block-start: 1px solid var(--nutrition-line, var(--fit-border)); padding-block: .45rem; }
 /* nnkienn: số liệu và thanh nước nằm trực tiếp trên mặt thẻ */
-.fit-nutrition-water-summary { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .7rem; color: var(--nutrition-muted); font-size: .86rem; }
-.fit-nutrition-water-summary .dashboard-glass-row { grid-column: 1 / -1; flex-wrap: nowrap; justify-content: space-between; }
+.fit-nutrition-water-summary { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; background: var(--fit-waterSurface); color: var(--nutrition-muted, var(--fit-muted)); font-size: .86rem; }
+.fit-nutrition-water-summary .dashboard-glass-row { display: flex; gap: 4px; grid-column: 1 / -1; justify-content: space-between; }
+.dashboard-chip[data-tone="water"] { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--fit-waterStrong); background: var(--fit-surface); }
 .fit-nutrition-water-summary .dashboard-glass-row > span {
   flex: 1 1 0; max-width: 28px; height: 38px; border-radius: 3px 3px 7px 7px; clip-path: polygon(0 0, 100% 0, 86% 100%, 14% 100%);
-  background: linear-gradient(to top, var(--fit-water) calc(var(--glass-fill) * 100%), color-mix(in srgb, var(--fit-water) 13%, var(--fit-surface)) 0);
+  background: linear-gradient(to top, var(--fit-water) calc(var(--glass-fill) * 100%), var(--fit-waterSoft) 0);
 }
 .fit-nutrition-weight {
   grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .25rem .8rem;
   padding-block: .65rem;
 }
 .fit-weight-heading h2 { font-size: 1rem; font-weight: 760; }
-.fit-nutrition-weight-summary { grid-column: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .5rem; color: var(--nutrition-muted); font-size: .82rem; }
+.fit-nutrition-weight-summary { grid-column: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .5rem; color: var(--nutrition-muted, var(--fit-muted)); font-size: .82rem; }
 .fit-nutrition-weight-summary:empty { display: none; }
 .fit-nutrition-weight-summary strong { color: var(--fit-text); }
 .fit-nutrition-weight > :not(.fit-weight-heading, .fit-nutrition-weight-summary, .fit-weight-trigger) { grid-column: 1 / -1; }
@@ -176,17 +136,15 @@
   grid-row: 1 / 3;
   justify-self: end;
 }
-.fit-weight-icon { position: relative; flex: none; width: 17px; height: 16px; border: 1.5px solid currentColor; border-radius: 5px; }
-.fit-weight-icon::before { content: ""; position: absolute; inset: 2px 3px auto; height: 5px; border: 1px solid currentColor; border-radius: 9px 9px 2px 2px; }
-.fit-weight-history { border-block-start: 1px solid var(--nutrition-line); }
+.fit-weight-history { border-block-start: 1px solid var(--nutrition-line, var(--fit-border)); }
 .fit-weight-dialog {
-  width: min(26rem, calc(100% - 1.5rem));
+  width: min(30rem, calc(100% - 1.5rem));
   max-height: min(90dvh, 34rem);
   margin: auto;
   padding: 0;
-  border-radius: var(--fit-radius);
-  color: var(--nutrition-ink);
-  background: var(--fit-raised);
+  border-radius: var(--radius-card);
+  color: var(--nutrition-ink, var(--fit-text));
+  background: var(--fit-surface);
   overscroll-behavior: contain;
 }
 .fit-weight-dialog::backdrop { background: color-mix(in srgb, var(--fit-ink) 46%, transparent); }
@@ -196,11 +154,11 @@
   align-items: start;
   gap: .75rem;
   padding: 1.05rem 1.15rem .9rem;
-  border-block-end: 1px solid var(--nutrition-line);
+  border-block-end: 1px solid var(--nutrition-line, var(--fit-border));
   background: var(--fit-surface);
 }
 .fit-weight-dialog-heading h2 { margin-block-end: .3rem; font-size: 1.25rem; font-weight: 770; }
-.fit-weight-dialog-heading time { color: var(--nutrition-muted); font-size: .9rem; }
+.fit-weight-dialog-heading time { color: var(--nutrition-muted, var(--fit-muted)); font-size: .9rem; }
 .fit-meal-dialog-body { padding: 1rem 1.15rem 1.15rem; }
 .fit-weight-edit {
   display: grid;
@@ -209,23 +167,24 @@
 }
 .fit-weight-input { position: relative; display: block; }
 .fit-weight-edit .fit-weight-input input { padding-inline-end: 3.2rem; font-weight: 670; font-size: 1.15rem; }
-.fit-weight-input > span { position: absolute; inset-block-start: 50%; inset-inline-end: 1rem; translate: 0 -50%; color: var(--nutrition-muted); }
+.fit-weight-input > span { position: absolute; inset-block-start: 50%; inset-inline-end: 1rem; translate: 0 -50%; color: var(--nutrition-muted, var(--fit-muted)); }
 .fit-weight-edit .actions { gap: .45rem; justify-content: flex-end; }
-.fit-weight-last { font-size: .88rem; color: var(--nutrition-muted); }
-.fit-weight-last strong { margin-inline-start: .35em; color: var(--nutrition-ink); }
+.fit-weight-last { font-size: .88rem; color: var(--nutrition-muted, var(--fit-muted)); }
+.fit-weight-last strong { margin-inline-start: .35em; color: var(--nutrition-ink, var(--fit-text)); }
 .fit-weight-confirmation {
   padding: .65rem .75rem;
-  border: 1px solid var(--nutrition-line);
+  border: 1px solid var(--nutrition-line, var(--fit-border));
   border-radius: 9px;
   background: var(--fit-background);
-  color: var(--nutrition-ink);
+  color: var(--nutrition-ink, var(--fit-text));
   font-size: .9rem;
 }
-.fit-weight-delete { gap: .35rem; color: var(--nutrition-muted); font-size: .88rem; }
-.fit-nutrition-stat strong { color: var(--nutrition-ink); font-size: 1.12rem; line-height: 1.15; letter-spacing: -.03em; font-weight: 800; }
+.fit-weight-delete { gap: .35rem; color: var(--nutrition-muted, var(--fit-muted)); font-size: .88rem; }
+.fit-nutrition-stat strong { color: var(--fit-waterStrong); font: 600 1.4rem/1.15 var(--font-display); }
 .fit-water-skeleton { min-height: 5rem; border-radius: 12px; background: var(--fit-soft); }
-.fit-water-quick { border-radius: 99px; white-space: nowrap; --button-fill: var(--fit-soft); --button-text: var(--fit-primaryStrong); }
-/* nnkienn: mỗi loại bữa một màu, nhóm có tổng calo do backend tính và nút + ghi đúng loại bữa */
+.fit-water-quick { grid-column: 1 / -1; --button-fill: var(--fit-water); --button-text: var(--water-button-text); --button-hover: var(--fit-waterStrong); --button-shadow: none; }
+.fit-water-quick svg { width: 18px; height: 18px; }
+/* nnkienn: nhóm bữa có tổng do máy chủ tính và nút ghi đúng loại bữa */
 .fit-meal-group, .fit-meal-types label { --meal: var(--fit-muted); }
 :is(.fit-meal-group, .fit-meal-types label)[data-type="breakfast"] { --meal: var(--fit-carbs); }
 :is(.fit-meal-group, .fit-meal-types label)[data-type="lunch"] { --meal: var(--fit-energy); }
@@ -233,12 +192,11 @@
 :is(.fit-meal-group, .fit-meal-types label)[data-type="snack"] { --meal: var(--fit-protein); }
 .fit-meal-group { display: grid; gap: .5rem; min-width: 0; }
 .fit-meal-group-heading { display: flex; align-items: center; gap: .6rem; min-height: 44px; padding-inline: .4rem; }
-.fit-meal-group-heading::before { content: ""; flex: none; width: .6rem; height: .6rem; border-radius: 50%; background: var(--meal); }
 .fit-meal-group-heading h3 { font-size: 1rem; font-weight: 760; }
-.fit-meal-group-total { margin-inline-start: auto; color: var(--nutrition-muted); font-size: .86rem; font-weight: 700; }
+.fit-meal-group-total { margin-inline-start: auto; color: var(--nutrition-muted, var(--fit-muted)); font-size: .86rem; font-weight: 700; }
 .fit-meal-group-add {
   margin-inline-start: auto; border-radius: 50%; font-weight: 600;
-  --button-fill: color-mix(in srgb, var(--meal) 15%, var(--fit-surface)); --button-text: color-mix(in srgb, var(--meal) 55%, var(--fit-text));
+  --button-fill: var(--fit-accent); --button-text: var(--fit-accentText); --button-hover: var(--fit-accentOutline);
 }
 .fit-meal-group-total + .fit-meal-group-add { margin-inline-start: 0; }
 .fit-meal-group .fit-meal-icon { background: color-mix(in srgb, var(--meal) 16%, var(--fit-surface)); }
@@ -246,41 +204,30 @@
 .fit-meal-types legend { margin-block-end: .45rem; font-size: .9rem; font-weight: 720; }
 .fit-meal-types label {
   position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: .4rem .95rem;
-  border: 1.5px solid var(--fit-inputBorder); border-radius: 99px; font-size: .9rem; font-weight: 720; cursor: pointer;
+  border: 1.5px solid var(--fit-inputBorder); border-radius: var(--radius-pill); font-size: .9rem; font-weight: 720; cursor: pointer;
 }
 .fit-meal-types input { position: absolute; opacity: 0; pointer-events: none; }
-.fit-meal-types label:has(:checked) { border-color: var(--meal); background: color-mix(in srgb, var(--meal) 16%, var(--fit-surface)); }
-.fit-meal-types label:has(:focus-visible) { outline: 3px solid var(--nutrition-accent); outline-offset: 2px; }
-/* nnkienn: ngày chưa có bữa: linh vật Fit và lời nhắc bấm + */
+.fit-meal-types label:has(:checked) { border-color: var(--fit-primary); background: var(--fit-accent); box-shadow: inset 0 0 0 1px var(--fit-primary); }
+.fit-meal-types label:has(:focus-visible) { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+/* nnkienn: mở ô ghi bữa ngay ở trạng thái chưa có bữa */
 .fit-meal-empty {
   display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .9rem; padding: 1rem 1.1rem; border-radius: 20px;
   border: 1.5px dashed color-mix(in srgb, var(--fit-primary) 32%, transparent);
   background: linear-gradient(135deg, color-mix(in srgb, var(--fit-primary) 9%, var(--fit-surface)), var(--fit-surface));
 }
 .fit-meal-empty img { width: 64px; height: auto; }
-.fit-meal-empty p { display: grid; gap: .2rem; }
+.fit-meal-empty-copy { display: grid; gap: .5rem; }
 .fit-meal-empty strong { font-size: .98rem; }
-.fit-meal-empty span { color: var(--nutrition-muted); font-size: .86rem; }
-/* nnkienn: ăn vượt mục tiêu thì vòng và số chuyển màu cảnh báo */
-.fit-nutrition .fit-energy-main[data-over="true"] {
-  background: linear-gradient(color-mix(in srgb, var(--fit-danger) 7%, var(--fit-surface)), var(--fit-surface)) padding-box,
-    conic-gradient(color-mix(in srgb, var(--fit-danger) 55%, var(--fit-energy)), var(--fit-danger) calc(var(--energy-fill) * 1turn), var(--fit-track) 0) border-box;
-  box-shadow: 0 12px 28px -14px color-mix(in srgb, var(--fit-danger) 75%, transparent);
-}
-.fit-nutrition .fit-energy-main[data-over="true"] :is(dt, dd) { color: var(--fit-danger); }
-/* nnkienn: huy hiệu đạt mục tiêu nước và chùm giọt nước khi vừa uống đủ */
-.fit-nutrition-water-summary { position: relative; }
 .fit-water-goal {
-  display: inline-flex; margin-block-start: .3rem; padding: .12rem .55rem; border-radius: 99px; font-size: .74rem; font-weight: 760;
-  background: color-mix(in srgb, var(--fit-water) 14%, var(--fit-surface)); color: color-mix(in srgb, var(--fit-water) 70%, var(--fit-text));
+  display: inline-flex; align-items: center; gap: 4px; color: var(--fit-waterStrong);
+  margin-block-start: 4px; font-size: .8125rem; font-weight: 600;
 }
-.fit-water-burst { display: none; }
+.fit-water-goal svg { width: 16px; height: 16px; }
 /* nnkienn: di chuột lên ngày và thẻ bữa có phản hồi */
 @media (hover: hover) {
   .fit-meal-types label:not(:has(:checked)):hover { background: var(--fit-soft); }
   .fit-nutrition-toggle:hover { text-decoration: underline; text-underline-offset: 3px; }
   .fit-nutrition-days button:not([aria-pressed="true"], :disabled):hover { background: var(--fit-soft); }
-  .fit-meal-history > li:hover { translate: 0 -2px; box-shadow: 0 2px 4px rgb(17 24 39 / .05), 0 16px 32px -14px rgb(17 24 39 / .2); }
 }
 @media (max-width: 759px) {
   .fit-weight-dialog {
@@ -297,57 +244,9 @@
   .fit-nutrition-day-content .fit-energy-card { grid-column: 1 / -1; }
   .fit-nutrition-day-content .fit-nutrition-meals { grid-column: 1; grid-row: 2 / span 3; }
   .fit-nutrition-day-content :is(.fit-nutrition-water, .fit-nutrition-weight) { grid-column: 2; }
-  .fit-nutrition .fit-energy-card[data-compact="true"] { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: center; column-gap: 2.5rem; }
-  .fit-nutrition .fit-energy-macros { padding: 0 0 0 2.5rem; border: 0; border-inline-start: 1px solid var(--nutrition-line); }
+  .fit-nutrition .fit-energy-card[data-compact="true"] { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: center; column-gap: 24px; }
+  .fit-nutrition .fit-energy-macros { padding-inline-start: 24px; border-inline-start: 1px solid var(--fit-border); }
 }
-/* nnkienn: ngày đang chọn bật nhẹ, khung tải lấp lánh, thẻ bữa mở trượt, thẻ và bữa ăn hiện lần lượt khi đổi ngày */
-@media (prefers-reduced-motion: no-preference) {
-  .fit-nutrition { interpolate-size: allow-keywords; }
-  .fit-nutrition-days button { transition: background-color .2s ease-out, color .2s ease-out, scale .12s ease-out; }
-  .fit-nutrition-days button:active, .fit-water-quick:active { scale: .94; }
-  .fit-nutrition-days [aria-pressed="true"] { animation: fit-day-in .38s cubic-bezier(.3, 1.4, .5, 1); }
-  .fit-water-quick { transition: scale .15s cubic-bezier(.3, 1.4, .5, 1); }
-  .fit-meal-history > li { transition: translate .25s ease-out, box-shadow .25s ease-out; }
-  .fit-meal-heading::after { transition: rotate .25s ease-out, translate .25s ease-out; }
-  .fit-meal-history details::details-content { block-size: 0; overflow: clip; transition: block-size .3s cubic-bezier(.2, .75, .25, 1), content-visibility .3s allow-discrete; }
-  .fit-meal-history details[open]::details-content { block-size: auto; }
-  .fit-nutrition :is(.fit-energy-skeleton > span:not(.sr-only), .fit-water-skeleton) {
-    background: linear-gradient(100deg, var(--fit-soft) 40%, color-mix(in srgb, var(--fit-surface) 65%, var(--fit-soft)) 50%, var(--fit-soft) 60%) 0 0 / 300% 100%;
-    animation: fit-shimmer 1.4s linear infinite;
-  }
-  .fit-nutrition-day-content :is(.fit-energy-card, .fit-nutrition-meals, .fit-nutrition-water, .fit-nutrition-weight) { animation: fit-rise .45s cubic-bezier(.2, .75, .25, 1) both; }
-  .fit-nutrition-day-content .fit-nutrition-meals { animation-delay: .06s; }
-  .fit-nutrition-day-content .fit-nutrition-water { animation-delay: .12s; }
-  .fit-nutrition-day-content .fit-nutrition-weight { animation-delay: .18s; }
-  .fit-meal-history > li { animation: fit-slide .4s .1s cubic-bezier(.2, .75, .25, 1) both; }
-  .fit-meal-history > li:nth-child(2) { animation-delay: .16s; }
-  .fit-meal-history > li:nth-child(3) { animation-delay: .22s; }
-  .fit-meal-history > li:nth-child(n + 4) { animation-delay: .28s; }
-  .fit-nutrition-day-content[data-direction="next"] :is(.fit-energy-card, .fit-nutrition-meals, .fit-nutrition-water, .fit-nutrition-weight) { animation-name: fit-from-right; }
-  .fit-nutrition-day-content[data-direction="prev"] :is(.fit-energy-card, .fit-nutrition-meals, .fit-nutrition-water, .fit-nutrition-weight) { animation-name: fit-from-left; }
-  .fit-meal-empty img { animation: fit-bob 2.8s ease-in-out infinite; transform-origin: 50% 100%; }
-  .fit-meal-group-add { transition: scale .15s cubic-bezier(.3, 1.4, .5, 1); }
-  .fit-meal-group-add:active, .fit-meal-types label:active { scale: .92; }
-  .fit-nutrition .fit-energy-main[data-over="true"] {
-    animation: fit-ring 1.1s .15s cubic-bezier(.3, .7, .2, 1) both, fit-over 1.1s 1.25s ease-out 2;
-  }
-  .fit-water-goal { animation: fit-day-in .45s cubic-bezier(.3, 1.4, .5, 1); }
-  .fit-water-burst { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
-  .fit-water-burst > span {
-    grid-area: 1 / 1; width: 9px; height: 11px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: var(--fit-water); opacity: 0;
-    animation: fit-burst .95s cubic-bezier(.2, .7, .3, 1) both;
-  }
-  .fit-water-burst > span:nth-child(odd) { background: color-mix(in srgb, var(--fit-water) 45%, var(--fit-surface)); animation-delay: .05s; }
-}
-@keyframes fit-day-in { from { scale: .86; } }
-@keyframes fit-from-right { from { translate: 32px 0; opacity: 0; } }
-@keyframes fit-from-left { from { translate: -32px 0; opacity: 0; } }
-@keyframes fit-over { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--fit-danger) 38%, transparent); } 70% { box-shadow: 0 0 0 12px transparent; } }
-@keyframes fit-burst {
-  0% { opacity: 1; transform: rotate(calc(var(--i) * 30deg)) translateY(0) scale(.4); }
-  100% { opacity: 0; transform: rotate(calc(var(--i) * 30deg)) translateY(-78px) scale(1); }
-}
-@keyframes fit-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 /* nnkienn: nút chọn nhanh khẩu phần nằm ngay dưới ô nhập */
 .fit-portion { display: grid; gap: .45rem; min-width: 0; }
 .fit-portion-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .35rem; }
@@ -356,10 +255,7 @@
   background: var(--fit-surface); color: var(--fit-text); font-size: .82rem; font-weight: 720; font-variant-numeric: tabular-nums;
 }
 .fit-portion-steps [aria-pressed="true"] { border-color: var(--nutrition-accent); background: var(--fit-soft); color: var(--nutrition-accent); }
-@media (prefers-reduced-motion: no-preference) {
-  .fit-portion-steps button { transition: background-color .15s ease-out, border-color .15s ease-out, scale .15s cubic-bezier(.3, 1.4, .5, 1); }
-  .fit-portion-steps button:active { scale: .94; }
-}
+
 /* nnkienn: gợi ý món theo phần còn lại và thẻ dao động cân dùng nền nhạt của thương hiệu */
 .fit-rescue {
   display: grid; gap: .6rem; padding: .95rem 1rem; border-radius: 20px;
@@ -368,16 +264,14 @@
 }
 .fit-rescue h3 { font-size: .95rem; font-weight: 760; }
 .fit-rescue ul { display: grid; gap: .45rem; }
-.fit-rescue li { display: flex; align-items: center; justify-content: space-between; gap: .7rem; }
-.fit-rescue-name { display: grid; gap: .1rem; min-width: 0; overflow-wrap: anywhere; }
-.fit-rescue-name small { color: var(--nutrition-muted); font-size: .8rem; }
-.fit-rescue .secondary { flex: none; min-height: 40px; padding: .35rem .85rem; border-radius: 99px; font-size: .85rem; }
+.fit-rescue li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.fit-rescue-name { display: grid; gap: 4px; overflow-wrap: anywhere; }
+.fit-rescue-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; color: var(--nutrition-muted, var(--fit-muted)); font-size: .8rem; }
+.fit-rescue-meta span { white-space: nowrap; }
+.fit-rescue .secondary { min-height: 44px; padding: 4px 12px; font-size: .85rem; }
 .fit-weight-insight {
   display: grid; gap: .3rem; margin-block-start: .35rem; padding: .75rem .85rem; border-radius: 14px;
-  background: color-mix(in srgb, var(--fit-water) 9%, var(--fit-surface)); font-size: .86rem; color: var(--nutrition-muted);
+  background: color-mix(in srgb, var(--fit-water) 9%, var(--fit-surface)); font-size: .86rem; color: var(--nutrition-muted, var(--fit-muted));
   border-inline-start: 3px solid color-mix(in srgb, var(--fit-water) 55%, transparent);
 }
 .fit-weight-insight strong { color: var(--fit-text); font-size: .92rem; }
-@media (prefers-reduced-motion: no-preference) {
-  :is(.fit-rescue, .fit-weight-insight) { animation: fit-slide .4s .2s cubic-bezier(.2, .75, .25, 1) both; }
-}

@@ -77,7 +77,7 @@ export function AccountActivity({ onChanged, canChangeEmail }: {
           {requiresCode && <label>{t.security.twoFactorCode}<input name="code" autoComplete="one-time-code"
             minLength={6} maxLength={16} required /></label>}
         </>}
-        <button className="button" disabled={busy}>{busy ? t.loading : challenge ? t.confirmCode : t.security.sendEmailCode}</button>
+        <button className="button" disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined}>{challenge ? t.confirmCode : t.security.sendEmailCode}</button>
         {challenge && <button className="secondary" type="button" disabled={busy} onClick={() => {
           setChallenge(undefined); setMessage(""); setError("");
         }}>{t.security.cancel}</button>}
@@ -88,7 +88,7 @@ export function AccountActivity({ onChanged, canChangeEmail }: {
       <ul className="flow">{events.map((item) => <li key={item.id}>
         <strong>{t.security.eventNames[item.kind]}</strong>
         <p className="muted">{[new Date(item.created_at).toLocaleString(locale), item.device_name, item.ip_prefix]
-          .filter(Boolean).join(" · ")}</p>
+          .filter(Boolean).join(", ")}</p>
       </li>)}</ul>
     </section>
   </>;

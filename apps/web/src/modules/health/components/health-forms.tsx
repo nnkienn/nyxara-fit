@@ -8,7 +8,7 @@ import {
   type components, type ProfileDraft, type ProfileField,
 } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
-import { Notice } from "@/components/layout/shell";
+import { NavIcon, Notice } from "@/components/layout/shell";
 import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
 
 type HealthStatus = components["schemas"]["HealthStatus"];
@@ -21,6 +21,17 @@ const goalArt: Partial<Record<string, string | typeof fitMascot>> = {
   maintain: "/images/dashboard-stretch.webp",
   stay_healthy: fitMascot,
 };
+
+const equipmentGroups = {
+  home: ["backpack", "band", "chair", "counter", "dumbbell", "mat", "wall"],
+  gym: ["barbell", "bench", "cable", "rack", "back_extension_bench", "leg_press_machine", "chest_press_machine", "row_machine", "shoulder_press_machine"],
+  park: ["pullup_bar"],
+} as const;
+
+// nnkienn: bản nháp trong tab thuộc đúng hồ sơ, chế độ và luồng thiết lập hoặc chỉnh sửa
+export function profileWizardKey(id: string, simple: boolean, editing: boolean) {
+  return `fit-profile-wizard:${id}:${simple}:${editing}`;
+}
 
 // nnkienn: tiến độ dạng đoạn, có nhãn và số bước cho trình đọc màn hình
 function WizardProgress({ label, spoken, current, total }: { label: string; spoken: string; current: number; total: number }) {
@@ -62,7 +73,7 @@ export function ConsentForm({ id, version, onSaved }: { id: string; version: str
     <form method="post" className="flow" onSubmit={submit} aria-busy={busy}>
       <label className="check coach-consent"><input type="checkbox" required />{t.consent.choice}</label>
       {error && <Notice status="alert">{error}</Notice>}
-      <button className="button" disabled={busy}>{busy ? t.loading : t.consent.action}</button>
+      <button className="button" disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined}>{t.consent.action}</button>
     </form>
   </section>;
 }
@@ -73,6 +84,8 @@ export function ProfileForm({ id, previous, onSaved, simple }: {
 }) {
   const { t } = useFitCopy();
   const [step, setStep] = useState(0);
+  const [restored, setRestored] = useState(false);
+  const storageKey = profileWizardKey(id, simple, !!previous);
   const [draft, setDraft] = useState(() => profileDraft(previous));
   const [invalid, setInvalid] = useState<ProfileField[]>([]);
   const [busy, setBusy] = useState(false);
@@ -84,7 +97,37 @@ export function ProfileForm({ id, previous, onSaved, simple }: {
   const field = group.fields[0];
   const singleField = simple && group.fields.length === 1;
   const progress = t.coach.profileProgress.replace("{current}", String(step + 1)).replace("{total}", String(steps.length));
-  useEffect(() => { heading.current?.focus(); }, [step]);
+  useEffect(() => {
+    const saved = new URLSearchParams(sessionStorage.getItem(storageKey) ?? "");
+    const savedStep = Number(saved.get("step"));
+    const initial = profileDraft(previous);
+    for (const field of Object.keys(initial) as ProfileField[]) {
+      if (field === "equipment" || field === "painful_joints") {
+        if (saved.has(field)) initial[field] = saved.getAll(field).filter(Boolean);
+      } else {
+        const value = saved.get(field);
+        if (value !== null) initial[field] = value;
+      }
+    }
+    setDraft(initial);
+    setStep(Number.isInteger(savedStep) && savedStep >= 0 && savedStep < steps.length ? savedStep : 0);
+    setRestored(true);
+  }, [previous, steps.length, storageKey]);
+
+  useEffect(() => {
+    if (!restored) return;
+    const saved = new URLSearchParams({ step: String(step) });
+    for (const [field, value] of Object.entries(draft)) {
+      if (Array.isArray(value) && value.length) {
+        for (const option of value) saved.append(field, option);
+      } else {
+        saved.set(field, String(value));
+      }
+    }
+    sessionStorage.setItem(storageKey, saved.toString());
+  }, [draft, restored, step, storageKey]);
+
+  useEffect(() => { if (restored) heading.current?.focus(); }, [restored, step]);
 
   // nnkienn: kiểm bước đang nhập và lưu nguyên hồ sơ sau bước cuối
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -108,6 +151,7 @@ export function ProfileForm({ id, previous, onSaved, simple }: {
       apiData(await browserApi.PUT("/profiles/{profile_id}/health", {
         params: { path: { profile_id: id } }, body: profileRequest(draft, previous),
       }));
+      sessionStorage.removeItem(storageKey);
       await onSaved();
     } catch (failure) {
       setError(errorText(failure, t.coach.saveProfileError));
@@ -116,13 +160,15 @@ export function ProfileForm({ id, previous, onSaved, simple }: {
     }
   }
 
+  if (!restored) return <Notice>{t.loading}</Notice>;
+
   return <section className="panel setup-card setup-wizard flow">
     <WizardProgress label={t.setup.steps[1]} spoken={progress} current={step + 1} total={steps.length} />
     <header className="setup-heading wizard-step" key={`heading-${group.id}`}>
       <h1 ref={heading} tabIndex={-1}>{singleField ? t.profileForm[profileFieldLabels[field]] : copy.question}</h1>
       {!singleField && <p>{copy.hint}</p>}
     </header>
-    <form key={field} method="post" noValidate onSubmit={submit} className="flow wizard-step" aria-busy={busy}>
+    <form key={field} method="post" noValidate onSubmit={submit} className="flow wizard-step" data-step={group.id} aria-busy={busy}>
       <fieldset className="wizard-fields" disabled={busy}>
         {group.fields.filter(field => profileFieldVisible(draft, field)).map(field => <ProfileControl key={field} field={field} draft={draft}
           invalid={invalid.includes(field)} onChange={value => {
@@ -136,7 +182,7 @@ export function ProfileForm({ id, previous, onSaved, simple }: {
         {step > 0 && <button type="button" className="secondary" disabled={busy} onClick={() => {
           setError(""); setInvalid([]); setStep(step - 1);
         }}>{t.coach.back}</button>}
-        <button className="button" disabled={busy}>{busy ? t.loading : step === steps.length - 1 ? t.profileForm.save : t.coach.continue}</button>
+        <button className="button" disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined}>{step === steps.length - 1 ? t.profileForm.save : t.coach.continue}</button>
       </div>
     </form>
   </section>;
@@ -157,10 +203,8 @@ function ProfileControl({ field, draft, invalid, onChange }: {
   const errorId = "coach-error-" + field;
   const feedback = invalid ? <p className="coach-field-error" id={errorId} role="alert">{error}</p> : null;
   if (options) {
-    const group = <fieldset className="coach-choice-group">
-      <legend className={hints || field === "equipment" ? "sr-only" : undefined}>{label}</legend>
-      <div className={field === "sessions_per_week" ? "coach-choices coach-numbers" : "coach-choices"} data-field={field}>
-        {Object.entries(options).map(([key, text]) => <label key={key} className={hints ? "check coach-choice wizard-card" : "check coach-choice"}
+    // nnkienn: cùng cách chọn ô cho dụng cụ theo nơi tập và các câu hỏi khác
+    const controls = (choices: [string, string][]) => choices.map(([key, text]) => <label key={key} className={hints ? "check coach-choice wizard-card" : "check coach-choice"}
           data-custom={key === "other" || undefined} data-option={key}>
           <input className="sr-only" type={multiple ? "checkbox" : "radio"} name={field} value={key}
             checked={multiple ? value.includes(key) : value === key}
@@ -172,20 +216,33 @@ function ProfileControl({ field, draft, invalid, onChange }: {
             <Image src={goalArt[key]} alt="" fill sizes="(max-width: 480px) 45vw, 280px" />
           </span>}
           <span className="wizard-option-copy"><span className="wizard-option-label">{text}</span>{hints && <small>{hints[key]}</small>}</span>
-          <span className="wizard-choice-indicator" aria-hidden="true" />
-        </label>)}
+          <span className="wizard-choice-indicator" aria-hidden="true"><NavIcon name={key === "other" ? "plus" : "check"} /></span>
+        </label>);
+    if (field === "equipment") return <fieldset className="coach-choice-group">
+      <legend>{t.coach.gearDetails}</legend>
+      <div className="flow">
+        {(Object.keys(equipmentGroups) as (keyof typeof equipmentGroups)[]).map(place =>
+          <fieldset className="coach-choice-group" key={place}>
+            <legend>{t.profileForm.settings[place]}</legend>
+            <div className="coach-choices" data-field={field}>
+              {controls(equipmentGroups[place].map(key => [key, options[key]]))}
+            </div>
+          </fieldset>)}
       </div>
       {feedback}
     </fieldset>;
-    return field === "equipment" ? <details className="coach-equipment">
-      <summary>{t.coach.gearDetails}{Array.isArray(value) && value.length > 0 ? ` (${value.length})` : ""}</summary>
-      {group}
-    </details> : group;
+    return <fieldset className="coach-choice-group">
+      <legend className={hints ? "sr-only" : undefined}>{label}</legend>
+      <div className={field === "sessions_per_week" ? "coach-choices coach-numbers" : "coach-choices"} data-field={field}>
+        {controls(Object.entries(options))}
+      </div>
+      {feedback}
+    </fieldset>;
   }
   const note = field === "goal_note" || field === "setting_note";
   const type = note ? "text" : field === "birth_date" ? "date" : field === "preferred_time" ? "time" : "number";
   return <div className={note ? "coach-input wizard-note" : "coach-input"}>
-    <label><span>{label}{field === "setting_note" && draft.setting === "park" && <small> · {t.profileForm.optional}</small>}</span>
+    <label><span>{label}{field === "setting_note" && draft.setting === "park" && <small> ({t.profileForm.optional})</small>}</span>
       <input name={field} type={type} step={type === "number" ? "0.1" : undefined} maxLength={note ? 160 : undefined}
       placeholder={note ? field === "goal_note" ? t.profileForm.goalExample : t.profileForm.settingExample : undefined}
       inputMode={type === "number" ? "decimal" : undefined} autoComplete={type === "date" ? "bday" : undefined}
@@ -244,7 +301,7 @@ export function ScreeningForm({ id, onSaved }: { id: string; onSaved: Update }) 
             <input className="sr-only" type="radio" name={key} checked={answers[key] === answer}
               onChange={() => setAnswers({ ...answers, [key]: answer })} required />
             <span className="wizard-option-label">{answer ? t.screening.yes : t.screening.no}</span>
-            <span className="wizard-choice-indicator" aria-hidden="true" />
+            <span className="wizard-choice-indicator" aria-hidden="true"><NavIcon name="check" /></span>
           </label>)}
         </div>
       </fieldset>
@@ -253,7 +310,7 @@ export function ScreeningForm({ id, onSaved }: { id: string; onSaved: Update }) 
         {step > 0 && <button type="button" className="secondary" disabled={busy} onClick={() => {
           setError(""); setStep(step - 1);
         }}>{t.setup.previous}</button>}
-        <button className="button" disabled={busy}>{busy ? t.loading : last ? t.screening.action : t.coach.continue}</button>
+        <button className="button" disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined}>{last ? t.screening.action : t.coach.continue}</button>
       </div>
     </form>
   </section>;

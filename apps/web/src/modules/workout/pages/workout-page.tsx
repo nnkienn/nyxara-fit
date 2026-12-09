@@ -3,13 +3,17 @@
 import { useFitCopy } from "@/i18n/copy";
 import Image from "next/image";
 import { Link, useRouter } from "@/i18n/navigation";
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { apiData, FitApiError, formatPlanDate, formatRestTime, previewWorkoutSwap, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
-import { NavIcon, Notice, Shell } from "@/components/layout/shell";
+import { ConfirmDialog } from "@/components/layout/confirm-dialog";
+import { useActivityReport, useWorkoutGoal, weekProgressText } from "@/modules/journal/use-activity-report";
+import { Loading, NavIcon, Notice, Shell } from "@/components/layout/shell";
 import { ChangeOptions } from "../components/change-options";
 import { WeekPlan } from "../components/week-plan";
+import { WorkoutWeekDots } from "../components/workout-week-dots";
 import "../workout.css";
+import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
 
 type Workout = components["schemas"]["TodayWorkout"];
 type Action = components["schemas"]["WorkoutStepInput"]["action"];
@@ -19,10 +23,16 @@ type Command = { action: Action } | { action: "finish"; effort?: Effort } | { ac
   | Pick<components["schemas"]["WorkoutSwapInput"], "action" | "exercise_id">;
 type WorkoutVersion = Pick<Workout, "plan_id" | "day" | "revision">;
 const efforts = [1, 2, 3] as const;
+const settingPhotos = {
+  gym: "/images/nyxara-fit-gym-workout.webp",
+  home: "/images/dashboard-training.webp",
+  park: "/images/dashboard-run.webp",
+  other: undefined,
+} satisfies Record<components["schemas"]["WorkoutPreview"]["setting"], string | undefined>;
 
 // nnkienn: buổi tập theo từng bước, dùng trạng thái và revision do backend cấp
 export function WorkoutPage() {
-  const { t, locale } = useFitCopy();
+  const { t, easy, locale } = useFitCopy();
   const copy = t.workout;
   const router = useRouter();
   const [workout, setWorkout] = useState<Workout>();
@@ -34,6 +44,7 @@ export function WorkoutPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [restChoice, setRestChoice] = useState(false);
   const [painStep, setPainStep] = useState<"screen" | "location">();
   const [pain, setPain] = useState<Pain>();
   const [effort, setEffort] = useState<Effort>();
@@ -43,6 +54,14 @@ export function WorkoutPage() {
   const [alternatives, setAlternatives] = useState<components["schemas"]["ExerciseAlternatives"]>();
   const sending = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const finishDialog = useRef<HTMLDialogElement>(null);
+  const finishCommand = useRef<Command>(undefined);
+  const finishAgreed = useRef(false);
+  const untrained = useRef<number>(undefined);
+  const progressProfile = !simple && workout?.status === "complete" ? profileId : undefined;
+  const progress = useActivityReport(progressProfile, "week", workout?.day);
+  const goal = useWorkoutGoal(progressProfile);
+  const weekText = weekProgressText(t.dashboard.weekProgress, locale, progress.report, goal.goal);
 
   // nnkienn: khôi phục buổi đã lưu và chế độ hiển thị theo hồ sơ
   const load = useCallback(async () => {
@@ -54,7 +73,11 @@ export function WorkoutPage() {
       const me = apiData(profile);
       setProfileId(me.id);
       setSimple(me.ui_mode === "simple");
-      setWorkout(apiData(today));
+      const current = apiData(today);
+      untrained.current = current.status === "ready" || current.exercise_number === 1 ? 0 : undefined;
+      finishAgreed.current = false;
+      setWorkout(current);
+      setRestChoice(false);
       setAlternatives(undefined);
     } catch (failure) {
       if (failure instanceof FitApiError && failure.status === 401) router.replace("/login");
@@ -65,7 +88,7 @@ export function WorkoutPage() {
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
     if (workout) heading.current?.focus();
-  }, [workout?.status, workout?.exercise?.exercise_id, painStep, urgent, alternatives]);
+  }, [workout?.status, workout?.exercise?.exercise_id, painStep, urgent, alternatives, restChoice]);
 
   // nnkienn: tải lộ trình khi mở Cả tuần, dùng phản hồi mới nhất khi chỉnh lịch
   async function loadWeek() {
@@ -130,7 +153,12 @@ export function WorkoutPage() {
       const next = apiData(await browserApi.POST("/workouts/today/actions", {
         body: { ...command, plan_id: version.plan_id, day: version.day, revision: version.revision ?? 0 },
       }));
+      if (command.action === "next" && workout?.exercise?.sets_completed === 0 && untrained.current !== undefined) {
+        untrained.current += 1;
+      }
+      if (command.action === "next" && next.status === "effort" && finishCommand.current === command) finishAgreed.current = true;
       setWorkout(next);
+      setRestChoice(false);
       setAlternatives(undefined);
       setPainStep(undefined);
       setPain(undefined);
@@ -160,14 +188,35 @@ export function WorkoutPage() {
   const dose = (rx: components["schemas"]["Prescription"]) => copy.prescription
     .replace("{sets}", number.format(rx.sets))
     .replace("{reps}", rx.rep_min === rx.rep_max ? number.format(rx.rep_min) : `${number.format(rx.rep_min)}–${number.format(rx.rep_max)}`);
-  const back = <Link className="secondary" href="/app">{copy.back}</Link>;
+  const back = <Link className="secondary" href="/app">{simple ? easy.back : copy.back}</Link>;
   const title = urgent || status === "stopped" ? copy.stopped
     : painStep === "screen" ? copy.safetyQuestion : painStep === "location" ? copy.painPrompt
     : alternatives ? t.planEdit.replace
-    : status === "rest" ? copy.rest : status === "exercise" && current ? current.name_vi
+    : status === "rest" ? restChoice ? copy.restChoice : copy.rest : status === "exercise" && current ? current.name_vi
     : status === "effort" ? copy.effortTitle : status === "complete" ? copy.done : copy.title;
   const progressText = `${copy.exercise} ${number.format(workout?.exercise_number ?? 0)} ${copy.of} ${number.format(workout?.exercise_count ?? 0)}`;
-  const nextLabel = workout?.exercise_number === workout?.exercise_count ? copy.endExercises : copy.next;
+  const lastExercise = !!current && workout?.exercise_number === workout?.exercise_count;
+  const nextLabel = lastExercise ? copy.endExercises : copy.next;
+  const missing = workout?.completed_sets === 0 && (lastExercise || status === "effort") ? workout.exercise_count
+    : untrained.current === undefined ? undefined : untrained.current + (current?.sets_completed === 0 ? 1 : 0);
+
+  // nnkienn: xác nhận khi bỏ bài chưa có hiệp hoặc khi không biết đủ lịch sử sau đồng bộ
+  function advance(command: Command) {
+    const finishing = command.action === "finish" || (command.action === "next" && lastExercise);
+    if (finishing && !finishAgreed.current && (simple || missing !== 0)) {
+      finishCommand.current = command;
+      finishDialog.current?.showModal();
+      return;
+    }
+    void send(command);
+  }
+
+  const confirmFinish = <ConfirmDialog dialog={finishDialog} title={copy.endExercises}
+    description={missing ? copy.untrained.replace("{count}", number.format(missing))
+      : missing === undefined && !simple ? copy.untrainedUnknown : copy.confirmFinish}
+    confirm={copy.endExercises} onConfirm={() => {
+      if (finishCommand.current) void send(finishCommand.current);
+    }} />;
   const setsDone = current?.sets_completed ?? 0;
   const setsPlanned = Math.max(current?.prescription?.sets ?? 0, setsDone);
   // nnkienn: chấm hiệp của bài hiện tại, chấm vừa ghi nảy lên
@@ -178,7 +227,10 @@ export function WorkoutPage() {
       {Array.from({ length: setsPlanned }, (_, index) => <i key={index} data-done={index < setsDone || undefined} />)}
     </span>}
   </p>;
-  let actions;
+  // nnkienn: dùng lại bước sàng lọc đau cho lúc tập và lúc nghỉ
+  const reportPain = <button className="danger-button" disabled={busy}
+    onClick={() => { setError(""); setPainStep("screen"); }}>{copy.pain}</button>;
+  let actions: ReactNode;
 
   if (urgent || status === "stopped") {
     const emergency = urgent || workout?.stopped === "urgent";
@@ -240,54 +292,75 @@ export function WorkoutPage() {
       <p>{setCount} <strong className="workout-number">{setsDone}</strong></p>
       <div className="workout-actions">
         <button className="button" disabled={busy} onClick={() => send({ action: "record_set" })}>{copy.recordRound}</button>
-        <button className="secondary" disabled={busy} onClick={() => setPainStep("screen")}>{copy.pain}</button>
+        {reportPain}
       </div>
     </> : <>
       {current.prescription && <p className="fit-session-target">{dose(current.prescription)}</p>}
       {setDots}
       <p className="fit-session-tip">{current.explanation}</p>
-      <button className="button fit-session-main" disabled={busy} onClick={() => send({ action: "record_set" })}>{copy.recordSet}</button>
+      <button className="button fit-session-main" disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined}
+        onClick={() => send({ action: "record_set" })}>{copy.recordSet}</button>
       <div className="fit-session-more">
         <button className="secondary" disabled={busy} onClick={openSwap}>{t.planEdit.replace}</button>
-        <button className="secondary" disabled={busy} onClick={() => send({ action: "next" })}>{nextLabel}</button>
+        <button className="secondary" disabled={busy} onClick={() => advance({ action: "next" })}>{nextLabel}</button>
       </div>
       <div className="fit-session-foot">
-        <Link className="text-button" href={`/exercises/${encodeURIComponent(current.exercise_id)}`}>{t.exercise}</Link>
-        <button className="danger-button" disabled={busy} onClick={() => setPainStep("screen")}>{copy.pain}</button>
+        <Link className="text-button" href={`/exercises/${encodeURIComponent(current.exercise_id)}?from=workout`}>{t.exercise}</Link>
+        {reportPain}
       </div>
     </>;
   } else if (status === "rest" && current && workout?.rest_started_at) {
     const clock = formatRestTime(workout.rest_started_at, now);
-    actions = simple ? <>
+    actions = simple ? restChoice ? <div className="workout-actions">
+      <button className="button" disabled={busy} onClick={() => send({ action: "resume" })}>{copy.resume}</button>
+      <button className="secondary" disabled={busy} onClick={() => advance({ action: "next" })}>{nextLabel}</button>
+    </div> : <>
       <p className="workout-progress">{progressText}</p>
       <p>{current.name_vi}</p>
       <p className="workout-clock">{clock}</p>
       <p>{setCount} <strong className="workout-number">{setsDone}</strong></p>
       <div className="workout-actions">
-        <button className="button" disabled={busy} onClick={() => send({ action: "resume" })}>{copy.resume}</button>
-        <button className="secondary" disabled={busy} onClick={() => send({ action: "next" })}>{nextLabel}</button>
+        <button className="button" disabled={busy} onClick={() => setRestChoice(true)}>{t.coach.continue}</button>
+        {reportPain}
       </div>
     </> : <>
-      <div className="fit-rest-clock"><span aria-hidden="true" /><span aria-hidden="true" /><time>{clock}</time></div>
-      <p className="fit-session-sub">{current.name_vi}</p>
-      {setDots}
-      <button className="button fit-session-main" disabled={busy} onClick={() => send({ action: "resume" })}>{copy.resume}</button>
-      <div className="fit-session-more">
-        <button className="secondary" disabled={busy} onClick={openSwap}>{t.planEdit.replace}</button>
-        <button className="secondary" disabled={busy} onClick={() => send({ action: "next" })}>{nextLabel}</button>
+      <div className="fit-rest-clock">
+        <svg viewBox="0 0 270 270" aria-hidden="true">
+          <circle cx="135" cy="135" r="120" />
+        </svg>
+        <div className="fit-rest-time">
+          <span>{copy.rest}</span><time className="fit-number">{clock}</time>
+        </div>
+      </div>
+      <div className="fit-rest-exercise">
+        <h1 ref={heading} tabIndex={-1}>{current.name_vi}</h1>
+        <p className="fit-tag">{copy.completedSets.replace("{count}", number.format(setsDone))}</p>
+        <button className="text-button" disabled={busy} onClick={openSwap}>{t.planEdit.replace}</button>
+      </div>
+      <div className="fit-rest-actions">
+        <button className="button fit-session-main" disabled={busy} aria-busy={busy || undefined} aria-disabled={busy || undefined}
+          onClick={() => send({ action: "resume" })}>{copy.resume}</button>
+        <div className="fit-session-more">
+          <button className="secondary" disabled={busy} onClick={() => advance({ action: "next" })}>{nextLabel}</button>
+          {reportPain}
+        </div>
       </div>
     </>;
   } else if (status === "effort") {
-    actions = workout?.completed_sets ? <form className="flow" onSubmit={(event) => {
+    actions = workout?.completed_sets ? <form className="flow" noValidate onSubmit={(event) => {
       event.preventDefault();
-      if (!effort) { setError(copy.chooseEffort); return; }
-      void send({ action: "finish", effort });
+      if (!effort) {
+        setError(copy.chooseEffort);
+        event.currentTarget.querySelector<HTMLInputElement>('input[name="workout-effort"]')?.focus();
+        return;
+      }
+      advance({ action: "finish", effort });
     }}>
       <fieldset className="workout-efforts fit-effort">
-        <legend className="sr-only">{copy.effortTitle}</legend>
+        <legend className="sr-only">{copy.effortChoice}</legend>
         {efforts.map((level) => <label className="check" key={level} data-level={level}>
           <input type="radio" name="workout-effort" value={level} required checked={effort === level}
-            onChange={() => setEffort(level)} />
+            onChange={() => { setEffort(level); setError(""); }} />
           {!simple && <span className="fit-effort-meter" aria-hidden="true"><i /><i /><i /></span>}
           {copy.effortLabels[level - 1]}
         </label>)}
@@ -295,54 +368,73 @@ export function WorkoutPage() {
       <button className="button fit-session-main" disabled={busy}>{copy.save}</button>
     </form> : <>
       <p>{copy.noSets}</p>
-      <button className="button fit-session-main" disabled={busy} onClick={() => send({ action: "finish" })}>{copy.save}</button>
+      <button className="button fit-session-main" disabled={busy} onClick={() => advance({ action: "finish" })}>{copy.save}</button>
     </>;
   } else if (status === "complete") {
     actions = simple ? <><p>{totalSets} <strong className="workout-number">{workout?.completed_sets ?? 0}</strong></p>{back}</>
       : <div className="fit-workout-done">
-        <svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23" /><path d="m15 27 7 7 15-15" /></svg>
-        <p><strong>{number.format(workout?.completed_sets ?? 0)}</strong>{totalSets}</p>
+        <Image src={fitMascot} alt="" sizes="128px" />
+        <h1 ref={heading} tabIndex={-1}>{title}</h1>
+        <p><strong className="fit-number">{number.format(workout?.completed_sets ?? 0)}</strong>{totalSets}</p>
+        {weekText && progress.report && goal.goal != null && <div className="fit-workout-done-progress">
+          <p>{weekText}</p>
+          <WorkoutWeekDots completed={progress.report.current.totals.completed_workouts} goal={goal.goal} />
+        </div>}
+        {(progress.error || goal.error) && <>
+          <Notice status="alert">{progress.error || goal.error}</Notice>
+          <button className="text-button" onClick={() => { progress.retry(); goal.retry(); }}>{t.retry}</button>
+        </>}
+        <div className="workout-actions">
+          <Link className="button" href="/app">{copy.backToday}</Link>
+          <Link className="secondary" href="/app/reports">{copy.weekReport}</Link>
+        </div>
       </div>;
   } else if (status === "ready") {
     actions = <div className="workout-actions">
-      <button className="button" disabled={busy} onClick={() => send({ action: "start" })}>{copy.start}</button>{back}
+      <button className="button" disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined} onClick={() => send({ action: "start" })}>{copy.start}</button>{back}
     </div>;
   } else if (status) {
     actions = <><p>{status === "rest_day" ? copy.restDay : status === "no_exercises" ? copy.noExercises : copy.noPlan}</p>{back}</>;
   } else {
-    actions = error ? <button className="secondary" onClick={load}>{t.retry}</button> : <Notice>{t.loading}</Notice>;
+    actions = error ? <button className="secondary" onClick={load}>{t.retry}</button> : <Loading />;
   }
 
   if (simple || !workout) {
-    return <Shell simple={simple} appChrome navigation={workout ? "workout" : undefined}><section className="panel narrow flow workout-panel" aria-busy={busy}>
+    return <Shell simple={simple} appChrome navigation={workout ? "workout" : undefined}
+      actions={simple && !urgent && (status === "exercise" || status === "rest" || status === "effort") ? back : undefined}><section className="panel narrow flow workout-panel" aria-busy={busy}>
       <h1 ref={heading} tabIndex={-1}>{title}</h1>
       {error && <Notice status="alert">{error}</Notice>}
       <div className={notice ? "notice" : "sr-only"} role="status">{notice}</div>
       {actions}
+      {confirmFinish}
     </section></Shell>;
   }
 
   const preview = workout.preview;
+  const heroPhoto = preview && settingPhotos[preview.setting];
   const overview = !urgent && !painStep && !alternatives
     && (status === "ready" || status === "rest_day" || status === "no_exercises" || status === "no_plan" || status === "complete");
   const moving = !urgent && !painStep && !alternatives && (status === "exercise" || status === "rest");
+  const restView = moving && status === "rest" && !!current && !!workout.rest_started_at;
   const credits = [...new Map((preview?.exercises ?? []).flatMap(item =>
     item.image_credit ? [[item.image_credit.source + item.image_credit.license_url, item.image_credit] as const] : [])).values()];
 
   // nnkienn: tab Tập luyện chế độ Tiêu chuẩn: xem trước buổi rồi vào thẻ bài hiện tại, mỗi bước một chuyển động
-  return <Shell appChrome navigation="workout" screen="workout">
+  return <Shell appChrome navigation="workout" screen={restView ? "rest" : "workout"}>
     <section className="fit-workout" data-view={overview ? "overview" : "session"} aria-busy={busy}>
       {overview ? <>
-        <header className="fit-workout-hero">
-          <Image src="/images/nyxara-fit-gym-workout.webp" alt="" fill sizes="(max-width: 700px) 100vw, 520px" preload />
+        {status !== "complete" && <header className="fit-workout-hero" data-photo={heroPhoto ? true : undefined}>
+          {heroPhoto && <Image src={heroPhoto} alt="" fill sizes="(max-width: 700px) 700px, 520px" preload />}
           <Link className="fit-workout-history" href="/app/reports" aria-label={t.journal.reports}><NavIcon name="history" /></Link>
           <div className="fit-workout-hero-copy">
-            <p>{formatPlanDate(workout.day, locale)}{preview && <> · {t.plan.session} {number.format(preview.session_number)}/{number.format(preview.session_count)}</>}</p>
+            <p>{formatPlanDate(workout.day, locale)}</p>
             <h1 ref={heading} tabIndex={-1}>{title}</h1>
-            {preview && <ul><li><NavIcon name="workout" />{t.dashboard.exerciseCount.replace("{count}", number.format(preview.exercises.length))}</li>
+            {preview && <ul><li>{t.workout.sessionPosition.replace("{number}", number.format(preview.session_number))
+              .replace("{total}", number.format(preview.session_count))}</li>
+              <li><NavIcon name="workout" />{t.dashboard.exerciseCount.replace("{count}", number.format(preview.exercises.length))}</li>
               <li>{t.profileForm.settings[preview.setting]}</li></ul>}
           </div>
-        </header>
+        </header>}
         <div className="fit-workout-switch" role="group" aria-label={t.dashboard.training} data-week={week || undefined}>
           <button type="button" className="segment-button" aria-pressed={!week} onClick={() => setWeek(false)}>{t.dashboard.today}</button>
           <button type="button" className="segment-button" aria-pressed={week} onClick={() => {
@@ -353,39 +445,45 @@ export function WorkoutPage() {
         {error && <Notice status="alert">{error}</Notice>}
         {notice && <Notice>{notice}</Notice>}
         {week ? (weekError ? <div className="flow"><Notice status="alert">{weekError}</Notice><button className="secondary" onClick={loadWeek}>{t.retry}</button></div>
-          : plan && profileId ? <WeekPlan plan={plan} profileId={profileId} today={workout.day} onChange={next => { setPlan(next); void load(); }} />
+          : plan && profileId ? <WeekPlan fromWorkout plan={plan} profileId={profileId} today={workout.day} onChange={next => { setPlan(next); void load(); }} />
           : <Notice>{plan === null ? t.plan.empty : t.loading}</Notice>) : status === "ready" && preview ? <>
           <ol className="fit-workout-exercises" aria-label={copy.title}>
-            {preview.exercises.map((item, index) => <li key={`${item.exercise_id}-${index}`} style={{ "--i": index } as CSSProperties}>
-              <Link href={`/exercises/${encodeURIComponent(item.exercise_id)}`} className="fit-workout-exercise">
+            {preview.exercises.map((item, index) => <li key={`${item.exercise_id}-${index}`}>
+              <Link href={`/exercises/${encodeURIComponent(item.exercise_id)}?from=workout`} className="fit-workout-exercise">
                 <span className="fit-workout-thumbnail">
                   {item.image_url ? <Image src={`/api${item.image_url}`} alt="" width={72} height={72} unoptimized /> : <NavIcon name="workout" />}
                   <b aria-hidden="true">{number.format(index + 1)}</b>
                 </span>
                 <span><strong>{item.name_vi}</strong>{item.prescription && <small>{dose(item.prescription)}</small>}</span>
-                <NavIcon name="back" />
+                <NavIcon name="forward" />
               </Link>
             </li>)}
           </ol>
           {credits.length > 0 && <p className="fit-workout-credit">{t.guide.illustration}:{credits.map(credit => <span key={credit.source + credit.license_url}>
-            {" "}<a href={credit.source} target="_blank" rel="noreferrer">{credit.author}</a>{" · "}
+            {" "}<a href={credit.source} target="_blank" rel="noreferrer">{credit.author}</a>{" "}
             <a href={credit.license_url} target="_blank" rel="noreferrer">{t.guide.license}</a></span>)}</p>}
-          <div className="fit-workout-dock"><button className="button" disabled={busy} onClick={() => send({ action: "start" })}>
+          <div className="fit-workout-dock"><button className="button" disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined} onClick={() => send({ action: "start" })}>
             <NavIcon name="play" />{copy.startTraining}
           </button></div>
         </> : <div className="panel flow fit-workout-state" data-status={status}>{actions}</div>}
       </> : <div className="panel fit-session" data-status={painStep ? "pain" : alternatives ? "swap" : urgent ? "stopped" : status}
         key={`${status}-${current?.exercise_id ?? ""}-${painStep ?? ""}-${alternatives ? 1 : 0}`}>
         {moving && <div className="fit-session-track">
-          <span>{progressText}</span>
+          <div className="fit-session-track-heading">
+            <span>{progressText}</span>
+            {restView && <Link className="secondary icon-button fit-rest-close" href="/app" aria-label={copy.back}>
+              <NavIcon name="close" />
+            </Link>}
+          </div>
           <ol aria-hidden="true">{Array.from({ length: workout.exercise_count ?? 0 }, (_, index) =>
             <li key={index} data-state={index + 1 < (workout.exercise_number ?? 0) ? "done" : index + 1 === workout.exercise_number ? "current" : undefined} />)}</ol>
         </div>}
-        <h1 ref={heading} tabIndex={-1}>{title}</h1>
+        {!restView && <h1 ref={heading} tabIndex={-1}>{title}</h1>}
         {error && <Notice status="alert">{error}</Notice>}
         <div className={notice ? "notice" : "sr-only"} role="status">{notice}</div>
         {actions}
       </div>}
+      {confirmFinish}
     </section>
   </Shell>;
 }
