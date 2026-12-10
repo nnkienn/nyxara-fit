@@ -42,9 +42,12 @@ export function NutritionSummary({ title, meals, loading, children, compact }: {
         </dl>
         {daily && <dl className="fit-energy-values">
           <div><dt>{t.journal.consumed}</dt><dd>{number.format(meals.consumed_calories)} <small>{t.plan.calorieUnit}</small></dd></div>
-          <div><dt>{t.dashboard.calorieGoal}</dt><dd>{number.format(daily.calorie_target)} <small>{t.plan.calorieUnit}</small></dd></div>
+          <div><dt>{t.nutrition.expended}</dt><dd>{number.format(daily.expended_calories)} <small>{t.plan.calorieUnit}</small></dd></div>
         </dl>}
       </div>
+      {daily?.has_workout && daily.protein_shortfall_g != null && <p className="muted">
+        {t.nutrition.proteinShortfall.replace("{amount}", number.format(daily.protein_shortfall_g))}
+      </p>}
       <dl className="fit-energy-macros">
         {macros.map(([key, label, metric]) => {
           const amount = meals.consumed_macros[key];

@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import type { components } from "@nyxara-fit/shared";
+import { dishItem, type DraftItem, type components } from "@nyxara-fit/shared";
 import { ConfirmDialog } from "@/components/layout/confirm-dialog";
 import { Notice, Shell } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 import { Link } from "@/i18n/navigation";
-import { mealDraftItem, mealTypes, useMealActions, type MealDraftItem, type MealType } from "../use-meal-actions";
+import { mealDraftItem, mealTypes, useMealActions, type MealType } from "../use-meal-actions";
 
 type Meal = components["schemas"]["Meal"];
 type Suggestion = components["schemas"]["MealSuggestion"];
@@ -20,7 +20,7 @@ export function SimpleMealJournal() {
   const [type, setType] = useState<MealType>();
   const [text, setText] = useState("");
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
-  const [items, setItems] = useState<MealDraftItem[]>([]);
+  const [items, setItems] = useState<DraftItem[]>([]);
   const [index, setIndex] = useState(0);
   const [entry, setEntry] = useState<Meal>();
   const [draft, setDraft] = useState<Meal>();
@@ -30,6 +30,12 @@ export function SimpleMealJournal() {
   const suggestion = suggestions[index];
   const choices = suggestion?.candidates ?? [];
   const reviewable = !!suggestion && (!!suggestion.food_id || choices.length > 0);
+  const currentItem = items[index];
+  const chosenDish = currentItem?.source === "dish" ? currentItem : undefined;
+  const chosenFood = currentItem?.source === "catalog" ? currentItem : undefined;
+  const unit = suggestion?.unit;
+  const initialPortion = suggestion?.portions?.findIndex(part => part.size === (chosenDish?.size ?? suggestion.size)
+    && part.unit === (chosenDish?.unit ?? unit)) ?? -1;
   const title = { type: copy.choose, text: copy.describe, review: copy.review, confirm: copy.confirm,
     saved: copy.saved, deleted: copy.deleted }[step];
 
@@ -61,7 +67,11 @@ export function SimpleMealJournal() {
   // nnkienn: lưu lựa chọn của món hiện tại trước khi sang món kế hoặc bước xác nhận
   function chooseItem(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const chosen = mealDraftItem(new FormData(event.currentTarget), suggestion);
+    const fields = new FormData(event.currentTarget);
+    const portion = suggestion.portions?.[Number(fields.get("portion"))];
+    const chosen = suggestion.dish_id && portion
+      ? dishItem(suggestion.dish_id, portion, Number(fields.get("amount")))
+      : mealDraftItem(fields, suggestion);
     setItems(current => {
       const next = [...current];
       next[index] = chosen;
@@ -132,13 +142,20 @@ export function SimpleMealJournal() {
       {step === "review" && (reviewable ? <form className="flow" key={index} onSubmit={chooseItem}>
         <p><strong>{suggestion.name}</strong></p>
         {suggestion.portion_text && <p>{suggestion.portion_text}</p>}
-        {suggestion.food_id ? <input type="hidden" name="food" value={suggestion.food_id} />
-          : <label>{copy.select}<select name="food" required defaultValue={items[index]?.food_id ?? ""}>
+        {suggestion.dish_id ? <label>{t.nutrition.size}<select name="portion" required defaultValue={initialPortion < 0 ? "" : initialPortion}>
+          <option value="" disabled>{t.choose}</option>
+          {suggestion.portions?.map((part, position) => <option key={part.unit + part.size} value={position}>
+            {part.unit} {t.nutrition.sizes[part.size]}
+          </option>)}
+        </select></label> : suggestion.food_id ? <input type="hidden" name="food" value={suggestion.food_id} />
+          : <label>{copy.select}<select name="food" required defaultValue={chosenFood?.food_id ?? ""}>
             <option value="" disabled>{t.choose}</option>
             {choices.map(choice => <option key={choice.id} value={choice.id}>{choice.label.name}</option>)}
           </select></label>}
-        <label>{copy.amount}<input name="amount" type="number" inputMode="decimal" min="0.01" max="3000"
-          step="any" required defaultValue={items[index]?.amount ?? suggestion.amount_g ?? undefined} /></label>
+        <label>{copy.amount}<input name="amount" type="number" inputMode="decimal" min="0.01" max={suggestion.dish_id ? 100 : 3000}
+          step="any" required defaultValue={suggestion.dish_id
+            ? chosenDish?.quantity ?? (initialPortion >= 0 ? suggestion.quantity ?? undefined : undefined)
+            : chosenFood?.amount ?? suggestion.amount_g ?? undefined} /></label>
         <button className="button">{t.coach.continue}</button>
       </form> : <p>{copy.noMatch}</p>)}
       {step === "confirm" && <>

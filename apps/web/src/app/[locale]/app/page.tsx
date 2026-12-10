@@ -1,7 +1,7 @@
 import { interfaceCopy } from "@nyxara-fit/shared";
-import { type LocaleParams, routeLocale } from "@/i18n/routing";
+import { type LocaleParams,routeLocale } from "@/i18n/routing";
 
-import FitPage from "@/modules/home/pages/home-page";
+import FitPage from "@/modules/today/pages/home-page";
 
 // nnkienn: mở lộ trình từ trang chính của ứng dụng
 export default function AppPage() {

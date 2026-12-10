@@ -5,6 +5,7 @@ import { formatPlanDate, type components } from "@nyxara-fit/shared";
 import { useActivityReport } from "../use-activity-report";
 import { Loading, Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
+import { WeeklyNutrition } from "./weekly-nutrition";
 
 type Report = components["schemas"]["ActivityReport"];
 const periods = ["day", "week", "month"] as const;
@@ -39,6 +40,7 @@ export function ActivityReport({ profileId }: { profileId: string }) {
       <label>{copy.date}<input name="day" type="date" /></label>
       <button className="button">{copy.viewReport}</button>
     </form>
+    {filter.period === "week" && <WeeklyNutrition key={profileId + (filter.day ?? "")} profileId={profileId} day={filter.day} />}
     {error && <><Notice status="alert">{error}</Notice><button className="secondary" onClick={retry}>{t.retry}</button></>}
     {!report && !error && <Loading />}
     {report && <>

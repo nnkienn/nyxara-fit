@@ -1,0 +1,89 @@
+"use client";
+
+import { localizedPaths } from "@/app/localized-paths";
+import { Link } from "@/i18n/navigation";
+import { NavIcon,Notice } from "@/components/layout/shell";
+import { LanguageSwitch } from "@/components/layout/language-switch";
+import { SettingsLayout,SignOutButton } from "@/modules/account/components/settings-layout";
+import { AIPreferences } from "@/modules/account/components/ai-preferences";
+import { WorkoutReminders } from "@/modules/account/components/workout-reminders";
+import { AppearanceControl } from "@/components/layout/appearance-control";
+import "@/modules/journal/nutrition.css";
+
+import type { useFitPage } from "@/modules/today/hooks/use-fit-page";
+import { RescuePreference } from "./rescue-preference";
+
+// nnkienn: hiển thị tổng quan cài đặt theo chế độ
+export function SettingsOverview({ model }: { model: ReturnType<typeof useFitPage> & { status: NonNullable<ReturnType<typeof useFitPage>["status"]>; profile: NonNullable<ReturnType<typeof useFitPage>["profile"]> } }) {
+  const {
+    simple, simpleAccount, t, easy, error, busy, modeDialog, setSimpleAccount, family, stage, setProfileEdit,
+    setEdit, status, familyError, setFamilyAttempt, profile, locale,
+  } = model;
+  return simple ? <section className="panel setup-card flow">
+    <h1 tabIndex={-1}>{simpleAccount ? t.settings.account : easy.settings}</h1>
+    {error && <Notice status="alert">{error}</Notice>}
+    {simpleAccount ? <>
+      <Link className="secondary" href="/account/security">{t.security.title}</Link>
+      <SignOutButton />
+    </> : <>
+      <p>{t.entry.simple}</p>
+      <button className="button" disabled={busy} aria-haspopup="dialog" onClick={() => modeDialog.current?.showModal()}>{t.entry.changeMode}</button>
+      <button className="secondary" type="button" onClick={() => setSimpleAccount(true)}>{t.settings.account}</button>
+    </>}
+  </section> : <SettingsLayout section="overview" title={easy.settings} description={t.settings.description} family={family}>
+    {error && <Notice status="alert">{error}</Notice>}
+    {stage === "ready" && <section className="fit-setting-group" aria-labelledby="fit-settings-progress">
+      <h2 id="fit-settings-progress">{t.settings.progress}</h2>
+      <div className="fit-setting-list">
+        <Link className="fit-setting-row" href="/app/reports">
+          <span><strong>{t.journal.reports}</strong><small>{t.journal.reportsHint}</small></span><NavIcon name="forward" />
+        </Link>
+      </div>
+    </section>}
+    {(stage === "ready" || stage === "stopped") && <section className="fit-setting-group" aria-labelledby="fit-settings-health">
+      <h2 id="fit-settings-health">{t.profile}</h2>
+      <div className="fit-setting-list">
+        <button className="fit-setting-row" type="button" onClick={() => setProfileEdit(true)}>
+          <span><strong>{t.profileForm.edit}</strong><small>{t.settings.profileHint}</small></span><NavIcon name="forward" />
+        </button>
+        <button className="fit-setting-row" type="button" onClick={() => setEdit("screening")}>
+          <span><strong>{t.settings.screening}</strong><small>{t.settings.screeningHint}</small></span><NavIcon name="forward" />
+        </button>
+      </div>
+    </section>}
+    <section className="fit-setting-group" aria-labelledby="fit-settings-display">
+      <h2 id="fit-settings-display">{t.settings.preferences}</h2>
+      <div className="fit-setting-list">
+        <div className="fit-setting-row">
+          <span><strong>{t.settings.appearance}</strong><small>{t.entry.standard}</small>
+            {status.recommended_ui_mode === "simple" && <small>{t.entry.recommendedSimple}</small>}</span>
+          <button className="secondary" type="button" disabled={busy} aria-haspopup="dialog" onClick={() => modeDialog.current?.showModal()}>{t.entry.changeMode}</button>
+        </div>
+        <div className="fit-setting-row"><strong>{t.settings.language}</strong><LanguageSwitch full /></div>
+        <AppearanceControl />
+        {stage === "ready" && <RescuePreference />}
+      </div>
+    </section>
+    <section className="fit-setting-group" aria-labelledby="fit-settings-account">
+      <h2 id="fit-settings-account">{t.settings.account}</h2>
+      <div className="fit-setting-list">
+        <Link className="fit-setting-row" href="/account/security">
+          <span><strong>{t.security.title}</strong><small>{t.settings.securityHint}</small></span><NavIcon name="forward" />
+        </Link>
+        {family && <Link className="fit-setting-row" href="/account/family">
+          <span><strong>{t.security.family}</strong><small>{t.settings.familyHint}</small></span><NavIcon name="forward" />
+        </Link>}
+        <SignOutButton asRow />
+      </div>
+      {familyError && <><Notice status="alert">{familyError}</Notice>
+        <button className="secondary" onClick={() => setFamilyAttempt(current => current + 1)}>{t.retry}</button></>}
+    </section>
+    {stage !== "verify_email" && <><WorkoutReminders key={profile.id} profileId={profile.id} /><AIPreferences /></>}
+    <section className="fit-setting-group" aria-labelledby="fit-settings-help">
+      <h2 id="fit-settings-help">{t.settings.help}</h2>
+      <div className="fit-setting-list">
+        <a className="fit-setting-row" href={localizedPaths.guide[locale]}><strong>{t.entry.guide}</strong><NavIcon name="forward" /></a>
+      </div>
+    </section>
+  </SettingsLayout>;
+}

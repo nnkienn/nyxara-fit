@@ -256,19 +256,7 @@
 }
 .fit-portion-steps [aria-pressed="true"] { border-color: var(--nutrition-accent); background: var(--fit-soft); color: var(--nutrition-accent); }
 
-/* nnkienn: gợi ý món theo phần còn lại và thẻ dao động cân dùng nền nhạt của thương hiệu */
-.fit-rescue {
-  display: grid; gap: .6rem; padding: .95rem 1rem; border-radius: 20px;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--fit-protein) 10%, var(--fit-surface)), var(--fit-surface));
-  border: 1px solid color-mix(in srgb, var(--fit-protein) 22%, transparent);
-}
-.fit-rescue h3 { font-size: .95rem; font-weight: 760; }
-.fit-rescue ul { display: grid; gap: .45rem; }
-.fit-rescue li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
-.fit-rescue-name { display: grid; gap: 4px; overflow-wrap: anywhere; }
-.fit-rescue-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; color: var(--nutrition-muted, var(--fit-muted)); font-size: .8rem; }
-.fit-rescue-meta span { white-space: nowrap; }
-.fit-rescue .secondary { min-height: 44px; padding: 4px 12px; font-size: .85rem; }
+/* nnkienn: thẻ dao động cân dùng tông xanh dương của nhật ký */
 .fit-weight-insight {
   display: grid; gap: .3rem; margin-block-start: .35rem; padding: .75rem .85rem; border-radius: 14px;
   background: color-mix(in srgb, var(--fit-water) 9%, var(--fit-surface)); font-size: .86rem; color: var(--nutrition-muted, var(--fit-muted));
