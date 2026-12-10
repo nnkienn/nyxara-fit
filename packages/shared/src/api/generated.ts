@@ -1564,6 +1564,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/profiles/me/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Today Brief */
+        get: operations["getTodayBrief"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/profiles/{profile_id}/weekly-summary": {
         parameters: {
             query?: never;
@@ -3407,6 +3424,42 @@ export interface components {
             carb_g: number;
             /** Floor Applied */
             floor_applied: boolean;
+        };
+        /** TodayBrief */
+        TodayBrief: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Part Of Day
+             * @enum {string}
+             */
+            part_of_day: "morning" | "afternoon" | "evening";
+            /**
+             * Goal
+             * @enum {string}
+             */
+            goal: "lose_fat" | "gain_muscle" | "maintain" | "stay_healthy";
+            /**
+             * Setting
+             * @enum {string}
+             */
+            setting: "gym" | "home" | "park" | "other";
+            /** Painful Joints */
+            painful_joints: ("knee" | "back" | "shoulder")[];
+            /** Sessions Per Week */
+            sessions_per_week: number;
+            /** Week Completed */
+            week_completed: number;
+            /** Week Planned */
+            week_planned: number;
+            /** Streak Weeks */
+            streak_weeks: number;
+            /** Next Day */
+            next_day: string | null;
+            weight: components["schemas"]["WeightTrend"];
         };
         /** TodayWorkout */
         TodayWorkout: {
@@ -6921,6 +6974,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CalorieReview"] | null;
+                };
+            };
+        };
+    };
+    getTodayBrief: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayBrief"];
                 };
             };
         };

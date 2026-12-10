@@ -4,7 +4,7 @@ import { useFitCopy } from "@/i18n/copy";
 import Image from "next/image";
 import { Link } from "@/i18n/navigation";
 import { useCallback,useEffect,useRef,useState } from "react";
-import { apiData,formatPlanDate,todayAction,waterProgressData,type components } from "@nyxara-fit/shared";
+import { apiData,formatPlanDate,todayAction,todayBriefText,waterProgressData,type components } from "@nyxara-fit/shared";
 import { browserApi,errorText } from "@/client/api";
 import { WeekPlan } from "@/modules/workout/components/week-plan";
 import { WorkoutWeekDots } from "@/modules/workout/components/workout-week-dots";
@@ -25,6 +25,7 @@ export function Dashboard({ plan, profileId, goal, caution, error, onPlanChange 
 }) {
   const { t, locale } = useFitCopy();
   const [nutrition, setNutrition] = useState<DailyMeals>();
+  const [brief, setBrief] = useState<components["schemas"]["TodayBrief"]>();
   const [water, setWater] = useState<components["schemas"]["WaterDay"]>();
   const [waterError, setWaterError] = useState("");
   const [targetError, setTargetError] = useState("");
@@ -50,6 +51,14 @@ export function Dashboard({ plan, profileId, goal, caution, error, onPlanChange 
       });
     return () => controller.abort();
   }, [attempt, profileId, plan.revision, t.setup.targetError, t.offline]);
+
+  // nnkienn: tóm tắt cá nhân chỉ làm giàu phần đầu, lỗi tải thì giữ tiêu đề Hôm nay và các thẻ số liệu riêng
+  useEffect(() => {
+    const controller = new AbortController();
+    void browserApi.GET("/profiles/me/today", { signal: controller.signal }).then(apiData)
+      .then(result => { if (!controller.signal.aborted) setBrief(result); }, () => undefined);
+    return () => controller.abort();
+  }, [attempt, profileId, plan.revision]);
 
   // nnkienn: lấy tổng nước chính thức sau khi tải hoặc ghi nhanh
   const loadWater = useCallback(async (signal?: AbortSignal) => {
@@ -95,7 +104,7 @@ export function Dashboard({ plan, profileId, goal, caution, error, onPlanChange 
   const activity = today && todayAction(t, today.status);
   const preview = today?.preview;
   const day = today?.day ?? nutrition?.day ?? water?.day;
-  const weekChip = weekProgressText(t.dashboard.weekProgress, locale, report, goal);
+  const text = brief && todayBriefText(t, brief, locale);
   const completed = report?.current.totals.completed_workouts;
   const weekTotal = weekProgressText(t.dashboard.weekTotal, locale, report, goal);
   return <div className="fit-dashboard">
@@ -103,18 +112,21 @@ export function Dashboard({ plan, profileId, goal, caution, error, onPlanChange 
       <header className="dashboard-heading">
         <div>
           {day && <p className="dashboard-date">{formatPlanDate(day, locale)}</p>}
-          <h1 id="fit-dashboard-title" tabIndex={-1}>{t.dashboard.today}</h1>
-          {weekChip && <p className="fit-tag dashboard-week-chip"><NavIcon name="flame" />{weekChip}</p>}
+          <h1 id="fit-dashboard-title" tabIndex={-1}>{text?.greeting ?? t.dashboard.today}</h1>
+          {text?.streak && <p className="fit-tag dashboard-streak"><NavIcon name="flame" />{text.streak}</p>}
         </div>
         <Image src={fitMascot} alt="" sizes="72px" priority />
       </header>
+      {text && <div className="dashboard-basis">
+        <p id="fit-plan-basis">{t.dashboard.planBasis}</p>
+        <ul aria-labelledby="fit-plan-basis">{text.basis.map(item => <li key={item}>{item}</li>)}</ul>
+      </div>}
       {caution && <Notice>{caution}</Notice>}
       {error && <Notice status="alert">{error}</Notice>}
       <section className="panel dashboard-today flow" aria-labelledby="fit-today-title">
         {preview && <div className="dashboard-session-tags">
           <span className="fit-tag">{t.workout.sessionPosition.replace("{number}", number.format(preview.session_number))
             .replace("{total}", number.format(preview.session_count))}</span>
-          <span className="fit-tag" data-tone="water">{t.profileForm.settings[preview.setting]}</span>
         </div>}
         <h2 id="fit-today-title">{t.workout.title}</h2>
         {preview?.exercises.length ? <ol className="dashboard-exercises" aria-label={t.workout.title}
@@ -125,6 +137,7 @@ export function Dashboard({ plan, profileId, goal, caution, error, onPlanChange 
         </ol> : activity && <div className="dashboard-workout-status">
           {today?.exercise && <strong>{today.exercise.name_vi}</strong>}
           <p>{activity.hint}</p>
+          {activity.destination === "week" && text?.next && <p className="dashboard-next"><NavIcon name="calendar" />{text.next}</p>}
           {today?.status === "complete" && today.completed_sets !== undefined &&
             <p>{t.workout.completedSets.replace("{count}", number.format(today.completed_sets))}</p>}
         </div>}

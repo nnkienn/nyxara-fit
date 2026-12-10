@@ -1021,9 +1021,25 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
   border-radius: var(--radius-pill); padding: 4px 12px; color: var(--fit-accentText);
   background: var(--fit-accent); font-size: .8125rem; font-weight: 600;
 }
-.fit-tag[data-tone="water"] { background: var(--fit-waterSurface); color: var(--fit-waterStrong); }
 .fit-tag svg { width: 16px; height: 16px; flex: none; }
-.dashboard-week-chip { margin-block-start: 8px; background: var(--fit-surface); color: var(--fit-primaryStrong); }
+/* nnkienn: lời chào, chuỗi tuần và căn cứ cá nhân hoá trong dải Bình minh */
+.dashboard-heading h1 { text-wrap: balance; }
+.dashboard-streak { margin-block-start: 8px; background: var(--fit-surface); color: var(--fit-primaryStrong); }
+.dashboard-streak svg { color: var(--fit-primaryBright); }
+.dashboard-basis { display: grid; gap: 6px; }
+.dashboard-basis p { font-size: .8125rem; font-weight: 500; color: var(--fit-muted); }
+.dashboard-basis ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.dashboard-basis li {
+  padding: 4px 12px; border: 1px solid var(--panel-edge); border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--fit-surface) 80%, transparent); color: var(--fit-text);
+  font-size: .8125rem; font-weight: 600;
+}
+.dashboard-next {
+  display: inline-flex; align-items: center; gap: 6px; width: fit-content;
+  padding: 4px 12px; border-radius: var(--radius-pill);
+  background: var(--fit-waterSurface); color: var(--fit-waterStrong); font-size: .875rem; font-weight: 600;
+}
+.dashboard-next svg { width: 16px; height: 16px; flex: none; }
 .dashboard-today { gap: 8px; padding: 16px; }
 .dashboard-today h2 { font-size: 1.5rem; }
 .dashboard-session-tags { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }

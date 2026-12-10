@@ -435,6 +435,13 @@ export const standard = {
     viewWorkout: "Xem lại buổi tập",
     workoutLoadError: "Chưa tải được trạng thái buổi tập hôm nay.",
     today: "Hôm nay",
+    // nnkienn: lời chào và căn cứ cá nhân hoá ở đầu màn Hôm nay
+    greetings: { morning: "Chào buổi sáng", afternoon: "Chào buổi chiều", evening: "Chào buổi tối" },
+    planBasis: "Lộ trình dựng theo hồ sơ của bạn",
+    basisJoint: "Nhẹ cho {joint}",
+    streak: "{count} tuần liên tiếp",
+    nextSession: "Buổi kế tiếp: {day}",
+    weightTrend: "{amount} kg so với 2 tuần trước",
     nextAction: "Việc cần làm hôm nay",
     todayNutrition: "Dinh dưỡng hôm nay",
     waterLogged: "Đã uống",
