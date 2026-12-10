@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { apiData, interfaceCopy, managedQrToken, readManagedQr, type Locale } from "@nyxara-fit/shared";
 import { localizedPaths } from "@/app/localized-paths";
+import { AppearanceControl } from "@/components/layout/appearance-control";
 import { LanguageSwitch } from "@/components/layout/language-switch";
 import { browserApi, errorText } from "@/client/api";
 import { Notice, Shell } from "@/components/layout/shell";
@@ -120,7 +121,7 @@ export default function ManagedLogin({ locale = "vi" }: { locale?: Locale }) {
     }
   }
 
-  return <Shell actions={<LanguageSwitch paths={localizedPaths.managed} />}><section className="panel narrow flow simple-mode">
+  return <Shell actions={<><AppearanceControl compact /><LanguageSwitch paths={localizedPaths.managed} /></>}><section className="panel narrow flow simple-mode">
     <h1>{t.security.managedLogin}</h1>
     {scan ? <>
       <p role="status">{t.security.scanHelp}</p>

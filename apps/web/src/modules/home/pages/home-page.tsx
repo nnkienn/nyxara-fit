@@ -20,7 +20,7 @@ import { LanguageSwitch } from "@/components/layout/language-switch";
 import { SettingsLayout, SignOutButton } from "@/modules/account/components/settings-layout";
 import { AIPreferences } from "@/modules/account/components/ai-preferences";
 import { WorkoutReminders } from "@/modules/account/components/workout-reminders";
-import { AppearanceSettings } from "@/modules/account/components/appearance-settings";
+import { AppearanceControl } from "@/components/layout/appearance-control";
 import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
 import { useActivityReport, weekProgressText } from "@/modules/journal/use-activity-report";
 import { useTodayWorkout } from "@/modules/workout/use-today-workout";
@@ -455,7 +455,7 @@ export default function FitPage({ settings = false }: { settings?: boolean }) {
             <button className="secondary" type="button" disabled={busy} aria-haspopup="dialog" onClick={() => modeDialog.current?.showModal()}>{t.entry.changeMode}</button>
           </div>
           <div className="fit-setting-row"><strong>{t.settings.language}</strong><LanguageSwitch full /></div>
-          <AppearanceSettings />
+          <AppearanceControl />
         </div>
       </section>
       <section className="fit-setting-group" aria-labelledby="fit-settings-account">

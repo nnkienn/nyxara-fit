@@ -6,6 +6,7 @@ import { interfaceCopy, type Locale } from "@nyxara-fit/shared";
 import { localizedPaths } from "@/app/localized-paths";
 import { getPathname } from "@/i18n/navigation";
 import { useWebSession } from "@/modules/auth/hooks/use-web-session";
+import { AppearanceControl } from "./appearance-control";
 import { LanguageSwitch } from "./language-switch";
 import { FitBrand } from "./fit-brand";
 import { NavIcon } from "./nav-icon";
@@ -39,10 +40,10 @@ export function PublicShell({ children, locale, page = "home" }: {
   ];
   const navigation = [...headerNavigation, { label: copy.modes, href: home + "#display" }];
   // nnkienn: đóng menu và trả focus về nút mở khi chọn mục hoặc nhấn Escape
-  function closeMenu() {
+  function closeMenu(restoreFocus = true) {
     if (!menu.current?.open) return;
     menu.current.open = false;
-    menu.current.querySelector("summary")?.focus({ preventScroll: true });
+    if (restoreFocus) menu.current.querySelector("summary")?.focus({ preventScroll: true });
   }
 
   return <div className="landing" data-public-page={page} onKeyDown={event => {
@@ -59,11 +60,11 @@ export function PublicShell({ children, locale, page = "home" }: {
         <nav className="landing-nav" aria-label={copy.navigation}>
           {headerNavigation.map(({ label, href }) => <Link key={href} href={href}>{label}</Link>)}
         </nav>
-        <div className="landing-actions">
+        <div className="landing-actions" onFocus={() => closeMenu(false)} onPointerDown={() => closeMenu(false)}>
+          <AppearanceControl compact />
           <LanguageSwitch paths={localizedPaths[page]} />
-          {!destination && <Link href={accountHref} className="landing-login">{t.login}</Link>}
-          <Link href={destination ? accountHref : localizedPaths.register[locale]} className="button landing-header-cta">
-            {isLanding || destination ? copy.open : copy.startPlan}
+          <Link href={accountHref} className="landing-login" aria-label={destination ? copy.open : t.login}>
+            <NavIcon name="account" /><span>{destination ? copy.open : t.login}</span>
           </Link>
         </div>
         <details className="landing-menu" ref={menu}>
@@ -75,8 +76,7 @@ export function PublicShell({ children, locale, page = "home" }: {
             if (event.target instanceof Element && event.target.closest("a")) closeMenu();
           }}>
             {navigation.map(({ label, href }) => <Link key={href} href={href}>{label}</Link>)}
-            {!destination && <Link href={accountHref}>{t.login}</Link>}
-            <LanguageSwitch paths={localizedPaths[page]} />
+            <Link href={accountHref}>{destination ? copy.open : t.login}</Link>
           </nav>
         </details>
       </div>

@@ -67,7 +67,7 @@ export const standard = {
     skip: "Đến nội dung chính",
     nutritionNav: "Dinh dưỡng",
     explore: "Tập luyện",
-    modes: "Trải nghiệm",
+    modes: "Cách hiển thị",
     faq: "Câu hỏi thường gặp",
     questions: "Câu hỏi",
     guide: "Hướng dẫn bắt đầu",
