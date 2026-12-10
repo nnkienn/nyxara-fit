@@ -1,17 +1,20 @@
 import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { apiData, dishItem, servingText, type Dish, type DishItem, type DishServing } from "@nyxara-fit/shared";
+import { apiData, dishItem, servingText, type Dish, type DishItem, type DishServing, type DraftItem, type MealItemDisplay } from "@nyxara-fit/shared";
 import { nativeApi, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
 import { Button, ButtonSurface, Notice, useFitStyles } from "@/components/ui/primitives";
 import { Text, TextInput } from "@/components/ui/typography";
 import type { DishSeed } from "../hooks/use-journal";
+import { DishEstimate } from "./dish-estimate";
 import { readCatalog, searchOfflineDishes } from "../services/offline-store";
 
 // nnkienn: chọn khẩu phần của kho cho bản nháp, chỉ ước tính khi có số đã lưu của khẩu phần đó
-export function DishPicker({ seed, offline, busy, onPick }: {
+export function DishPicker({ seed, offline, busy, onPick, onEstimate, onManual }: {
   seed?: DishSeed; offline: boolean; busy: boolean;
-  onPick: (item: DishItem, estimate?: { name: string; calories: number }) => void;
+  onPick: (item: DishItem, name: string, servingCalories?: number) => void;
+  onEstimate: (items: DraftItem[], names: MealItemDisplay[]) => void;
+  onManual: (name: string) => void;
 }) {
   const { t, locale } = useLanguage();
   const styles = useFitStyles();
@@ -95,7 +98,10 @@ export function DishPicker({ seed, offline, busy, onPick }: {
     </>}
     {loading && <Notice text={t.loading} />}
     {error && <Notice text={error} alert />}
-    {!loading && matches?.length === 0 && <Text style={styles.muted}>{copy.noDishes}</Text>}
+    {!loading && !selected && matches?.length === 0 && search && <>
+      <Text style={styles.muted}>{copy.noDishes}</Text>
+      <DishEstimate key={search.q} name={search.q} busy={busy} offline={offline} onPick={onEstimate} onManual={onManual} onCatalog={setSelected} />
+    </>}
     {!selected && matches?.map(item => <Button key={item.id} title={item.name_vi} variant="secondary"
       disabled={busy || loading} onPress={() => { setPortion(undefined); setOptions([]); setSelected(item.id); }} />)}
     {dish && <>
@@ -126,8 +132,8 @@ export function DishPicker({ seed, offline, busy, onPick }: {
         onPress={() => {
           if (!portion) return;
           const appliedOptions = cached || offline ? [] : options;
-          onPick(dishItem(dish.id, portion, amount, appliedOptions),
-            appliedOptions.length === 0 ? { name: dish.name_vi, calories: portion.item.calories } : undefined);
+          onPick(dishItem(dish.id, portion, amount, appliedOptions), dish.name_vi,
+            appliedOptions.length === 0 ? portion.item.calories : undefined);
         }} />
     </>}
   </View>;

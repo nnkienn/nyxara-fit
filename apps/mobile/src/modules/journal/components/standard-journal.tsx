@@ -1,6 +1,6 @@
 import { RefreshControl,ScrollView,View } from "react-native";
 import { Text,TextInput } from "@/components/ui/typography";
-import { formatPlanDate, servingText, shiftCalendarDay } from "@nyxara-fit/shared";
+import { formatPlanDate, mealItemNutrition, servingText, shiftCalendarDay } from "@nyxara-fit/shared";
 import { nativeApi } from "@/client/api";
 import { ButtonSurface,Button,Icon,Notice,Screen } from "@/components/ui/primitives";
 import { FitTabBar } from "@/components/navigation/fit-tab-bar";
@@ -86,10 +86,14 @@ export function StandardJournal({ model }: { model: ReturnType<typeof useJournal
         })} />
         <Button title={copy.cancel} variant="secondary" disabled={busy} onPress={() => setEditingMeal(undefined)} />
       </View> : openMeal === meal.id && <View style={ui.form}>
-        {meal.items.map((item, index) => <View key={index} style={ui.row}>
-          <Text style={styles.body}>{item.food.name}</Text>
-          <Text style={ui.label}>{number.format(item.amount)} {copy.units[item.food.unit]}</Text>
-        </View>)}
+        {meal.items.map((item, index) => {
+          const nutrition = mealItemNutrition(item, t, locale);
+          return <View key={index} style={ui.row}>
+            <Text style={styles.body}>{item.food.name}</Text>
+            <Text style={ui.label}>{nutrition.source} · {number.format(item.amount)} {copy.units[item.food.unit]}</Text>
+            <Text style={ui.calories}>{nutrition.energy}</Text>
+          </View>;
+        })}
         <View style={ui.row}>
           <Button title={t.nutrition.repeat} disabled={busy || !!draft || !!pending} variant="secondary" onPress={() => repeat(meal, today)} />
           <Button title={copy.edit} onPress={() => setEditingMeal({ id: meal.id, amounts: meal.items.map(item => String(item.amount)) })}
@@ -140,6 +144,7 @@ export function StandardJournal({ model }: { model: ReturnType<typeof useJournal
     {!entry && !meals && <NutritionSkeleton />}
     {!!loadError && <><Notice text={loadError} alert /><Button title={t.retry} onPress={() => load()} disabled={busy} variant="secondary" /></>}
     {meals && <NutritionSummary meals={meals} />}
+    {model.underlogged && <Notice text={t.nutrition.possibly_underlogged} />}
     <OfflineMeals model={model} />
     {section === "meal" && model.profileId && !offline && <Button title={t.nutrition.weekly} variant="secondary"
       onPress={() => model.setComposer("report")} />}

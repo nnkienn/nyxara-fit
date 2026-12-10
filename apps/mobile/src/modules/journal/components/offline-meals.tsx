@@ -2,14 +2,14 @@ import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { formatPlanDate, shiftCalendarDay, type components } from "@nyxara-fit/shared";
 import { Button, Notice } from "@/components/ui/primitives";
-import { Text } from "@/components/ui/typography";
+import { Text, TextInput } from "@/components/ui/typography";
 import { readOfflineDay } from "../services/offline-store";
 import type { useJournal } from "../hooks/use-journal";
 
 // nnkienn: hiện bữa chờ gửi, ảnh chờ xác nhận và bữa hôm qua đã tải
 export function OfflineMeals({ model }: { model: ReturnType<typeof useJournal> }) {
   const { t, locale, styles, ui, offline, profileId, today, entries, number, syncing, busy, draft, pending,
-    queueError, catalogError, reviewPhoto, discard, repeat } = model;
+    queueError, catalogError, reviewPhoto, discard, repeat, confirmQueued, queueEdit, setQueueEdit, saveQueuedAmount } = model;
   const [yesterday, setYesterday] = useState<components["schemas"]["Meal"][]>();
   const lastDay = today ? shiftCalendarDay(today, -1) : undefined;
 
@@ -46,10 +46,21 @@ export function OfflineMeals({ model }: { model: ReturnType<typeof useJournal> }
     {meals.map(entry => {
       const data = entry.data;
       if (data.kind !== "meal" && data.kind !== "repeat") return null;
+      const calories = data.kind === "meal" ? data.calories : data.meal.calories;
+      const name = data.kind === "meal" ? data.name : data.meal.items.map(item => item.food.name).join(", ");
       return <View key={entry.id} style={ui.record}>
-        <Text style={styles.body}>{data.kind === "meal" ? data.name : data.meal.items.map(item => item.food.name).join(", ")}</Text>
-        <Text style={ui.calories}>{number.format(data.kind === "meal" ? data.calories : data.meal.calories)} {t.plan.calorieUnit}</Text>
+        <Text style={styles.body}>{name}</Text>
+        {calories != null && <Text style={ui.calories}>{number.format(calories)} {t.plan.calorieUnit}</Text>}
         <Text style={styles.muted}>{t.nutrition.temporary}</Text>
+        {!!entry.warnings?.length && <Notice text={t.nutrition.confirmationNeeded} />}
+        {queueEdit?.id === entry.id ? <>
+          <TextInput accessibilityLabel={t.journal.amount} style={styles.input} keyboardType="decimal-pad"
+            maxLength={8} value={queueEdit.amount} editable={!locked}
+            onChangeText={amount => setQueueEdit({ ...queueEdit, amount })} />
+          <Button title={t.journal.save} disabled={locked || !model.validQueuedAmount} onPress={saveQueuedAmount} />
+          <Button title={t.back} variant="secondary" disabled={locked} onPress={() => setQueueEdit(undefined)} />
+        </> : !!entry.warnings?.length && <Button title={t.nutrition.confirmationNeeded}
+          disabled={locked || offline} onPress={() => confirmQueued(entry)} />}
         {entry.blocked && <Notice text={t.error} alert />}
         <Button title={t.journal.cancel} disabled={locked} variant="secondary" onPress={() => model.discardEntry(entry)} />
       </View>;

@@ -1,3 +1,4 @@
+import { mealItemNutrition } from "@nyxara-fit/shared";
 import { router } from "expo-router";
 import { View } from "react-native";
 import { Text,TextInput } from "@/components/ui/typography";
@@ -38,11 +39,11 @@ export function SimpleJournal({ model }: { model: ReturnType<typeof useJournal> 
         <Text accessibilityRole="header" style={styles.title}>{title}</Text>
         {error ? <Notice text={error} alert large /> : null}
         {draft ? <>
-          <Text style={styles.simpleBody}>{draft.items.map(item => item.food.name).join(", ")}</Text>
+          <Text style={styles.simpleBody}>{draft.items.map(item => `${item.food.name} · ${mealItemNutrition(item, t, model.locale, true).source}`).join(", ")}</Text>
           <Text style={styles.simpleBody}>{easy.meal.confirmHint}</Text>
           <Button title={copy.save} large busy={busy} onPress={() => finishMeal(draft, true)} />
         </> : undoable ? <>
-          <Text style={styles.simpleBody}>{undoable.items.map(item => item.food.name).join(", ")}</Text>
+          <Text style={styles.simpleBody}>{undoable.items.map(item => `${item.food.name} · ${mealItemNutrition(item, t, model.locale, true).source}`).join(", ")}</Text>
           <Button title={easy.meal.cancel} variant="destructive" large busy={busy} onPress={() => undo(undoable)} />
         </> : message ? null : foods ? food && (dish || food.suggestion.food_id || choices.length) ? <>
           <Text style={styles.simpleBody}>{food.dish?.name_vi ?? food.suggestion.name}</Text>

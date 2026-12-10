@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { View } from "react-native";
-import { servingText } from "@nyxara-fit/shared";
+import { mealItemNutrition, servingText } from "@nyxara-fit/shared";
 import { Button, ButtonSurface, Notice } from "@/components/ui/primitives";
 import { Text, TextInput } from "@/components/ui/typography";
 import { mealTypes, type useJournal } from "../hooks/use-journal";
@@ -15,12 +16,14 @@ export function MealEntrySheet({ model }: { model: ReturnType<typeof useJournal>
     closeComposer, camera, setCamera, openCamera, recognizePhoto, mealText, setMealText, analyze,
     foods, changeFood, preview, finishMeal, offline, dishSeed, previewDish, savePending, setPending, review,
   } = model;
+  const [manualName, setManualName] = useState<string>();
   const local = pending?.data;
+  const localCalories = local?.kind === "meal" ? local.calories : local?.meal.calories;
   const confirmedDay = review?.data.kind === "review" ? review.data.result.day : day;
   return <JournalSheet title={mealType ? copy.logMealType.replace("{meal}", copy.mealTypes[mealType].toLowerCase()) : copy.logMeal}
     locked={busy || !!draft} close={closeComposer}>
     {dialog}
-    {!draft && !pending && <>
+    <View style={draft || pending ? { display: "none" } : ui.form}>
       <View accessibilityRole="radiogroup" accessibilityLabel={copy.mealType} style={ui.row}>
         {mealTypes.map(type => <ButtonSurface key={type} accessibilityRole="radio" accessibilityState={{ checked: mealType === type }}
           disabled={busy} onPress={() => setMealType(type)} style={[ui.rowAction, mealType === type && styles.controlSelected]}>
@@ -37,8 +40,8 @@ export function MealEntrySheet({ model }: { model: ReturnType<typeof useJournal>
           value={mealText} onChangeText={setMealText} editable={!busy} style={[styles.input, ui.mealText]} />
         <Button title={copy.analyze} disabled={busy || !mealText.trim()} onPress={analyze} />
       </>}
-      {!camera && <DishPicker key={dishSeed?.id ?? "search"} seed={dishSeed} busy={busy} offline={offline} onPick={previewDish} />}
-      {!offline && !camera && !dishSeed && <ManualMeal busy={busy} onPreview={preview} />}
+      {!camera && <DishPicker key={dishSeed?.id ?? "search"} seed={dishSeed} busy={busy} offline={offline} onPick={previewDish} onEstimate={preview} onManual={setManualName} />}
+      {!offline && !camera && !dishSeed && <ManualMeal busy={busy} onPreview={preview} suggestedName={manualName} />}
       {foods?.map(({ suggestion, id, amount, dish, portion }, index) => {
         const usesDish = !!suggestion.dish_id || !!suggestion.alternatives?.length;
         const portions = dish?.portions ?? suggestion.portions ?? [];
@@ -81,17 +84,19 @@ export function MealEntrySheet({ model }: { model: ReturnType<typeof useJournal>
         const usesDish = !!food.suggestion.dish_id || !!food.suggestion.alternatives?.length;
         return !(amount > 0 && amount <= (usesDish ? 100 : 3000)) || (usesDish ? !food.portion : !food.id);
       })} onPress={() => preview()} variant="secondary" />}
-    </>}
+    </View>
     {draft && <View style={ui.form}>
       <Text accessibilityRole="header" style={styles.header}>{copy.preview}</Text>
       <Text style={styles.muted}>{draft.day}</Text>
-      {draft.items.map((item, index) => <View key={index} style={ui.row}>
-        <Text style={styles.body}>{item.food.name}</Text>
-        {!!item.food.barcode && <Text style={ui.label}>{t.nutrition.packageSource}</Text>}
-        {!item.food.barcode && !!item.food.source_url && <Text style={ui.label}>{t.nutrition.source}</Text>}
-        <Text style={ui.label}>{number.format(item.amount)} {copy.units[item.food.unit]}</Text>
-        <Text style={ui.calories}>{number.format(item.calories)} {t.plan.calorieUnit}</Text>
-      </View>)}
+      {draft.items.map((item, index) => {
+        const nutrition = mealItemNutrition(item, t, locale);
+        return <View key={index} style={ui.row}>
+          <Text style={styles.body}>{item.food.name}</Text>
+          <Text style={ui.label}>{nutrition.source}</Text>
+          <Text style={ui.label}>{number.format(item.amount)} {copy.units[item.food.unit]}</Text>
+          <Text style={ui.calories}>{nutrition.energy}</Text>
+        </View>;
+      })}
       <Text style={ui.calories}>{number.format(draft.calories)} {t.plan.calorieUnit}</Text>
       <Button title={copy.confirmMeal} disabled={busy} onPress={() => finishMeal(draft, true)} />
       <Button title={copy.cancel} disabled={busy} onPress={() => finishMeal(draft, false)} variant="secondary" />
@@ -100,7 +105,7 @@ export function MealEntrySheet({ model }: { model: ReturnType<typeof useJournal>
       <Text accessibilityRole="header" style={styles.header}>{copy.preview}</Text>
       <Text style={styles.muted}>{local.body.day ?? confirmedDay}</Text>
       <Text style={styles.body}>{local.kind === "meal" ? local.name : local.meal.items.map(item => item.food.name).join(", ")}</Text>
-      <Text style={ui.calories}>{number.format(local.kind === "meal" ? local.calories : local.meal.calories)} {t.plan.calorieUnit}</Text>
+      {localCalories != null && <Text style={ui.calories}>{number.format(localCalories)} {t.plan.calorieUnit}</Text>}
       <Notice text={t.nutrition.temporary} />
       <Button title={copy.confirmMeal} disabled={busy} onPress={savePending} />
       <Button title={copy.cancel} disabled={busy} variant="secondary" onPress={() => setPending(undefined)} />

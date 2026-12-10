@@ -1,4 +1,4 @@
-import { apiData, FitApiError, type components } from "@nyxara-fit/shared";
+import { apiData, FitApiError, mealWarnings, type components } from "@nyxara-fit/shared";
 import type { File } from "expo-file-system";
 import { nativeApiForProfile, storedSession } from "@/client/api";
 import { deletePhoto, photoFile, prunePhotos, putQueue, readQueue, removeQueue, type QueueEntry } from "./offline-store";
@@ -43,7 +43,7 @@ export function syncNutrition(profile: string) {
     for (const entry of await readQueue(profile)) {
       if ((await storedSession())?.profile_id !== profile) break;
       const { data } = entry;
-      if (entry.blocked) continue;
+      if (entry.blocked || entry.warnings?.length) continue;
       try {
         const api = nativeApiForProfile(profile);
         if (data.kind === "meal") {
@@ -52,7 +52,7 @@ export function syncNutrition(profile: string) {
           const draft = apiData(await api.POST("/meals/{meal_id}/repeat", {
             params: { path: { meal_id: data.meal.id } }, body: data.body,
           }));
-          apiData(await api.PUT("/meals/{meal_id}/confirmation", { params: { path: { meal_id: draft.id } } }));
+          apiData(await api.PUT("/meals/{meal_id}/confirmation", { params: { path: { meal_id: draft.id }, query: { confirm_unusual: data.body.confirm_unusual } } }));
         } else if (data.kind === "photo") {
           if (photoAvailable) {
             photoAvailable = await syncPhoto(profile, entry, data);
@@ -66,7 +66,8 @@ export function syncNutrition(profile: string) {
       } catch (failure) {
         if (!(failure instanceof FitApiError) || failure.status === 401 || failure.status === 429 || failure.status >= 500) break;
         if ((await storedSession())?.profile_id !== profile) break;
-        await putQueue(profile, { ...entry, blocked: true });
+        const warnings = mealWarnings(failure);
+        await putQueue(profile, warnings.length ? { ...entry, warnings } : { ...entry, blocked: true });
       }
     }
     return updated;

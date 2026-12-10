@@ -23,6 +23,7 @@ export function useJournalData(pastDay: string | undefined, mealLimit: number, w
   const [entry, setEntry] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [catalogError, setCatalogError] = useState(false);
+  const [classified, setClassified] = useState<components["schemas"]["NutritionDay"]>();
   const [offline, setOffline] = useState(!online);
 
   // nnkienn: mở lịch sử đã tải của đúng phiên và đúng múi giờ hồ sơ
@@ -47,6 +48,7 @@ export function useJournalData(pastDay: string | undefined, mealLimit: number, w
   // nnkienn: lưu bữa gần đây và phiên bản kho trong cùng lần đọc Nhật ký
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoadError("");
+    setClassified(undefined);
     try {
       if (!online) { setOffline(true); await loadCached(signal); return; }
       const profile = apiData(await nativeApi.GET("/profiles/me", { signal }));
@@ -61,6 +63,14 @@ export function useJournalData(pastDay: string | undefined, mealLimit: number, w
           await saveOfflineProfile(profile.id, { ...cached, ui_mode: profile.ui_mode });
         }
         return;
+      }
+
+      if (pastDay) {
+        void nativeApi.GET("/profiles/{profile_id}/weekly-summary", {
+          params: { path: { profile_id: profile.id }, query: { day: pastDay } }, signal,
+        }).then(apiData).then(summary => {
+          if (!signal?.aborted) setClassified(summary.nutrition?.days.find(point => point.day === pastDay));
+        }).catch(() => { if (!signal?.aborted) setClassified(undefined); });
       }
 
       const mealsRequest = pastDay
@@ -138,5 +148,5 @@ export function useJournalData(pastDay: string | undefined, mealLimit: number, w
   }, [online, pastDay, profileId, simple]));
 
   return { simple, profileId, today, meals, setMeals, water, setWater, weights, setWeights, rescue, setRescue,
-    entry, setEntry, loadError, load, offline, catalogError };
+    entry, setEntry, loadError, load, offline, catalogError, classified };
 }

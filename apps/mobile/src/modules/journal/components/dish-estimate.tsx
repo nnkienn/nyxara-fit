@@ -1,0 +1,63 @@
+import { useState } from "react";
+import { View } from "react-native";
+import { apiData, mealItemNutrition, quotedMealItem, type DraftItem, type MealItemDisplay, type components } from "@nyxara-fit/shared";
+import { nativeApi, nativeError } from "@/client/api";
+import { useLanguage } from "@/components/localization/language";
+import { Button, Notice, useFitStyles } from "@/components/ui/primitives";
+import { Text, TextInput } from "@/components/ui/typography";
+
+// nnkienn: đọc số ước tính từ backend, cho điều chỉnh lượng hoặc chuyển sang nhập tay
+export function DishEstimate({ name, offline, busy, onPick, onManual, onCatalog }: {
+  name: string; offline: boolean; busy: boolean;
+  onPick: (items: DraftItem[], names: MealItemDisplay[]) => void; onManual: (name: string) => void; onCatalog: (id: string) => void;
+}) {
+  const { t, locale } = useLanguage();
+  const styles = useFitStyles();
+  const [quote, setQuote] = useState<components["schemas"]["NutritionQuote"]>();
+  const [amount, setAmount] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const item = quote?.item;
+  const unit = item ? t.journal.units[item.food.unit] : t.plan.gram;
+  const value = Number(amount.replace(",", "."));
+  const valid = value > 0 && value <= 3000;
+  const selection = quote && quotedMealItem(quote, value);
+  const nutrition = item && mealItemNutrition(item, t, locale);
+
+  // nnkienn: giữ lượng người dùng nhập và chỉ gửi lúc có mạng
+  async function estimate() {
+    if (busy || loading || offline || (amount !== "" && !valid)) return;
+    setLoading(true);
+    setError("");
+    try {
+      const result = apiData(await nativeApi.POST("/meals/estimate", { body: { name, amount: valid ? value : undefined } }));
+      setQuote(result);
+      if (result.status === "manual") onManual(name);
+      else if (result.dish_id) onCatalog(result.dish_id);
+      else if (result.item) setAmount(String(result.item.amount));
+    } catch (failure) {
+      setError(failure instanceof TypeError ? t.nutrition.estimateOnline : nativeError(failure, t));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  if (offline) return <Notice text={t.nutrition.estimateOnline} />;
+  return <View style={styles.row}>
+    {error ? <Notice text={error} alert /> : null}
+    {quote?.status === "manual" && <Notice text={quote.message ?? t.nutrition.manual} />}
+    {item && nutrition && <>
+      <Text style={styles.header}>{item.food.name}</Text>
+      <Text style={styles.body}>{nutrition.energy} · {nutrition.source}</Text>
+      <Text style={styles.muted}>{t.nutrition.estimateBasis.replace("{amount}", new Intl.NumberFormat(locale).format(item.amount)).replace("{unit}", unit)}</Text>
+    </>}
+    {quote?.status !== "manual" && <>
+      <Text style={styles.body}>{t.journal.amount} ({unit})</Text>
+      <TextInput accessibilityLabel={`${t.journal.amount} (${unit})`} keyboardType="decimal-pad" maxLength={8}
+        value={amount} onChangeText={setAmount} editable={!busy && !loading} style={styles.input} />
+      {item ? <Button title={t.journal.preview} disabled={busy || loading || !selection}
+        onPress={() => { if (selection) onPick([selection], [{ name: item.food.name, amount: value, unit }]); }} />
+        : <Button title={t.nutrition.estimateDish} busy={loading} disabled={busy || (amount !== "" && !valid)} onPress={estimate} />}
+    </>}
+  </View>;
+}

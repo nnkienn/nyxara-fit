@@ -6,14 +6,14 @@ import { router,useFocusEffect,useNavigation } from "expo-router";
 import { useCallback,useEffect,useEffectEvent,useLayoutEffect,useRef,useState,type ComponentRef } from "react";
 import { Linking,ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { apiData, dishItem, recognizedItem, type DishItem, type Dish, type DishServing, type DraftItem, type components } from "@nyxara-fit/shared";
+import { apiData, dishItem, recognizedItem, mealWarningText, writeMeal, type MealItemDisplay, type MealWarning, type DishItem, type Dish, type DishServing, type DraftItem, type components } from "@nyxara-fit/shared";
 import { nativeApi, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
 import { useFitStyles } from "@/components/ui/primitives";
 import { useFitAppearance } from "@/components/ui/appearance";
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useNutritionStyles } from "../components/nutrition-summary";
-import { deletePhoto, type QueueEntry } from "../services/offline-store";
+import { deletePhoto, readCatalog, type QueueEntry } from "../services/offline-store";
 import { sendMealPhoto } from "../services/nutrition-sync";
 import { useJournalData } from "./use-journal-data";
 import { useNutritionQueue } from "./use-nutrition-queue";
@@ -46,6 +46,8 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
   const [mealText, setMealText] = useState("");
   const [foods, setFoods] = useState<FoodChoice[]>();
   const [draft, setDraft] = useState<Meal>();
+  const [photoReviewId, setPhotoReviewId] = useState<string>();
+  const accepted = useRef(new Set<string>());
   const [camera, setCamera] = useState<"meal" | "weight">();
   const [section, setSection] = useState<"meal" | "water">("meal");
   const [composer, setComposer] = useState<Section | "report">();
@@ -73,7 +75,8 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
   const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
   const data = useJournalData(pastDay, mealLimit, waterLimit);
   const { simple, profileId, today, meals, setMeals, water, setWater, weights, setWeights, entry, setEntry, loadError, load, offline } = data;
-  const { state: queue, enqueue, discard, syncing, error: queueError } = useNutritionQueue();
+  const { state: queue, enqueue, discard, approve, syncing, error: queueError } = useNutritionQueue();
+  const [queueEdit, setQueueEdit] = useState<{ id: string; name: string; amount: string; unit?: string | null }>();
   const [pending, setPending] = useState<QueueEntry & { data: Preview }>();
   const pendingDraft = useRef<QueueEntry & { data: Preview }>(undefined);
   const [review, setReview] = useState<QueueEntry>();
@@ -81,6 +84,11 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
   const [rescueIndex, setRescueIndex] = useState(0);
   const day = pastDay ?? today;
   const entries = queue.profile === profileId ? queue.entries : [];
+  const editingEntry = entries.find(entry => entry.id === queueEdit?.id);
+  const editingItem = editingEntry?.data.kind === "meal" ? editingEntry.data.body.items[0] : undefined;
+  const editedQuantity = Number(queueEdit?.amount.replace(",", "."));
+  const validQueuedAmount = editingItem?.source === "dish" && editedQuantity > 0 && editedQuantity <= 100 && editedQuantity !== editingItem.quantity;
+
 
   useEffect(() => { setRescueIndex(0); }, [data.rescue?.day, data.rescue?.window?.meal_type]);
 
@@ -104,6 +112,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
     pendingDraft.current = undefined;
     setReview(undefined);
     setFoods(undefined);
+    setPhotoReviewId(undefined);
     setDishSeed(undefined);
     setCamera(undefined);
     setError("");
@@ -127,6 +136,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
     setReview(undefined);
     setDishSeed(undefined);
     setFoods(undefined);
+    setPhotoReviewId(undefined);
     setMealType(undefined);
     setMealText("");
     setWeightAmount("");
@@ -156,6 +166,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
   async function applyLog(result: MealLog) {
     if (result.status !== "saved" || !result.meal) {
       setFoodIndex(0);
+      setPhotoReviewId(result.photo_review_id ?? undefined);
       if (result.meal_type) setMealType(result.meal_type);
       setDishSeed(undefined);
       setFoods(result.suggestions.map(suggestion => {
@@ -169,6 +180,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
     void impactAsync(ImpactFeedbackStyle.Light);
     setMealText("");
     setFoods(undefined);
+    setPhotoReviewId(undefined);
     setComposer(undefined);
     setUndoable(result.meal);
     setMessage(!simple && !pastDay && result.remaining_calories != null
@@ -182,6 +194,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
   function analyze() {
     void run(async () => {
       setFoods(undefined);
+      setPhotoReviewId(undefined);
       await applyLog(apiData(await nativeApi.POST("/meals/log", { body: { text: mealText.trim(), day, meal_type: mealType } })));
     });
   }
@@ -259,6 +272,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
         if (!profileId) return;
         if (kind === "meal") {
           setFoods(undefined);
+          setPhotoReviewId(undefined);
           setDishSeed(undefined);
           const query = { day, meal_type: mealType };
           if (offline && !day) { setError(t.offline); return; }
@@ -308,36 +322,70 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
     setFoods(current => current?.map((food, position) => position === index ? { ...food, ...values } : food));
   }
 
+  // nnkienn: hiển thị quyết định ghi bữa theo đúng món và số liệu cảnh báo từ backend
+  async function checkWarnings(warnings: MealWarning[], names: readonly MealItemDisplay[]) {
+    const labels = t.nutrition.warnings;
+    return await askConfirmation({
+      title: labels.title, detail: mealWarningText(warnings, names, t, locale, simple),
+      cancelLabel: labels.edit, actionLabel: labels.save, large: simple,
+    }) === "confirmed";
+  }
+
+  // nnkienn: dùng tên và đơn vị gốc khi kiểm lại bữa đã có dữ liệu máy chủ
+  function mealNames(meal: Meal, amounts?: number[]) {
+    return meal.items.map((item, index) => ({
+      name: item.food.name, amount: amounts?.[index] ?? item.amount, unit: copy.units[item.food.unit],
+    }));
+  }
+
   // nnkienn: gửi món đã chọn lên backend để xem trước dinh dưỡng
-  function preview(items?: DraftItem[]) {
+  function preview(items?: DraftItem[], names?: readonly MealItemDisplay[]) {
+    if (offline) { setError(t.offline); return; }
     const selected = items ?? foods?.map(food => {
       const amount = Number(food.amount.replace(",", "."));
       const dish = food.dish?.id ?? food.suggestion.dish_id;
       return dish && food.portion ? dishItem(dish, food.portion, amount) : recognizedItem(food.suggestion, food.id, amount);
     });
     if (!selected?.length || (!day && !simple)) return;
-    const logDay = review?.data.kind === "review" ? review.data.result.day ?? day : day;
+    const logDay = !items && review?.data.kind === "review" ? review.data.result.day ?? day : day;
+    const labels = names ?? foods?.map(food => ({
+      name: food.dish?.name_vi ?? food.suggestion.candidates?.find(candidate => candidate.id === food.id)?.label.name ?? food.suggestion.name,
+      amount: Number(food.amount.replace(",", ".")), unit: food.portion?.unit ?? t.plan.gram,
+    })) ?? [];
+    const body = { day: logDay, meal_type: mealType, items: selected, photo_review_id: items ? undefined : photoReviewId };
     void run(async () => {
-      setDraft(apiData(await nativeApi.POST("/meals/drafts", { body: { day: logDay, meal_type: mealType, items: selected } })));
+      accepted.current = new Set();
+      pendingDraft.current = undefined;
+      const created = await writeMeal(async confirm_unusual => apiData(await nativeApi.POST("/meals/drafts", {
+        body: { ...body, confirm_unusual },
+      })), warnings => checkWarnings(warnings, labels), accepted.current);
+      if (created) setDraft(created);
     });
   }
 
   // nnkienn: hiện bản nháp máy chủ hoặc giữ yêu cầu có UUID và số tạm tính nếu kết nối lỗi
-  function previewQueued(data: Preview) {
+  function previewQueued(data: Preview, names: readonly MealItemDisplay[]) {
     if (!day || writing.current) return;
     const id = randomUUID();
     const entry: QueueEntry & { data: Preview } = { id, created: Date.now(), data };
     entry.data.body = { ...entry.data.body, client_id: id };
     void run(async () => {
       pendingDraft.current = entry;
+      accepted.current = new Set();
       if (!offline) {
         try {
-          if (entry.data.kind === "repeat") {
-            setDraft(apiData(await nativeApi.POST("/meals/{meal_id}/repeat", {
-              params: { path: { meal_id: entry.data.meal.id } }, body: entry.data.body,
-            })));
-          } else {
-            setDraft(apiData(await nativeApi.POST("/meals/drafts", { body: entry.data.body })));
+          const created = await writeMeal(async confirm_unusual => {
+            if (data.kind === "repeat") {
+              return apiData(await nativeApi.POST("/meals/{meal_id}/repeat", {
+                params: { path: { meal_id: data.meal.id } }, body: { ...data.body, confirm_unusual },
+              }));
+            }
+            return apiData(await nativeApi.POST("/meals/drafts", { body: { ...data.body, confirm_unusual } }));
+          }, warnings => checkWarnings(warnings, names), accepted.current);
+          if (created) setDraft(created);
+          else {
+            pendingDraft.current = undefined;
+            if (data.kind === "repeat") setError(t.nutrition.editRepeat);
           }
           return;
         } catch (failure) {
@@ -348,11 +396,52 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
     });
   }
 
-  // nnkienn: đưa lựa chọn khẩu phần từ kho qua xem trước và chuẩn bị ghi offline
-  function previewDish(item: DishItem, estimate?: { name: string; calories: number }) {
-    if (!estimate) { preview([item]); return; }
-    previewQueued({ kind: "meal", name: estimate.name, calories: estimate.calories * item.quantity,
-      body: { day: review?.data.kind === "review" ? review.data.result.day ?? day : day, meal_type: mealType, items: [item] } });
+  // nnkienn: dùng số tạm tính chỉ cho món kho đủ điều kiện xếp hàng khi mất mạng
+  function previewDish(item: DishItem, name: string, servingCalories?: number) {
+    const names = [{ name, amount: item.quantity, unit: item.unit ?? undefined }];
+    if (servingCalories == null) { preview([item], names); return; }
+    previewQueued({ kind: "meal", name, calories: servingCalories * item.quantity,
+      body: { day, meal_type: mealType, items: [item] } }, names);
+  }
+
+  // nnkienn: cho mở lại cảnh báo đã lưu mà vẫn giữ UUID sau khi mất kết nối
+  function confirmQueued(entry: QueueEntry) {
+    const { data, warnings } = entry;
+    if (offline || !warnings?.length || (data.kind !== "meal" && data.kind !== "repeat")) return;
+    const names = data.kind === "repeat" ? mealNames(data.meal) : data.body.items.map(item => ({
+      name: data.name, amount: "quantity" in item ? item.quantity ?? undefined : item.amount, unit: item.unit ?? undefined,
+    }));
+    void run(async () => {
+      if (await checkWarnings(warnings, names)) {
+        await approve(entry.id);
+        return;
+      }
+      const item = data.kind === "meal" && data.body.items.length === 1 ? data.body.items[0] : undefined;
+      if (item?.source === "dish") {
+        setQueueEdit({ id: entry.id, name: data.kind === "meal" ? data.name : "", amount: String(item.quantity), unit: item.unit });
+      } else setError(t.nutrition.editRepeat);
+    });
+  }
+
+  // nnkienn: thay lượng đã sửa, giữ hàng đợi và chỉ đổi client_id khi nội dung ghi đổi
+  function saveQueuedAmount() {
+    if (!queueEdit) return;
+    const entry = entries.find(item => item.id === queueEdit.id);
+    const data = entry?.data;
+    if (!entry || data?.kind !== "meal" || !entry.warnings?.length) return;
+    const [item] = data.body.items;
+    const quantity = editedQuantity;
+    if (item?.source !== "dish" || !validQueuedAmount) return;
+    void run(async () => {
+      const catalog = await readCatalog();
+      const portion = catalog?.dishes.find(dish => dish.id === item.dish_id)?.portions
+        .find(part => part.size === item.size && part.unit === item.unit);
+      await enqueue({ ...entry, warnings: undefined, data: {
+        ...data, calories: portion ? portion.item.calories * quantity : null,
+        body: { ...data.body, client_id: randomUUID(), confirm_unusual: undefined, items: [{ ...item, quantity }] },
+      } });
+      setQueueEdit(undefined);
+    });
   }
 
   // nnkienn: lặp lại bữa cũ với ngày đang ghi và xác nhận trước khi đưa vào hàng đợi
@@ -362,8 +451,9 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
     setCamera(undefined);
     setMealType(meal.meal_type ?? undefined);
     setFoods(undefined);
+    setPhotoReviewId(undefined);
     setDishSeed(undefined);
-    previewQueued({ kind: "repeat", meal, body: { day: targetDay, meal_type: meal.meal_type } });
+    previewQueued({ kind: "repeat", meal, body: { day: targetDay, meal_type: meal.meal_type } }, mealNames(meal));
   }
 
   // nnkienn: lưu bữa trên máy sau khi người dùng xác nhận số tạm tính
@@ -396,12 +486,20 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
     const params = { path: { meal_id: meal.id } };
     void run(async () => {
       if (confirm) {
-        let saved: Meal;
+        let saved: Meal | undefined;
         try {
-          saved = apiData(await nativeApi.PUT("/meals/{meal_id}/confirmation", { params }));
+          saved = await writeMeal(async confirm_unusual => apiData(await nativeApi.PUT("/meals/{meal_id}/confirmation", {
+            params: { ...params, query: { confirm_unusual } },
+          })), warnings => checkWarnings(warnings, mealNames(meal)), accepted.current);
         } catch (failure) {
           if (!(failure instanceof TypeError) || !pendingDraft.current) throw failure;
           await savePending(pendingDraft.current);
+          setDraft(undefined);
+          return;
+        }
+        if (!saved) {
+          apiData(await nativeApi.DELETE("/meals/{meal_id}", { params }));
+          pendingDraft.current = undefined;
           setDraft(undefined);
           return;
         }
@@ -412,6 +510,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
         void impactAsync(ImpactFeedbackStyle.Light);
         setMealText("");
         setFoods(undefined);
+        setPhotoReviewId(undefined);
         setComposer(undefined);
         setMessage(copy.mealSaved);
         if (!simple) await load();
@@ -472,10 +571,14 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
   function savePortions() {
     if (!editingMeal) return;
     const { id, amounts } = editingMeal;
+    const logged = meals?.meals.find(meal => meal.id === id);
+    if (!logged) return;
+    const values = amounts.map(amount => Number(amount.replace(",", ".")));
     void run(async () => {
-      apiData(await nativeApi.PUT("/meals/{meal_id}/portions", {
-        params: { path: { meal_id: id } }, body: { amounts: amounts.map(amount => Number(amount.replace(",", "."))) },
-      }));
+      const saved = await writeMeal(async confirm_unusual => apiData(await nativeApi.PUT("/meals/{meal_id}/portions", {
+        params: { path: { meal_id: id } }, body: { amounts: values, confirm_unusual },
+      })), warnings => checkWarnings(warnings, mealNames(logged, values)));
+      if (!saved) return;
       setEditingMeal(undefined);
       await load();
     });
@@ -499,8 +602,9 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
     water, closeComposer, camera, recognizePhoto, openCamera, mealLimit, setMealLimit, saveWater, setEditingWater,
     setWaterAmount, waterAmount, editingWater, waterLimit, setWaterLimit, setWeightConfirmation, weightAmount,
     setWeightAmount, weightConfirmation, saveWeight, weightHistory, setWeightHistory,
+    underlogged: day === data.classified?.day && data.classified?.status === "possibly_underlogged",
     profileId, offline, catalogError: data.catalogError, entries, syncing, queueError, reviewPhoto, discard,
     pending, setPending, savePending: () => pending && run(() => savePending(pending)), repeat, previewDish,
-    discardEntry, review, dishSeed, setDishSeed, rescue: data.rescue, rescueIndex, setRescueIndex, dismissRescue,
+    discardEntry, confirmQueued, queueEdit, setQueueEdit, saveQueuedAmount, validQueuedAmount, review, dishSeed, setDishSeed, rescue: data.rescue, rescueIndex, setRescueIndex, dismissRescue,
   };
 }

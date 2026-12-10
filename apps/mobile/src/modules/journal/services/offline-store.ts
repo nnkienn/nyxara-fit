@@ -1,6 +1,6 @@
 import { Directory, File, Paths } from "expo-file-system";
 import { openDatabaseAsync, type SQLiteDatabase } from "expo-sqlite";
-import { shiftCalendarDay, type Dish, type components } from "@nyxara-fit/shared";
+import { shiftCalendarDay, type Dish, type DraftItem, type MealWarning, type components } from "@nyxara-fit/shared";
 
 import { photosToRemove } from "./photo-retention";
 
@@ -9,13 +9,13 @@ type MealDay = components["schemas"]["DailyMeals" | "MealHistoryDay"];
 type MealQuery = Pick<components["schemas"]["MealSelectionInput"], "day" | "meal_type">;
 type Profile = Pick<components["schemas"]["ProfileResponse"], "ui_mode"> & { timezone: string };
 
-type Selection = Omit<components["schemas"]["MealSelectionInput"], "items"> & Pick<components["schemas"]["DraftInput"], "items">;
-type QueueMeal = { kind: "meal"; body: Selection; name: string; calories: number };
+type Selection = Omit<components["schemas"]["MealSelectionInput"], "items"> & { items: Exclude<DraftItem, { source: "ai_estimate" }>[] };
+type QueueMeal = { kind: "meal"; body: Selection; name: string; calories: number | null };
 type QueueRepeat = { kind: "repeat"; body: components["schemas"]["RepeatMealInput"]; meal: components["schemas"]["Meal"] };
 type QueuePhoto = { kind: "photo"; query: MealQuery; file: string };
 type QueueReview = { kind: "review"; result: components["schemas"]["MealLog"] };
 type QueueData = QueueMeal | QueueRepeat | QueuePhoto | QueueReview | { kind: "expired" } | { kind: "photoError" };
-export type QueueEntry = { id: string; created: number; blocked?: boolean; data: QueueData };
+export type QueueEntry = { id: string; created: number; blocked?: boolean; warnings?: MealWarning[]; data: QueueData };
 const photos = new Directory(Paths.cache, "fit-journal-photos");
 let opening: Promise<SQLiteDatabase> | undefined;
 

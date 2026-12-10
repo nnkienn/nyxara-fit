@@ -10,7 +10,7 @@ type QueueView = { profile?: string; entries: QueueEntry[]; revision: number };
 
 const NutritionQueue = createContext<{
   state: QueueView; online: boolean; syncing: boolean; error: boolean;
-  refresh: () => Promise<void>; enqueue: (entry: QueueEntry) => Promise<void>; discard: (entry: QueueEntry) => Promise<void>;
+  approve: (id: string) => Promise<void>; refresh: () => Promise<void>; enqueue: (entry: QueueEntry) => Promise<void>; discard: (entry: QueueEntry) => Promise<void>;
 } | undefined>(undefined);
 
 // nnkienn: đồng bộ khi có mạng hoặc trở lại app, kể cả khi chưa mở Nhật ký
@@ -65,7 +65,7 @@ export function NutritionQueueProvider({ children }: { children: ReactNode }) {
     return () => listener.remove();
   }, [refresh]);
 
-  const waiting = state.entries.some(entry => !entry.blocked && ["photo", "meal", "repeat"].includes(entry.data.kind));
+  const waiting = state.entries.some(entry => !entry.blocked && !entry.warnings?.length && ["photo", "meal", "repeat"].includes(entry.data.kind));
   useEffect(() => {
     if (!online || !waiting) return;
     const timer = setInterval(() => { if (AppState.currentState === "active") void refresh(); }, 30_000);
@@ -91,6 +91,22 @@ export function NutritionQueueProvider({ children }: { children: ReactNode }) {
     if (online) void refresh();
   }
 
+  // nnkienn: chỉ mở khoá đúng bữa còn chờ xác nhận của hồ sơ hiện tại
+  async function approve(id: string) {
+    const profile = (await storedSession())?.profile_id;
+    if (!profile || !online) return;
+    await operate(async () => {
+      if ((await storedSession())?.profile_id !== profile) return;
+      const entries = await readQueue(profile);
+      const entry = entries.find(item => item.id === id);
+      const data = entry?.data;
+      if (!entry?.warnings?.length || !data || (data.kind !== "meal" && data.kind !== "repeat")) return;
+      data.body.confirm_unusual = true;
+      await putQueue(profile, { ...entry, warnings: undefined });
+    });
+    await refresh();
+  }
+
   // nnkienn: huỷ bản chờ xác nhận hoặc tác vụ không thể lưu
   async function discard(entry: QueueEntry) {
     const profile = (await storedSession())?.profile_id;
@@ -104,7 +120,7 @@ export function NutritionQueueProvider({ children }: { children: ReactNode }) {
     });
   }
 
-  return <NutritionQueue.Provider value={{ state, online, syncing, error, refresh, enqueue, discard }}>{children}</NutritionQueue.Provider>;
+  return <NutritionQueue.Provider value={{ state, online, syncing, error, refresh, enqueue, discard, approve }}>{children}</NutritionQueue.Provider>;
 }
 
 // nnkienn: theo dõi tác vụ lưu bữa từ các màn của app

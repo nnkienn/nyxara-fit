@@ -36,7 +36,7 @@ function Journal({ capture, shortcut }: { capture: boolean; shortcut?: Section }
   </Screen>;
 
   if (!simple) return <StandardJournal model={model} />;
-  const queuedPhoto = model.entries.some(entry => entry.data.kind === "review");
-  if (!model.review && (model.offline || model.pending || queuedPhoto)) return <SimpleOfflineJournal model={model} />;
+  const waitingForReview = model.entries.some(entry => entry.data.kind === "review" || !!entry.warnings?.length);
+  if (!model.review && (model.offline || model.pending || waitingForReview)) return <SimpleOfflineJournal model={model} />;
   return <SimpleJournal model={model} />;
 }
