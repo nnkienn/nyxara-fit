@@ -1,7 +1,8 @@
 import { randomUUID } from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
 import { apiData, FitApiError, standard as t, type components } from "@nyxara-fit/shared";
-import { apiUrl, isSession, mobileHeaders, nativeApi, publicApi, saveSession } from "@/client/api";
+import { apiUrl, isSession, mobileHeaders, nativeApi, publicApi, saveSession, storedSession } from "@/client/api";
+import { clearOfflineProfile } from "@/modules/journal/services/offline-store";
 
 type Credentials = components["schemas"]["Credentials"];
 type SessionResponse = components["schemas"]["SessionResponse"];
@@ -73,7 +74,9 @@ export async function deleteAccount(password: string, code?: string) {
 
 // nnkienn: xóa toàn bộ dấu đăng nhập trên máy sau khi backend đã xóa tài khoản
 export async function clearDeletedAccount() {
+  const profile = (await storedSession())?.profile_id;
   await saveSession(null);
+  if (profile) await clearOfflineProfile(profile);
   await SecureStore.deleteItemAsync(deviceKey);
   deviceRead = undefined;
 }

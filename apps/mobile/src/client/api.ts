@@ -81,9 +81,10 @@ function rotate(previous: Session) {
 }
 
 // nnkienn: đính kèm token phiên và thử lại một lần sau khi xoay vòng
-async function transport(request: Request): Promise<Response> {
+async function transport(request: Request, profileId?: string): Promise<Response> {
   if (!apiUrl) throw new Error(t.apiMissing);
   const session = await storedSession();
+  if (profileId && session?.profile_id !== profileId) throw new FitApiError(401, t.sessionExpired);
   const headers = new Headers(request.headers);
   headers.set("X-Client", "mobile");
   if (session) headers.set("Authorization", `Bearer ${session.access_token}`);
@@ -92,12 +93,17 @@ async function transport(request: Request): Promise<Response> {
   if (!retry || !session || response.status !== 401) return response;
   const latest = await storedSession();
   const renewed = latest?.access_token !== session.access_token ? latest : await rotate(session);
-  if (!renewed) return response;
+  if (!renewed || (profileId && renewed.profile_id !== profileId)) return response;
   headers.set("Authorization", `Bearer ${renewed.access_token}`);
   return fetch(new Request(retry, { headers }));
 }
 
 export const nativeApi = createFitApi(apiUrl ?? "", transport);
+
+// nnkienn: ràng buộc bản ghi chờ đồng bộ với đúng hồ sơ tạo bữa
+export function nativeApiForProfile(profileId: string) {
+  return createFitApi(apiUrl ?? "", request => transport(request, profileId));
+}
 
 // nnkienn: lấy lỗi nghiệp vụ tiếng Việt hoặc trạng thái hết phiên
 export function nativeError(error: unknown, copy: Pick<InterfaceCopy, "sessionExpired" | "error">) {

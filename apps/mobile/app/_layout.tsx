@@ -8,6 +8,7 @@ import { LocalLock } from "@/modules/auth/components/local-lock";
 import { fitDisplayFont, fitFonts } from "@/components/ui/typography";
 import { useReduceMotion } from "@/components/a11y/system";
 import { Notice } from "@/components/ui/primitives";
+import { NutritionQueueProvider } from "@/modules/journal/hooks/use-nutrition-queue";
 
 // nnkienn: nạp font cục bộ và dùng font hệ thống trong lúc chờ
 export default function Layout() {
@@ -21,7 +22,7 @@ function Navigation({ fontFamily }: { fontFamily?: string }) {
   const { theme, dark } = useFitAppearance();
   const { bottom } = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
-  return <LocalLock><View style={{ flex: 1, backgroundColor: theme.background }}><Stack screenOptions={{
+  return <LocalLock><NutritionQueueProvider><View style={{ flex: 1, backgroundColor: theme.background }}><Stack screenOptions={{
     headerStyle: { backgroundColor: theme.surface },
     headerTintColor: theme.text,
     headerTitleStyle: { fontFamily },
@@ -44,5 +45,5 @@ function Navigation({ fontFamily }: { fontFamily?: string }) {
     {languageError && <View style={{ padding: 12, paddingBottom: 12 + bottom }}>
       <Notice text={t.error} alert large />
     </View>}
-  </View></LocalLock>;
+  </View></NutritionQueueProvider></LocalLock>;
 }

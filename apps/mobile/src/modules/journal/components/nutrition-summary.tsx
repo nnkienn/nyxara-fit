@@ -51,10 +51,13 @@ export function NutritionSummary({ meals, title }: { meals: MealDay; title?: str
       {daily && <View style={[ui.energyDetail, ring && { flex: 1 }]}>
         <Text style={ui.label}>{copy.consumed}</Text>
         <Text style={ui.energyDetailNumber}>{n.format(daily.consumed_calories)} <Text style={ui.label}>{t.plan.calorieUnit}</Text></Text>
-        <Text style={ui.label}>{t.dashboard.calorieGoal}</Text>
-        <Text style={ui.energyDetailNumber}>{n.format(daily.calorie_target)} <Text style={ui.label}>{t.plan.calorieUnit}</Text></Text>
+        <Text style={ui.label}>{t.nutrition.expended}</Text>
+        <Text style={ui.energyDetailNumber}>{n.format(daily.expended_calories)} <Text style={ui.label}>{t.plan.calorieUnit}</Text></Text>
       </View>}
     </View>
+    {daily?.has_workout && daily.protein_shortfall_g != null && <Text style={styles.muted}>
+      {t.nutrition.proteinShortfall.replace("{amount}", n.format(daily.protein_shortfall_g))}
+    </Text>}
     <MacroRow meals={meals} />
   </View>;
 }

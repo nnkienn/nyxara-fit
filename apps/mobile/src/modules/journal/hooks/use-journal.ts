@@ -1,0 +1,506 @@
+import { randomUUID } from "expo-crypto";
+import type { File } from "expo-file-system";
+import { impactAsync,ImpactFeedbackStyle } from "expo-haptics";
+import { useCameraPermissions } from "expo-camera";
+import { router,useFocusEffect,useNavigation } from "expo-router";
+import { useCallback,useEffect,useEffectEvent,useLayoutEffect,useRef,useState,type ComponentRef } from "react";
+import { Linking,ScrollView } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { apiData, dishItem, recognizedItem, type DishItem, type Dish, type DishServing, type DraftItem, type components } from "@nyxara-fit/shared";
+import { nativeApi, nativeError } from "@/client/api";
+import { useLanguage } from "@/components/localization/language";
+import { useFitStyles } from "@/components/ui/primitives";
+import { useFitAppearance } from "@/components/ui/appearance";
+import { useConfirmDialog } from "@/components/ui/confirm-dialog";
+import { useNutritionStyles } from "../components/nutrition-summary";
+import { deletePhoto, type QueueEntry } from "../services/offline-store";
+import { sendMealPhoto } from "../services/nutrition-sync";
+import { useJournalData } from "./use-journal-data";
+import { useNutritionQueue } from "./use-nutrition-queue";
+
+export type Meal = components["schemas"]["Meal"];
+type Suggestion = components["schemas"]["MealSuggestion"];
+type MealLog = components["schemas"]["MealLog"];
+type WeighIn = components["schemas"]["WeighIn"];
+type FoodChoice = { suggestion: Suggestion; id: string; amount: string; dish?: Dish; portion?: DishServing };
+type Preview = Extract<QueueEntry["data"], { kind: "meal" | "repeat" }>;
+export type DishSeed = { id: string; serving: DishServing };
+export type Section = "meal" | "water" | "weight";
+export type MealType = NonNullable<Meal["meal_type"]>;
+export const mealTypes = ["breakfast", "lunch", "dinner", "snack"] as const satisfies readonly MealType[];
+
+// nnkienn: bảng dinh dưỡng trên Expo, ghi theo ngày hồ sơ và đọc lại số tổng từ API
+export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?: Section }) {
+  const styles = useFitStyles();
+  const ui = useNutritionStyles();
+  const { theme } = useFitAppearance();
+  const { t, easy, locale } = useLanguage();
+  const navigation = useNavigation();
+  const { top } = useSafeAreaInsets();
+  const [askConfirmation, dialog] = useConfirmDialog();
+  const copy = t.journal;
+  const [mealType, setMealType] = useState<MealType>();
+  const [describeMeal, setDescribeMeal] = useState(false);
+  const [foodIndex, setFoodIndex] = useState(0);
+  const [pastDay, setPastDay] = useState<string>();
+  const [mealText, setMealText] = useState("");
+  const [foods, setFoods] = useState<FoodChoice[]>();
+  const [draft, setDraft] = useState<Meal>();
+  const [camera, setCamera] = useState<"meal" | "weight">();
+  const [section, setSection] = useState<"meal" | "water">("meal");
+  const [composer, setComposer] = useState<Section | "report">();
+  const [openMeal, setOpenMeal] = useState<string>();
+  const [weightHistory, setWeightHistory] = useState(false);
+  const [editingMeal, setEditingMeal] = useState<{ id: string; amounts: string[] }>();
+  const [editingWater, setEditingWater] = useState<string>();
+  const [mealLimit, setMealLimit] = useState(10);
+  const [waterLimit, setWaterLimit] = useState(10);
+  const [permission, requestPermission] = useCameraPermissions();
+  const [waterAmount, setWaterAmount] = useState("");
+  const [weightAmount, setWeightAmount] = useState("");
+  const [weightConfirmation, setWeightConfirmation] = useState<WeighIn>();
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [undoable, setUndoable] = useState<Meal>();
+  const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const writing = useRef(false);
+  const pendingWater = useRef(new Map<string, string>());
+  const days = useRef<ComponentRef<typeof ScrollView>>(null);
+  const number = new Intl.NumberFormat(locale);
+  const grams = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
+  const time = new Intl.DateTimeFormat(locale, { timeStyle: "short" });
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
+  const data = useJournalData(pastDay, mealLimit, waterLimit);
+  const { simple, profileId, today, meals, setMeals, water, setWater, weights, setWeights, entry, setEntry, loadError, load, offline } = data;
+  const { state: queue, enqueue, discard, syncing, error: queueError } = useNutritionQueue();
+  const [pending, setPending] = useState<QueueEntry & { data: Preview }>();
+  const pendingDraft = useRef<QueueEntry & { data: Preview }>(undefined);
+  const [review, setReview] = useState<QueueEntry>();
+  const [dishSeed, setDishSeed] = useState<DishSeed>();
+  const [rescueIndex, setRescueIndex] = useState(0);
+  const day = pastDay ?? today;
+  const entries = queue.profile === profileId ? queue.entries : [];
+
+  useEffect(() => { setRescueIndex(0); }, [data.rescue?.day, data.rescue?.window?.meal_type]);
+
+  useFocusEffect(useCallback(() => () => setCamera(undefined), []));
+
+  useLayoutEffect(() => {
+    navigation.setOptions({ headerShown: false });
+  }, [navigation]);
+
+  // nnkienn: tải lại nhật ký hiện tại, giữ nguyên bản nháp và ngày đang chọn
+  async function refreshDay() {
+    if (refreshing || busy) return;
+    setRefreshing(true);
+    try { await load(); } finally { setRefreshing(false); }
+  }
+
+  // nnkienn: đóng biểu mẫu bên ngoài, bằng nút đóng hoặc nút Back Android
+  function closeComposer() {
+    if (busy || draft) return;
+    setPending(undefined);
+    pendingDraft.current = undefined;
+    setReview(undefined);
+    setFoods(undefined);
+    setDishSeed(undefined);
+    setCamera(undefined);
+    setError("");
+    setComposer(undefined);
+    setEditingWater(undefined);
+    setWeightConfirmation(undefined);
+  }
+
+  // nnkienn: đổi ngày lịch mà không để dữ liệu hoặc bản nháp nhảy sang ngày khác
+  function selectDay(value: string) {
+    if (writing.current || refreshing || draft || pending || value === day || !today || value > today) return;
+    setPastDay(value === today ? undefined : value);
+    setEntry(false);
+    setMeals(undefined);
+    setWater(undefined);
+    setWeights(undefined);
+    setMealLimit(10);
+    setWaterLimit(10);
+    setCamera(undefined);
+    setComposer(undefined);
+    setReview(undefined);
+    setDishSeed(undefined);
+    setFoods(undefined);
+    setMealType(undefined);
+    setMealText("");
+    setWeightAmount("");
+    setWeightConfirmation(undefined);
+    setWeightHistory(false);
+    setWaterAmount("");
+    setEditingMeal(undefined);
+    setEditingWater(undefined);
+    setError("");
+    setMessage("");
+  }
+
+  // nnkienn: khóa thao tác ghi đang gửi để không tạo nhiều bản ghi từ thao tác bấm liên tiếp
+  async function run(action: () => Promise<void>) {
+    if (writing.current) return;
+    writing.current = true;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    if (!simple) setUndoable(undefined);
+    try { await action(); }
+    catch (failure) { setError(nativeError(failure, t)); }
+    finally { writing.current = false; setBusy(false); }
+  }
+
+  // nnkienn: bữa backend đã tự lưu thì đóng biểu mẫu, báo calo còn lại và cho hoàn tác; còn lại hiện món để chọn
+  async function applyLog(result: MealLog) {
+    if (result.status !== "saved" || !result.meal) {
+      setFoodIndex(0);
+      if (result.meal_type) setMealType(result.meal_type);
+      setDishSeed(undefined);
+      setFoods(result.suggestions.map(suggestion => {
+        const portion = suggestion.portions?.find(part => part.size === suggestion.size && part.unit === suggestion.unit);
+        return { suggestion, portion, id: suggestion.food_id ?? "",
+          amount: (suggestion.dish_id || suggestion.alternatives?.length
+            ? suggestion.unit === "g" ? undefined : suggestion.quantity : suggestion.amount_g)?.toString() ?? "" };
+      }));
+      return;
+    }
+    void impactAsync(ImpactFeedbackStyle.Light);
+    setMealText("");
+    setFoods(undefined);
+    setComposer(undefined);
+    setUndoable(result.meal);
+    setMessage(!simple && !pastDay && result.remaining_calories != null
+      ? copy.mealLogged.replace("{calories}", number.format(result.meal.calories))
+        .replace("{remaining}", number.format(result.remaining_calories))
+      : copy.mealSaved);
+    if (!simple) await load();
+  }
+
+  // nnkienn: gửi nguyên câu cho backend tách món, quy gram và tự lưu khi chắc chắn
+  function analyze() {
+    void run(async () => {
+      setFoods(undefined);
+      await applyLog(apiData(await nativeApi.POST("/meals/log", { body: { text: mealText.trim(), day, meal_type: mealType } })));
+    });
+  }
+
+  // nnkienn: hoàn tác bữa vừa tự lưu bằng API xóa có sẵn
+  async function undo(meal: Meal) {
+    if (simple) {
+      const result = await askConfirmation({
+        title: easy.meal.cancel, detail: easy.meal.confirmCancel, cancelLabel: t.security.cancel,
+        actionLabel: easy.meal.cancel, destructive: true, large: true,
+      });
+      if (result !== "confirmed") return;
+    }
+    await run(async () => {
+      apiData(await nativeApi.DELETE("/meals/{meal_id}", { params: { path: { meal_id: meal.id } } }));
+      setUndoable(undefined);
+      setMessage(simple ? easy.meal.deleted : copy.mealUndone);
+      if (!simple) await load();
+    });
+  }
+
+  // nnkienn: xin quyền camera sau khi người dùng chọn chụp món hoặc mặt cân
+  async function openCamera(kind: "meal" | "weight") {
+    setError("");
+    try {
+      const access = permission?.granted ? permission : await requestPermission();
+      if (access.granted) setCamera(kind);
+      else {
+        setError(copy.photoDenied);
+        if (!access.canAskAgain) {
+          const result = await askConfirmation({
+            title: copy.photoDenied, cancelLabel: copy.cancel, actionLabel: copy.openCameraSettings,
+          });
+          if (result === "confirmed") await Linking.openSettings();
+        }
+      }
+    } catch {
+      setError(copy.photoDenied);
+    }
+  }
+
+  // nnkienn: mở camera món từ Tổng quan và giải thích trước khi xin quyền
+  const openMealShortcut = useEffectEvent(async () => {
+    router.setParams({ capture: undefined });
+    if (!permission?.granted) {
+      const result = await askConfirmation({
+        title: copy.mealPhotoHint, cancelLabel: copy.cancel, actionLabel: copy.takePhoto,
+      });
+      if (result !== "confirmed") return;
+    }
+    await openCamera("meal");
+    setSection("meal");
+    setMealType(undefined);
+    setComposer("meal");
+  });
+
+  useEffect(() => {
+    if (simple === false && capture && day && permission && !busy && !draft) void openMealShortcut();
+  }, [simple, capture, day, permission, busy, draft]);
+
+  // nnkienn: mở đúng biểu mẫu khi chọn từ bảng ghi nhanh, kể cả khi đang đứng ở Dinh dưỡng
+  useEffect(() => {
+    if (!shortcut || simple === undefined) return;
+    setMealType(undefined);
+    setSection(shortcut === "water" ? "water" : "meal");
+    setComposer(shortcut);
+    router.setParams({ entry: undefined });
+  }, [shortcut, simple]);
+
+  // nnkienn: gửi ảnh đã nén, chuyển sang hàng đợi nếu mất mạng và xóa tệp ngay khi đã xử lý
+  async function recognizePhoto(kind: "meal" | "weight", file: File) {
+    let queued = false;
+    try {
+      await run(async () => {
+        if (!profileId) return;
+        if (kind === "meal") {
+          setFoods(undefined);
+          setDishSeed(undefined);
+          const query = { day, meal_type: mealType };
+          if (offline && !day) { setError(t.offline); return; }
+          try {
+            if (!offline) {
+              const result = await sendMealPhoto(profileId, file, query);
+              if (result.response.status === 429) { setError(t.nutrition.photoLimited); return; }
+              await applyLog(apiData(result));
+              return;
+            }
+          } catch (failure) {
+            if (!(failure instanceof TypeError) || !day) throw failure;
+          }
+          await enqueue({ id: randomUUID(), created: Date.now(), data: { kind: "photo", query, file: file.name } });
+          queued = true;
+          setComposer(undefined);
+          setMessage(t.nutrition.queued);
+        } else {
+          const bytes = await file.bytes();
+          const result = apiData(await nativeApi.POST("/weight-logs/recognition/photo", {
+            headers: { "Content-Type": "image/webp" }, body: "", bodySerializer: () => bytes,
+          }));
+          if (result.weight_kg == null) setError(copy.photoInvalid);
+          else {
+            setWeightAmount(String(result.weight_kg));
+            setWeightConfirmation(undefined);
+          }
+        }
+      });
+    } finally {
+      try { if (!queued) deletePhoto(file); } finally { setCamera(undefined); }
+    }
+  }
+
+  // nnkienn: mở món đã nhận diện khi đồng bộ, giữ ngày gốc của ảnh
+  function reviewPhoto(entry: QueueEntry) {
+    if (entry.data.kind !== "review") return;
+    setReview(entry);
+    setSection("meal");
+    setComposer("meal");
+    setMealType(entry.data.result.meal_type ?? undefined);
+    void applyLog(entry.data.result);
+  }
+
+  // nnkienn: thay món hoặc khẩu phần trong mẫu hiện tại
+  function changeFood(index: number, values: Partial<Pick<FoodChoice, "id" | "amount" | "dish" | "portion">>) {
+    setFoods(current => current?.map((food, position) => position === index ? { ...food, ...values } : food));
+  }
+
+  // nnkienn: gửi món đã chọn lên backend để xem trước dinh dưỡng
+  function preview(items?: DraftItem[]) {
+    const selected = items ?? foods?.map(food => {
+      const amount = Number(food.amount.replace(",", "."));
+      const dish = food.dish?.id ?? food.suggestion.dish_id;
+      return dish && food.portion ? dishItem(dish, food.portion, amount) : recognizedItem(food.suggestion, food.id, amount);
+    });
+    if (!selected?.length || (!day && !simple)) return;
+    const logDay = review?.data.kind === "review" ? review.data.result.day ?? day : day;
+    void run(async () => {
+      setDraft(apiData(await nativeApi.POST("/meals/drafts", { body: { day: logDay, meal_type: mealType, items: selected } })));
+    });
+  }
+
+  // nnkienn: hiện bản nháp máy chủ hoặc giữ yêu cầu có UUID và số tạm tính nếu kết nối lỗi
+  function previewQueued(data: Preview) {
+    if (!day || writing.current) return;
+    const id = randomUUID();
+    const entry: QueueEntry & { data: Preview } = { id, created: Date.now(), data };
+    entry.data.body = { ...entry.data.body, client_id: id };
+    void run(async () => {
+      pendingDraft.current = entry;
+      if (!offline) {
+        try {
+          if (entry.data.kind === "repeat") {
+            setDraft(apiData(await nativeApi.POST("/meals/{meal_id}/repeat", {
+              params: { path: { meal_id: entry.data.meal.id } }, body: entry.data.body,
+            })));
+          } else {
+            setDraft(apiData(await nativeApi.POST("/meals/drafts", { body: entry.data.body })));
+          }
+          return;
+        } catch (failure) {
+          if (!(failure instanceof TypeError)) throw failure;
+        }
+      }
+      setPending(entry);
+    });
+  }
+
+  // nnkienn: đưa lựa chọn khẩu phần từ kho qua xem trước và chuẩn bị ghi offline
+  function previewDish(item: DishItem, estimate?: { name: string; calories: number }) {
+    if (!estimate) { preview([item]); return; }
+    previewQueued({ kind: "meal", name: estimate.name, calories: estimate.calories * item.quantity,
+      body: { day: review?.data.kind === "review" ? review.data.result.day ?? day : day, meal_type: mealType, items: [item] } });
+  }
+
+  // nnkienn: lặp lại bữa cũ với ngày đang ghi và xác nhận trước khi đưa vào hàng đợi
+  function repeat(meal: Meal, targetDay = day) {
+    setSection("meal");
+    setComposer("meal");
+    setCamera(undefined);
+    setMealType(meal.meal_type ?? undefined);
+    setFoods(undefined);
+    setDishSeed(undefined);
+    previewQueued({ kind: "repeat", meal, body: { day: targetDay, meal_type: meal.meal_type } });
+  }
+
+  // nnkienn: lưu bữa trên máy sau khi người dùng xác nhận số tạm tính
+  async function savePending(entry: QueueEntry & { data: Preview }) {
+    await enqueue(entry);
+    if (review) await discard(review);
+    setReview(undefined);
+    setPending(undefined);
+    pendingDraft.current = undefined;
+    setComposer(undefined);
+    setMessage(t.nutrition.queued);
+  }
+
+  // nnkienn: xác nhận bỏ bữa hoặc ảnh đang chờ đồng bộ
+  async function discardEntry(entry: QueueEntry) {
+    if (await askConfirmation({ title: copy.confirmDelete, cancelLabel: copy.cancel, actionLabel: copy.remove, destructive: true, large: simple }) !== "confirmed") return;
+    await run(() => discard(entry));
+  }
+
+  // nnkienn: ẩn thẻ qua backend cho mọi thiết bị của hồ sơ
+  function dismissRescue() {
+    void run(async () => {
+      apiData(await nativeApi.POST("/meals/rescue/dismiss"));
+      data.setRescue(undefined);
+    });
+  }
+
+  // nnkienn: xác nhận hoặc hủy bản nháp bằng cùng định danh đã cấp
+  function finishMeal(meal: Meal, confirm: boolean) {
+    const params = { path: { meal_id: meal.id } };
+    void run(async () => {
+      if (confirm) {
+        let saved: Meal;
+        try {
+          saved = apiData(await nativeApi.PUT("/meals/{meal_id}/confirmation", { params }));
+        } catch (failure) {
+          if (!(failure instanceof TypeError) || !pendingDraft.current) throw failure;
+          await savePending(pendingDraft.current);
+          setDraft(undefined);
+          return;
+        }
+        if (review) await discard(review);
+        setReview(undefined);
+        pendingDraft.current = undefined;
+        setUndoable(saved);
+        void impactAsync(ImpactFeedbackStyle.Light);
+        setMealText("");
+        setFoods(undefined);
+        setComposer(undefined);
+        setMessage(copy.mealSaved);
+        if (!simple) await load();
+      } else {
+        apiData(await nativeApi.DELETE("/meals/{meal_id}", { params }));
+        pendingDraft.current = undefined;
+      }
+      setDraft(undefined);
+    });
+  }
+
+  // nnkienn: thử lại với cùng UUID để mạng chập chờn không cộng trùng lần uống
+  function saveWater(amount: number) {
+    if (!water) return;
+    void run(async () => {
+      const entry_id = editingWater ?? pendingWater.current.get(water.day) ?? randomUUID();
+      if (!editingWater) pendingWater.current.set(water.day, entry_id);
+      apiData(await nativeApi.PUT("/water-logs/{entry_id}", {
+        params: { path: { entry_id } }, body: { day: water.day, amount_ml: amount },
+      }));
+      if (!editingWater) pendingWater.current.delete(water.day);
+      void impactAsync(ImpactFeedbackStyle.Light);
+      setEditingWater(undefined);
+      setWaterAmount("");
+      setComposer(undefined);
+      setMessage(t.dashboard.waterSaved);
+      await load();
+    });
+  }
+
+  // nnkienn: yêu cầu xác nhận khi API phát hiện số cân mới khác mốc gần nhất
+  function saveWeight(day: string, weight_kg: string, previous?: WeighIn) {
+    const params = { path: { day } };
+    void run(async () => {
+      const result = await nativeApi.PUT("/weight-logs/{day}", { params, body: { weight_kg, confirmed_previous: previous } });
+      if (result.response.status === 409 && result.error && "code" in result.error && result.error.code === "weight_confirmation_required") {
+        setWeightConfirmation(result.error.previous);
+        return;
+      }
+      apiData(result);
+      setWeightAmount("");
+      setWeightConfirmation(undefined);
+      setComposer(undefined);
+      setMessage(copy.weightSaved);
+      await load();
+    });
+  }
+
+  // nnkienn: xác nhận xóa rồi làm mới tổng và lịch sử từ máy chủ
+  async function confirmRemove(action: () => Promise<{ response: Response; error?: unknown }>) {
+    const result = await askConfirmation({
+      title: copy.confirmDelete, cancelLabel: copy.cancel, actionLabel: copy.remove, destructive: true,
+    });
+    if (result === "confirmed") await run(async () => { apiData(await action()); await load(); });
+  }
+
+  // nnkienn: sửa khẩu phần bằng API, cập nhật tổng từ phản hồi ngày
+  function savePortions() {
+    if (!editingMeal) return;
+    const { id, amounts } = editingMeal;
+    void run(async () => {
+      apiData(await nativeApi.PUT("/meals/{meal_id}/portions", {
+        params: { path: { meal_id: id } }, body: { amounts: amounts.map(amount => Number(amount.replace(",", "."))) },
+      }));
+      setEditingMeal(undefined);
+      await load();
+    });
+  }
+
+  // nnkienn: xác nhận hủy bản nháp trước khi quay về bước sửa khẩu phần
+  async function cancelSimpleDraft(meal: Meal) {
+    const result = await askConfirmation({
+      title: copy.confirmDelete, cancelLabel: t.security.cancel, actionLabel: copy.cancel, destructive: true, large: true,
+    });
+    if (result === "confirmed") finishMeal(meal, false);
+  }
+
+
+  return {
+    simple, top, loadError, t, load, foods, foodIndex, setError, draft, cancelSimpleDraft, setFoodIndex, setFoods,
+    describeMeal, message, undoable, setDescribeMeal, easy, dialog, styles, error, copy, busy, finishMeal, undo,
+    changeFood, preview, mealText, setMealText, ui, analyze, mealType, setMealType, weights, day, section, composer,
+    meals, setCamera, setComposer, openMeal, number, setOpenMeal, theme, time, grams, editingMeal, setEditingMeal,
+    savePortions, confirmRemove, refreshing, refreshDay, today, selectDay, days, locale, weekday, entry, setSection,
+    water, closeComposer, camera, recognizePhoto, openCamera, mealLimit, setMealLimit, saveWater, setEditingWater,
+    setWaterAmount, waterAmount, editingWater, waterLimit, setWaterLimit, setWeightConfirmation, weightAmount,
+    setWeightAmount, weightConfirmation, saveWeight, weightHistory, setWeightHistory,
+    profileId, offline, catalogError: data.catalogError, entries, syncing, queueError, reviewPhoto, discard,
+    pending, setPending, savePending: () => pending && run(() => savePending(pending)), repeat, previewDish,
+    discardEntry, review, dishSeed, setDishSeed, rescue: data.rescue, rescueIndex, setRescueIndex, dismissRescue,
+  };
+}
