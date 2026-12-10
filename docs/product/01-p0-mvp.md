@@ -217,7 +217,8 @@ quyết định của `adjust_calories`. Lời nhắn do AI viết, mọi số d
 
 ## 4. Bốn hàm lõi (học bằng trace)
 
-Các hàm này nằm ở `apps/backend/app/domain/`. Codex tạo **kiểu dữ liệu, stub `raise NotImplementedError` và test** (để đỏ) ở
+Các hàm này nằm ở `apps/backend/app/domain/`: `nutrition/targets.py` (`calc_targets`), `training/exercises.py`
+(`select_exercises`), `training/progression.py` (`next_load`) và `nutrition/calories.py` (`adjust_calories`). Codex tạo **kiểu dữ liệu, stub `raise NotImplementedError` và test** (để đỏ) ở
 `apps/backend/tests/hand_coded/`, rồi nối dây xung quanh. **Codex không viết thân 4 hàm này.** Claude viết thân hàm trong buổi học,
 có cài lỗi; người dùng chạy, trace, tìm lỗi và giải thích (CLAUDE.md). Hàm chỉ được commit khi lỗi đã sửa và test xanh.
 

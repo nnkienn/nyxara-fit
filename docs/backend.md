@@ -11,11 +11,11 @@ Các endpoint chia theo nghiệp vụ như các router con của Newway. Mỗi n
 | Nhật ký bữa ăn và tra mã vạch | `apps/backend/app/presentation/api/routes/meals.py` |
 | Nhật ký nước, số cân và báo cáo | `apps/backend/app/presentation/api/routes/tracking.py` |
 
-Router tập luyện dùng chung `presentation/api/health_dependencies.py`. Điều kiện hồ sơ đã hoàn tất và đồng ý xử lý dữ liệu nằm ở `application/health_profile.py`. Router nhật ký nối `application/meals.py` với `domain/meals.py`, `domain/ports/meals.py` và `infrastructure/adapters/meals/`. Migration nằm trong `alembic/versions/`.
+Router tập luyện dùng chung `presentation/api/health_dependencies.py`. Điều kiện hồ sơ đã hoàn tất và đồng ý xử lý dữ liệu nằm ở `application/health/profile.py`. Router nhật ký nối `application/nutrition/meals.py` với `domain/nutrition/meals.py`, `domain/ports/meals.py` và `infrastructure/adapters/meals/`. Migration nằm trong `alembic/versions/`.
 
 ## Phân quyền dữ liệu sức khỏe
 
-`application/authorization.py` kiểm quyền theo phiên và hồ sơ đích. Tài khoản có email chưa xác minh nhận `403` với `code: "email_verification_required"` khi ghi đồng ý, hồ sơ sức khỏe, sàng lọc, lộ trình, bữa ăn, nước uống, cân nặng, buổi tập hoặc truy cập tùy chọn AI và thông báo. Phiên của hồ sơ được quản lý không có email vẫn ghi được dữ liệu của chính hồ sơ đó.
+`application/auth/authorization.py` kiểm quyền theo phiên và hồ sơ đích. Tài khoản có email chưa xác minh nhận `403` với `code: "email_verification_required"` khi ghi đồng ý, hồ sơ sức khỏe, sàng lọc, lộ trình, bữa ăn, nước uống, cân nặng, buổi tập hoặc truy cập tùy chọn AI và thông báo. Phiên của hồ sơ được quản lý không có email vẫn ghi được dữ liệu của chính hồ sơ đó.
 
 Người quản lý đã xác minh có thể đọc hồ sơ và báo cáo được cấp quyền, cập nhật hồ sơ, quản lý tài khoản trong hộ, ghi đồng ý, ghi hồ sơ sức khỏe, sàng lọc, tạo và chỉnh lộ trình. API bữa ăn, nước uống, cân nặng và buổi tập lấy hồ sơ từ phiên của chính người tập. Nếu use case yêu cầu quyền ghi các dữ liệu này trên hồ sơ được quản lý, `authorize` trả lỗi `NotFound` (HTTP 404).
 

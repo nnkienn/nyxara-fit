@@ -19,7 +19,7 @@
   tự tính các số này. Câu trả lời của LLM chỉ được nhắc lại số mà tool trả về.
 - **LLM chỉ chọn trong danh sách ứng viên.** Đầu ra chọn bài phải là `exercise_id` có trong ứng viên; code kiểm lại, sai thì lấy
   ứng viên đầu.
-- **Tín hiệu khẩn cấp do code nhận, chạy trước LLM** (`app/domain/safety.py`): đau ngực, khó thở, ngất, yếu/tê nửa người, nói
+- **Tín hiệu khẩn cấp do code nhận, chạy trước LLM** (`app/domain/health/safety.py`): đau ngực, khó thở, ngất, yếu/tê nửa người, nói
   ngọng đột ngột… Khi khớp: dừng gợi ý tập, khuyên gọi 115, không gửi câu đó cho LLM.
 - Không chẩn đoán, không kê thuốc, không đưa thực đơn điều trị bệnh. Sàng lọc `stop` thì không tạo lộ trình.
 - App phải chạy được khi không có LLM: lộ trình lấy ứng viên đầu tiên và dùng câu giải thích mẫu.
@@ -31,6 +31,7 @@
 - Tên hàm, biến, file **tiếng Anh**. Comment và tài liệu `docs/` viết tiếng Việt.
 - Kiến trúc **hexagonal**: `app/domain` (kiểu dữ liệu, hàm thuần, `ports` là Protocol) ← `app/application` ←
   `app/infrastructure/adapters` ← `app/presentation`. `domain` và `application` không import SQLAlchemy hay HTTP client.
+  Trong mỗi tầng, code chia theo tính năng; đặt file mới theo [docs/architecture/structure.md](docs/architecture/structure.md).
 - Router mỏng, logic ở `application`. Lỗi nghiệp vụ là exception riêng trong `app/domain/errors.py`, đổi sang HTTP **ở một exception
   handler duy nhất**. Không rải `try/except` trong router.
 - Cấu hình đọc từ env ở **một chỗ**: `app/config.py`. Thiếu biến bắt buộc thì báo lỗi rõ khi khởi động.
