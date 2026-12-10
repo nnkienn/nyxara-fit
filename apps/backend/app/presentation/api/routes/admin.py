@@ -1,13 +1,15 @@
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Response
 from pydantic import BaseModel, Field, StrictBool
 
 from app.application.auth.authorization import authorize
+from app.domain.nutrition.estimates import DishCandidate, PhotoQuality
 from app.domain.training.catalog import CatalogExercise
 from app.infrastructure.adapters.llm.metrics import prometheus_text
 from app.presentation.api.auth_dependencies import CurrentActor
-from app.presentation.api.dependencies import VideoReviews
+from app.presentation.api.dependencies import Meals, VideoReviews
 
 router = APIRouter(prefix="/admin", tags=["Quản trị"])
 
@@ -70,3 +72,36 @@ async def update_video(
         actor, exercise_id, payload.video_url.strip(), payload.approved
     )
     return VideoReview.from_catalog(entry)
+
+
+
+# nnkienn: lệnh duyệt công thức phải là lựa chọn rõ ràng của người quản trị
+class DishReviewInput(BaseModel):
+    approved: StrictBool
+
+
+# nnkienn: xem công thức chờ đủ lượt, chỉ trả số liệu tổng hợp
+@router.get("/dish-candidates", operation_id="listDishCandidates")
+async def list_dish_candidates(
+    response: Response, actor: CurrentActor, service: Meals,
+) -> tuple[DishCandidate, ...]:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.dish_candidates(actor)
+
+
+# nnkienn: chấp nhận hoặc từ chối món chờ duyệt
+@router.put("/dish-candidates/{key}", operation_id="reviewDishCandidate")
+async def review_dish_candidate(
+    key: UUID, payload: DishReviewInput, response: Response, actor: CurrentActor, service: Meals,
+) -> DishCandidate:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.review_dish(actor, key, payload.approved)
+
+
+# nnkienn: thống kê tỉ lệ đổi món ảnh theo lượt ghi trong bảy ngày
+@router.get("/dish-photo-quality", operation_id="getDishPhotoQuality")
+async def dish_photo_quality(
+    response: Response, actor: CurrentActor, service: Meals,
+) -> PhotoQuality:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.photo_quality(actor)

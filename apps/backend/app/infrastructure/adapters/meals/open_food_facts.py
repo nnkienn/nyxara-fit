@@ -103,4 +103,5 @@ class OpenFoodFacts:
             product.product_name, calories, reference_amount, unit,
             product.serving_size, barcode, f"https://world.openfoodfacts.org/product/{barcode}",
             macros,
+            nutrition_source="barcode",
         )

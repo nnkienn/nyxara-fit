@@ -28,6 +28,7 @@ from app.domain.errors import (
     InvalidProfile,
     InvalidTrackingDate,
     InvalidVideoURL,
+    MealConfirmationRequired,
     NotFound,
     OAuthUnavailable,
     PhotoUnavailable,
@@ -51,7 +52,7 @@ from app.infrastructure.adapters.llm.openai_compatible import (
     OpenAICompatibleLLM,
 )
 from app.infrastructure.adapters.llm.photo_cache import RedisPhotoCache
-from app.infrastructure.adapters.meals.catalog import export_catalog, load_dishes, load_foods
+from app.infrastructure.adapters.meals.catalog import load_dishes, load_foods
 from app.infrastructure.adapters.meals.open_food_facts import OpenFoodFacts
 from app.infrastructure.database import create_database_engine
 from app.presentation.api.auth_dependencies import enforce_csrf
@@ -148,17 +149,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
         app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
         async with app.state.session_factory.begin() as db:
-            app.state.dishes = await load_dishes(
+            app.state.fixture_dishes = await load_dishes(
                 db, FIXTURE_DIRECTORY / "dishes.json", app.state.foods,
             )
-        app.state.dish_catalog = export_catalog(app.state.dishes)
         app.state.foods = {
             dish.id: CatalogFood(
                 dish.id, dish.portions[0].item.food, dish.aliases,
                 tuple(FoodPortion(serving.unit, serving.item.amount, dish.source)
                       for serving in dish.portions if serving.size == "medium"),
             )
-            for dish in app.state.dishes.values()
+            for dish in app.state.fixture_dishes.values()
         } | app.state.foods
         embedder = (OpenAICompatibleEmbedder(llm_http, settings.llm_embedding_model)
                     if llm_http else None)
@@ -194,6 +194,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
         yield
     finally:
+        published_search = getattr(app.state, "published_food_search", None)
+        if published_search is not None:
+            await published_search[1].close()
         if food_search is not None:
             await food_search.close()
         await food_http.aclose()
@@ -217,6 +220,9 @@ async def handle_domain_error(request: Request, error: DomainError) -> JSONRespo
     payload = {"detail": str(error)}
     if isinstance(error, EmailVerificationRequired):
         payload["code"] = "email_verification_required"
+    if isinstance(error, MealConfirmationRequired):
+        payload["code"] = "meal_confirmation_required"
+        payload["warnings"] = jsonable_encoder(error.warnings)
     if isinstance(error, WeightConfirmationRequired):
         payload["code"] = "weight_confirmation_required"
         payload["previous"] = jsonable_encoder(error.previous)

@@ -70,7 +70,7 @@ class FoodSearch:
                     vectors = await asyncio.shield(self.index_task)
                 if not vectors:
                     return matches[offset:offset + limit]
-                query = unit_vector((await self.embedder.embed([text]))[0])
+                query = await self.embed_query(text)
                 scores = {
                     key: max(sum(a * b for a, b in zip(query, vector, strict=True))
                              for vector in aliases)
@@ -81,3 +81,31 @@ class FoodSearch:
         matches.extend(sorted((key for key, score in scores.items() if score >= 0.58),
                               key=lambda key: (-scores[key], key)))
         return matches[offset:offset + limit]
+
+    # nnkienn: dùng cùng chuẩn hóa embedding cho tìm món và truy vấn USDA
+    async def embed_query(self, query: str) -> list[float]:
+        if self.embedder is None:
+            raise LLMUnavailable
+        vectors = await self.embedder.embed([query])
+        if len(vectors) != 1:
+            raise LLMUnavailable
+        return unit_vector(vectors[0])
+
+    # nnkienn: chọn ba tên món đã duyệt gần nhất, lọc mã đang đo trước khi xếp hạng
+    async def nearby_examples(self, query: str, keys: set[str]) -> tuple[str, ...]:
+        if not keys:
+            return ()
+        if self.embedder is None:
+            raise LLMUnavailable
+        vectors = self.vectors
+        if not vectors:
+            if self.index_task is None or self.index_task.done():
+                self.index_task = asyncio.create_task(self.build_index(self.embedder))
+            vectors = await asyncio.shield(self.index_task)
+        embedded = await self.embed_query(query)
+        scores = {
+            key: max(sum(a * b for a, b in zip(embedded, vector, strict=True))
+                     for vector in vectors[key])
+            for key in keys if key in vectors
+        }
+        return tuple(sorted(scores, key=lambda key: (-scores[key], key))[:3])

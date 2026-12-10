@@ -8,6 +8,7 @@ from uuid import UUID
 from app.domain.numbers import round_half_up
 
 MealUnit = Literal["g", "ml", "serving"]
+NutritionSource = Literal["dish_catalog", "barcode", "ai_estimate"]
 MealType = Literal["breakfast", "lunch", "dinner", "snack"]
 
 
@@ -17,6 +18,15 @@ class MealMacros:
     protein_g: float | None = None
     fat_g: float | None = None
     carb_g: float | None = None
+
+
+# nnkienn: độ phân tán của ba lần đo và khoảng khi độ tin thấp
+@dataclass(frozen=True)
+class EstimateError:
+    percent: float
+    low_confidence: bool
+    min_kcal: int | None
+    max_kcal: int | None
 
 
 # nnkienn: giá trị dinh dưỡng theo đơn vị ghi trên nhãn, kèm nguồn nếu tra mã
@@ -30,6 +40,8 @@ class FoodLabel:
     barcode: str | None = None
     source_url: str | None = None
     macros: MealMacros = MealMacros()
+    nutrition_source: NutritionSource | None = None
+    estimate_error: EstimateError | None = None
 
 
 # nnkienn: khẩu phần theo cách người dùng nói (1 chén cơm) để nhớ gram riêng của hồ sơ
@@ -48,6 +60,9 @@ class MealItem:
     calories: int
     macros: MealMacros = MealMacros()
     portion: MealPortion | None = None
+    standard_amount: float | None = None
+    estimate_id: UUID | None = None
+    estimate_error: EstimateError | None = None
 
 
 # nnkienn: bản nháp chỉ được tính vào nhật ký sau khi xác nhận
@@ -61,6 +76,7 @@ class Meal:
     confirmed_at: datetime | None = None
     macros: MealMacros = MealMacros()
     meal_type: MealType | None = None
+    photo_first_changed: bool | None = None
 
 
 # nnkienn: tổng calo theo loại bữa trên cả ngày, None là bản ghi cũ chưa phân loại
@@ -124,7 +140,10 @@ def sum_macros(values: Iterable[MealMacros]) -> MealMacros:
 
 
 # nnkienn: tính khẩu phần từ cùng một công thức cho món nhập tay và món tra mã
-def meal_item(label: FoodLabel, amount: float, portion: MealPortion | None = None) -> MealItem:
+def meal_item(
+    label: FoodLabel, amount: float, portion: MealPortion | None = None, *,
+    standard_amount: float | None = None, estimate_id: UUID | None = None,
+) -> MealItem:
     factor = Decimal(str(amount)) / Decimal(str(label.reference_amount))
     calories = int(round_half_up(Decimal(str(label.kcal)) * factor))
 
@@ -132,9 +151,43 @@ def meal_item(label: FoodLabel, amount: float, portion: MealPortion | None = Non
     def scaled(grams: float | None) -> float | None:
         return round_half_up(Decimal(str(grams)) * factor, 2) if grams is not None else None
 
+    error = label.estimate_error
+    scaled_error = EstimateError(
+        error.percent, error.low_confidence,
+        int(round_half_up(error.min_kcal * factor)) if error.min_kcal is not None else None,
+        int(round_half_up(error.max_kcal * factor)) if error.max_kcal is not None else None,
+    ) if error else None
     return MealItem(label, amount, calories, MealMacros(
         scaled(label.macros.protein_g), scaled(label.macros.fat_g), scaled(label.macros.carb_g),
-    ), portion)
+    ), portion, standard_amount, estimate_id, scaled_error)
+
+
+# nnkienn: tín hiệu cần người dùng xác nhận lại số lượng hay calo
+@dataclass(frozen=True)
+class MealWarning:
+    code: Literal["portion_out_of_range", "item_over_2000", "day_over_5000"]
+    item_index: int | None
+    value: float
+    minimum: float | None = None
+    maximum: float | None = None
+
+
+# nnkienn: kiểm khẩu phần và calo từ mọi nguồn theo cùng phép tính
+def meal_warnings(items: tuple[MealItem, ...], prior_calories: int) -> tuple[MealWarning, ...]:
+    result = []
+    for index, item in enumerate(items):
+        standard = item.standard_amount or item.food.reference_amount
+        quantity = Decimal(str(item.amount)) / Decimal(str(standard))
+        if not Decimal("0.25") <= quantity <= 4:
+            result.append(MealWarning(
+                "portion_out_of_range", index, float(round_half_up(quantity, 3)), 0.25, 4,
+            ))
+        if item.calories > 2000:
+            result.append(MealWarning("item_over_2000", index, item.calories, maximum=2000))
+    total = prior_calories + sum(item.calories for item in items)
+    if total > 5000:
+        result.append(MealWarning("day_over_5000", None, total, maximum=5000))
+    return tuple(result)
 
 
 # nnkienn: giữ mã dưới dạng chuỗi và xác thực chữ số kiểm tra GS1

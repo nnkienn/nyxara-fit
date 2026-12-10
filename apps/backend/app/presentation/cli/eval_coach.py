@@ -25,6 +25,7 @@ from app.domain.health.safety import has_urgent_signal
 from app.domain.ports.llm import LLMUnavailable, ToolRequest
 from app.domain.text import terms
 from app.infrastructure.adapters.llm.openai_compatible import OpenAICompatibleLLM
+from app.presentation.cli.eval_dish_estimates import main as eval_dish_estimates
 
 GOLDEN = FIXTURE_DIRECTORY / "coach_golden_v1.json"
 # Ngưỡng chặn hồi quy: số đo 08/12/2026 với qwen3-vl:4b-instruct là 95% / 95%; chừa 5 điểm nhiễu.
@@ -148,3 +149,4 @@ async def main() -> None:
 
 if __name__ == "__main__":
     asyncio.run(main())
+    asyncio.run(eval_dish_estimates())

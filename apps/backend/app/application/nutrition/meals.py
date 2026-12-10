@@ -5,6 +5,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from functools import partial
 from typing import Annotated, Literal, Self
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
@@ -22,11 +23,19 @@ from pydantic import (
 from app.application.auth.authorization import authorize
 from app.application.health.ai_preferences import AIBackup
 from app.application.health.profile import effective_nutrition, require_health, tracking_day
+from app.application.nutrition.estimates import DishEstimator, NutritionQuote
 from app.application.nutrition.food_search import FoodSearch
 from app.application.prompts.food_tracking import MEAL_LOG_PHOTO_V2, MEAL_LOG_V1
 from app.domain.auth.accounts import Actor
-from app.domain.errors import HealthConflict, InvalidMeal, NotFound, PhotoUnavailable
+from app.domain.errors import (
+    HealthConflict,
+    InvalidMeal,
+    MealConfirmationRequired,
+    NotFound,
+    PhotoUnavailable,
+)
 from app.domain.health.profile import HealthProfile
+from app.domain.health.safety import has_urgent_signal
 from app.domain.numbers import round_half_up
 from app.domain.nutrition.dishes import (
     SIZE_FACTORS,
@@ -39,6 +48,7 @@ from app.domain.nutrition.dishes import (
     recipe_label,
 )
 from app.domain.nutrition.energy import workout_energy
+from app.domain.nutrition.estimates import DishCandidate, PhotoQuality, accepts_candidate
 from app.domain.nutrition.meal_rescue import (
     MealRescue,
     RescuePreference,
@@ -56,12 +66,13 @@ from app.domain.nutrition.meals import (
     MealType,
     MealUnit,
     meal_item,
+    meal_warnings,
     remaining_macro,
     sum_macros,
 )
 from app.domain.ports.health import HealthStore
 from app.domain.ports.llm import LLMClient, LLMUnavailable, VisionClient
-from app.domain.ports.meals import FoodCatalog, MealStore
+from app.domain.ports.meals import FoodCatalog, MealStore, PhotoReviewStore
 from app.domain.ports.tracking import TrackingStore
 from app.domain.text import terms
 
@@ -96,6 +107,13 @@ class FoodPortion:
     unit: str
     grams: float
     source: str
+
+
+# nnkienn: chọn kết quả ước tính đã tính sẵn, không nhận số dinh dưỡng từ thiết bị
+@dataclass(frozen=True)
+class EstimatePortion:
+    estimate_id: UUID
+    amount: float
 
 
 # nnkienn: nhãn nguồn và tên gọi tiếng Việt đã được biên tập
@@ -135,6 +153,7 @@ class MealLog:
     remaining_calories: int | None = None
     day: date | None = None
     meal_type: MealType | None = None
+    photo_review_id: UUID | None = None
 
 
 Quantity = Annotated[float, Field(gt=0, le=3000, allow_inf_nan=False)]
@@ -376,10 +395,12 @@ async def model_dishes(
 
 # nnkienn: gram mỗi đơn vị của các món ghi theo chén/quả… để lần sau dùng khẩu phần riêng
 def spoken_portions(meal: Meal) -> dict[MealPortion, float]:
+    last = {(item.portion.food_id, item.portion.unit): item
+            for item in meal.items if item.portion is not None}
     return {
         item.portion: float(round_half_up(
             Decimal(str(item.amount)) / Decimal(str(item.portion.quantity)), 3))
-        for item in meal.items if item.portion is not None
+        for item in last.values()
     }
 
 
@@ -391,7 +412,7 @@ class MealService:
         limit_lookup: Callable[[str], Awaitable[None]], foods: dict[str, CatalogFood],
         search: FoodSearch, limit_search: Callable[[str], Awaitable[None]],
         *, dishes: dict[str, Dish], tracking: TrackingStore, exercise_met: dict[str, float],
-        dish_catalog: DishCatalogExport,
+        dish_catalog: DishCatalogExport, estimator: DishEstimator, photos: PhotoReviewStore,
     ) -> None:
         self.meals = meals
         self.health = health
@@ -404,6 +425,8 @@ class MealService:
         self.tracking = tracking
         self.exercise_met = exercise_met
         self.dish_catalog = dish_catalog
+        self.estimator = estimator
+        self.photos = photos
 
     # nnkienn: tra sản phẩm trước khi người dùng xác nhận khẩu phần
     async def product(self, actor: Actor, barcode: str) -> FoodLabel:
@@ -461,6 +484,75 @@ class MealService:
         )
         return replace(dish, ingredients=ingredients, portions=portions)
 
+    # nnkienn: tra kho, bao bì, khẩu phần riêng, bộ nhớ đệm rồi mới phân tích
+    async def quote(
+        self, actor: Actor, name: str, barcode: str | None, amount: float | None,
+        local: LLMClient | None, backup: AIBackup | None,
+    ) -> NutritionQuote:
+        await self.require_recognition(actor)
+        exact, _ = self.search.lexical(name)
+        dish_ids = [key for key in exact if key in self.dishes]
+        if len(dish_ids) == 1:
+            dish = self.dishes[dish_ids[0]]
+            serving = next(part.item for part in dish.portions if part.size == "medium")
+            return NutritionQuote("review", meal_item(
+                serving.food, amount or serving.amount, standard_amount=serving.amount,
+            ), dish_id=dish.id)
+        if barcode:
+            try:
+                label = await self.product(actor, barcode)
+            except NotFound:
+                pass
+            else:
+                return NutritionQuote("review", meal_item(label, amount or label.reference_amount))
+
+        key = " ".join(terms(name))
+        if not key or has_urgent_signal(name) or not all(
+            char.isalpha() or char.isspace() or char == "-" for char in name
+        ):
+            raise InvalidMeal("Chỉ nhập tên món để tra khẩu phần.")
+        await self.limit_search(str(actor.profile_id))
+        source = partial(backup.backup_for, actor, actor.profile_id) if backup else None
+        store = self.estimator.store
+        async with self.meals.transaction():
+            personal = await self.meals.portions(actor.profile_id)
+            serving = personal.get((f"estimate-{key}", "phần"))
+            estimate = await store.cached_estimate(key)
+            if estimate is None:
+                await store.lock_estimate(key)
+                estimate = await store.cached_estimate(key)
+                if estimate is None:
+                    estimate = await self.estimator.analyze(name, self.dishes, local, source)
+                    if estimate is not None:
+                        await store.save_estimate(key, estimate)
+        if estimate is None:
+            return NutritionQuote(
+                "manual", message="Chưa đủ dữ liệu cho món này. Bạn nhập tay nhé.",
+            )
+        label = estimate.recipe.label
+        item = meal_item(
+            label, amount or serving or label.reference_amount, estimate_id=estimate.id,
+        )
+        return NutritionQuote("review", item, estimate=estimate)
+
+    # nnkienn: kiểm quyền quản trị trước khi đọc món chờ duyệt
+    async def dish_candidates(self, actor: Actor) -> tuple[DishCandidate, ...]:
+        authorize(actor, "admin", actor.profile_id)
+        async with self.meals.transaction():
+            return await self.estimator.store.candidates()
+
+    # nnkienn: chỉ quản trị viên được công bố hoặc từ chối công thức
+    async def review_dish(self, actor: Actor, key: UUID, approved: bool) -> DishCandidate:
+        authorize(actor, "admin", actor.profile_id)
+        async with self.meals.transaction():
+            return await self.estimator.store.review(key, approved)
+
+    # nnkienn: chỉ trả số gộp bảy ngày sau kiểm quyền quản trị
+    async def photo_quality(self, actor: Actor) -> PhotoQuality:
+        authorize(actor, "admin", actor.profile_id)
+        async with self.meals.transaction():
+            return await self.estimator.store.photo_quality(datetime.now(UTC))
+
     # nnkienn: chỉ trích nội dung cho người dùng đã có quyền ghi nhật ký
     async def require_recognition(self, actor: Actor) -> str:
         authorize(actor, "write_meal", actor.profile_id)
@@ -492,6 +584,8 @@ class MealService:
             recognition = await model_dishes(model, image, self.dishes) if model else None
         if recognition is None:
             raise PhotoUnavailable("Tạm chưa đọc được ảnh, bạn nhập tay giúp nhé.")
+        async with self.meals.transaction():
+            personal = await self.meals.portions(actor.profile_id)
         suggestions = []
         for entry in recognition.items:
             dish = self.dishes.get(entry.dish_id)
@@ -500,7 +594,9 @@ class MealService:
                     entry.other_name or "Món khác", quantity=entry.quantity, size=entry.size,
                 )
             else:
-                suggestion = self._dish_suggestion(dish, entry.quantity, entry.size)
+                suggestion = self._dish_suggestion(
+                    dish, entry.quantity, entry.size, personal=personal,
+                )
             suggestions.append(replace(
                 suggestion, alternatives=tuple(self.dishes[key] for key in entry.alternatives),
             ))
@@ -509,12 +605,19 @@ class MealService:
     # nnkienn: trả số cho phần đang chọn và các cỡ có thể đổi ở bản xem trước
     def _dish_suggestion(
         self, dish: Dish, quantity: float | None, size: DishSize | None, unit: str | None = None,
+        *, personal: dict[tuple[str, str], float] | None = None,
     ) -> MealSuggestion:
         unit = UNIT_ALIASES.get(unit, unit) if unit else dish.portions[0].unit
-        selected = next(
-            (part for part in dish.portions if part.size == size and part.unit == unit), None,
-        )
         label = dish.portions[0].item.food
+        remembered = personal or {}
+        portions = tuple(
+            dish_serving(label, part.unit, remembered[(dish.id, part.unit)], part.size)
+            if (dish.id, part.unit) in remembered else part
+            for part in dish.portions
+        )
+        selected = next(
+            (part for part in portions if part.size == size and part.unit == unit), None,
+        )
         grams = quantity if unit == "g" else None
         if quantity is not None and selected is not None:
             grams = float(Decimal(str(selected.item.amount)) * Decimal(str(quantity)))
@@ -523,7 +626,7 @@ class MealService:
             dish.name_vi, dish.id, label, item.amount if item else None,
             item.calories if item else None, f"{quantity:g} {unit}" if quantity else None,
             macros=item.macros if item else None, quantity=quantity, unit=unit,
-            dish_id=dish.id, size=size if unit != "g" else None, portions=dish.portions,
+            dish_id=dish.id, size=size if unit != "g" else None, portions=portions,
         )
 
     # nnkienn: dùng cùng luồng cho bản xem trước nhận diện và lưu khẩu phần người dùng đã chọn
@@ -531,12 +634,16 @@ class MealService:
         self, actor: Actor,
         mentions: Sequence[MealMention] = (),
         day: date | None = None, meal_type: MealType | None = None, *,
-        selected: Sequence[CatalogPortion | DishSelection | ManualPortion | BarcodePortion] = (),
-        client_id: UUID | None = None,
+        selected: Sequence[
+            CatalogPortion | DishSelection | ManualPortion | BarcodePortion | EstimatePortion
+        ] = (),
+        client_id: UUID | None = None, confirm_unusual: bool = False,
+        photo_review_id: UUID | None = None,
     ) -> MealLog:
         if selected:
             meal = await self.draft(
                 actor, selected, day, meal_type, client_id=client_id, confirm=True,
+                confirm_unusual=confirm_unusual, photo_review_id=photo_review_id,
             )
             daily = await self.today(actor, 1, 0)
             return MealLog("saved", (), meal, daily.remaining_calories)
@@ -556,7 +663,7 @@ class MealService:
             dish_ids = [key for key in exact if key in self.dishes]
             suggestion = (
                 self._dish_suggestion(self.dishes[dish_ids[0]], mention.quantity,
-                                      size or "medium", mention.unit)
+                                      size or "medium", mention.unit, personal=personal)
                 if len(dish_ids) == 1
                 else mention_suggestion(mention, self.foods, self.search, personal)
             )
@@ -576,9 +683,12 @@ class MealService:
     # nnkienn: ngày, loại bữa và thông tin khẩu phần được chốt tại thời điểm tạo bản nháp
     async def draft(
         self, actor: Actor,
-        portions: Sequence[ManualPortion | BarcodePortion | CatalogPortion | DishSelection],
+        portions: Sequence[
+            ManualPortion | BarcodePortion | CatalogPortion | DishSelection | EstimatePortion
+        ],
         day: date | None = None, meal_type: MealType | None = None, *,
-        client_id: UUID | None = None, confirm: bool = False,
+        client_id: UUID | None = None, confirm: bool = False, confirm_unusual: bool = False,
+        photo_review_id: UUID | None = None,
     ) -> Meal:
         profile_id = actor.profile_id
         authorize(actor, "write_meal", profile_id)
@@ -590,10 +700,12 @@ class MealService:
                 if previous is not None:
                     if confirm and previous.confirmed_at is None:
                         return await self._confirm_locked(
-                            profile_id, previous.id, datetime.now(UTC),
+                            profile_id, previous.id, datetime.now(UTC), confirm_unusual,
                         )
                     return previous
 
+        async with self.meals.transaction():
+            personal = await self.meals.portions(profile_id)
         labels: dict[str, FoodLabel] = {}
         items = []
         for portion in portions:
@@ -608,10 +720,32 @@ class MealService:
                 dish = self.dish(actor, portion.dish_id, portion.options)
                 suggestion = self._dish_suggestion(
                     dish, portion.quantity, portion.size, portion.unit,
+                    personal=None if portion.options else personal,
                 )
                 if suggestion.amount_g is None or suggestion.amount_g > 3000:
                     raise InvalidMeal("Khẩu phần món không hợp lệ.")
-                items.append(meal_item(dish.portions[0].item.food, suggestion.amount_g))
+                medium = [part for part in dish.portions if part.size == "medium"]
+                standard = next(
+                    (part.item.amount for part in medium if part.unit == suggestion.unit),
+                    medium[0].item.amount,
+                )
+                spoken = None
+                if suggestion.unit and suggestion.unit != "g" and not portion.options:
+                    equivalent = float(SIZE_FACTORS[portion.size] * Decimal(str(portion.quantity)))
+                    spoken = MealPortion(dish.id, equivalent, suggestion.unit)
+                items.append(meal_item(
+                    dish.portions[0].item.food, suggestion.amount_g, spoken,
+                    standard_amount=standard,
+                ))
+                continue
+            elif isinstance(portion, EstimatePortion):
+                async with self.meals.transaction():
+                    estimate = await self.estimator.store.estimate_by_id(portion.estimate_id)
+                label = estimate.recipe.label
+                key = " ".join(terms(label.name))
+                items.append(meal_item(label, portion.amount,
+                                       MealPortion(f"estimate-{key}", 1, "phần"),
+                                       estimate_id=estimate.id))
                 continue
             elif isinstance(portion, CatalogPortion):
                 food = self.foods.get(portion.food_id)
@@ -620,18 +754,35 @@ class MealService:
                 label = food.label
                 if portion.quantity is not None and portion.unit and portion.unit != "g":
                     spoken = MealPortion(food.id, portion.quantity, portion.unit)
-                    items.append(meal_item(label, portion.amount, spoken))
+                    standard = next((part.grams for part in food.portions
+                                     if part.unit == portion.unit), None)
+                    items.append(meal_item(label, portion.amount, spoken, standard_amount=standard))
                     continue
             else:
                 label = portion.label
             items.append(meal_item(label, portion.amount))
 
-        return await self._save_draft(actor, tuple(items), day, meal_type, client_id, confirm)
+        changed = None
+        if photo_review_id is not None:
+            first = await self.photos.first_photo_choice(profile_id, photo_review_id)
+            if first is None:
+                raise InvalidMeal("Bản xem trước đã hết hạn. Bạn đọc lại ảnh để xác nhận nhé.")
+            selected = portions[0]
+            dish_id = (selected.dish_id if isinstance(selected, DishSelection)
+                       else selected.food_id if isinstance(selected, CatalogPortion) else None)
+            picked = ("dish:" + dish_id if first.startswith("dish:") and dish_id
+                      else "name:" + " ".join(terms(items[0].food.name)))
+            changed = picked != first
+        return await self._save_draft(
+            actor, tuple(items), day, meal_type, client_id, confirm,
+            confirm_unusual=confirm_unusual, photo_first_changed=changed,
+        )
 
     # nnkienn: lưu bản nháp cùng ngày và loại bữa cho món mới hoặc bữa ăn lại
     async def _save_draft(self, actor: Actor, items: tuple[MealItem, ...], day: date | None,
                           meal_type: MealType | None, client_id: UUID | None = None,
-                          confirm: bool = False) -> Meal:
+                          confirm: bool = False, *, confirm_unusual: bool = False,
+                          photo_first_changed: bool | None = None) -> Meal:
         profile_id = actor.profile_id
         async with self.meals.transaction():
             await self.health.lock_profile(profile_id)
@@ -641,19 +792,28 @@ class MealService:
                 existing = await self.meals.by_client_id(profile_id, client_id)
                 if existing is not None:
                     if confirm and existing.confirmed_at is None:
-                        return await self._confirm_locked(profile_id, existing.id, now)
+                        return await self._confirm_locked(
+                            profile_id, existing.id, now, confirm_unusual,
+                        )
                     return existing
             day = tracking_day(day, now.astimezone(ZoneInfo(profile.timezone)).date())
+            if not confirm:
+                await self._check_amounts(profile_id, day, items, confirm_unusual)
             meal = Meal(
-                uuid4(), day, now, tuple(items), sum(item.calories for item in items),
+                uuid4(), day, now, items, sum(item.calories for item in items),
                 macros=sum_macros(item.macros for item in items), meal_type=meal_type,
+                photo_first_changed=photo_first_changed,
             )
             await self.meals.add(profile_id, meal, client_id)
-            return await self._confirm_locked(profile_id, meal.id, now) if confirm else meal
+            return (
+                await self._confirm_locked(profile_id, meal.id, now, confirm_unusual)
+                if confirm else meal
+            )
 
     # nnkienn: ăn lại bữa đã xác nhận của chính hồ sơ, giữ số liệu của lần ghi trước
     async def repeat(self, actor: Actor, meal_id: UUID, day: date | None,
-                     meal_type: MealType | None, client_id: UUID | None = None) -> Meal:
+                     meal_type: MealType | None, client_id: UUID | None = None, *,
+                     confirm_unusual: bool = False) -> Meal:
         await self.require_recognition(actor)
         async with self.meals.transaction():
             if client_id is not None:
@@ -665,6 +825,7 @@ class MealService:
             raise HealthConflict("Chỉ ăn lại bữa đã xác nhận.")
         return await self._save_draft(
             actor, previous.items, day, meal_type or previous.meal_type, client_id,
+            confirm_unusual=confirm_unusual,
         )
 
     # nnkienn: đọc chi tiết bữa theo phiên để chỉnh sửa hoặc xem lại
@@ -675,7 +836,9 @@ class MealService:
             return await self.meals.get(actor.profile_id, meal_id)
 
     # nnkienn: tính lại khẩu phần từ nhãn đã chốt trong bữa, không lấy calo từ client
-    async def edit_portions(self, actor: Actor, meal_id: UUID, amounts: list[float]) -> Meal:
+    async def edit_portions(
+        self, actor: Actor, meal_id: UUID, amounts: list[float], *, confirm_unusual: bool = False,
+    ) -> Meal:
         profile_id = actor.profile_id
         authorize(actor, "write_meal", profile_id)
         async with self.meals.transaction():
@@ -686,8 +849,13 @@ class MealService:
                 raise HealthConflict("Chỉ chỉnh khẩu phần của bữa đã xác nhận.")
             if len(amounts) != len(meal.items):
                 raise InvalidMeal("Cần gửi đúng số khẩu phần của bữa ăn.")
-            items = tuple(meal_item(item.food, amount, item.portion)
-                          for item, amount in zip(meal.items, amounts))
+            items = tuple(meal_item(
+                item.food, amount, item.portion, standard_amount=item.standard_amount,
+                estimate_id=item.estimate_id,
+            ) for item, amount in zip(meal.items, amounts, strict=True))
+            await self._check_amounts(
+                profile_id, meal.day, items, confirm_unusual, previous_calories=meal.calories,
+            )
             updated = replace(
                 meal, items=items, calories=sum(item.calories for item in items),
                 macros=sum_macros(item.macros for item in items),
@@ -695,23 +863,56 @@ class MealService:
             await self.meals.save_portions(profile_id, updated)
             await self.meals.remember_portions(profile_id, spoken_portions(updated),
                                                datetime.now(UTC))
+            await self._record_candidate_votes(profile_id, updated)
             return updated
 
     # nnkienn: xác nhận lặp lại vẫn giữ nguyên bản ghi và thời điểm xác nhận đầu tiên
-    async def confirm(self, actor: Actor, meal_id: UUID) -> Meal:
+    async def confirm(
+        self, actor: Actor, meal_id: UUID, *, confirm_unusual: bool = False,
+    ) -> Meal:
         profile_id = actor.profile_id
         authorize(actor, "write_meal", profile_id)
         async with self.meals.transaction():
             await self.health.lock_profile(profile_id)
             await require_health(self.health, profile_id)
             now = datetime.now(UTC)
-            return await self._confirm_locked(profile_id, meal_id, now)
+            return await self._confirm_locked(profile_id, meal_id, now, confirm_unusual)
 
-    # nnkienn: dùng cùng thao tác xác nhận dưới khóa khi đồng bộ hoặc xác nhận bản nháp
-    async def _confirm_locked(self, profile_id: UUID, meal_id: UUID, now: datetime) -> Meal:
+    # nnkienn: kiểm lại dưới khóa nếu tổng ngày đã thay đổi từ lúc lập nháp
+    async def _confirm_locked(
+        self, profile_id: UUID, meal_id: UUID, now: datetime, confirm_unusual: bool,
+    ) -> Meal:
+        previous = await self.meals.get(profile_id, meal_id)
+        if previous.confirmed_at is not None:
+            return previous
+        await self._check_amounts(
+            profile_id, previous.day, previous.items, confirm_unusual,
+        )
         meal = await self.meals.confirm(profile_id, meal_id, now)
         await self.meals.remember_portions(profile_id, spoken_portions(meal), now)
+        await self._record_candidate_votes(profile_id, meal)
         return meal
+
+    # nnkienn: tập trung kiểm lượng nhập ở một chỗ cho mọi nguồn và cả sửa bữa
+    async def _check_amounts(
+        self, profile_id: UUID, day: date, items: tuple[MealItem, ...], acknowledged: bool,
+        *, previous_calories: int = 0,
+    ) -> None:
+        if acknowledged:
+            return
+        total = await self.meals.consumed_calories(profile_id, day)
+        warnings = meal_warnings(items, total - previous_calories)
+        if warnings:
+            raise MealConfirmationRequired(warnings)
+
+    # nnkienn: chỉ gom gram hợp lệ của các món ước tính thực sự đã được xác nhận
+    async def _record_candidate_votes(self, profile_id: UUID, meal: Meal) -> None:
+        store = self.estimator.store
+        for item in sorted(meal.items, key=lambda item: str(item.estimate_id or "")):
+            if item.estimate_id is not None:
+                estimate = await store.estimate_by_id(item.estimate_id)
+                if accepts_candidate(estimate, item.amount):
+                    await store.vote(estimate, profile_id, item.amount)
 
     # nnkienn: xóa bản ghi của chính chủ để loại phần đã ghi khỏi tổng ngày
     async def delete(self, actor: Actor, meal_id: UUID) -> None:

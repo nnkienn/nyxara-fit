@@ -1,3 +1,9 @@
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.domain.nutrition.meals import MealWarning
+
+
 # nnkienn: lỗi nghiệp vụ của backend
 class DomainError(Exception):
     pass
@@ -94,3 +100,11 @@ class PhotoUnavailable(DomainError):
 # nnkienn: báo trình duyệt khi máy chủ chưa bật kênh Web Push
 class PushUnavailable(DomainError):
     pass
+
+
+
+# nnkienn: yêu cầu xem lại số trước khi ghi hoặc sửa bữa
+class MealConfirmationRequired(HealthConflict):
+    def __init__(self, warnings: tuple["MealWarning", ...]) -> None:
+        super().__init__("Bạn kiểm tra lại khẩu phần và xác nhận nếu đã nhập đúng nhé.")
+        self.warnings = warnings
