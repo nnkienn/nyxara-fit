@@ -7,6 +7,7 @@ from test_meals import MOBILE, prepare_health, sign_in
 
 from app.application.nutrition import meals
 from app.application.tracking import logs as tracking
+from app.application.training import training_plan
 from app.domain.training.workout import Workout, WorkoutExercise
 from app.infrastructure.adapters.health.models import plan_sessions, plans, screenings, workout_logs
 from app.infrastructure.adapters.health.store import workout_schema
@@ -238,3 +239,40 @@ async def test_managed_report_hides_private_nutrition(auth_case):
     assert summary.json()["report"]["current"]["totals"]["nutrition"] is None
     assert summary.json()["nutrition"] is None
     assert (await client.get(url, headers=stranger)).status_code == 404
+
+
+# nnkienn: tóm tắt Hôm nay lấy hồ sơ, chuỗi tuần và lần cân của chính người đăng nhập
+@pytest.mark.anyio
+async def test_today_brief(auth_case, monkeypatch):
+    monkeypatch.setattr(training_plan, "datetime", tracking.datetime)
+    client, mail, db = auth_case
+    profile_id, headers = await sign_in(client, mail)
+    assert (await client.get("/profiles/me/today", headers=headers)).status_code == 409
+    await prepare_health(client, profile_id, headers)
+    profile_uuid, screening_id, plan_id = UUID(profile_id), uuid4(), uuid4()
+    last_week = TODAY - timedelta(days=7)
+    await db.execute(insert(screenings).values(
+        id=screening_id, profile_id=profile_uuid, answers={},
+        result="ok", advice="", created_at=NOW,
+    ))
+    await db.execute(insert(plans).values(
+        id=plan_id, profile_id=profile_uuid, profile_revision=uuid4(), screening_id=screening_id,
+        week_start=last_week,
+    ))
+    await db.execute(insert(plan_sessions).values(id=uuid4(), plan_id=plan_id, day=last_week))
+    exercise = WorkoutExercise("push", "demo", "Bài mẫu", "", sets_completed=2)
+    await db.execute(insert(workout_logs).values(
+        plan_id=plan_id, day=last_week, updated_at=NOW,
+        details=workout_schema.dump_python(Workout((exercise,), finished_at=NOW), mode="json"),
+    ))
+    weighed = await client.put("/weight-logs/2026-03-02", headers=headers, json={"weight_kg": 79.9})
+    assert weighed.status_code == 201
+
+    res = await client.get("/profiles/me/today", headers=headers)
+    assert res.status_code == 200 and res.headers["cache-control"] == "no-store"
+    brief = res.json()
+    assert brief["day"] == "2026-03-02" and brief["part_of_day"] == "evening"
+    assert (brief["goal"], brief["setting"], brief["painful_joints"]) == ("maintain", "home", [])
+    assert (brief["streak_weeks"], brief["next_day"]) == (1, None)
+    assert (brief["week_completed"], brief["week_planned"]) == (0, 0)
+    assert brief["weight"]["latest"] == {"day": "2026-03-02", "weight_kg": 79.9}

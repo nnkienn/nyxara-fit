@@ -8,6 +8,7 @@ from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.application.nutrition.food_tracking_photos import WeightPhotoReading
+from app.application.tracking.today_brief import TodayBrief
 from app.application.tracking.weekly_summary import WeeklySummary
 from app.domain.nutrition.calories import CalorieReview, WeighIn, WeightTrend
 from app.domain.tracking import MAX_WATER_ENTRY_ML, ActivityReport, Period, WaterDay, WaterEntry
@@ -172,6 +173,13 @@ async def get_calorie_review(actor: CurrentActor, service: Tracking, response: R
                              ) -> CalorieReview | None:
     response.headers["Cache-Control"] = "no-store"
     return await service.calorie_status(actor)
+
+
+# nnkienn: tóm tắt cá nhân cho màn Hôm nay của chính người đăng nhập
+@router.get("/profiles/me/today", tags=["Báo cáo"], operation_id="getTodayBrief")
+async def get_today_brief(actor: CurrentActor, service: Tracking, response: Response) -> TodayBrief:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.today_brief(actor)
 
 
 # nnkienn: tóm tắt tuần theo cùng phân quyền với báo cáo, chỉ chính chủ xem chỉnh calo

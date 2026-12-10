@@ -18,7 +18,9 @@ from app.application.health.profile import (
 )
 from app.application.nutrition.food_tracking_photos import WeightPhotoReading, read_photo
 from app.application.prompts.food_tracking import SCALE_PHOTO_V1
+from app.application.tracking.today_brief import TodayBrief, today_brief
 from app.application.tracking.weekly_summary import WeeklySummary, weekly_message, weekly_streak
+from app.application.training.training_plan import active_plan_locked
 from app.domain.auth.accounts import Actor
 from app.domain.errors import InvalidTrackingDate, UnsafeGoal
 from app.domain.health.profile import body_profile
@@ -208,6 +210,18 @@ class TrackingService:
             return await self.health.calorie_review(
                 profile_id, revision, tracking_day(through, today),
             )
+
+    # nnkienn: đọc hồ sơ, lộ trình tuần, nhật ký tập và cân trong cùng giao dịch cho màn Hôm nay
+    async def today_brief(self, actor: Actor) -> TodayBrief:
+        profile_id = actor.profile_id
+        authorize(actor, "read_report", profile_id)
+        async with self.health.transaction():
+            health, _ = await require_health(self.health, profile_id)
+            _, _, today, plan = await active_plan_locked(self.health, profile_id)
+            completed = await self.store.completed_workout_days(profile_id, today)
+            weigh_ins = await self.store.weights(profile_id, today, 14, 0)
+        now = datetime.now(ZoneInfo(health.timezone))
+        return today_brief(health, plan, now, completed, weigh_ins)
 
     # nnkienn: dùng cùng tóm tắt và quyền truy cập cho chat, hồ sơ và gia đình
     async def weekly_summary(
