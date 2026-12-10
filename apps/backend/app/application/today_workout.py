@@ -26,6 +26,7 @@ from app.domain.workout import (
     WorkoutPreview,
     WorkoutPreviewExercise,
     advance_workout,
+    close_exercise_interval,
     workout_view,
 )
 
@@ -119,6 +120,7 @@ class TodayWorkoutService:
             if action == "report_pain":
                 if pain is None or view.status not in ("exercise", "rest"):
                     raise HealthConflict("Hãy mở bài đang tập trước khi báo đau.")
+                workout = close_exercise_interval(workout, now)
                 affected = workout.items[workout.position].exercise_id
                 if expected_pain_exercise_id is not None and affected != expected_pain_exercise_id:
                     raise HealthConflict("Bài đang tập đã thay đổi. Hãy tải lại để tiếp tục.")
@@ -142,7 +144,7 @@ class TodayWorkoutService:
                 choice = next((item for item in choices if item.exercise_id == exercise_id), None)
                 if choice is None:
                     raise HealthConflict("Bài thay thế không còn phù hợp với buổi tập.")
-                workout = swap_current_exercise(workout, choice)
+                workout = swap_current_exercise(close_exercise_interval(workout, now), choice)
             else:
                 workout = advance_workout(
                     replace(workout, swapped=False, skipped=False), action, now, effort,

@@ -1,6 +1,8 @@
 [
   {
     "group": "gym",
+    "met": 5.0,
+    "met_code": "02052",
     "exercise": {
       "id": "front-squat",
       "name_vi": "Squat tạ đòn trước",
@@ -38,6 +40,8 @@
   },
   {
     "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
     "exercise": {
       "id": "step-back-lunge",
       "name_vi": "Chùng chân lùi với tạ đòn",
@@ -75,6 +79,8 @@
   },
   {
     "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
     "exercise": {
       "id": "leg-press",
       "name_vi": "Đẩy chân trên máy",
@@ -111,6 +117,8 @@
   },
   {
     "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
     "exercise": {
       "id": "dumbbell-lunge",
       "name_vi": "Bước chùng chân với tạ tay",
@@ -147,6 +155,8 @@
   },
   {
     "group": "gym",
+    "met": 5.0,
+    "met_code": "02052",
     "exercise": {
       "id": "rack-deadlift",
       "name_vi": "Nhấc tạ từ giá thấp",
@@ -184,6 +194,8 @@
   },
   {
     "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
     "exercise": {
       "id": "good-morning",
       "name_vi": "Gập hông với tạ đòn",
@@ -221,6 +233,8 @@
   },
   {
     "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
     "exercise": {
       "id": "back-extension",
       "name_vi": "Duỗi hông trên ghế tập",
@@ -257,6 +271,8 @@
   },
   {
     "group": "gym",
+    "met": 5.0,
+    "met_code": "02052",
     "exercise": {
       "id": "dumbbell-rdl",
       "name_vi": "Gập hông với tạ tay",
@@ -290,6 +306,8 @@
   },
   {
     "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
     "exercise": {
       "id": "dumbbell-bench",
       "name_vi": "Nằm đẩy tạ tay",
@@ -327,6 +345,8 @@
   },
   {
     "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
     "exercise": {
       "id": "barbell-bench",
       "name_vi": "Nằm đẩy tạ đòn",
@@ -365,6 +385,8 @@
   },
   {
     "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
     "exercise": {
       "id": "incline-dumbbell-press",
       "name_vi": "Đẩy tạ tay trên ghế dốc",
@@ -402,6 +424,8 @@
   },
   {
     "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
     "exercise": {
       "id": "machine-shoulder-press",
       "name_vi": "Đẩy vai trên máy",
@@ -438,6 +462,8 @@
   },
   {
     "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
     "exercise": {
       "id": "seated-dumbbell-press",
       "name_vi": "Ngồi đẩy vai với tạ tay",
@@ -476,6 +502,8 @@
   },
   {
     "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
     "exercise": {
       "id": "machine-chest-press",
       "name_vi": "Đẩy ngực trên máy dốc xuống",
@@ -512,6 +540,8 @@
   },
   {
     "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
     "exercise": {
       "id": "barbell-row",
       "name_vi": "Kéo tạ đòn khi gập hông",
@@ -548,6 +578,8 @@
   },
   {
     "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
     "exercise": {
       "id": "supported-dumbbell-row",
       "name_vi": "Kéo tạ tay tựa ngực",
@@ -585,6 +617,8 @@
   },
   {
     "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
     "exercise": {
       "id": "seated-cable-row",
       "name_vi": "Ngồi kéo cáp thấp",
@@ -621,6 +655,8 @@
   },
   {
     "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
     "exercise": {
       "id": "machine-row",
       "name_vi": "Ngồi kéo trên máy có tựa",
@@ -657,6 +693,8 @@
   },
   {
     "group": "gym",
+    "met": 3.8,
+    "met_code": "02022",
     "exercise": {
       "id": "chin-up",
       "name_vi": "Kéo xà tay ngửa",
@@ -693,6 +731,8 @@
   },
   {
     "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
     "exercise": {
       "id": "straight-arm-pulldown",
       "name_vi": "Kéo cáp tay gần duỗi",
@@ -729,6 +769,8 @@
   },
   {
     "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
     "exercise": {
       "id": "dumbbell-curl",
       "name_vi": "Gập tay với tạ tay",
@@ -766,6 +808,8 @@
   },
   {
     "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
     "exercise": {
       "id": "hammer-curl",
       "name_vi": "Gập tay cầm tạ kiểu búa",
@@ -803,6 +847,8 @@
   },
   {
     "group": "gym",
+    "met": 2.8,
+    "met_code": "02024",
     "exercise": {
       "id": "incline-crunch",
       "name_vi": "Cuộn bụng trên ghế dốc",
@@ -839,6 +885,8 @@
   },
   {
     "group": "gym",
+    "met": 2.8,
+    "met_code": "02024",
     "exercise": {
       "id": "lying-leg-raise",
       "name_vi": "Nằm nâng chân",
@@ -876,6 +924,8 @@
   },
   {
     "group": "gym",
+    "met": 2.8,
+    "met_code": "02024",
     "exercise": {
       "id": "side-crunch",
       "name_vi": "Cuộn bụng chéo",
@@ -913,6 +963,8 @@
   },
   {
     "group": "home",
+    "met": 3.0,
+    "met_code": "02056",
     "exercise": {
       "id": "bodyweight-squat",
       "name_vi": "Ngồi xổm không tạ",
@@ -944,6 +996,8 @@
   },
   {
     "group": "home",
+    "met": 2.8,
+    "met_code": "02340",
     "exercise": {
       "id": "chair-squat",
       "name_vi": "Chạm ghế rồi đứng",
@@ -977,6 +1031,8 @@
   },
   {
     "group": "home",
+    "met": 3.0,
+    "met_code": "02056",
     "exercise": {
       "id": "shallow-split-squat",
       "name_vi": "Chùng chân tại chỗ biên độ ngắn",
@@ -1010,6 +1066,8 @@
   },
   {
     "group": "home",
+    "met": 3.0,
+    "met_code": "02056",
     "exercise": {
       "id": "bodyweight-hinge",
       "name_vi": "Gập hông không tạ",
@@ -1041,6 +1099,8 @@
   },
   {
     "group": "home",
+    "met": 3.0,
+    "met_code": "02056",
     "exercise": {
       "id": "glute-bridge",
       "name_vi": "Nằm nâng hông",
@@ -1074,6 +1134,8 @@
   },
   {
     "group": "home",
+    "met": 3.0,
+    "met_code": "02056",
     "exercise": {
       "id": "hip-hinge-wall",
       "name_vi": "Gập hông chạm tường",
@@ -1107,6 +1169,8 @@
   },
   {
     "group": "home",
+    "met": 3.0,
+    "met_code": "02056",
     "exercise": {
       "id": "wall-push-up",
       "name_vi": "Chống đẩy vào tường",
@@ -1140,6 +1204,8 @@
   },
   {
     "group": "home",
+    "met": 3.0,
+    "met_code": "02056",
     "exercise": {
       "id": "incline-push-up",
       "name_vi": "Chống đẩy trên mặt bàn chắc",
@@ -1173,6 +1239,8 @@
   },
   {
     "group": "home",
+    "met": 3.0,
+    "met_code": "02056",
     "exercise": {
       "id": "kneeling-push-up",
       "name_vi": "Chống đẩy chống gối",
@@ -1206,6 +1274,8 @@
   },
   {
     "group": "home",
+    "met": 3.0,
+    "met_code": "02056",
     "exercise": {
       "id": "floor-push-up",
       "name_vi": "Chống đẩy trên sàn",
@@ -1237,6 +1307,8 @@
   },
   {
     "group": "home",
+    "met": 3.5,
+    "met_code": "02054",
     "exercise": {
       "id": "backpack-row",
       "name_vi": "Kéo ba lô một tay",
@@ -1271,6 +1343,8 @@
   },
   {
     "group": "home",
+    "met": 3.5,
+    "met_code": "02054",
     "exercise": {
       "id": "seated-band-row",
       "name_vi": "Ngồi kéo dây đàn hồi",
@@ -1305,6 +1379,8 @@
   },
   {
     "group": "home",
+    "met": 3.5,
+    "met_code": "02054",
     "exercise": {
       "id": "standing-band-curl",
       "name_vi": "Gập tay với dây đàn hồi",
@@ -1338,6 +1414,8 @@
   },
   {
     "group": "home",
+    "met": 2.8,
+    "met_code": "02024",
     "exercise": {
       "id": "dead-bug",
       "name_vi": "Nằm duỗi tay chân đối bên",
@@ -1371,6 +1449,8 @@
   },
   {
     "group": "home",
+    "met": 2.8,
+    "met_code": "02024",
     "exercise": {
       "id": "bird-dog",
       "name_vi": "Quỳ duỗi tay chân đối bên",
@@ -1404,6 +1484,8 @@
   },
   {
     "group": "home",
+    "met": 2.8,
+    "met_code": "02024",
     "exercise": {
       "id": "forearm-plank",
       "name_vi": "Chống khuỷu giữ thân",
@@ -1437,6 +1519,8 @@
   },
   {
     "group": "home",
+    "met": 2.8,
+    "met_code": "02024",
     "exercise": {
       "id": "side-plank-knees",
       "name_vi": "Chống nghiêng gập gối",
@@ -1470,6 +1554,8 @@
   },
   {
     "group": "home",
+    "met": 2.8,
+    "met_code": "17152",
     "exercise": {
       "id": "stationary-march",
       "name_vi": "Bước tại chỗ",
@@ -1501,6 +1587,8 @@
   },
   {
     "group": "home",
+    "met": 2.8,
+    "met_code": "17152",
     "exercise": {
       "id": "lateral-step",
       "name_vi": "Bước ngang ngắn",
@@ -1532,6 +1620,8 @@
   },
   {
     "group": "home",
+    "met": 2.3,
+    "met_code": "02101",
     "exercise": {
       "id": "open-book",
       "name_vi": "Nằm nghiêng mở tay",
@@ -1565,6 +1655,8 @@
   },
   {
     "group": "gentle",
+    "met": 2.5,
+    "met_code": "02140",
     "exercise": {
       "id": "supported-weight-shift",
       "name_vi": "Chuyển trọng lượng có tay vịn",
@@ -1596,6 +1688,8 @@
   },
   {
     "group": "gentle",
+    "met": 2.5,
+    "met_code": "02140",
     "exercise": {
       "id": "supported-single-leg",
       "name_vi": "Đứng một chân có tay vịn",
@@ -1627,6 +1721,8 @@
   },
   {
     "group": "gentle",
+    "met": 2.5,
+    "met_code": "02140",
     "exercise": {
       "id": "semi-tandem",
       "name_vi": "Đứng chân so le có tay vịn",
@@ -1658,6 +1754,8 @@
   },
   {
     "group": "gentle",
+    "met": 2.5,
+    "met_code": "02140",
     "exercise": {
       "id": "supported-heel-toe",
       "name_vi": "Bước nối gót có tay vịn",
@@ -1689,6 +1787,8 @@
   },
   {
     "group": "gentle",
+    "met": 2.5,
+    "met_code": "02140",
     "exercise": {
       "id": "heel-raise-support",
       "name_vi": "Nhón gót có tay vịn",
@@ -1720,6 +1820,8 @@
   },
   {
     "group": "gentle",
+    "met": 2.5,
+    "met_code": "02140",
     "exercise": {
       "id": "backward-leg-support",
       "name_vi": "Đưa chân ra sau có tay vịn",
@@ -1751,6 +1853,8 @@
   },
   {
     "group": "gentle",
+    "met": 2.5,
+    "met_code": "02140",
     "exercise": {
       "id": "side-leg-support",
       "name_vi": "Đưa chân sang bên có tay vịn",
@@ -1782,6 +1886,8 @@
   },
   {
     "group": "gentle",
+    "met": 2.3,
+    "met_code": "17151",
     "exercise": {
       "id": "easy-walk",
       "name_vi": "Đi bộ thong thả",
@@ -1813,6 +1919,8 @@
   },
   {
     "group": "gentle",
+    "met": 2.5,
+    "met_code": "02140",
     "exercise": {
       "id": "seated-march",
       "name_vi": "Ngồi nâng chân luân phiên",
@@ -1847,6 +1955,8 @@
   },
   {
     "group": "gentle",
+    "met": 2.3,
+    "met_code": "02101",
     "exercise": {
       "id": "seated-ankle-pump",
       "name_vi": "Ngồi nâng mũi chân",
@@ -1880,6 +1990,8 @@
   },
   {
     "group": "gentle",
+    "met": 2.3,
+    "met_code": "02101",
     "exercise": {
       "id": "standing-ankle-rock",
       "name_vi": "Chuyển nhẹ từ gót tới mũi chân",
@@ -1911,6 +2023,8 @@
   },
   {
     "group": "gentle",
+    "met": 2.3,
+    "met_code": "02101",
     "exercise": {
       "id": "shoulder-rolls",
       "name_vi": "Xoay vai nhẹ",
@@ -1942,6 +2056,8 @@
   },
   {
     "group": "gentle",
+    "met": 2.3,
+    "met_code": "02101",
     "exercise": {
       "id": "seated-neck-turn",
       "name_vi": "Ngồi quay đầu nhẹ",
@@ -1975,6 +2091,8 @@
   },
   {
     "group": "gentle",
+    "met": 2.3,
+    "met_code": "02101",
     "exercise": {
       "id": "chest-opening",
       "name_vi": "Mở ngực nhẹ khi đứng",
@@ -2006,6 +2124,8 @@
   },
   {
     "group": "gentle",
+    "met": 2.3,
+    "met_code": "02101",
     "exercise": {
       "id": "seated-toe-slide",
       "name_vi": "Ngồi trượt mũi chân tới trước",

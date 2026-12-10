@@ -1,5 +1,6 @@
 import re
 from dataclasses import asdict
+from math import isfinite
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -32,6 +33,8 @@ def load_catalog(path: Path) -> list[CatalogExercise]:
                 raise ValueError(f"Liên kết bài tập phải dùng HTTPS: {exercise.id}")
         if (
             not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", exercise.id)
+            or entry.met is None or not isfinite(entry.met) or entry.met < 1
+            or entry.met_code is None or not re.fullmatch(r"[0-9]{5}", entry.met_code)
             or not 1 <= exercise.level <= 3
             or set(exercise.joint_load) != {"knee", "back", "shoulder"}
             or any(load not in (0, 1, 2) for load in exercise.joint_load.values())

@@ -31,3 +31,5 @@ class CatalogExercise:
     group: ExerciseGroup
     exercise: Exercise
     guide: ExerciseGuide
+    met: float | None = None
+    met_code: str | None = None

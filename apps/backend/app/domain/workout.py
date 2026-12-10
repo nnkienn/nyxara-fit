@@ -29,6 +29,7 @@ class WorkoutExercise:
     sets_completed: int = 0
     prescription: Prescription | None = None
     sets: tuple[SetLog, ...] = ()
+    elapsed_seconds: float | None = None
 
 
 # nnkienn: nhật ký buổi tập có revision để chặn thao tác trùng lặp từ nhiều thiết bị
@@ -49,6 +50,8 @@ class Workout:
     initial_plan_revision: int = 0
     past_exercises: tuple[WorkoutExercise, ...] = ()
     pain_reports: int | None = None
+    started_at: datetime | None = None
+    exercise_started_at: datetime | None = None
 
     # nnkienn: xác định bước theo nhật ký thay vì yêu cầu frontend suy luận
     def phase(self) -> Phase:
@@ -144,6 +147,18 @@ def workout_view(day: date, plan_id: UUID, state: Workout) -> TodayWorkout:
     )
 
 
+# nnkienn: chốt thời gian của bài hiện tại trước khi chuyển, thay hoặc dừng bài
+def close_exercise_interval(workout: Workout, now: datetime) -> Workout:
+    started = workout.exercise_started_at
+    if started is None or workout.position >= len(workout.items):
+        return workout
+    current = workout.items[workout.position]
+    elapsed = max(0, (now - started).total_seconds())
+    items = list(workout.items)
+    items[workout.position] = replace(current, elapsed_seconds=elapsed)
+    return replace(workout, items=tuple(items), exercise_started_at=now)
+
+
 # nnkienn: xác thực chuyển bước, ghi hiệp và kết thúc buổi theo thao tác thực
 def advance_workout(
     workout: Workout, action: Action, now: datetime, effort: Effort | None,
@@ -152,7 +167,7 @@ def advance_workout(
     phase = workout.phase()
     match action, phase:
         case "start", "ready":
-            return workout
+            return replace(workout, started_at=now, exercise_started_at=now)
         case "record_set", "exercise":
             item = workout.items[workout.position]
             if initial_load is not None and item.prescription is not None:
@@ -170,6 +185,7 @@ def advance_workout(
         case "resume", "rest":
             return replace(workout, rest_started_at=None)
         case "next", "exercise" | "rest":
+            workout = close_exercise_interval(workout, now)
             return replace(workout, position=workout.position + 1, rest_started_at=None)
         case "finish", "effort":
             if effort is not None or workout.completed_sets() == 0:
