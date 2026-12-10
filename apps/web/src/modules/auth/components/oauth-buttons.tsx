@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { apiData, interfaceCopy, type Locale } from "@nyxara-fit/shared";
 import googleLogo from "../../../../../../packages/shared/assets/sign-in-google.png";
@@ -21,7 +21,6 @@ export function OAuthButtons({ purpose, linked = [], next = "/app", locale = "vi
   locale?: Locale;
 }) {
   const { t } = interfaceCopy(locale);
-  const availabilityId = useId();
   const [available, setAvailable] = useState<Provider[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -30,7 +29,10 @@ export function OAuthButtons({ purpose, linked = [], next = "/app", locale = "vi
     void browserApi.GET("/auth/oauth/options").then((response) => {
       const options = apiData(response);
       setAvailable(signInProviders.filter((provider) => options[provider]));
-    }).catch((failure: unknown) => setError(errorText(failure, t.error)));
+    }).catch((failure: unknown) => {
+      setAvailable([]);
+      setError(errorText(failure, t.error));
+    });
   }, [t.error]);
 
   // nnkienn: dùng endpoint riêng cho đăng nhập, liên kết hoặc xác thực lại trước khi xóa
@@ -45,21 +47,19 @@ export function OAuthButtons({ purpose, linked = [], next = "/app", locale = "vi
     }
   }
 
-  const providers = purpose === "login" ? signInProviders : (available ?? []).filter((provider) =>
-    purpose === "delete" ? linked.includes(provider) : !linked.includes(provider));
-  const showAvailability = purpose === "login" && available !== null && available.length < signInProviders.length;
+  // nnkienn: giữ chỗ nút đăng nhập bằng nút khóa trong lúc chờ danh sách để bố cục không bị đẩy
+  const providers = (available ?? (purpose === "login" ? signInProviders : [])).filter(provider => purpose === "login" ||
+    (purpose === "delete" ? linked.includes(provider) : !linked.includes(provider)));
   return <>
-    {providers.length > 0 && <div className={purpose === "login" ? "oauth-buttons" : "actions"}>
+    {providers.length > 0 && <div className={purpose === "login" ? "oauth-buttons" : "actions"} aria-busy={available === null || undefined}>
       {providers.map((provider) => <button key={provider} type="button" className="secondary oauth-button"
-        disabled={busy || !available?.includes(provider)} aria-describedby={showAvailability && !available.includes(provider) ? availabilityId : undefined}
-        onClick={() => begin(provider)}>
+        disabled={busy || available === null} onClick={() => begin(provider)}>
         <span className="oauth-icon" aria-hidden="true">
           <Image src={logos[provider]} width={provider === "apple" ? 42 : 32}
             height={provider === "apple" ? 42 : 32} alt="" unoptimized />
         </span>
         {purpose === "link" ? t.security.linkProvider : t.security.continueWith} {t.security[provider]}
       </button>)}
-      {showAvailability && <small id={availabilityId} className="muted">{t.security.providerUnavailable}</small>}
     </div>}
     {error && <Notice status="alert">{error}</Notice>}
   </>;

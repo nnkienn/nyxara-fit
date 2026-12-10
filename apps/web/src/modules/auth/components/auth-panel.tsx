@@ -25,7 +25,7 @@ export function AuthPanel({ signedIn, initialMode = "login", allowRegistration =
   const heading = useRef<HTMLHeadingElement>(null);
   const title = challenge ? t.security.twoFactor : pending ? t.verify : mode === "login" ? t.login : t.register;
   const description = challenge ? t.security.twoFactorPrompt : pending ? t.entry.verificationSent.replace("{email}", pending.email)
-    : mode === "login" ? t.entry.securityIntro : t.entry.registerIntro;
+    : mode === "login" ? (allowRegistration ? t.entry.loginIntro : "") : t.entry.registerIntro;
   const ordinary = !pending && !challenge;
   const passwordAction = showPassword ? t.entry.hidePassword : t.entry.showPassword;
 
@@ -51,16 +51,11 @@ export function AuthPanel({ signedIn, initialMode = "login", allowRegistration =
   }
 
   return <section className="auth-shell">
-    <div className="auth-cover">
-      <p>{t.entry.headline}<br />{t.entry.headlineAccent}</p>
-    </div>
     <div className="auth-card">
       <div className="auth-heading">
         <h1 ref={heading} tabIndex={-1}>{title}</h1>
-        <p className="muted">{description}</p>
+        {description && <p className="muted">{description}</p>}
       </div>
-      {ordinary && mode === "login" && allowRegistration &&
-        <Link className="secondary" href={localizedPaths.managed[locale]}>{t.security.managedLogin}</Link>}
       <form ref={form} method="post" key={pending?.id ?? String(challenge) + mode} onSubmit={submit}
         className="flow" aria-busy={busy} noValidate={!ordinary || mode === "register"}>
         {challenge ? (
@@ -70,7 +65,7 @@ export function AuthPanel({ signedIn, initialMode = "login", allowRegistration =
           <label>{t.verificationCode}<input name="code" autoComplete="one-time-code"
             inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required {...feedback("code")} /></label>
         ) : <>
-          <label>{t.email}<input name="email" type="email" autoComplete="email" defaultValue={email} maxLength={254}
+          <label>{t.email}<input name="email" type="email" autoComplete={mode === "login" ? "username" : "email"} defaultValue={email} maxLength={254}
             required {...feedback("email")} /></label>
           {fieldError("email")}
           <div className="password-field">
@@ -96,7 +91,7 @@ export function AuthPanel({ signedIn, initialMode = "login", allowRegistration =
         {error && <Notice status="alert">{error}</Notice>}
         {notice && <Notice>{notice}</Notice>}
         <button className="button" disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined}>
-          {ordinary ? title : t.confirmCode}
+          {busy ? t.loading : ordinary ? title : t.confirmCode}
         </button>
       </form>
       {pending && <div className="actions">
@@ -106,9 +101,16 @@ export function AuthPanel({ signedIn, initialMode = "login", allowRegistration =
       {challenge && <button className="text-button" disabled={busy} onClick={switchMode}>{t.security.cancel}</button>}
       {ordinary && (mode === "login" || standalone) && <OAuthButtons purpose="login" locale={locale}
         next={allowRegistration ? "/app" : "/delete-account"} />}
+      {ordinary && mode === "login" && allowRegistration &&
+        <Link className="auth-family" href={localizedPaths.managed[locale]}>
+          <NavIcon name="qr" />{t.security.managedLogin}<NavIcon name="forward" />
+        </Link>}
       {ordinary && allowRegistration && <div className="auth-links">
         {standalone
-          ? <Link className="text-button" href={localizedPaths[mode === "login" ? "register" : "login"][locale]}>{mode === "login" ? t.register : t.login}</Link>
+          ? <><span>{mode === "login" ? t.entry.newAccount : t.entry.existingAccount}</span>
+            <Link className="text-button" href={localizedPaths[mode === "login" ? "register" : "login"][locale]}>
+              {mode === "login" ? t.register : t.login}
+            </Link></>
           : <button className="text-button" disabled={busy} onClick={switchMode}>{mode === "login" ? t.register : t.login}</button>}
       </div>}
     </div>
