@@ -16,6 +16,7 @@ from app.domain.health import (
     body_profile,
 )
 from app.domain.nutrition import (
+    BodyProfile,
     Targets,
     basal_metabolic_rate,
     calc_targets,
@@ -54,6 +55,14 @@ async def require_health(store: HealthStore, profile_id: UUID) -> tuple[HealthPr
 async def effective_targets(
     store: HealthStore, profile_id: UUID, profile: HealthProfile, revision: UUID, today: date,
 ) -> Targets:
+    targets, _ = await effective_nutrition(store, profile_id, profile, revision, today)
+    return targets
+
+
+# nnkienn: lấy mục tiêu và cùng số cân hiệu lực cho cả nạp và tiêu hao
+async def effective_nutrition(
+    store: HealthStore, profile_id: UUID, profile: HealthProfile, revision: UUID, today: date,
+) -> tuple[Targets, BodyProfile]:
     body = body_profile(profile, today)
     last_weight = await store.latest_weight(profile_id, today)
     if last_weight is not None:
@@ -61,10 +70,13 @@ async def effective_targets(
     targets = calc_targets(body)
     changed = await store.calorie_review(profile_id, revision, today, changed_only=True)
     if changed is None:
-        return targets
+        return targets, body
     floor = ceil(calorie_floor(body, basal_metabolic_rate(body)))
     requested = changed.decision.new_calories
-    return with_calories(replace(targets, floor_applied=requested <= floor), max(floor, requested))
+    adjusted = with_calories(
+        replace(targets, floor_applied=requested <= floor), max(floor, requested),
+    )
+    return adjusted, body
 
 
 # nnkienn: điều phối đồng ý, hồ sơ, sàng lọc và mục tiêu sức khỏe

@@ -1,38 +1,63 @@
 import asyncio
+import json
 import re
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationError,
+    ValidationInfo,
+    model_validator,
+)
 
 from app.application.ai_preferences import AIBackup
 from app.application.authorization import authorize
 from app.application.food_search import FoodSearch
-from app.application.health_profile import effective_targets, require_health, tracking_day
-from app.application.prompts.food_tracking import MEAL_LOG_V1
+from app.application.health_profile import effective_nutrition, require_health, tracking_day
+from app.application.prompts.food_tracking import MEAL_LOG_PHOTO_V2, MEAL_LOG_V1
 from app.domain.auth import Actor
-from app.domain.errors import HealthConflict, InvalidMeal, PhotoUnavailable
+from app.domain.dishes import (
+    SIZE_FACTORS,
+    Dish,
+    DishCatalogExport,
+    DishServing,
+    DishSize,
+    apply_dish_options,
+    dish_serving,
+    recipe_label,
+)
+from app.domain.energy import workout_energy
+from app.domain.errors import HealthConflict, InvalidMeal, NotFound, PhotoUnavailable
+from app.domain.health import HealthProfile
+from app.domain.meal_rescue import MealRescue, RescuePreference, rescue_suggestions, rescue_window
 from app.domain.meals import (
     DailyMeals,
     FoodLabel,
     Meal,
     MealHistoryDay,
+    MealItem,
     MealMacros,
     MealPortion,
     MealType,
     MealUnit,
     meal_item,
+    remaining_macro,
     sum_macros,
 )
 from app.domain.numbers import round_half_up
 from app.domain.ports.health import HealthStore
 from app.domain.ports.llm import LLMClient, LLMUnavailable, VisionClient
 from app.domain.ports.meals import FoodCatalog, MealStore
+from app.domain.ports.tracking import TrackingStore
 from app.domain.text import terms
 
 
@@ -90,6 +115,10 @@ class MealSuggestion:
     macros: MealMacros | None = None
     quantity: float | None = None
     unit: str | None = None
+    dish_id: str | None = None
+    size: DishSize | None = None
+    portions: tuple[DishServing, ...] = ()
+    alternatives: tuple[Dish, ...] = ()
 
 
 # nnkienn: kết quả ghi bữa: đã lưu (kèm calo còn lại hôm nay) hoặc cần người dùng chọn lại
@@ -99,6 +128,8 @@ class MealLog:
     suggestions: tuple[MealSuggestion, ...]
     meal: Meal | None = None
     remaining_calories: int | None = None
+    day: date | None = None
+    meal_type: MealType | None = None
 
 
 Quantity = Annotated[float, Field(gt=0, le=3000, allow_inf_nan=False)]
@@ -120,6 +151,57 @@ class MealMentions(BaseModel):
     items: Annotated[list[MealMention], Field(max_length=12)]
 
 
+# nnkienn: lựa chọn do người dùng xác nhận, chỉ nhận mã/cỡ/số lượng
+class DishSelection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    dish_id: Words
+    size: DishSize
+    quantity: Annotated[float, Field(gt=0, le=100, allow_inf_nan=False, strict=True)]
+    unit: Annotated[str, StringConstraints(max_length=20)] | None = None
+    options: Annotated[tuple[Words, ...], Field(max_length=10)] = ()
+
+
+# nnkienn: từng nhận diện ảnh chỉ mang mã món, cỡ và số lượng để xem trước
+class DishRecognition(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    dish_id: Words
+    other_name: Words | None
+    alternatives: Annotated[list[Words], Field(max_length=2)]
+    size: DishSize | None
+    quantity: Annotated[float, Field(gt=0, le=10, allow_inf_nan=False)]
+
+    # nnkienn: kiểm kho hiện hành, tên món ngoài kho và loại mã lặp
+    @model_validator(mode="after")
+    def valid_choice(self, info: ValidationInfo) -> Self:
+        ids = info.context["dish_ids"]
+        if self.dish_id == "other":
+            if self.other_name is None:
+                raise ValueError("Món ngoài kho cần có tên.")
+        elif self.dish_id not in ids or self.other_name is not None:
+            raise ValueError("Mã món ngoài kho hoặc thừa tên món.")
+        alternatives = set(self.alternatives)
+        if self.dish_id in alternatives or len(alternatives) != len(self.alternatives):
+            raise ValueError("Mã món thay thế bị trùng.")
+        if not alternatives <= ids:
+            raise ValueError("Mã món thay thế không có trong kho.")
+        return self
+
+
+# nnkienn: giới hạn số món mỗi ảnh và cấm dữ liệu ngoài schema
+class MealPhotoRecognition(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    items: Annotated[list[DishRecognition], Field(max_length=5)]
+
+
+# nnkienn: ràng buộc model bằng đúng mã món có thể xác nhận trên backend
+def meal_photo_schema(dish_ids: tuple[str, ...]) -> dict:
+    schema = MealPhotoRecognition.model_json_schema()
+    fields = schema["$defs"]["DishRecognition"]["properties"]
+    fields["dish_id"]["enum"] = [*dish_ids, "other"]
+    fields["alternatives"]["items"]["enum"] = list(dish_ids)
+    return schema
+
+
 # nnkienn: JSON Schema ép model trả đúng dạng (decode có ràng buộc), giới hạn kiểm ở Pydantic
 MEAL_MENTIONS_SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["items"],
@@ -137,7 +219,6 @@ UNIT_ALIASES = {"bát": "chén", "trái": "quả", "cốc": "ly", "thìa": "mu�
                 "gam": "g", "gram": "g", "gr": "g"}
 UNITS = ("g", "gam", "gram", "gr", "ml", "chén", "bát", "tô", "ly", "cốc", "quả", "trái", "cái",
          "lát", "cuốn", "bắp", "muỗng", "thìa", "miếng", "phần", "suất", "đĩa", "dĩa", "hộp", "ổ")
-PHOTO_UNITS = {"chén", "ly", "quả", "lát", "cuốn", "bắp", "muỗng"}
 WORD_NUMBERS = {"nửa": 0.5, "một": 1.0, "hai": 2.0, "ba": 3.0, "bốn": 4.0, "năm": 5.0}
 NUMBER = r"\d+(?:[.,]\d+)?|nửa|một|hai|ba|bốn|năm"
 STATED_NUMBER = re.compile(
@@ -206,49 +287,6 @@ def grounded(mention: MealMention, text: str) -> MealMention:
     return MealMention(name=mention.name, quantity=quantity, unit=unit)
 
 
-# nnkienn: món chín ăn được ngay dùng cho gợi ý theo phần calo còn lại (docs/product/01 §3.2)
-RESCUE_FOODS = (
-    "uc-ga-nuong", "ca-ro-phi-nuong", "tom-nau-bang-nhiet-am", "thit-than-heo-nuong",
-    "trung-luoc", "dau-phu", "sua-chua-hy-lap-khong-beo-nguyen-vi", "muc-nang-nau-bang-nhiet-am",
-)
-
-
-# nnkienn: tối đa 3 món vừa ngân sách calo còn lại, ưu tiên đạm khi còn thiếu, món nhẹ khi đã đủ
-def rescue_suggestions(
-    foods: dict[str, CatalogFood], remaining_calories: int, protein_missing: bool,
-) -> tuple[MealSuggestion, ...]:
-    if remaining_calories < 150:
-        return ()
-    budget = Decimal(min(remaining_calories, 500))
-    menu = [foods[key] for key in RESCUE_FOODS]
-    if protein_missing:
-        menu.sort(key=lambda food: -Decimal(str(food.label.macros.protein_g or 0))
-                  / Decimal(str(food.label.kcal)))
-    else:
-        menu.sort(key=lambda food: food.label.kcal)
-    result = []
-    for food in menu:
-        label = food.label
-        grams = budget * Decimal(str(label.reference_amount)) / Decimal(str(label.kcal))
-        amount = min(200, int(grams // 10 * 10))
-        if amount < 50:
-            continue
-        item = meal_item(label, amount)
-        result.append(MealSuggestion(label.name, food.id, label, amount, item.calories,
-                                     macros=item.macros))
-        if len(result) == 3:
-            break
-    return tuple(result)
-
-
-# nnkienn: ảnh chỉ được đếm theo đơn vị có trong bảng khẩu phần (không đoán gram), tối đa 10
-def photo_portion(mention: MealMention) -> MealMention:
-    unit = UNIT_ALIASES.get(mention.unit, mention.unit) if mention.unit else None
-    if unit in PHOTO_UNITS and mention.quantity is not None and mention.quantity <= 10:
-        return mention
-    return mention.model_copy(update={"quantity": None, "unit": None})
-
-
 # nnkienn: gram = số lượng × gram/đơn vị (khẩu phần riêng của hồ sơ trước, rồi bảng USDA)
 def portion_grams(
     food: CatalogFood, quantity: float | None, unit: str | None,
@@ -295,23 +333,37 @@ def mention_suggestion(
 
 
 # nnkienn: gọi model với schema, hỏi lại 1 lần khi sai dạng; lỗi hoặc quá giờ thì trả None
-async def model_mentions(
-    model: LLMClient | VisionClient, text: str | None, image: bytes | None,
-) -> list[MealMention] | None:
-    prompt = text or "Ảnh bữa ăn của người dùng."
+async def model_mentions(model: LLMClient, text: str) -> list[MealMention] | None:
     for _ in range(2):
         try:
-            async with asyncio.timeout(30 if image else 10):
-                schema = MEAL_MENTIONS_SCHEMA
-                raw = await (
-                    model.complete_json(MEAL_LOG_V1, prompt, image=image, schema=schema)
-                    if image is not None
-                    else model.complete_json(MEAL_LOG_V1, prompt, schema=schema)
-                )
+            async with asyncio.timeout(10):
+                raw = await model.complete_json(MEAL_LOG_V1, text, schema=MEAL_MENTIONS_SCHEMA)
         except (LLMUnavailable, TimeoutError):
             return None
         try:
             return MealMentions.model_validate_json(raw).items
+        except ValidationError:
+            continue
+    return None
+
+
+# nnkienn: thử lại schema ảnh sai một lần trong cùng nguồn model
+async def model_dishes(
+    model: VisionClient, image: bytes, dishes: dict[str, Dish],
+) -> MealPhotoRecognition | None:
+    schema = meal_photo_schema(tuple(dishes))
+    prompt = json.dumps({key: dish.name_vi for key, dish in dishes.items()}, ensure_ascii=False)
+    context = {"dish_ids": set(dishes)}
+    for _ in range(2):
+        try:
+            async with asyncio.timeout(30):
+                raw = await model.complete_json(
+                    MEAL_LOG_PHOTO_V2, prompt, image=image, schema=schema,
+                )
+        except (LLMUnavailable, TimeoutError):
+            return None
+        try:
+            return MealPhotoRecognition.model_validate_json(raw, context=context)
         except ValidationError:
             continue
     return None
@@ -333,6 +385,8 @@ class MealService:
         self, meals: MealStore, health: HealthStore, catalog: FoodCatalog,
         limit_lookup: Callable[[str], Awaitable[None]], foods: dict[str, CatalogFood],
         search: FoodSearch, limit_search: Callable[[str], Awaitable[None]],
+        *, dishes: dict[str, Dish], tracking: TrackingStore, exercise_met: dict[str, float],
+        dish_catalog: DishCatalogExport,
     ) -> None:
         self.meals = meals
         self.health = health
@@ -341,6 +395,10 @@ class MealService:
         self.foods = foods
         self.search = search
         self.limit_search = limit_search
+        self.dishes = dishes
+        self.tracking = tracking
+        self.exercise_met = exercise_met
+        self.dish_catalog = dish_catalog
 
     # nnkienn: tra sản phẩm trước khi người dùng xác nhận khẩu phần
     async def product(self, actor: Actor, barcode: str) -> FoodLabel:
@@ -356,79 +414,180 @@ class MealService:
         await self.limit_search(str(actor.profile_id))
         return [self.foods[key] for key in await self.search.search(query, limit, offset)]
 
+    # nnkienn: kiểm quyền trước khi tải kho với phiên bản nội dung tính sẵn
+    def offline_catalog(self, actor: Actor) -> DishCatalogExport:
+        authorize(actor, "read", actor.profile_id)
+        return self.dish_catalog
+
+    # nnkienn: tra kho món Việt theo tên và biệt danh, dùng cùng chỉ mục chữ với nhật ký
+    async def find_dishes(self, actor: Actor, query: str, limit: int, offset: int) -> list[Dish]:
+        authorize(actor, "read", actor.profile_id)
+        await self.limit_search(str(actor.profile_id))
+        exact, partial = self.search.lexical(query)
+        return [self.dishes[key] for key in exact + partial if key in self.dishes][
+            offset:offset + limit
+        ]
+
+    # nnkienn: trả công thức và calo từng cỡ, tính lại nếu chọn cách nấu hay ăn kèm
+    def dish(self, actor: Actor, dish_id: str, option_ids: tuple[str, ...] = ()) -> Dish:
+        authorize(actor, "read", actor.profile_id)
+        dish = self.dishes.get(dish_id)
+        if dish is None:
+            raise NotFound("Không tìm thấy món ăn.")
+        if not option_ids:
+            return dish
+        options = {option.id: option for option in dish.options}
+        if not set(option_ids) <= options.keys() or len(set(option_ids)) != len(option_ids):
+            raise InvalidMeal("Tuỳ chọn của món không hợp lệ.")
+        try:
+            ingredients = apply_dish_options(
+                dish.ingredients, tuple(options[key] for key in option_ids),
+            )
+        except ValueError as error:
+            raise InvalidMeal(str(error)) from error
+        label = recipe_label(dish.name_vi, ingredients, {
+            part.food_id: self.foods[part.food_id].label for part in ingredients
+        })
+        base_weight = Decimal(str(dish.portions[0].item.food.reference_amount))
+        factor = Decimal(str(label.reference_amount)) / base_weight
+        portions = tuple(
+            dish_serving(label, portion.unit, Decimal(str(portion.item.amount)) * factor, size)
+            for portion in dish.portions if portion.size == "medium" for size in SIZE_FACTORS
+        )
+        return replace(dish, ingredients=ingredients, portions=portions)
+
     # nnkienn: chỉ trích nội dung cho người dùng đã có quyền ghi nhật ký
-    async def require_recognition(self, actor: Actor) -> None:
+    async def require_recognition(self, actor: Actor) -> str:
         authorize(actor, "write_meal", actor.profile_id)
         async with self.meals.transaction():
-            await require_health(self.health, actor.profile_id)
+            profile, _ = await require_health(self.health, actor.profile_id)
+        return profile.timezone
 
-    # nnkienn: "trưa nay ăn 1 chén cơm" hoặc ảnh → tách món (model nội bộ, dự phòng có đồng ý,
-    # rồi regex) → quy gram → calo do code tính → tự lưu khi mọi món chắc chắn, không thì để chọn
+    # nnkienn: văn bản dùng cùng kho món và luồng ghi bữa với lựa chọn từ ảnh
     async def log(
-        self, actor: Actor, text: str | None, image: bytes | None,
-        local: LLMClient | VisionClient | None, backup: AIBackup | None,
+        self, actor: Actor, text: str, local: LLMClient | None, backup: AIBackup | None,
         day: date | None = None, meal_type: MealType | None = None,
     ) -> MealLog:
         await self.require_recognition(actor)
-        mentions = await model_mentions(local, text, image) if local else None
+        mentions = await model_mentions(local, text) if local else None
         if mentions is None and backup is not None:
             model = await backup.backup_for(actor, actor.profile_id)
-            mentions = await model_mentions(model, text, image) if model else None
-        if mentions is None:
-            if image is not None:
-                raise PhotoUnavailable("Chưa đọc được ảnh. Bạn có thể nhập tay.")
-            mentions = text_mentions(text or "")
-        elif text is not None:
-            mentions = [grounded(mention, text) for mention in mentions]
-        else:
-            mentions = [photo_portion(mention) for mention in mentions]
-        return await self.log_mentions(
-            actor, mentions, day, meal_type or (stated_meal_type(text) if text else None),
+            mentions = await model_mentions(model, text) if model else None
+        mentions = ([grounded(mention, text) for mention in mentions]
+                    if mentions is not None else text_mentions(text))
+        return await self.log_mentions(actor, mentions, day, meal_type or stated_meal_type(text))
+
+    # nnkienn: ảnh chỉ sinh bản xem trước và giữ món ngoài kho để nhập tay
+    async def recognize_photo(
+        self, actor: Actor, image: bytes, local: VisionClient | None, backup: AIBackup | None,
+    ) -> MealLog:
+        recognition = await model_dishes(local, image, self.dishes) if local else None
+        if recognition is None and backup is not None:
+            model = await backup.backup_for(actor, actor.profile_id)
+            recognition = await model_dishes(model, image, self.dishes) if model else None
+        if recognition is None:
+            raise PhotoUnavailable("Tạm chưa đọc được ảnh, bạn nhập tay giúp nhé.")
+        suggestions = []
+        for entry in recognition.items:
+            dish = self.dishes.get(entry.dish_id)
+            if dish is None:
+                suggestion = MealSuggestion(
+                    entry.other_name or "Món khác", quantity=entry.quantity, size=entry.size,
+                )
+            else:
+                suggestion = self._dish_suggestion(dish, entry.quantity, entry.size)
+            suggestions.append(replace(
+                suggestion, alternatives=tuple(self.dishes[key] for key in entry.alternatives),
+            ))
+        return MealLog("review", tuple(suggestions))
+
+    # nnkienn: trả số cho phần đang chọn và các cỡ có thể đổi ở bản xem trước
+    def _dish_suggestion(
+        self, dish: Dish, quantity: float | None, size: DishSize | None, unit: str | None = None,
+    ) -> MealSuggestion:
+        unit = UNIT_ALIASES.get(unit, unit) if unit else dish.portions[0].unit
+        selected = next(
+            (part for part in dish.portions if part.size == size and part.unit == unit), None,
+        )
+        label = dish.portions[0].item.food
+        grams = quantity if unit == "g" else None
+        if quantity is not None and selected is not None:
+            grams = float(Decimal(str(selected.item.amount)) * Decimal(str(quantity)))
+        item = meal_item(label, grams) if grams is not None and grams <= 3000 else None
+        return MealSuggestion(
+            dish.name_vi, dish.id, label, item.amount if item else None,
+            item.calories if item else None, f"{quantity:g} {unit}" if quantity else None,
+            macros=item.macros if item else None, quantity=quantity, unit=unit,
+            dish_id=dish.id, size=size if unit != "g" else None, portions=dish.portions,
         )
 
-    # nnkienn: món đã tách và đối chiếu lời người dùng → quy gram → tự lưu hoặc trả để chọn;
-    # dùng chung cho màn Nhật ký và công cụ log_meal của chat coach
+    # nnkienn: dùng cùng luồng cho bản xem trước nhận diện và lưu khẩu phần người dùng đã chọn
     async def log_mentions(
-        self, actor: Actor, mentions: Sequence[MealMention],
-        day: date | None = None, meal_type: MealType | None = None,
+        self, actor: Actor,
+        mentions: Sequence[MealMention] = (),
+        day: date | None = None, meal_type: MealType | None = None, *,
+        selected: Sequence[CatalogPortion | DishSelection | ManualPortion | BarcodePortion] = (),
+        client_id: UUID | None = None,
     ) -> MealLog:
+        if selected:
+            meal = await self.draft(
+                actor, selected, day, meal_type, client_id=client_id, confirm=True,
+            )
+            daily = await self.today(actor, 1, 0)
+            return MealLog("saved", (), meal, daily.remaining_calories)
         await self.require_recognition(actor)
-        if not mentions:
-            return MealLog("review", ())
         async with self.meals.transaction():
             personal = await self.meals.portions(actor.profile_id)
-        suggestions = tuple(
-            mention_suggestion(mention, self.foods, self.search, personal) for mention in mentions
-        )
+        suggestions = []
+        for mention in mentions:
+            name = " ".join(terms(mention.name))
+            size = None
+            for suffix, value in ((" nho", "small"), (" vua", "medium"), (" lon", "large")):
+                if name.endswith(suffix):
+                    name = name.removesuffix(suffix)
+                    size = value
+                    break
+            exact, _ = self.search.lexical(name)
+            dish_ids = [key for key in exact if key in self.dishes]
+            suggestion = (
+                self._dish_suggestion(self.dishes[dish_ids[0]], mention.quantity,
+                                      size or "medium", mention.unit)
+                if len(dish_ids) == 1
+                else mention_suggestion(mention, self.foods, self.search, personal)
+            )
+            suggestions.append(suggestion)
         if any(item.food_id is None for item in suggestions):
             await self.limit_search(str(actor.profile_id))
             found = await asyncio.gather(*(
                 self.search.search(item.name, 3) for item in suggestions if item.food_id is None
             ))
             keys = iter(found)
-            suggestions = tuple(
+            suggestions = [
                 replace(item, candidates=tuple(self.foods[key] for key in next(keys)))
                 if item.food_id is None else item for item in suggestions
-            )
-        if any(item.amount_g is None for item in suggestions):
-            return MealLog("review", suggestions)
-        meal = await self.draft(actor, [
-            CatalogPortion(item.food_id, item.amount_g, item.quantity, item.unit)
-            for item in suggestions if item.food_id is not None and item.amount_g is not None
-        ], day, meal_type)
-        meal = await self.confirm(actor, meal.id)
-        daily = await self.today(actor, 1, 0)
-        return MealLog("saved", suggestions, meal, daily.remaining_calories)
+            ]
+        return MealLog("review", tuple(suggestions), day=day, meal_type=meal_type)
 
     # nnkienn: ngày, loại bữa và thông tin khẩu phần được chốt tại thời điểm tạo bản nháp
     async def draft(
-        self, actor: Actor, portions: Sequence[ManualPortion | BarcodePortion | CatalogPortion],
-        day: date | None = None, meal_type: MealType | None = None,
+        self, actor: Actor,
+        portions: Sequence[ManualPortion | BarcodePortion | CatalogPortion | DishSelection],
+        day: date | None = None, meal_type: MealType | None = None, *,
+        client_id: UUID | None = None, confirm: bool = False,
     ) -> Meal:
         profile_id = actor.profile_id
         authorize(actor, "write_meal", profile_id)
         async with self.meals.transaction():
             await require_health(self.health, profile_id)
+            if client_id is not None:
+                await self.health.lock_profile(profile_id)
+                previous = await self.meals.by_client_id(profile_id, client_id)
+                if previous is not None:
+                    if confirm and previous.confirmed_at is None:
+                        return await self._confirm_locked(
+                            profile_id, previous.id, datetime.now(UTC),
+                        )
+                    return previous
 
         labels: dict[str, FoodLabel] = {}
         items = []
@@ -440,6 +599,15 @@ class MealService:
                 label = labels[portion.barcode]
                 if label.unit != portion.unit:
                     raise InvalidMeal("Đơn vị không khớp với nhãn. Hãy tra lại mã vạch.")
+            elif isinstance(portion, DishSelection):
+                dish = self.dish(actor, portion.dish_id, portion.options)
+                suggestion = self._dish_suggestion(
+                    dish, portion.quantity, portion.size, portion.unit,
+                )
+                if suggestion.amount_g is None or suggestion.amount_g > 3000:
+                    raise InvalidMeal("Khẩu phần món không hợp lệ.")
+                items.append(meal_item(dish.portions[0].item.food, suggestion.amount_g))
+                continue
             elif isinstance(portion, CatalogPortion):
                 food = self.foods.get(portion.food_id)
                 if food is None:
@@ -453,17 +621,46 @@ class MealService:
                 label = portion.label
             items.append(meal_item(label, portion.amount))
 
+        return await self._save_draft(actor, tuple(items), day, meal_type, client_id, confirm)
+
+    # nnkienn: lưu bản nháp cùng ngày và loại bữa cho món mới hoặc bữa ăn lại
+    async def _save_draft(self, actor: Actor, items: tuple[MealItem, ...], day: date | None,
+                          meal_type: MealType | None, client_id: UUID | None = None,
+                          confirm: bool = False) -> Meal:
+        profile_id = actor.profile_id
         async with self.meals.transaction():
             await self.health.lock_profile(profile_id)
             profile, _ = await require_health(self.health, profile_id)
             now = datetime.now(UTC)
+            if client_id is not None:
+                existing = await self.meals.by_client_id(profile_id, client_id)
+                if existing is not None:
+                    if confirm and existing.confirmed_at is None:
+                        return await self._confirm_locked(profile_id, existing.id, now)
+                    return existing
             day = tracking_day(day, now.astimezone(ZoneInfo(profile.timezone)).date())
             meal = Meal(
                 uuid4(), day, now, tuple(items), sum(item.calories for item in items),
                 macros=sum_macros(item.macros for item in items), meal_type=meal_type,
             )
-            await self.meals.add(profile_id, meal)
-        return meal
+            await self.meals.add(profile_id, meal, client_id)
+            return await self._confirm_locked(profile_id, meal.id, now) if confirm else meal
+
+    # nnkienn: ăn lại bữa đã xác nhận của chính hồ sơ, giữ số liệu của lần ghi trước
+    async def repeat(self, actor: Actor, meal_id: UUID, day: date | None,
+                     meal_type: MealType | None, client_id: UUID | None = None) -> Meal:
+        await self.require_recognition(actor)
+        async with self.meals.transaction():
+            if client_id is not None:
+                existing = await self.meals.by_client_id(actor.profile_id, client_id)
+                if existing is not None:
+                    return existing
+            previous = await self.meals.get(actor.profile_id, meal_id)
+        if previous.confirmed_at is None:
+            raise HealthConflict("Chỉ ăn lại bữa đã xác nhận.")
+        return await self._save_draft(
+            actor, previous.items, day, meal_type or previous.meal_type, client_id,
+        )
 
     # nnkienn: đọc chi tiết bữa theo phiên để chỉnh sửa hoặc xem lại
     async def get(self, actor: Actor, meal_id: UUID) -> Meal:
@@ -503,9 +700,13 @@ class MealService:
             await self.health.lock_profile(profile_id)
             await require_health(self.health, profile_id)
             now = datetime.now(UTC)
-            meal = await self.meals.confirm(profile_id, meal_id, now)
-            await self.meals.remember_portions(profile_id, spoken_portions(meal), now)
-            return meal
+            return await self._confirm_locked(profile_id, meal_id, now)
+
+    # nnkienn: dùng cùng thao tác xác nhận dưới khóa khi đồng bộ hoặc xác nhận bản nháp
+    async def _confirm_locked(self, profile_id: UUID, meal_id: UUID, now: datetime) -> Meal:
+        meal = await self.meals.confirm(profile_id, meal_id, now)
+        await self.meals.remember_portions(profile_id, spoken_portions(meal), now)
+        return meal
 
     # nnkienn: xóa bản ghi của chính chủ để loại phần đã ghi khỏi tổng ngày
     async def delete(self, actor: Actor, meal_id: UUID) -> None:
@@ -522,35 +723,82 @@ class MealService:
             await self.health.lock_profile(profile_id)
             profile, revision = await require_health(self.health, profile_id)
             day = datetime.now(ZoneInfo(profile.timezone)).date()
-            targets = await effective_targets(self.health, profile_id, profile, revision, day)
-            goal = targets.calories
-            calories, macros, count, meals, groups = await self.meals.confirmed(
-                profile_id, day, limit, offset,
-            )
+            return await self._daily_locked(profile_id, profile, revision, day, limit, offset)
 
-        # nnkienn: ngân sách còn lại chỉ có ý nghĩa khi tổng đã ăn đầy đủ
-        def remaining(target: int, consumed: float | None) -> float | None:
-            if consumed is None:
-                return None
-            return round_half_up(target - Decimal(str(consumed)), 2)
+    # nnkienn: chia sẻ cùng phép tính tổng ngày và tiêu hao với gợi ý gần bữa
+    async def _daily_locked(
+        self, profile_id: UUID, profile: HealthProfile, revision: UUID, day: date,
+        limit: int, offset: int,
+    ) -> DailyMeals:
+        targets, body = await effective_nutrition(self.health, profile_id, profile, revision, day)
+        goal = targets.calories
+        calories, macros, count, meals, groups = await self.meals.confirmed(
+            profile_id, day, limit, offset,
+        )
 
+        workouts = await self.tracking.workouts_between(profile_id, day, day)
+        expenditure, has_workout = workout_energy(body, workouts.get(day, ()), self.exercise_met)
+        remaining_protein = remaining_macro(targets.protein_g, macros.protein_g)
         return DailyMeals(
             day, goal, calories, goal - calories, count, meals,
             MealMacros(targets.protein_g, targets.fat_g, targets.carb_g), macros,
             MealMacros(
-                remaining(targets.protein_g, macros.protein_g),
-                remaining(targets.fat_g, macros.fat_g),
-                remaining(targets.carb_g, macros.carb_g),
+                remaining_protein, remaining_macro(targets.fat_g, macros.fat_g),
+                remaining_macro(targets.carb_g, macros.carb_g),
             ),
-            groups,
+            groups, expenditure, has_workout,
+            max(remaining_protein, 0) if has_workout and remaining_protein is not None else None,
         )
 
-    # nnkienn: gợi ý món từ phần calo và đạm còn lại của hôm nay do tổng ngày tính
-    async def rescue(self, actor: Actor) -> tuple[MealSuggestion, ...]:
-        daily = await self.today(actor, 1, 0)
-        protein = daily.remaining_macros.protein_g
-        missing = protein is None or protein > 0
-        return rescue_suggestions(self.foods, daily.remaining_calories, missing)
+    # nnkienn: backend quyết định hiện thẻ theo khung giờ, cài đặt và nhật ký đã xác nhận
+    async def rescue(self, actor: Actor, now: datetime | None = None) -> MealRescue:
+        profile_id = actor.profile_id
+        authorize(actor, "read", profile_id)
+        async with self.meals.transaction():
+            await self.health.lock_profile(profile_id)
+            profile, revision = await require_health(self.health, profile_id)
+            local = (now or datetime.now(UTC)).astimezone(ZoneInfo(profile.timezone))
+            day = local.date()
+            window = rescue_window(local.time())
+            state, mode = await self.meals.rescue_state(profile_id)
+            preferences = RescuePreference(state.enabled, state.hidden_on == day)
+            result = MealRescue(day, profile.timezone, preferences, window)
+            if window is None or mode == "simple" or not state.enabled or preferences.hidden_today:
+                return result
+            daily = await self._daily_locked(profile_id, profile, revision, day, 0, 0)
+            if any(group.meal_type == window.meal_type for group in daily.groups):
+                return result
+            protein = daily.remaining_macros.protein_g
+            yesterday = (day - timedelta(days=1)).isoformat()
+            previous = state.history.get(yesterday, ())
+            suggestions = rescue_suggestions(
+                self.dishes, daily.remaining_calories,
+                daily.has_workout or (protein is not None and protein > 0), previous,
+            )
+            if not suggestions:
+                return result
+            today = day.isoformat()
+            shown = tuple(dict.fromkeys((
+                *state.history.get(today, ()), *(option.dish_id for option in suggestions),
+            )))
+            history = {yesterday: previous, today: shown}
+            if history != state.history:
+                await self.meals.save_rescue(profile_id, replace(state, history=history))
+            return replace(result, show=True, suggestions=suggestions)
+
+    # nnkienn: lưu ẩn trong ngày địa phương hoặc bật/tắt vĩnh viễn độc lập
+    async def update_rescue(self, actor: Actor, enabled: bool | None) -> RescuePreference:
+        profile_id = actor.profile_id
+        authorize(actor, "write_meal", profile_id)
+        async with self.meals.transaction():
+            await self.health.lock_profile(profile_id)
+            profile, _ = await require_health(self.health, profile_id)
+            day = datetime.now(ZoneInfo(profile.timezone)).date()
+            state, _ = await self.meals.rescue_state(profile_id)
+            updated = (replace(state, hidden_on=day) if enabled is None
+                       else replace(state, enabled=enabled))
+            await self.meals.save_rescue(profile_id, updated)
+            return RescuePreference(updated.enabled, updated.hidden_on == day)
 
     # nnkienn: trả lịch sử bữa đã xác nhận theo ngày địa phương và phân trang
     async def history(self, actor: Actor, day: date, limit: int, offset: int) -> MealHistoryDay:

@@ -1,5 +1,6 @@
 from datetime import date
 from decimal import Decimal
+from functools import partial
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -117,11 +118,14 @@ async def weight_log_trend(
 async def recognize_weight_photo(
     request: Request, actor: CurrentActor, service: Tracking, response: Response,
 ) -> WeightPhotoReading:
-    await service.weight_photo_access(actor)
+    timezone = await service.weight_photo_access(actor)
     vision = local_vision(request)
-    image = await read_photo_upload(request, str(actor.profile_id))
+    image = await read_photo_upload(request, str(actor.profile_id), timezone)
     response.headers["Cache-Control"] = "no-store"
-    return await service.recognize_photo(vision, image)
+    return await request.app.state.photo_cache.recognize(
+        actor.profile_id, "weight-v1", image, WeightPhotoReading,
+        partial(service.recognize_photo, vision, image),
+    )
 
 
 # nnkienn: ghi hoặc sửa số cân dùng cho báo cáo của ngày được chọn

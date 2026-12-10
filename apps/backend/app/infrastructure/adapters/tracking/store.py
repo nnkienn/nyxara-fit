@@ -153,13 +153,10 @@ class SQLTrackingStore:
             )
         return nutrition
 
-    # nnkienn: điền ngày trống và đọc buổi tập, số cân theo hồ sơ và khoảng ngày
-    async def report_days(
-        self, profile_id: UUID, start: date, end: date, include_nutrition: bool,
-    ) -> tuple[ReportDay, ...]:
-        nutrition = (
-            await self._nutrition_by_day(profile_id, start, end) if include_nutrition else {}
-        )
+    # nnkienn: một truy vấn nhật ký tập cho tổng ngày và báo cáo
+    async def workouts_between(
+        self, profile_id: UUID, start: date, end: date,
+    ) -> dict[date, list[Workout]]:
         rows = await self.db.execute(
             select(workout_logs.c.day, workout_logs.c.details).join(
                 plans, workout_logs.c.plan_id == plans.c.id,
@@ -168,6 +165,16 @@ class SQLTrackingStore:
         workouts: dict[date, list[Workout]] = defaultdict(list)
         for day, details in rows:
             workouts[day].append(workout_schema.validate_python(details))
+        return workouts
+
+    # nnkienn: điền ngày trống và đọc buổi tập, số cân theo hồ sơ và khoảng ngày
+    async def report_days(
+        self, profile_id: UUID, start: date, end: date, include_nutrition: bool,
+    ) -> tuple[ReportDay, ...]:
+        nutrition = (
+            await self._nutrition_by_day(profile_id, start, end) if include_nutrition else {}
+        )
+        workouts = await self.workouts_between(profile_id, start, end)
         weights = {
             day: float(kg) for day, kg in await self.db.execute(
                 select(weigh_ins.c.day, weigh_ins.c.weight_kg)
@@ -178,7 +185,7 @@ class SQLTrackingStore:
         points = []
         for offset in range((end - start).days + 1):
             day = start + timedelta(days=offset)
-            sessions = workouts[day]
+            sessions = workouts.get(day, [])
             pain_counts = [session.pain_report_count() for session in sessions]
             points.append(ReportDay(
                 day, nutrition.get(day, empty_nutrition),

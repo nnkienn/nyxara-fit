@@ -111,7 +111,7 @@ async def test_weekly_calorie_review_updates_existing_targets(auth_case):
     assert summary.status_code == 200 and summary.json()["calorie_review"] == review.json()
 
 
-# nnkienn: không có model vẫn chạy câu lệnh rõ ràng; bữa và cân chắc chắn tự lưu, hoàn tác được
+# nnkienn: không có model vẫn chạy câu lệnh rõ ràng; bữa chờ xác nhận, cân có thể lưu và hoàn tác
 @pytest.mark.anyio
 async def test_coach_logs_without_model_and_undoes(auth_case):
     client, mail, _ = auth_case
@@ -122,10 +122,9 @@ async def test_coach_logs_without_model_and_undoes(auth_case):
     assert urgent.json()["status"] == "urgent" and "115" in urgent.json()["message"]
     meal = await client.post(url, headers=headers, json={"message": "Mình ăn 150g cơm trắng"})
     assert meal.status_code == 200, meal.text
-    saved = meal.json()["meal"]
-    assert meal.json()["status"] == "answered" and saved["calories"] == 195
-    assert saved["confirmed_at"] is not None
-    assert (await client.get("/meals/today", headers=headers)).json()["consumed_calories"] == 195
+    assert meal.json()["status"] == "review" and meal.json()["meal"] is None
+    assert meal.json()["suggestions"][0]["calories"] == 195
+    assert (await client.get("/meals/today", headers=headers)).json()["consumed_calories"] == 0
     weight = await client.post(url, headers=headers, json={"message": "Tôi cân 77,4 kg"})
     reading = weight.json()["saved_weight"]
     assert weight.json()["status"] == "answered" and reading["weight_kg"] == 77.4
@@ -148,8 +147,7 @@ async def test_coach_logs_without_model_and_undoes(auth_case):
     assert combined.status_code == 200, combined.text
     result = combined.json()
     assert [entry["tool"] for entry in result["results"]] == ["meal", "weight", "water", "week"]
-    assert result["status"] == "answered" and result["meal"]["confirmed_at"] is not None
-    assert len(result["meal"]["items"]) == 3 and result["meal"]["macros"]["protein_g"] > 4
+    assert result["meal"] is None and len(result["suggestions"]) == 3
     assert result["saved_weight"]["weight_kg"] == 77.4
     assert result["saved_water"]["amount_ml"] == 500
     assert result["summary"]["report"]["profile_id"] == profile
@@ -216,11 +214,11 @@ async def test_coach_agent_tool_calls_are_validated_and_grounded(auth_case):
     assert {item["tool"] for item in answer["results"]} == {
         "weight", "today", "guide", "meal", "week", "water"}
     assert answer["saved_weight"]["weight_kg"] == 77.4
-    assert answer["meal"]["macros"]["protein_g"] == 4.04
+    assert answer["meal"] is None and answer["suggestions"][0]["macros"]["protein_g"] == 4.04
     assert answer["saved_water"]["amount_ml"] == 250
     assert answer["sources"][0]["exercise_id"] == "wall-push-up"
     assert answer["message"].endswith("hạ ngực về phía tường.")
-    assert (await client.get("/meals/today", headers=headers)).json()["total"] == 1
+    assert (await client.get("/meals/today", headers=headers)).json()["total"] == 0
 
     invented = await client.post(url, headers=headers, json={"message": "chống đẩy tường?"})
     assert invented.json()["message"] == "Theo hướng dẫn trong kho bài tập:"

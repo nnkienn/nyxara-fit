@@ -1,0 +1,40 @@
+from collections.abc import Awaitable, Callable
+from hashlib import sha256
+from typing import TypeVar
+from uuid import UUID
+
+from pydantic import TypeAdapter
+from redis.asyncio import Redis
+from redis.exceptions import LockError
+
+from app.domain.errors import PhotoUnavailable
+
+Result = TypeVar("Result")
+
+
+# nnkienn: dùng lại kết quả của cùng hồ sơ và loại nhận diện, chỉ lưu băm và kết quả
+class RedisPhotoCache:
+    # nnkienn: dùng Redis chung với bộ giới hạn ảnh
+    def __init__(self, redis: Redis) -> None:
+        self.redis = redis
+
+    # nnkienn: khóa theo băm để ảnh gửi đồng thời chỉ gọi model một lần
+    async def recognize(
+        self, profile_id: UUID, kind: str, image: bytes, result_type: type[Result],
+        read: Callable[[], Awaitable[Result]],
+    ) -> Result:
+        key = f"fit:photo:{profile_id}:{kind}:{sha256(image).hexdigest()}"
+        schema = TypeAdapter(result_type)
+        cached = await self.redis.get(key)
+        if cached is not None:
+            return schema.validate_json(cached)
+        try:
+            async with self.redis.lock(f"{key}:lock", timeout=135, blocking_timeout=130):
+                cached = await self.redis.get(key)
+                if cached is not None:
+                    return schema.validate_json(cached)
+                result = await read()
+                await self.redis.set(key, schema.dump_json(result), ex=600)
+                return result
+        except LockError as error:
+            raise PhotoUnavailable("Tạm chưa đọc được ảnh, bạn nhập tay giúp nhé.") from error

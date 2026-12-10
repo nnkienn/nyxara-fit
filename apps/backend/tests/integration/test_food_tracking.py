@@ -1,15 +1,21 @@
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from zoneinfo import ZoneInfo
 
+import httpx
 import pytest
 from PIL import Image
+from pydantic import ValidationError
 from test_meals import prepare_health, sign_in
 
+from app.config import Settings
+from app.domain.ports.llm import LLMUnavailable
+from app.infrastructure.adapters.auth import rate_limiter
 from app.infrastructure.adapters.llm.fake import FakeLLM
+from app.presentation.api import main as api_main
 
 
-# nnkienn: ghi bữa bằng lời: tự lưu khi chắc chắn, hỏi lại khi thiếu, nhớ khẩu phần riêng, hoàn tác
+# nnkienn: ghi bữa bằng lời: xem trước, xác nhận, nhớ khẩu phần riêng và hoàn tác
 @pytest.mark.anyio
 async def test_text_meal_log_portions_and_undo(auth_case):
     client, mail, _ = auth_case
@@ -27,13 +33,24 @@ async def test_text_meal_log_portions_and_undo(auth_case):
     assert rice["macros"] == {"protein_g": 4.04, "fat_g": 0.42, "carb_g": 42.26}
     assert (banana["amount_g"], banana["calories"]) == (80.5, 72)
     assert unknown["food_id"] is None and unknown["calories"] is None
-    assert pho["food_id"] == "pho-thit" and pho["portion_text"] == "1 tô"
-    assert (pho["quantity"], pho["unit"], pho["amount_g"]) == (1, "tô", None)
+    assert pho["dish_id"] == "pho-bo" and pho["size"] == "medium"
+    assert (pho["quantity"], pho["unit"], pho["amount_g"]) == (1, "tô", 561)
     assert (await client.get("/meals/today", headers=headers)).json()["total"] == 0
 
     # Chén và quả quy gram theo bảng USDA, loại bữa đọc từ "trưa", calo do code tính.
-    saved = await client.post("/meals/log", headers=headers, json={
+    preview = await client.post("/meals/log", headers=headers, json={
         "text": "trưa nay ăn 1 chén cơm, 2 quả trứng luộc",
+    })
+    reviewed = preview.json()
+    assert reviewed["status"] == "review" and reviewed["meal_type"] == "lunch"
+    assert (await client.get("/meals/today", headers=headers)).json()["total"] == 0
+    saved = await client.post("/meals/log/selection", headers=headers, json={
+        "meal_type": reviewed["meal_type"],
+        "items": [
+            {"source": "catalog", "food_id": item["food_id"], "amount": item["amount_g"],
+             "quantity": item["quantity"], "unit": item["unit"]}
+            for item in reviewed["suggestions"]
+        ],
     })
     result = saved.json()
     assert result["status"] == "saved", saved.text
@@ -50,19 +67,19 @@ async def test_text_meal_log_portions_and_undo(auth_case):
                               json={"amounts": [200, 100]})
     assert edited.status_code == 200 and edited.json()["items"][0]["portion"]["unit"] == "chén"
     again = (await client.post("/meals/log", headers=headers, json={"text": "1 chén cơm"})).json()
-    assert again["meal"]["items"][0]["amount"] == 200
+    assert again["suggestions"][0]["amount_g"] == 200
     theirs = (await client.post("/meals/log", headers=other, json={"text": "1 chén cơm"})).json()
-    assert theirs["meal"]["items"][0]["amount"] == 158
+    assert theirs["suggestions"][0]["amount_g"] == 158
 
-    # "Tô" không có trong bảng: người dùng nhập gram một lần rồi được nhớ.
-    draft = await client.post("/meals/drafts", headers=headers, json={"items": [{
-        "source": "catalog", "food_id": "pho-thit", "amount": 450, "quantity": 1, "unit": "tô",
-    }]})
-    await client.put(f"/meals/{draft.json()['id']}/confirmation", headers=headers)
-    bowls = (await client.post("/meals/log", headers=headers, json={"text": "2 tô phở bò"})).json()
-    assert bowls["status"] == "saved" and bowls["meal"]["items"][0]["amount"] == 900
+    # Món trong kho luôn xem trước, gửi cỡ đã chọn để backend tính lại lượng.
+    preview = await client.post("/meals/log", headers=headers, json={"text": "2 tô pho bo"})
+    assert preview.json()["status"] == "review"
+    bowls = (await client.post("/meals/log/selection", headers=headers, json={
+        "items": [{"dish_id": "pho-bo", "size": "small", "quantity": 2}],
+    })).json()
+    assert bowls["status"] == "saved" and bowls["meal"]["items"][0]["amount"] == 841.5
 
-    # Hoàn tác = xóa bữa vừa tự lưu.
+    # Hoàn tác = xóa bữa đã xác nhận.
     before = (await client.get("/meals/today", headers=headers)).json()["consumed_calories"]
     undo = await client.delete(f"/meals/{bowls['meal']['id']}", headers=headers)
     assert undo.status_code == 204
@@ -88,8 +105,9 @@ async def test_model_meal_log_keeps_only_stated_numbers(auth_case):
     assert review["status"] == "review" and rice["amount_g"] == 158
     assert banana["food_id"] == "chuoi" and banana["quantity"] is None
     saved = (await client.post("/meals/log", headers=headers, json={"text": "1 chén cơm"})).json()
-    assert saved["status"] == "saved" and model.calls[0].prompt == text
-    assert (await client.get("/meals/today", headers=headers)).json()["total"] == 1
+    assert saved["status"] == "review" and model.calls[0].prompt == text
+    assert saved["suggestions"][0]["amount_g"] == 158
+    assert (await client.get("/meals/today", headers=headers)).json()["total"] == 0
 
 
 # nnkienn: lịch sử, sửa khẩu phần và báo cáo dùng bữa đã xác nhận
@@ -101,8 +119,13 @@ async def test_food_history_and_portion_edit(auth_case):
     await prepare_health(client, profile, headers)
     await prepare_health(client, other_profile, other)
     rice = {"macros": {"protein_g": 4.04, "fat_g": 0.42, "carb_g": 42.26}}
-    found = await client.get("/foods", headers=headers, params={"q": "pho bo", "limit": 1})
-    assert found.json()[0]["id"] == "pho-thit"
+    found = await client.get("/dishes", headers=headers, params={"q": "pho bo", "limit": 1})
+    assert found.json()[0]["id"] == "pho-bo"
+    detail = await client.get("/dishes/banh-mi-thit?option=them-trung", headers=headers)
+    base = (await client.get("/dishes/banh-mi-thit", headers=headers)).json()
+    assert detail.json()["portions"][1]["item"]["calories"] == 487
+    assert base["portions"][1]["item"]["calories"] == 371
+    assert len(detail.json()["steps"]) == 3 and "USDA" in detail.json()["source"]
 
     day = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).date() - timedelta(days=1)
     draft = await client.post("/meals/drafts", headers=headers, json={
@@ -172,7 +195,7 @@ async def test_weight_history_and_confirmation(auth_case):
     assert exactly_three.status_code == 200
 
 
-# nnkienn: ảnh bỏ metadata, đầu ra model qua schema, chỉ tự lưu khi mọi món quy được gram
+# nnkienn: ảnh bỏ metadata và chỉ ghi khi đã chọn món và cỡ trong kho
 @pytest.mark.anyio
 async def test_photo_meal_log(auth_case):
     client, mail, _ = auth_case
@@ -191,33 +214,50 @@ async def test_photo_meal_log(auth_case):
         assert (await client.post(url, headers=headers, content=data.getvalue())).status_code == 503
 
     model = FakeLLM(
-        '{"items":[{"name":"chuối","quantity":1,"unit":"quả"},'
-        '{"name":"món lạ","quantity":2,"unit":"g"}]}',
-        '{"items":[{"name":"chuối","quantity":1,"unit":"trái"}]}',
+        '{"items":[{"dish_id":"trung-chien","other_name":null,"size":"medium","quantity":1,'
+        '"alternatives":["xoi","tom-luoc"]},{"dish_id":"other","other_name":"Món lạ",'
+        '"size":null,"quantity":1,"alternatives":[]}]}',
         '{"weight_kg":77.4}',
-        '{"names":["chuối"]}', '{"items":"chuối"}',
+        '{"items":[{"dish_id":"ngoai-kho","other_name":null,"size":"medium","quantity":1,'
+        '"alternatives":[]}]}', '{"items":"trứng"}',
     )
     state.food_tracking_vision = model
     assert (await client.post(meal_url, headers=headers, content=b"bad image")).status_code == 422
-    review = (await client.post(meal_url, headers=headers, content=data.getvalue())).json()
-    banana, unknown = review["suggestions"]
-    assert review["status"] == "review" and banana["amount_g"] == 118
-    assert unknown["food_id"] is None and unknown["quantity"] is None
-    saved = await client.post(meal_url + "?meal_type=snack", headers=headers,
-                              content=data.getvalue())
-    assert saved.json()["status"] == "saved" and saved.json()["meal"]["calories"] == 105
-    assert saved.json()["meal"]["meal_type"] == "snack"
+    review = (await client.post(meal_url + "?meal_type=snack", headers=headers,
+                                content=data.getvalue())).json()
+    egg, unknown = review["suggestions"]
+    assert review["status"] == "review" and review["meal_type"] == "snack"
+    assert egg["amount_g"] == 55 and egg["calories"] == 116
+    assert [dish["id"] for dish in egg["alternatives"]] == ["xoi", "tom-luoc"]
+    assert unknown["dish_id"] is None and unknown["name"] == "Món lạ"
+    assert (await client.get("/meals/today", headers=headers)).json()["total"] == 0
+    json_headers = {key: value for key, value in headers.items() if key != "Content-Type"}
+    saved = await client.post("/meals/log/selection", headers=json_headers, json={
+        "items": [{"dish_id": "trung-chien", "size": "small", "quantity": 1}], "meal_type": "snack",
+    })
+    assert saved.json()["status"] == "saved" and saved.json()["meal"]["calories"] == 87
+    meal = saved.json()["meal"]
+    assert meal["meal_type"] == "snack"
+    repeated = await client.post(f"/meals/{meal['id']}/repeat", headers=json_headers, json={})
+    assert repeated.status_code == 201
+    assert repeated.json()["items"] == meal["items"]
+    assert repeated.json()["confirmed_at"] is None
     weight = await client.post(weight_url, headers=headers, content=data.getvalue())
     assert weight.json() == {"weight_kg": 77.4}
     assert (await client.get("/weight-logs", headers=headers)).json() == []
-    malformed = await client.post(meal_url, headers=headers, content=data.getvalue())
+    duplicate = await client.post(meal_url, headers=headers, content=data.getvalue())
+    assert duplicate.json()["suggestions"] == review["suggestions"]
+    assert len(model.calls) == 2
+    changed = BytesIO()
+    Image.new("RGB", (120, 120), "white").save(changed, format="JPEG")
+    malformed = await client.post(meal_url, headers=headers, content=changed.getvalue())
     assert malformed.status_code == 503
     assert (await client.get("/meals/today", headers=headers)).json()["total"] == 1
     for call in model.calls:
         assert call.image is not None
         with Image.open(BytesIO(call.image)) as cleaned:
             assert cleaned.format == "JPEG" and not cleaned.getexif()
-            assert max(cleaned.size) == 768
+            assert max(cleaned.size) <= 768
 
 
 # nnkienn: từ chối ảnh trước khi đọc body nếu chưa xác minh hoặc chưa có hồ sơ
@@ -240,3 +280,87 @@ async def test_photo_recognition_checks_access_before_reading_body(auth_case):
             )
             assert response.status_code == status
     assert calls == []
+
+
+# nnkienn: kiểm trần ngày dùng chung ở cả mức mặc định và mức truyền vào Lua
+@pytest.mark.anyio
+@pytest.mark.parametrize("daily_limit", [None, 2])
+async def test_photo_daily_limit_shared_with_weight(auth_case, monkeypatch, daily_limit):
+    cap = daily_limit or 30
+    if daily_limit is not None:
+        monkeypatch.setattr(rate_limiter, "PHOTO_DAILY_LIMIT", daily_limit)
+    client, mail, _ = auth_case
+    profile, headers = await sign_in(client, mail)
+    await prepare_health(client, profile, headers)
+    state = client._transport.app.state
+    state.food_tracking_vision = FakeLLM('{"items":[]}')
+    image = BytesIO()
+    Image.new("RGB", (10, 10)).save(image, format="JPEG")
+    headers = {**headers, "Content-Type": "image/jpeg"}
+    local_day = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).date()
+    key = f"fit:food-tracking-photos:{profile}:{local_day}"
+    await state.auth_limiter.redis.set(key, cap - 1, ex=60)
+    meal = await client.post("/meals/log/photo", headers=headers, content=image.getvalue())
+    assert meal.status_code == 200
+    weight = await client.post("/weight-logs/recognition/photo", headers=headers,
+                               content=image.getvalue())
+    assert weight.status_code == 429 and int(weight.headers["retry-after"]) > 0
+    assert len(state.food_tracking_vision.calls) == 1
+
+
+
+# nnkienn: thiếu cấu hình trần thì từ chối khởi động model dự phòng
+def test_backup_requires_daily_limit():
+    with pytest.raises(ValidationError, match="LLM_BACKUP_DAILY_LIMIT"):
+        Settings(
+            database_url="postgresql+psycopg://example.invalid/db", redis_url="redis://example.invalid",
+            auth_signing_key="x" * 32, llm_backup_api_key="test",
+            llm_backup_base_url="https://example.invalid/v1", llm_backup_model="fake",
+            llm_backup_provider="Nhà cung cấp mẫu", llm_backup_daily_limit=None,
+        )
+
+
+# nnkienn: trần toàn hệ thống chặn trước tầng HTTP và phát cảnh báo
+@pytest.mark.anyio
+async def test_backup_daily_limit_prevents_http_call(monkeypatch, caplog):
+    settings = api_main.get_settings().model_dump()
+    settings.update(
+        llm_backup_api_key="test", llm_backup_base_url="https://example.invalid/v1",
+        llm_backup_provider="Nhà cung cấp mẫu", llm_backup_model="fake", llm_backup_daily_limit=1,
+    )
+    monkeypatch.setattr(api_main, "get_settings", lambda: Settings.model_validate(settings))
+    test_day = datetime.now(UTC) + timedelta(days=5)
+    key = f"fit:llm-backup:{test_day.date()}"
+
+    # nnkienn: thử trên một cửa sổ riêng của bộ đếm
+    class QuotaDay(datetime):
+        # nnkienn: cố định ngày trần gọi được kiểm thử
+        @classmethod
+        def now(cls, tz=None):
+            return test_day.astimezone(tz)
+
+    monkeypatch.setattr(rate_limiter, "datetime", QuotaDay)
+    api = api_main.create_app()
+    async with api_main.lifespan(api):
+        redis = api.state.auth_limiter.redis
+        assert await redis.set(key, 0, ex=120, nx=True)
+        calls = []
+
+        # nnkienn: xác nhận tầng HTTP chỉ nhận một request và không dùng mạng
+        def respond(request):
+            calls.append(request.url.path)
+            return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}]})
+
+        model = api.state.llm_backup
+        transport = model.client._transport
+        model.client._transport = httpx.MockTransport(respond)
+        try:
+            assert await model.complete_json("Mẫu", "Mẫu") == "{}"
+            with pytest.raises(LLMUnavailable):
+                await model.complete_json("Mẫu", "Mẫu")
+            assert calls == ["/v1/chat/completions"]
+            assert "llm_backup_daily_limit_reached" in caplog.text
+        finally:
+            await model.client._transport.aclose()
+            model.client._transport = transport
+            await redis.delete(key)

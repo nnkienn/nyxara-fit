@@ -84,6 +84,9 @@ class DailyMeals:
     consumed_macros: MealMacros
     remaining_macros: MealMacros
     groups: tuple[MealGroup, ...]
+    expended_calories: int
+    has_workout: bool
+    protein_shortfall_g: float | None
 
 
 # nnkienn: lịch sử chỉ trả lượng thực tế đã ghi ở ngày được chọn
@@ -95,6 +98,11 @@ class MealHistoryDay:
     meals: tuple[Meal, ...]
     consumed_macros: MealMacros
     groups: tuple[MealGroup, ...]
+
+
+# nnkienn: số còn lại giữ nguyên dấu và thiếu dữ liệu khi tổng nạp chưa đủ
+def remaining_macro(target: int, consumed: float | None) -> float | None:
+    return round_half_up(target - Decimal(str(consumed)), 2) if consumed is not None else None
 
 
 # nnkienn: chỉ trả tổng khi mọi phần đều có số liệu cho chất dinh dưỡng đó

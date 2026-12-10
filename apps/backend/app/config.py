@@ -72,6 +72,7 @@ class Settings(ServiceSettings):
     llm_backup_model: str = ""
     llm_backup_provider: str = Field(default="", max_length=100)
     llm_backup_api_key: SecretStr = SecretStr("")
+    llm_backup_daily_limit: int | None = Field(default=None, gt=0)
     demo_account_email: SecretStr = SecretStr("")
     demo_account_password: SecretStr = SecretStr("")
 
@@ -91,6 +92,8 @@ class Settings(ServiceSettings):
                   self.llm_backup_api_key.get_secret_value().strip())
         if any(fields) and not all(fields):
             raise ValueError("Cần đủ LLM_BACKUP_BASE_URL, MODEL, PROVIDER và API_KEY.")
+        if url and self.llm_backup_daily_limit is None:
+            raise ValueError("Cần LLM_BACKUP_DAILY_LIMIT khi bật API dự phòng.")
         if url and (url.scheme != "https" or url.username or url.password or url.query
                     or url.fragment):
             raise ValueError("LLM_BACKUP_BASE_URL phải là URL HTTPS không có thông tin đăng nhập.")

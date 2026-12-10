@@ -73,3 +73,43 @@ SOFTWARE.
 `data/fixtures/food_portions.json` lấy gram của khẩu phần gia dụng từ trường `foodPortions` của cùng bản ghi USDA (API FoodData Central, CC0), ghi mô tả gốc ở trường `source`. Quy ước đổi đơn vị: `chén` = "1 cup" với món đặc; `ly` = "1 cup" và `ml` = gram của 1 cup chia 236,588 với đồ uống; `quả` = "1 medium" hoặc "1 fruit" (tối đa 400 g), với trứng là "1 large" hoặc "1 egg"; `lát` = "1 slice" (tối đa 60 g); `cuốn` = "1 roll"; `bắp` = "1 ear medium"; `muỗng` = "1 tbsp". USDA không có tô, cái, ổ, miếng nên không suy ra các đơn vị này.
 
 149 mục trong kho được đối chiếu bằng `fdc_id` và Energy (kcal) của từng bản phát hành. Protein, chất béo và carbohydrate lấy từ mã chất 1003, 1004 và 1005 của cùng bản ghi USDA, tính theo 100 g. Tên giữ trạng thái chế biến của nguồn khi sự khác biệt ảnh hưởng đến giá trị tham chiếu. [USDA FoodData Central](https://fdc.nal.usda.gov/download-datasets/)
+
+## Công thức món Việt
+
+Công thức, khẩu phần và các bước nấu trong `data/fixtures/dishes.json` do Nyxara Fit biên tập. Gram là ước tính của dự án. Bánh phở và hủ tiếu dùng bản ghi sợi gạo chín USDA 168914. Thịt bò, thịt heo và nước dùng dùng bản ghi gần nhất theo phần ăn được. Trứng chiên tính cả lượng dầu trong công thức. Các tuỳ chọn cộng hoặc bớt gram nguyên liệu trước khi tính khẩu phần.
+
+Các nguyên liệu bổ sung lấy kcal (1008), đạm (1003), chất béo (1004) và tinh bột (1005) trên 100 g. Khi API `DEMO_KEY` trả 429, dùng dữ liệu bản ghi trên chính cổng FoodData Central để đối chiếu. [Dữ liệu USDA CC0](https://fdc.nal.usda.gov/api-guide/#licensing)
+
+| Nguyên liệu | Bản ghi USDA |
+|---|---|
+| Dầu hạt cải | [172336](https://fdc.nal.usda.gov/food-details/172336/nutrients) |
+| Nước dùng bò | [171538](https://fdc.nal.usda.gov/food-details/171538/nutrients) |
+| Thịt bò hông nướng, phần nạc | [168611](https://fdc.nal.usda.gov/food-details/168611/nutrients) |
+| Ức gà bỏ da nấu bằng nhiệt ẩm | [171478](https://fdc.nal.usda.gov/food-details/171478/nutrients) |
+| Sườn cốt lết nướng, phần ăn được | [167827](https://fdc.nal.usda.gov/food-details/167827/nutrients) |
+| Thịt thăn heo nấu bằng nhiệt ẩm | [167819](https://fdc.nal.usda.gov/food-details/167819/nutrients) |
+| Nước dùng gà | [174536](https://fdc.nal.usda.gov/food-details/174536/nutrients) |
+| Trứng gà sống | [171287](https://fdc.nal.usda.gov/food-details/171287/nutrients) |
+
+Các bản ghi bổ sung khi điều chỉnh công thức quán được đối chiếu trong bộ SR Legacy CSV chính thức. Mỡ bò bổ sung phần chất béo trong nước phở. Móng giò ninh đại diện cho phần giò heo ăn được. Bologna heo đại diện cho chả lụa. Pa-tê dùng bản ghi pa-tê gan gà đóng hộp. Sa tế, mỡ hành, nước mắm pha, đồ chua và hành phi được tính theo nguyên liệu thành phần. [Bộ SR Legacy của USDA](https://fdc.nal.usda.gov/download-datasets/)
+
+| Nguyên liệu | Bản ghi USDA |
+|---|---|
+| Mỡ bò đã thắng | [171400](https://fdc.nal.usda.gov/food-details/171400/nutrients) |
+| Móng giò heo ninh | [168290](https://fdc.nal.usda.gov/food-details/168290/nutrients) |
+| Bologna heo | [173856](https://fdc.nal.usda.gov/food-details/173856/nutrients) |
+| Ớt đỏ cay | [170106](https://fdc.nal.usda.gov/food-details/170106/nutrients) |
+| Hành lá | [170005](https://fdc.nal.usda.gov/food-details/170005/nutrients) |
+| Đường cát | [169655](https://fdc.nal.usda.gov/food-details/169655/nutrients) |
+| Cà rốt tươi | [170393](https://fdc.nal.usda.gov/food-details/170393/nutrients) |
+| Củ cải trắng tươi | [168451](https://fdc.nal.usda.gov/food-details/168451/nutrients) |
+| Giấm chưng cất | [172237](https://fdc.nal.usda.gov/food-details/172237/nutrients) |
+| Pa-tê gan gà đóng hộp | [172928](https://fdc.nal.usda.gov/food-details/172928/nutrients) |
+| Hành tím | [170499](https://fdc.nal.usda.gov/food-details/170499/nutrients) |
+
+## MET theo bài tập
+
+Các trường `met` và `met_code` trong `exercises.json` lấy giá trị từ bảng người lớn của Compendium 2024. Đây là mã hoạt động gần nhất, đặc biệt với các bài có tay vịn và bài ngồi. Dự án dùng cùng thang 3,5 ml/kg/phút cho phép tính tiêu hao. Compendium cho phép dùng bảng số liệu thương mại. [Điều kiện sử dụng Compendium](https://pacompendium.com/)
+
+- `02022` 3,8 cho kéo xà, `02024` 2,8 cho bài thân giữa nhẹ, `02052` 5,0 cho squat và gập hông có tạ, `02054` 3,5 cho các bài kháng lực khác, `02056` 3,0 cho kháng lực thân người, `02101` 2,3 cho vận động khớp nhẹ, `02140` 2,5 làm đại diện cho bài nhẹ có ghế và thăng bằng, `02340` 2,8 cho đứng lên ngồi xuống ghế. [Compendium 2024, bài điều hoà thể lực](https://pacompendium.com/conditioning-exercise/)
+- `17151` 2,3 cho đi rất chậm và `17152` 2,8 làm đại diện cho bước tại chỗ và bước ngang nhẹ. [Compendium 2024, đi bộ](https://pacompendium.com/walking/)

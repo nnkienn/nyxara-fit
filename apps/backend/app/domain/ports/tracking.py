@@ -4,6 +4,7 @@ from uuid import UUID
 
 from app.domain.calories import WeighIn
 from app.domain.tracking import ReportDay, WaterDay, WaterEntry
+from app.domain.workout import Workout
 
 
 # nnkienn: ghi nhật ký và đọc số liệu đã lưu để tổng hợp báo cáo
@@ -20,6 +21,11 @@ class TrackingStore(Protocol):
     ) -> tuple[WeighIn, ...]: ...
     async def delete_weight(self, profile_id: UUID, day: date) -> None: ...
     async def completed_workout_days(self, profile_id: UUID, through: date) -> tuple[date, ...]: ...
+    # nnkienn: lấy nhật ký có thời điểm và thời lượng từng bài
+    async def workouts_between(
+        self, profile_id: UUID, start: date, end: date,
+    ) -> dict[date, list[Workout]]: ...
+
     async def report_days(
         self, profile_id: UUID, start: date, end: date, include_nutrition: bool,
     ) -> tuple[ReportDay, ...]: ...

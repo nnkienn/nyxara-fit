@@ -1,30 +1,31 @@
 from datetime import date, timedelta
 
-from app.application.meals import rescue_suggestions
+from pydantic import TypeAdapter
+
 from app.config import FIXTURE_DIRECTORY
 from app.domain.calories import WeighIn, weight_trend
-from app.infrastructure.adapters.meals.catalog import load_foods
+from app.domain.meal_rescue import rescue_suggestions
+from app.infrastructure.adapters.meals.catalog import DishRecord, build_dishes, load_foods
 
 FOODS = load_foods(FIXTURE_DIRECTORY / "foods.json", FIXTURE_DIRECTORY / "food_portions.json")
+DISHES = build_dishes(
+    TypeAdapter(list[DishRecord]).validate_json((FIXTURE_DIRECTORY / "dishes.json").read_bytes()),
+    FOODS,
+)
 TODAY = date(2026, 12, 7)
 
 
-# nnkienn: gợi ý ưu tiên đạm, giới hạn 200 g, món nhẹ khi đủ đạm và im lặng khi gần hết calo
+# nnkienn: xếp theo đạm/calo, đẩy món hôm qua xuống cuối và chỉ dùng phần vừa ngân sách
 def test_rescue_suggestions():
-    assert rescue_suggestions(FOODS, 149, True) == ()
-    protein = rescue_suggestions(FOODS, 1000, True)
-    assert [item.food_id for item in protein] == [
-        "muc-nang-nau-bang-nhiet-am", "ca-ro-phi-nuong", "tom-nau-bang-nhiet-am",
-    ]
-    assert [(item.amount_g, item.calories) for item in protein] == [
-        (200, 316), (200, 256), (200, 238),
-    ]
-    light = rescue_suggestions(FOODS, 160, False)
-    assert [(item.food_id, item.amount_g) for item in light] == [
-        ("sua-chua-hy-lap-khong-beo-nguyen-vi", 200), ("dau-phu", 200),
-        ("tom-nau-bang-nhiet-am", 130),
-    ]
-    assert all(item.calories <= 160 for item in light)
+    assert rescue_suggestions(DISHES, 149, True, ()) == ()
+    protein = rescue_suggestions(DISHES, 1000, True, ())
+    assert [item.dish_id for item in protein][:2] == ["uc-ga-luoc", "tom-luoc"]
+    assert all(item.serving.item.calories <= 500 for item in protein)
+    rotated = rescue_suggestions(DISHES, 1000, True, ("uc-ga-luoc", "tom-luoc"))
+    assert not {"uc-ga-luoc", "tom-luoc"} & {item.dish_id for item in rotated}
+    light = rescue_suggestions(DISHES, 160, False, ())
+    calories = [item.serving.item.calories for item in light]
+    assert len(light) == 3 and calories == sorted(calories) and max(calories) <= 160
 
 
 # nnkienn: chênh chỉ tính khi lần trước trong 7 ngày, xu hướng cần đủ 3 lần cân mỗi tuần

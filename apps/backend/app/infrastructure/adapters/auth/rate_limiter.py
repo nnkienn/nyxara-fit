@@ -1,15 +1,44 @@
+import logging
+from datetime import UTC, datetime, time, timedelta
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 
 from app.application.auth import token_digest
 from app.domain.errors import RateLimited
+from app.domain.ports.llm import LLMUnavailable
+
+logger = logging.getLogger(__name__)
+PHOTO_MINUTE_LIMIT = 6
+PHOTO_DAILY_LIMIT = 30
 
 # nnkienn: giữ hạn mức nguyên tử ngay cả khi nhiều tiến trình nhận yêu cầu cùng lúc
 RESERVE = """
+-- 1 khóa: cửa sổ trượt, hoặc trần API ngoài khi window = 0.
+-- 2 khóa: kiểm cửa sổ trượt và trần ngày của ảnh, chỉ ghi lượt nếu qua cả hai.
+-- 3 khóa: cửa sổ đăng nhập, khóa tạm và số lần vượt hạn mức.
 local window = tonumber(ARGV[1])
 local limit = tonumber(ARGV[2])
 local login = #KEYS == 3
+local daily = #KEYS == 2
+local time = redis.call('TIME')
+local now = time[1] * 1000 + math.floor(time[2] / 1000)
+local expires = tonumber(ARGV[4])
+if daily or window == 0 then
+    local key = KEYS[#KEYS]
+    local count = tonumber(redis.call('GET', key) or '0')
+    local cap = daily and tonumber(ARGV[5]) or limit
+    if count >= cap then
+        return math.max(1, expires - now)
+    end
+    if not daily then
+        redis.call('INCR', key)
+        redis.call('PEXPIREAT', key, expires)
+        return 0
+    end
+end
 if login then
     local remaining = redis.call('PTTL', KEYS[2])
     if remaining > 0 then
@@ -17,12 +46,11 @@ if login then
     end
 end
 
-local time = redis.call('TIME')
-local now = time[1] * 1000 + math.floor(time[2] / 1000)
 redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now - window)
 if redis.call('ZCARD', KEYS[1]) >= limit then
     if not login then
-        return window
+        local first = redis.call('ZRANGE', KEYS[1], 0, 0, 'WITHSCORES')
+        return math.max(1, first[2] + window - now)
     end
     local strikes = redis.call('INCR', KEYS[3])
     redis.call('PEXPIRE', KEYS[3], 86400000)
@@ -33,6 +61,10 @@ end
 
 redis.call('ZADD', KEYS[1], now, ARGV[3])
 redis.call('PEXPIRE', KEYS[1], window)
+if daily then
+    redis.call('INCR', KEYS[2])
+    redis.call('PEXPIREAT', KEYS[2], expires)
+end
 return 0
 """
 
@@ -100,10 +132,34 @@ class RedisAuthLimiter:
         if wait:
             raise RateLimited((wait + 999) // 1000)
 
-    # nnkienn: giới hạn chung của đọc ảnh bữa ăn và cân nặng theo hồ sơ
-    async def limit_food_tracking_photos(self, profile_id: str) -> None:
+    # nnkienn: kiểm chung hai hạn mức của ảnh món và ảnh cân, ngày theo hồ sơ
+    async def limit_food_tracking_photos(self, profile_id: str, timezone: str) -> None:
+        zone = ZoneInfo(timezone)
+        day = datetime.now(zone).date()
+        midnight = datetime.combine(day + timedelta(days=1), time.min, zone)
+        base = f"fit:food-tracking-photos:{profile_id}"
         wait = await self.reserve(
-            keys=[f"fit:food-tracking-photos:{profile_id}"], args=[60_000, 6, uuid4().hex]
+            keys=[base, f"{base}:{day}"],
+            args=[
+                60_000, PHOTO_MINUTE_LIMIT, uuid4().hex,
+                int(midnight.timestamp() * 1000), PHOTO_DAILY_LIMIT,
+            ],
         )
         if wait:
             raise RateLimited((wait + 999) // 1000)
+
+    # nnkienn: giữ trần gọi API ngoài chung mọi tiến trình và mọi lần thử theo ngày UTC
+    async def reserve_backup_call(self, daily_limit: int) -> None:
+        day = datetime.now(UTC).date()
+        midnight = datetime.combine(day + timedelta(days=1), time.min, UTC)
+        try:
+            wait = await self.reserve(
+                keys=[f"fit:llm-backup:{day}"],
+                args=[0, daily_limit, "", int(midnight.timestamp() * 1000)],
+            )
+        except RedisError as error:
+            logger.warning("llm_backup_quota_unavailable")
+            raise LLMUnavailable from error
+        if wait:
+            logger.warning("llm_backup_daily_limit_reached")
+            raise LLMUnavailable

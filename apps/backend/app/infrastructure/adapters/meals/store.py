@@ -1,3 +1,4 @@
+from dataclasses import asdict
 from datetime import date, datetime
 from typing import get_args
 from uuid import UUID
@@ -7,9 +8,16 @@ from sqlalchemy import Numeric, Select, case, delete, func, insert, select, upda
 from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.domain.auth import UIMode
 from app.domain.errors import NotFound
+from app.domain.meal_rescue import RescueState
 from app.domain.meals import Meal, MealGroup, MealMacros, MealPortion, MealType
-from app.infrastructure.adapters.meals.models import meal_logs, meal_portions
+from app.infrastructure.adapters.auth.models import profiles
+from app.infrastructure.adapters.meals.models import (
+    meal_logs,
+    meal_portions,
+    meal_rescue_preferences,
+)
 
 meal_schema = TypeAdapter(Meal)
 macro_schema = TypeAdapter(MealMacros)
@@ -43,10 +51,19 @@ class SQLMealStore:
         return self.db.begin()
 
     # nnkienn: lưu giá trị đã tính để không tra lại nguồn khi xác nhận
-    async def add(self, profile_id: UUID, meal: Meal) -> None:
+    async def add(self, profile_id: UUID, meal: Meal, client_id: UUID | None = None) -> None:
         values = meal_schema.dump_python(meal)
         values.update(meal_schema.dump_python(meal, mode="json", include={"items", "macros"}))
-        await self.db.execute(insert(meal_logs).values(profile_id=profile_id, **values))
+        await self.db.execute(insert(meal_logs).values(
+            profile_id=profile_id, client_id=client_id, **values,
+        ))
+
+    # nnkienn: lấy lại bản ghi cũ của đúng hồ sơ khi thiết bị gửi lại
+    async def by_client_id(self, profile_id: UUID, client_id: UUID) -> Meal | None:
+        row = (await self.db.execute(select(meal_logs).where(
+            meal_logs.c.profile_id == profile_id, meal_logs.c.client_id == client_id,
+        ))).mappings().one_or_none()
+        return meal_schema.validate_python(dict(row)) if row is not None else None
 
     # nnkienn: đọc đúng bữa của hồ sơ kể cả khi bữa vẫn là bản nháp
     async def get(self, profile_id: UUID, meal_id: UUID) -> Meal:
@@ -135,3 +152,24 @@ class SQLMealStore:
                 key=lambda group: GROUP_ORDER.index(group.meal_type),
             )),
         )
+
+
+    # nnkienn: dùng chế độ thật của hồ sơ, mặc định bật khi chưa có lựa chọn gợi ý
+    async def rescue_state(self, profile_id: UUID) -> tuple[RescueState, UIMode]:
+        row = (await self.db.execute(
+            select(profiles.c.ui_mode, *meal_rescue_preferences.c)
+            .select_from(profiles.outerjoin(meal_rescue_preferences))
+            .where(profiles.c.id == profile_id)
+        )).mappings().one()
+        state = (RescueState(row["enabled"], row["hidden_on"],
+                             {day: tuple(ids) for day, ids in row["history"].items()})
+                 if row["profile_id"] is not None else RescueState())
+        return state, row["ui_mode"]
+
+    # nnkienn: ghi dưới cùng khóa hồ sơ với các thao tác bữa ăn
+    async def save_rescue(self, profile_id: UUID, state: RescueState) -> None:
+        values = asdict(state)
+        statement = upsert(meal_rescue_preferences).values(profile_id=profile_id, **values)
+        await self.db.execute(statement.on_conflict_do_update(
+            index_elements=[meal_rescue_preferences.c.profile_id], set_=values,
+        ))

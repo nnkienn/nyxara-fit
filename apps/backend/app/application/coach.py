@@ -364,18 +364,12 @@ async def run_tool_request(call: ToolRequest, tools: CoachTools) -> tuple[CoachT
             return tool, await run_coach_call(CoachCall(tool, message), tools)
 
 
-# nnkienn: bữa đã tự lưu thì báo calo do code tính; còn thiếu thì nêu món cần chọn lại
+# nnkienn: chat ghi bữa qua cùng bước xem trước và chọn khẩu phần
 def meal_answer(logged) -> CoachAnswer:
-    if logged.meal is None:
-        names = ", ".join(item.name for item in logged.suggestions if item.amount_g is None)
-        return CoachAnswer("review", f"Mình chưa chắc khẩu phần của {names or 'bữa này'}. "
-                           "Hãy chọn món hoặc nhập gram trong Nhật ký.",
-                           suggestions=logged.suggestions)
-    items = ", ".join(f"{item.food.name} {item.amount:g} g" for item in logged.meal.items)
-    left = f" Hôm nay còn {logged.remaining_calories} kcal." \
-        if logged.remaining_calories is not None else ""
-    return CoachAnswer("answered", f"Đã ghi {items}: {logged.meal.calories} kcal.{left}",
-                       meal=logged.meal, suggestions=logged.suggestions)
+    names = ", ".join(item.name for item in logged.suggestions if item.amount_g is None)
+    message = (f"Hãy chọn món hoặc nhập gram cho {names} trong Nhật ký."
+               if names else "Bạn kiểm tra món và khẩu phần trong Nhật ký trước khi lưu nhé.")
+    return CoachAnswer("review", message, suggestions=logged.suggestions)
 
 
 # nnkienn: tự lưu số cân; lệch hơn 3 kg so với lần trước thì chờ xác nhận như màn Nhật ký
@@ -513,7 +507,7 @@ async def run_coach_call(call: CoachCall, tools: CoachTools) -> CoachAnswer:
             text = MEAL_COMMAND.sub("", message)
             if not text:
                 return CoachAnswer("insufficient", "Hãy nhập tên món và lượng bạn đã ăn.")
-            return meal_answer(await tools.meals.log(actor, text, None, None, None))
+            return meal_answer(await tools.meals.log(actor, text, None, None))
         case "weight":
             matches = WEIGHT_NUMBER.findall(message)
             weight = Decimal(matches[0].replace(",", ".")) if len(matches) == 1 else Decimal(0)

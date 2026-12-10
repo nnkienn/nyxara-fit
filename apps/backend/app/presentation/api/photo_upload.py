@@ -41,11 +41,11 @@ def local_vision(request: Request) -> VisionClient:
 
 
 # nnkienn: giới hạn luồng tải lên, thu nhỏ còn 768 px để ít token ảnh trước khi gọi model
-async def read_photo_upload(request: Request, profile_id: str) -> bytes:
+async def read_photo_upload(request: Request, profile_id: str, timezone: str) -> bytes:
     image_format = PHOTO_TYPES.get(request.headers.get("content-type", "").split(";", 1)[0].lower())
     if image_format is None:
         raise InvalidPhoto("Chỉ nhận ảnh JPEG, PNG hoặc WebP.")
-    await request.app.state.auth_limiter.limit_food_tracking_photos(profile_id)
+    await request.app.state.auth_limiter.limit_food_tracking_photos(profile_id, timezone)
     data = bytearray()
     async for chunk in request.stream():
         if len(data) + len(chunk) > MAX_IMAGE_BYTES:

@@ -1,4 +1,6 @@
+from dataclasses import replace
 from datetime import date
+from functools import partial
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
@@ -16,10 +18,12 @@ from app.application.meals import (
     BarcodePortion,
     CatalogFood,
     CatalogPortion,
+    DishSelection,
     ManualPortion,
     MealLog,
-    MealSuggestion,
 )
+from app.domain.dishes import Dish, DishCatalogExport
+from app.domain.meal_rescue import MealRescue, RescuePreference
 from app.domain.meals import (
     DailyMeals,
     FoodLabel,
@@ -110,8 +114,18 @@ class CatalogItemInput(BaseModel):
         return CatalogPortion(self.food_id, self.amount, self.quantity, self.unit)
 
 
+# nnkienn: ghi món theo mã, cỡ và tùy chọn để backend tự quy gram
+class DishItemInput(DishSelection):
+    source: Literal["dish"]
+
+    # nnkienn: bỏ trường phân loại HTTP khi chuyển vào use case
+    def portion(self) -> DishSelection:
+        return DishSelection.model_validate(self.model_dump(exclude={"source"}))
+
+
 ItemInput = Annotated[
-    ManualItemInput | BarcodeItemInput | CatalogItemInput, Field(discriminator="source"),
+    ManualItemInput | BarcodeItemInput | CatalogItemInput | DishItemInput,
+    Field(discriminator="source"),
 ]
 
 
@@ -120,6 +134,7 @@ class DraftInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     items: Annotated[list[ItemInput], Field(min_length=1, max_length=12)]
+    client_id: UUID | None = None
     day: date | None = None
     meal_type: MealType | None = None
 
@@ -151,28 +166,97 @@ async def search_foods(
     return await service.find_foods(actor, q, limit, offset)
 
 
-# nnkienn: "trưa nay ăn 1 chén cơm" → tự lưu khi chắc chắn, trả gợi ý khi cần chọn lại
+# nnkienn: tìm món Việt theo tên có hoặc không dấu
+@router.get("/dishes", operation_id="searchDishes")
+async def search_dishes(
+    actor: CurrentActor, service: Meals, q: Annotated[str, Query(min_length=1, max_length=120)],
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[Dish]:
+    return await service.find_dishes(actor, q, limit, offset)
+
+
+# nnkienn: tải kho và các cỡ đã tính về thiết bị để xem khi mất mạng
+@router.get("/dishes/catalog", operation_id="exportDishCatalog")
+async def export_dish_catalog(actor: CurrentActor, service: Meals) -> DishCatalogExport:
+    return service.offline_catalog(actor)
+
+
+# nnkienn: xem khẩu phần, bước nấu và nguồn của món Việt
+@router.get("/dishes/{dish_id}", operation_id="getDish")
+async def get_dish(
+    actor: CurrentActor, service: Meals, dish_id: str,
+    option: Annotated[list[str] | None, Query(max_length=10)] = None,
+) -> Dish:
+    return service.dish(actor, dish_id, tuple(option or ()))
+
+
+# nnkienn: "trưa nay ăn 1 chén cơm" → trả khẩu phần xem trước để xác nhận
 @router.post("/meals/log", operation_id="logMealText")
 async def log_meal_text(
     payload: MealTextInput, actor: CurrentActor, service: Meals, backup: BackupAI,
     request: Request, response: Response,
 ) -> MealLog:
     response.headers["Cache-Control"] = "no-store"
-    return await service.log(actor, payload.text, None, request.app.state.llm, backup,
+    return await service.log(actor, payload.text, request.app.state.llm, backup,
                              payload.day, payload.meal_type)
 
 
-# nnkienn: ảnh bữa ăn → cùng luồng tự lưu; ảnh đã bỏ metadata và thu nhỏ trước khi tới model
+# nnkienn: ảnh bữa ăn → xem trước để chọn món/cỡ; ảnh đã bỏ metadata và thu nhỏ trước khi tới model
 @router.post("/meals/log/photo", operation_id="logMealPhoto", openapi_extra=PHOTO_REQUEST)
 async def log_meal_photo(
     request: Request, actor: CurrentActor, service: Meals, backup: BackupAI, response: Response,
     day: date | None = None, meal_type: MealType | None = None,
 ) -> MealLog:
-    await service.require_recognition(actor)
-    image = await read_photo_upload(request, str(actor.profile_id))
+    timezone = await service.require_recognition(actor)
+    image = await read_photo_upload(request, str(actor.profile_id), timezone)
     response.headers["Cache-Control"] = "no-store"
-    return await service.log(actor, None, image, request.app.state.food_tracking_vision, backup,
-                             day, meal_type)
+    state = request.app.state
+    preview = await state.photo_cache.recognize(
+        actor.profile_id, "meal-v2", image, MealLog,
+        partial(service.recognize_photo, actor, image, state.food_tracking_vision, backup),
+    )
+    return replace(preview, day=day, meal_type=meal_type)
+
+
+# nnkienn: ngày và loại bữa do người dùng chọn qua bản xem trước
+class RepeatMealInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    client_id: UUID | None = None
+
+    day: date | None = None
+    meal_type: MealType | None = None
+
+
+# nnkienn: gửi lựa chọn món/cỡ qua luồng ghi bữa hiện có
+class MealSelectionInput(RepeatMealInput):
+    items: Annotated[list[DishSelection | ItemInput], Field(min_length=1, max_length=12)]
+
+
+# nnkienn: chỉ lưu món sau khi người dùng chọn mã và cỡ
+@router.post("/meals/log/selection", operation_id="logMealSelection")
+async def log_meal_selection(
+    payload: MealSelectionInput, actor: CurrentActor, service: Meals, response: Response,
+) -> MealLog:
+    response.headers["Cache-Control"] = "no-store"
+    portions = [
+        item if type(item) is DishSelection else item.portion() for item in payload.items
+    ]
+    return await service.log_mentions(
+        actor, day=payload.day, meal_type=payload.meal_type,
+        client_id=payload.client_id, selected=portions,
+    )
+
+
+# nnkienn: lấy lại khẩu phần bữa đã ghi của chính hồ sơ làm bản nháp
+@router.post("/meals/{meal_id}/repeat", status_code=201, operation_id="repeatMeal")
+async def repeat_meal(
+    meal_id: UUID, payload: RepeatMealInput, actor: CurrentActor,
+    service: Meals, response: Response,
+) -> Meal:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.repeat(actor, meal_id, payload.day, payload.meal_type, payload.client_id)
 
 
 # nnkienn: trả nhãn, đơn vị và nguồn để kiểm lại trước khi lập biên nhận khẩu phần
@@ -193,6 +277,7 @@ async def draft_meal(
     response.headers["Cache-Control"] = "no-store"
     return await service.draft(
         actor, [item.portion() for item in payload.items], payload.day, payload.meal_type,
+        client_id=payload.client_id,
     )
 
 
@@ -220,9 +305,33 @@ async def today_meals(
 @router.get("/meals/rescue", operation_id="getMealRescue")
 async def meal_rescue(
     actor: CurrentActor, service: Meals, response: Response,
-) -> tuple[MealSuggestion, ...]:
+) -> MealRescue:
     response.headers["Cache-Control"] = "no-store"
     return await service.rescue(actor)
+
+
+# nnkienn: giữ tùy chọn bật/tắt theo hồ sơ
+class RescuePreferenceInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    enabled: bool
+
+
+# nnkienn: ẩn thẻ đến hết hôm nay theo giờ hồ sơ
+@router.post("/meals/rescue/dismiss", operation_id="dismissMealRescue")
+async def dismiss_meal_rescue(
+    actor: CurrentActor, service: Meals, response: Response,
+) -> RescuePreference:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.update_rescue(actor, None)
+
+
+# nnkienn: thay đổi cài đặt gợi ý lâu dài
+@router.put("/meals/rescue/preferences", operation_id="updateMealRescuePreference")
+async def update_meal_rescue_preference(
+    payload: RescuePreferenceInput, actor: CurrentActor, service: Meals, response: Response,
+) -> RescuePreference:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.update_rescue(actor, payload.enabled)
 
 
 # nnkienn: đọc lịch sử bữa đã xác nhận theo ngày, trả tổng ngoài giới hạn trang

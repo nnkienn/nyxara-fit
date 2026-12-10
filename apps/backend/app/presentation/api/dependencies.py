@@ -93,7 +93,9 @@ async def meal_service(request: Request) -> AsyncIterator[MealService]:
         yield MealService(
             SQLMealStore(session), SQLHealthStore(session), state.food_catalog,
             state.auth_limiter.limit_food_lookup, state.foods,
-            state.food_search, state.auth_limiter.limit_food_search,
+            state.food_search, state.auth_limiter.limit_food_search, dishes=state.dishes,
+            tracking=SQLTrackingStore(session), exercise_met=state.exercise_met,
+            dish_catalog=state.dish_catalog,
         )
 
 
@@ -106,7 +108,10 @@ async def tracking_service(
 ) -> AsyncIterator[TrackingService]:
     state = request.app.state
     async with state.session_factory() as session:
-        yield TrackingService(SQLTrackingStore(session), SQLHealthStore(session), state.llm, backup)
+        yield TrackingService(
+            SQLTrackingStore(session), SQLHealthStore(session), state.llm, backup,
+            state.exercise_met,
+        )
 
 
 Tracking = Annotated[TrackingService, Depends(tracking_service)]

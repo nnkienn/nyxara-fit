@@ -11,7 +11,12 @@ from zoneinfo import ZoneInfo
 from app.application.ai_preferences import AIBackup
 from app.application.authorization import ProfileAction, authorize
 from app.application.food_tracking_photos import WeightPhotoReading, read_photo
-from app.application.health_profile import HEALTH_CONSENT_VERSION, require_health, tracking_day
+from app.application.health_profile import (
+    HEALTH_CONSENT_VERSION,
+    effective_nutrition,
+    require_health,
+    tracking_day,
+)
 from app.application.prompts.food_tracking import SCALE_PHOTO_V1
 from app.application.weekly_summary import WeeklySummary, weekly_message, weekly_streak
 from app.domain.auth import Actor
@@ -23,6 +28,7 @@ from app.domain.calories import (
     adjust_calories,
     weight_trend,
 )
+from app.domain.energy import NutritionDay, nutrition_day, summarize_nutrition, workout_energy
 from app.domain.errors import InvalidTrackingDate, UnsafeGoal
 from app.domain.health import body_profile
 from app.domain.nutrition import basal_metabolic_rate, calc_targets, calorie_floor
@@ -46,11 +52,13 @@ class TrackingService:
     def __init__(
         self, store: TrackingStore, health: HealthStore,
         llm: LLMClient | None = None, ai_backup: AIBackup | None = None,
+        exercise_met: dict[str, float] | None = None,
     ) -> None:
         self.store = store
         self.health = health
         self.llm = llm
         self.ai_backup = ai_backup
+        self.exercise_met = exercise_met or {}
 
     # nnkienn: giữ các lần đọc tổng và ghi nhật ký nhất quán với bữa ăn và buổi tập
     @asynccontextmanager
@@ -132,10 +140,11 @@ class TrackingService:
             return weight_trend(await self.store.weights(actor.profile_id, through, 14, 0), through)
 
     # nnkienn: kiểm quyền trước khi tiếp nhận ảnh cân cá nhân
-    async def weight_photo_access(self, actor: Actor) -> None:
+    async def weight_photo_access(self, actor: Actor) -> str:
         authorize(actor, "write_weight", actor.profile_id)
         async with self.health.transaction():
-            await require_health(self.health, actor.profile_id)
+            profile, _ = await require_health(self.health, actor.profile_id)
+        return profile.timezone
 
     # nnkienn: đọc số cân từ ảnh đã xử lý để người dùng xem trước khi lưu
     async def recognize_photo(self, vision: VisionClient, image: bytes) -> WeightPhotoReading:
@@ -151,19 +160,28 @@ class TrackingService:
         self, actor: Actor, profile_id: UUID, period: Period, anchor: date | None,
     ) -> ActivityReport:
         async with self._profile(actor, "read_report", profile_id) as (timezone, now):
-            today = now.astimezone(ZoneInfo(timezone)).date()
-            start, end = period_bounds(tracking_day(anchor, today), period)
-            if start == date.min:
-                raise InvalidTrackingDate("Ngày đã chọn quá sớm để so sánh với kỳ trước.")
-            through = min(end, today)
-            previous_start, previous_end = period_bounds(start - timedelta(days=1), period)
-            previous_through = previous_end
-            if through < end:
-                previous_through = min(previous_end, previous_start + (through - start))
-            points = await self.store.report_days(
-                profile_id, previous_start, through,
+            return await self._report_locked(
+                profile_id, period, anchor, timezone, now,
                 include_nutrition=profile_id == actor.profile_id,
             )
+
+    # nnkienn: đọc cùng dữ liệu báo cáo khi gọi từ tổng kết tuần
+    async def _report_locked(
+        self, profile_id: UUID, period: Period, anchor: date | None, timezone: str,
+        now: datetime, *, include_nutrition: bool,
+    ) -> ActivityReport:
+        today = now.astimezone(ZoneInfo(timezone)).date()
+        start, end = period_bounds(tracking_day(anchor, today), period)
+        if start == date.min:
+            raise InvalidTrackingDate("Ngày đã chọn quá sớm để so sánh với kỳ trước.")
+        through = min(end, today)
+        previous_start, previous_end = period_bounds(start - timedelta(days=1), period)
+        previous_through = previous_end
+        if through < end:
+            previous_through = min(previous_end, previous_start + (through - start))
+        points = await self.store.report_days(
+            profile_id, previous_start, through, include_nutrition=include_nutrition,
+        )
         current = tuple(point for point in points if point.day >= start)
         previous = tuple(point for point in points if point.day <= previous_through)
         return ActivityReport(
@@ -190,18 +208,48 @@ class TrackingService:
     async def weekly_summary(
         self, actor: Actor, profile_id: UUID, day: date | None,
     ) -> WeeklySummary:
-        report = await self.report(actor, profile_id, "week", day)
-        review = (await self.calorie_status(actor, report.current.through_day)
-                  if profile_id == actor.profile_id else None)
+        authorize(actor, "read_report", profile_id)
+        own_profile = actor.profile_id == profile_id
         async with self.health.transaction():
-            days = await self.store.completed_workout_days(profile_id, report.current.through_day)
+            await self.health.lock_profile(profile_id)
+            profile, revision = await require_health(self.health, profile_id)
+            now = datetime.now(UTC)
+            report = await self._report_locked(
+                profile_id, "week", day, profile.timezone, now, include_nutrition=own_profile,
+            )
+            through = report.current.through_day
+            days = await self.store.completed_workout_days(profile_id, through)
+            readings = await self.store.weights(profile_id, through, 14, 0)
+            trend = weight_trend(readings, through).trend_kg
+            review = None
+            nutrition = None
+            if own_profile:
+                review = await self.health.calorie_review(profile_id, revision, through)
+                workouts = await self.store.workouts_between(
+                    profile_id, report.current.start_day, through,
+                )
+                points = []
+                for point in report.days:
+                    if point.nutrition is None or point.nutrition.confirmed_meals == 0:
+                        points.append(NutritionDay(point.day, "unlogged"))
+                        continue
+                    targets, body = await effective_nutrition(
+                        self.health, profile_id, profile, revision, point.day,
+                    )
+                    expended, _ = workout_energy(
+                        body, workouts.get(point.day, ()), self.exercise_met,
+                    )
+                    points.append(nutrition_day(
+                        point.day, targets.calories, point.nutrition.consumed_calories, expended,
+                    ))
+                nutrition = summarize_nutrition(tuple(points))
         streak = weekly_streak(
-            days, report.current.start_day,
-            datetime.now(ZoneInfo(report.timezone)).date() <= report.current.end_day,
+            days, report.current.start_day, now.astimezone(ZoneInfo(report.timezone)).date()
+            <= report.current.end_day,
         )
         backup = partial(self.ai_backup.backup_for, actor, profile_id) if self.ai_backup else None
         message = await weekly_message(report.current.totals, self.llm, backup)
-        return WeeklySummary(report, review, message, streak)
+        return WeeklySummary(report, review, message, streak, nutrition, trend)
 
     # nnkienn: xét một lần cho tuần vừa kết thúc, giữ khóa cùng luồng sửa số cân
     async def review_calories(self, profile_id: UUID, now: datetime) -> bool:

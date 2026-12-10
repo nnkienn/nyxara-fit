@@ -1,11 +1,13 @@
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 import httpx
 import pytest
-from sqlalchemy import update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.infrastructure.adapters.meals.models import meal_logs
+from app.application import meals as meal_application
+from app.infrastructure.adapters.meals.models import dishes, meal_logs
 from app.infrastructure.adapters.meals.open_food_facts import OpenFoodFacts
 
 MOBILE = {"X-Client": "mobile"}
@@ -47,7 +49,15 @@ async def prepare_health(client, profile_id, headers):
 
 # nnkienn: chạy bản nháp, xác nhận, phạm vi chính chủ và tổng theo ngày
 @pytest.mark.anyio
-async def test_meal_confirmation_and_daily_total(auth_case):
+async def test_meal_confirmation_and_daily_total(auth_case, monkeypatch):
+    # nnkienn: kiểm khung trưa bằng một mốc UTC cố định
+    class LunchTime(datetime):
+        # nnkienn: dùng 10:45 theo giờ mặc định của hồ sơ
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 10, 3, 45, tzinfo=UTC).astimezone(tz)
+
+    monkeypatch.setattr(meal_application, "datetime", LunchTime)
     client, mailbox, db = auth_case
     profile_id, headers = await sign_in(client, mailbox)
     _, unverified = await sign_in(client, mailbox, verify=False)
@@ -101,9 +111,23 @@ async def test_meal_confirmation_and_daily_total(auth_case):
         {"meal_type": "lunch", "calories": 152, "count": 1},
         {"meal_type": None, "calories": 152, "count": 1},
     ]
+    assert not (await client.get("/meals/rescue", headers=headers)).json()["show"]
     assert (await client.delete(f"/meals/{lunch['id']}", headers=headers)).status_code == 204
     rescue = await client.get("/meals/rescue", headers=headers)
-    assert rescue.status_code == 200 and 1 <= len(rescue.json()) <= 3
+    assert rescue.status_code == 200
+    assert rescue.json()["show"] and rescue.json()["window"]["meal_type"] == "lunch"
+    assert 1 <= len(rescue.json()["suggestions"]) <= 3
+    await client.patch(f"/profiles/{profile_id}", headers=headers, json={"ui_mode": "simple"})
+    assert not (await client.get("/meals/rescue", headers=headers)).json()["show"]
+    await client.patch(f"/profiles/{profile_id}", headers=headers, json={"ui_mode": "standard"})
+    hidden = await client.post("/meals/rescue/dismiss", headers=headers)
+    assert hidden.json() == {"enabled": True, "hidden_today": True}
+    assert not (await client.get("/meals/rescue", headers=headers)).json()["show"]
+    disabled = await client.put(
+        "/meals/rescue/preferences", headers=headers, json={"enabled": False},
+    )
+    assert disabled.json() == {"enabled": False, "hidden_today": True}
+    assert (await client.get("/meals/rescue", headers=other)).json()["preferences"]["enabled"]
     trend = await client.get("/weight-logs/trend", headers=headers)
     assert trend.status_code == 200
     assert set(trend.json()) == {"latest", "day_change_kg", "trend_kg", "fluctuation"}
@@ -229,3 +253,28 @@ async def test_barcode_limits_profile_before_shared_quota(auth_case, monkeypatch
     finally:
         if test_keys:
             await limiter.redis.delete(*test_keys)
+
+
+# nnkienn: xuất đủ khẩu phần và thử gửi lại cùng mã trên hai hồ sơ độc lập
+@pytest.mark.anyio
+async def test_offline_dish_catalog_and_meal_retry(auth_case):
+    client, mailbox, db = auth_case
+    assert await db.scalar(select(func.count()).select_from(dishes)) == 10
+    profile_id, headers = await sign_in(client, mailbox)
+    other_id, other = await sign_in(client, mailbox)
+    await prepare_health(client, profile_id, headers)
+    await prepare_health(client, other_id, other)
+    catalog = (await client.get("/dishes/catalog", headers=headers)).json()
+    assert len(catalog["version"]) == 64 and len(catalog["dishes"]) == 10
+    assert (await client.get("/dishes/catalog", headers=other)).json() == catalog
+    item = {"dish_id": "trung-chien", "size": "small", "quantity": 1}
+    payload = {"client_id": str(uuid4()), "items": [item]}
+    created = (await client.post("/meals/log/selection", headers=headers, json=payload)).json()
+    assert created["meal"]["calories"] == 87
+    payload["items"] = [{**item, "size": "large"}]
+    retry = (await client.post("/meals/log/selection", headers=headers, json=payload)).json()
+    assert retry["meal"] == created["meal"]
+    independent = (await client.post("/meals/log/selection", headers=other, json=payload)).json()
+    assert independent["meal"]["id"] != created["meal"]["id"]
+    assert independent["meal"]["calories"] == 150
+    assert (await client.get("/meals/today", headers=headers)).json()["total"] == 1

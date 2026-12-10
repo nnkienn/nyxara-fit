@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.application.exercise_retrieval import ExerciseRetriever
 from app.application.food_search import FoodSearch
+from app.application.meals import CatalogFood, FoodPortion
 from app.config import FIXTURE_DIRECTORY, FOOD_CATALOG_URL, get_settings
 from app.domain.calories import WeightConfirmationRequired
 from app.domain.errors import (
@@ -43,12 +44,14 @@ from app.infrastructure.adapters.auth.oauth import OAuthProviders
 from app.infrastructure.adapters.auth.passkeys import WebAuthnPasskeys
 from app.infrastructure.adapters.auth.rate_limiter import RedisAuthLimiter
 from app.infrastructure.adapters.auth.totp import EncryptedTotp
+from app.infrastructure.adapters.exercises.catalog import load_catalog
 from app.infrastructure.adapters.llm.openai_compatible import (
     LocalReranker,
     OpenAICompatibleEmbedder,
     OpenAICompatibleLLM,
 )
-from app.infrastructure.adapters.meals.catalog import load_foods
+from app.infrastructure.adapters.llm.photo_cache import RedisPhotoCache
+from app.infrastructure.adapters.meals.catalog import export_catalog, load_dishes, load_foods
 from app.infrastructure.adapters.meals.open_food_facts import OpenFoodFacts
 from app.infrastructure.database import create_database_engine
 from app.presentation.api.auth_dependencies import enforce_csrf
@@ -99,6 +102,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     totp = EncryptedTotp(settings.auth_totp_key.get_secret_value())
     engine = create_database_engine(settings)
     redis = Redis.from_url(settings.redis_url)
+    limiter = RedisAuthLimiter(redis)
+
+    # nnkienn: giữ một lượt ngay trước mỗi yêu cầu gửi qua kết nối API dự phòng
+    async def reserve_backup_call(_: httpx.Request) -> None:
+        assert settings.llm_backup_daily_limit is not None
+        await limiter.reserve_backup_call(settings.llm_backup_daily_limit)
     llm_http = (
         httpx.AsyncClient(
             base_url=str(settings.llm_local_base_url),
@@ -119,6 +128,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         httpx.AsyncClient(
             base_url=str(settings.llm_backup_base_url), timeout=httpx.Timeout(8, connect=2),
             headers={"Authorization": f"Bearer {settings.llm_backup_api_key.get_secret_value()}"},
+            event_hooks={"request": [reserve_backup_call]},
             trust_env=False,
         ) if settings.llm_backup_base_url else None
     )
@@ -130,10 +140,26 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     food_search: FoodSearch | None = None
     try:
+        entries = load_catalog(FIXTURE_DIRECTORY / "exercises.json")
+        app.state.exercise_met = {entry.exercise.id: entry.met for entry in entries}
         app.state.food_catalog = OpenFoodFacts(food_http)
         app.state.foods = load_foods(
             FIXTURE_DIRECTORY / "foods.json", FIXTURE_DIRECTORY / "food_portions.json",
         )
+        app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
+        async with app.state.session_factory.begin() as db:
+            app.state.dishes = await load_dishes(
+                db, FIXTURE_DIRECTORY / "dishes.json", app.state.foods,
+            )
+        app.state.dish_catalog = export_catalog(app.state.dishes)
+        app.state.foods = {
+            dish.id: CatalogFood(
+                dish.id, dish.portions[0].item.food, dish.aliases,
+                tuple(FoodPortion(serving.unit, serving.item.amount, dish.source)
+                      for serving in dish.portions if serving.size == "medium"),
+            )
+            for dish in app.state.dishes.values()
+        } | app.state.foods
         embedder = (OpenAICompatibleEmbedder(llm_http, settings.llm_embedding_model)
                     if llm_http else None)
         food_search = FoodSearch(
@@ -149,11 +175,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.llm_backup = (
             OpenAICompatibleLLM(backup_http, settings.llm_backup_model) if backup_http else None
         )
-        app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
         app.state.passwords = passwords
         app.state.totp = totp
         app.state.tokens = JWTAuthTokens(settings.auth_signing_key.get_secret_value())
-        app.state.auth_limiter = RedisAuthLimiter(redis)
+        app.state.auth_limiter = limiter
+        app.state.photo_cache = RedisPhotoCache(redis)
         app.state.oauth = OAuthProviders(settings, redis)
         app.state.passkeys = WebAuthnPasskeys(str(settings.auth_public_web_url), redis)
         app.state.email_sender = create_email_sender(settings)

@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from app.domain.calories import CalorieReview
+from app.domain.energy import WeeklyNutrition
 from app.domain.ports.llm import LLMClient, LLMUnavailable
 from app.domain.tracking import ActivityReport, ReportTotals
 
@@ -25,6 +26,8 @@ class WeeklySummary:
     calorie_review: CalorieReview | None
     message: str
     workout_streak_weeks: int
+    nutrition: WeeklyNutrition | None = None
+    trend_kg: float | None = None
 
 
 # nnkienn: chỉ tính chuỗi tuần có buổi hoàn tất và cho tuần hiện tại thời gian để bắt đầu

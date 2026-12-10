@@ -1,0 +1,620 @@
+[
+  {
+    "id": "pho-bo",
+    "name_vi": "Phở bò",
+    "aliases": [
+      "pho bo",
+      "phở bò chín"
+    ],
+    "ingredients": [
+      {
+        "food_id": "bun-gao",
+        "grams": 210
+      },
+      {
+        "food_id": "bo-hong-nuong",
+        "grams": 70
+      },
+      {
+        "food_id": "nuoc-dung-bo",
+        "grams": 260
+      },
+      {
+        "food_id": "mo-bo",
+        "grams": 6
+      },
+      {
+        "food_id": "hanh-tay-tuoi",
+        "grams": 10
+      },
+      {
+        "food_id": "rau-mui-tuoi",
+        "grams": 5
+      }
+    ],
+    "portions": [
+      {
+        "unit": "tô",
+        "grams": 561
+      }
+    ],
+    "options": [
+      {
+        "id": "them-bo",
+        "name_vi": "Thêm thịt bò",
+        "ingredients": [
+          {
+            "food_id": "bo-hong-nuong",
+            "grams": 35
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Đun nóng nước dùng bò với hành tây thái mỏng và phần mỡ bò.",
+      "Trụng bánh phở rồi để ráo.",
+      "Xếp thịt bò đã chín lên bánh phở.",
+      "Chan nước dùng nóng và rắc rau mùi."
+    ],
+    "source": "Công thức chuẩn do Nyxara Fit biên tập. Khẩu phần và dinh dưỡng ước tính từ nguyên liệu USDA FoodData Central. Bánh phở dùng sợi gạo chín USDA để ước tính. Nước dùng tính theo nước dùng bò và lượng mỡ bò được chan vào tô."
+  },
+  {
+    "id": "com-tam-suon",
+    "name_vi": "Cơm tấm sườn",
+    "aliases": [
+      "com tam suon",
+      "cơm sườn",
+      "cơm tấm sườn nướng"
+    ],
+    "ingredients": [
+      {
+        "food_id": "com-trang",
+        "grams": 195
+      },
+      {
+        "food_id": "suon-cot-let-nuong",
+        "grams": 110
+      },
+      {
+        "food_id": "dua-leo",
+        "grams": 25
+      },
+      {
+        "food_id": "hanh-la-tuoi",
+        "grams": 8
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 8
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 10
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 7
+      },
+      {
+        "food_id": "ca-rot-tuoi",
+        "grams": 15
+      },
+      {
+        "food_id": "cu-cai-trang-tuoi",
+        "grams": 15
+      },
+      {
+        "food_id": "giam-chung-cat",
+        "grams": 8
+      }
+    ],
+    "portions": [
+      {
+        "unit": "đĩa",
+        "grams": 401
+      }
+    ],
+    "options": [
+      {
+        "id": "them-trung",
+        "name_vi": "Thêm trứng chiên",
+        "ingredients": [
+          {
+            "food_id": "trung-ga-song",
+            "grams": 50
+          },
+          {
+            "food_id": "dau-hat-cai",
+            "grams": 5
+          }
+        ]
+      },
+      {
+        "id": "it-com",
+        "name_vi": "Ít cơm",
+        "ingredients": [
+          {
+            "food_id": "com-trang",
+            "grams": -50
+          }
+        ]
+      }
+    ],
+    "suggestible": true,
+    "steps": [
+      "Nấu cơm tấm và xới tơi.",
+      "Ướp sườn rồi nướng chín. Chỉ lấy phần sườn ăn được.",
+      "Trụng hành lá thái nhỏ trong dầu nóng để làm mỡ hành.",
+      "Ngâm cà rốt và củ cải thái sợi với giấm, đường. Pha nước mắm với đường.",
+      "Bày cơm, sườn, dưa leo và đồ chua. Rưới mỡ hành và dùng kèm nước mắm pha."
+    ],
+    "source": "Công thức chuẩn do Nyxara Fit biên tập. Khẩu phần và dinh dưỡng ước tính từ nguyên liệu USDA FoodData Central. Cơm tấm tính theo cơm trắng chín USDA. Mỡ hành, nước mắm pha và đồ chua tính theo nguyên liệu. Giấm chưng cất đại diện cho phần giấm trong đồ chua."
+  },
+  {
+    "id": "banh-mi-thit",
+    "name_vi": "Bánh mì thịt",
+    "aliases": [
+      "banh mi thit",
+      "bánh mì kẹp thịt",
+      "bánh mì thịt heo"
+    ],
+    "ingredients": [
+      {
+        "food_id": "banh-mi-kieu-phap",
+        "grams": 80
+      },
+      {
+        "food_id": "thit-than-heo-nuong",
+        "grams": 65
+      },
+      {
+        "food_id": "pate-gan-ga-dong-hop",
+        "grams": 20
+      },
+      {
+        "food_id": "dua-leo",
+        "grams": 20
+      },
+      {
+        "food_id": "ca-rot-tuoi",
+        "grams": 15
+      },
+      {
+        "food_id": "cu-cai-trang-tuoi",
+        "grams": 10
+      },
+      {
+        "food_id": "giam-chung-cat",
+        "grams": 4
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 2
+      },
+      {
+        "food_id": "rau-mui-tuoi",
+        "grams": 3
+      }
+    ],
+    "portions": [
+      {
+        "unit": "ổ",
+        "grams": 219
+      }
+    ],
+    "options": [
+      {
+        "id": "them-trung",
+        "name_vi": "Thêm trứng chiên",
+        "ingredients": [
+          {
+            "food_id": "trung-ga-song",
+            "grams": 50
+          },
+          {
+            "food_id": "dau-hat-cai",
+            "grams": 5
+          }
+        ]
+      }
+    ],
+    "suggestible": true,
+    "steps": [
+      "Thái sợi cà rốt và củ cải, ngâm nhanh với giấm và đường rồi để ráo.",
+      "Làm giòn ổ bánh mì, rạch một bên và phết pa-tê.",
+      "Kẹp thịt heo nướng thái mỏng, dưa leo, đồ chua và rau mùi."
+    ],
+    "source": "Công thức chuẩn do Nyxara Fit biên tập. Khẩu phần và dinh dưỡng ước tính từ nguyên liệu USDA FoodData Central. Bánh dùng bản ghi bánh mì kiểu Pháp. Pa-tê dùng bản ghi pa-tê gan gà đóng hộp USDA."
+  },
+  {
+    "id": "bun-bo-hue",
+    "name_vi": "Bún bò Huế",
+    "aliases": [
+      "bun bo hue",
+      "bún bò"
+    ],
+    "ingredients": [
+      {
+        "food_id": "bun-gao",
+        "grams": 180
+      },
+      {
+        "food_id": "bo-hong-nuong",
+        "grams": 50
+      },
+      {
+        "food_id": "mong-gio-heo-ninh",
+        "grams": 45
+      },
+      {
+        "food_id": "bologna-heo",
+        "grams": 25
+      },
+      {
+        "food_id": "nuoc-dung-bo",
+        "grams": 250
+      },
+      {
+        "food_id": "hanh-tay-tuoi",
+        "grams": 10
+      },
+      {
+        "food_id": "rau-mui-tuoi",
+        "grams": 5
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 7
+      },
+      {
+        "food_id": "ot-do-tuoi",
+        "grams": 4
+      },
+      {
+        "food_id": "toi-tuoi",
+        "grams": 3
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 8
+      }
+    ],
+    "portions": [
+      {
+        "unit": "tô",
+        "grams": 587
+      }
+    ],
+    "options": [
+      {
+        "id": "it-bun",
+        "name_vi": "Ít bún",
+        "ingredients": [
+          {
+            "food_id": "bun-gao",
+            "grams": -45
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Ninh giò heo cho mềm. Đun nước dùng với sả đập dập rồi vớt sả và nêm nước mắm.",
+      "Phi tỏi và ớt với dầu để làm sa tế, rồi cho vào nước dùng.",
+      "Trụng bún, xếp thịt bò đã chín, phần giò heo ăn được, chả lụa và hành tây lên trên.",
+      "Chan nước dùng nóng và rắc rau mùi."
+    ],
+    "source": "Công thức chuẩn do Nyxara Fit biên tập. Khẩu phần và dinh dưỡng ước tính từ nguyên liệu USDA FoodData Central. Giò heo tính theo móng giò ninh đã bỏ xương. Chả lụa dùng bologna heo làm nguyên liệu tương đương. Sa tế tính từ dầu hạt cải, ớt đỏ và tỏi."
+  },
+  {
+    "id": "xoi",
+    "name_vi": "Xôi xéo",
+    "aliases": [
+      "xoi xeo",
+      "xôi",
+      "xoi",
+      "xôi đậu xanh hành phi"
+    ],
+    "ingredients": [
+      {
+        "food_id": "xoi-trang",
+        "grams": 180
+      },
+      {
+        "food_id": "dau-xanh-luoc",
+        "grams": 35
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 12
+      },
+      {
+        "food_id": "hanh-tim-tuoi",
+        "grams": 8
+      }
+    ],
+    "portions": [
+      {
+        "unit": "phần",
+        "grams": 235
+      }
+    ],
+    "options": [
+      {
+        "id": "them-lac",
+        "name_vi": "Thêm lạc rang",
+        "ingredients": [
+          {
+            "food_id": "lac-rang",
+            "grams": 15
+          }
+        ]
+      },
+      {
+        "id": "them-dau-xanh",
+        "name_vi": "Thêm đậu xanh",
+        "ingredients": [
+          {
+            "food_id": "dau-xanh-luoc",
+            "grams": 30
+          }
+        ]
+      }
+    ],
+    "suggestible": true,
+    "steps": [
+      "Ngâm gạo nếp rồi hấp chín mềm.",
+      "Nấu chín đậu xanh, giã mịn rồi nắm để thái mỏng.",
+      "Phi hành tím trong dầu đến vàng, giữ phần dầu hành dùng kèm.",
+      "Xới xôi, phủ đậu xanh thái mỏng và rưới dầu hành cùng hành phi."
+    ],
+    "source": "Công thức chuẩn do Nyxara Fit biên tập. Khẩu phần và dinh dưỡng ước tính từ nguyên liệu USDA FoodData Central. Xôi xéo gồm nếp chín, đậu xanh và hành phi. Hành phi tính từ hành tím tươi và lượng dầu hành ăn cùng xôi."
+  },
+  {
+    "id": "com-phan",
+    "name_vi": "Cơm phần",
+    "aliases": [
+      "com phan",
+      "cơm thịt kho",
+      "cơm phần thịt kho rau luộc"
+    ],
+    "ingredients": [
+      {
+        "food_id": "com-trang",
+        "grams": 160
+      },
+      {
+        "food_id": "than-heo-kho",
+        "grams": 90
+      },
+      {
+        "food_id": "cai-thia-luoc",
+        "grams": 90
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 8
+      }
+    ],
+    "portions": [
+      {
+        "unit": "phần",
+        "grams": 348
+      }
+    ],
+    "options": [
+      {
+        "id": "it-com",
+        "name_vi": "Ít cơm",
+        "ingredients": [
+          {
+            "food_id": "com-trang",
+            "grams": -50
+          }
+        ]
+      },
+      {
+        "id": "them-rau",
+        "name_vi": "Thêm rau luộc",
+        "ingredients": [
+          {
+            "food_id": "cai-thia-luoc",
+            "grams": 45
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Nấu cơm trắng.",
+      "Kho thịt heo thái miếng với nước mắm đến khi chín mềm.",
+      "Luộc cải thìa rồi để ráo.",
+      "Xếp cơm, thịt kho và rau luộc vào một phần."
+    ],
+    "source": "Công thức chuẩn do Nyxara Fit biên tập. Khẩu phần và dinh dưỡng ước tính từ nguyên liệu USDA FoodData Central."
+  },
+  {
+    "id": "hu-tieu",
+    "name_vi": "Hủ tiếu",
+    "aliases": [
+      "hu tieu",
+      "hủ tíu",
+      "hủ tiếu nước"
+    ],
+    "ingredients": [
+      {
+        "food_id": "bun-gao",
+        "grams": 150
+      },
+      {
+        "food_id": "than-heo-kho",
+        "grams": 55
+      },
+      {
+        "food_id": "tom-nau-bang-nhiet-am",
+        "grams": 35
+      },
+      {
+        "food_id": "nuoc-dung-ga",
+        "grams": 245
+      },
+      {
+        "food_id": "rau-mui-tuoi",
+        "grams": 5
+      },
+      {
+        "food_id": "gia-dau-than-luoc",
+        "grams": 25
+      }
+    ],
+    "portions": [
+      {
+        "unit": "tô",
+        "grams": 515
+      }
+    ],
+    "options": [
+      {
+        "id": "them-tom",
+        "name_vi": "Thêm tôm",
+        "ingredients": [
+          {
+            "food_id": "tom-nau-bang-nhiet-am",
+            "grams": 30
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Đun nóng nước dùng.",
+      "Trụng sợi hủ tiếu và giá rồi để ráo.",
+      "Xếp thịt heo, tôm chín và rau mùi lên sợi hủ tiếu.",
+      "Chan nước dùng nóng."
+    ],
+    "source": "Công thức chuẩn do Nyxara Fit biên tập. Khẩu phần và dinh dưỡng ước tính từ nguyên liệu USDA FoodData Central."
+  },
+  {
+    "id": "trung-chien",
+    "name_vi": "Trứng chiên",
+    "aliases": [
+      "trung chien",
+      "trứng rán",
+      "trứng ốp la"
+    ],
+    "ingredients": [
+      {
+        "food_id": "trung-ga-song",
+        "grams": 50
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 5
+      }
+    ],
+    "portions": [
+      {
+        "unit": "cái",
+        "grams": 55
+      }
+    ],
+    "options": [
+      {
+        "id": "it-dau",
+        "name_vi": "Chiên ít dầu",
+        "ingredients": [
+          {
+            "food_id": "dau-hat-cai",
+            "grams": -3
+          }
+        ]
+      }
+    ],
+    "suggestible": true,
+    "steps": [
+      "Đập trứng vào bát và đánh đều.",
+      "Làm nóng chảo với dầu hạt cải.",
+      "Đổ trứng vào chảo và chiên đến khi chín hai mặt."
+    ],
+    "source": "Công thức chuẩn do Nyxara Fit biên tập. Khẩu phần và dinh dưỡng ước tính từ nguyên liệu USDA FoodData Central."
+  },
+  {
+    "id": "tom-luoc",
+    "name_vi": "Tôm luộc",
+    "aliases": [
+      "tom luoc",
+      "tôm hấp"
+    ],
+    "ingredients": [
+      {
+        "food_id": "tom-nau-bang-nhiet-am",
+        "grams": 120
+      }
+    ],
+    "portions": [
+      {
+        "unit": "đĩa",
+        "grams": 120
+      }
+    ],
+    "options": [
+      {
+        "id": "cham-mam",
+        "name_vi": "Ăn kèm nước mắm",
+        "ingredients": [
+          {
+            "food_id": "nuoc-mam",
+            "grams": 10
+          }
+        ]
+      }
+    ],
+    "suggestible": true,
+    "steps": [
+      "Rửa tôm và rút chỉ lưng.",
+      "Đun sôi nước rồi luộc đến khi tôm chín.",
+      "Vớt ra, bóc vỏ và lấy phần thịt tôm."
+    ],
+    "source": "Công thức chuẩn do Nyxara Fit biên tập. Khẩu phần và dinh dưỡng ước tính từ nguyên liệu USDA FoodData Central."
+  },
+  {
+    "id": "uc-ga-luoc",
+    "name_vi": "Ức gà luộc",
+    "aliases": [
+      "uc ga luoc",
+      "ức gà bỏ da luộc"
+    ],
+    "ingredients": [
+      {
+        "food_id": "uc-ga-chin-nhiet-am",
+        "grams": 120
+      }
+    ],
+    "portions": [
+      {
+        "unit": "đĩa",
+        "grams": 120
+      }
+    ],
+    "options": [
+      {
+        "id": "them-dua-leo",
+        "name_vi": "Ăn kèm dưa leo",
+        "ingredients": [
+          {
+            "food_id": "dua-leo",
+            "grams": 50
+          }
+        ]
+      }
+    ],
+    "suggestible": true,
+    "steps": [
+      "Bỏ da và đặt ức gà vào nồi nước.",
+      "Luộc lửa vừa đến khi thịt chín.",
+      "Để ráo rồi thái lát ngang thớ."
+    ],
+    "source": "Công thức chuẩn do Nyxara Fit biên tập. Khẩu phần và dinh dưỡng ước tính từ nguyên liệu USDA FoodData Central."
+  }
+]

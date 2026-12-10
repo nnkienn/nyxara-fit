@@ -84,6 +84,8 @@ async def seed_demo_account(state: State, db: AsyncSession, email: str, password
     meals = MealService(
         SQLMealStore(db), health_store, state.food_catalog, state.auth_limiter.limit_food_lookup,
         state.foods, state.food_search, state.auth_limiter.limit_food_search,
+        dishes=state.dishes, tracking=SQLTrackingStore(db),
+        exercise_met=state.exercise_met, dish_catalog=state.dish_catalog,
     )
     for days_ago, portions in (
         (2, [CatalogPortion("pho-thit", 350)]),

@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import insert
 from test_meals import MOBILE, prepare_health, sign_in
 
-from app.application import tracking
+from app.application import meals, tracking
 from app.domain.workout import Workout, WorkoutExercise
 from app.infrastructure.adapters.health.models import plan_sessions, plans, screenings, workout_logs
 from app.infrastructure.adapters.health.store import workout_schema
@@ -26,6 +26,7 @@ def local_midnight(monkeypatch):
             return NOW.astimezone(tz)
 
     monkeypatch.setattr(tracking, "datetime", FrozenDatetime)
+    monkeypatch.setattr(meals, "datetime", FrozenDatetime)
 
 
 # nnkienn: kiểm ghi, sửa, gửi lại, xem theo ngày, xóa và tách riêng từng hồ sơ
@@ -96,9 +97,12 @@ async def test_report_periods_and_totals(auth_case):
     await db.execute(insert(plan_sessions), [
         {"id": uuid4(), "plan_id": plan_id, "day": day} for day in (TODAY, yesterday)
     ])
-    exercise = WorkoutExercise("push", "demo", "Bài mẫu", "", sets_completed=2)
+    exercise = WorkoutExercise("push", "wall-push-up", "Bài mẫu", "", sets_completed=2)
+    measured = WorkoutExercise("push", "wall-push-up", "Bài mẫu", "",
+                               sets_completed=2, elapsed_seconds=600)
     workouts = (
-        (TODAY, Workout((exercise,), finished_at=NOW, pain_reports=2,
+        (TODAY, Workout((measured,), started_at=NOW - timedelta(minutes=10),
+                         finished_at=NOW, pain_reports=2,
                          pain_exercise_ids=frozenset({"demo"}))),
         (yesterday, Workout((exercise,), finished_at=NOW, stopped="pain")),
     )
@@ -176,6 +180,18 @@ async def test_report_periods_and_totals(auth_case):
     assert weekly["previous"]["totals"]["nutrition"]["consumed_macros"] == no_macros
     summary = await client.get(f"/profiles/{profile_id}/weekly-summary", headers=headers)
     assert summary.status_code == 200 and summary.json()["report"] == weekly
+    nutrition = summary.json()["nutrition"]
+    assert nutrition["days_logged"] == 1 and nutrition["days_in_target"] == 0
+    assert nutrition["days"][0]["status"] == "outside_target"
+    assert all(point["status"] == "unlogged" for point in nutrition["days"][1:])
+    # Nền 2075 kcal + 10 phút × (3 − 1) × 3,5 × 80,15 / 200 = 2103 kcal.
+    assert nutrition["days"][0]["expended_calories"] == 2103
+    assert nutrition["net_calories"] == 320 - 2103
+    daily_meals = (await client.get("/meals/today", headers=headers)).json()
+    assert daily_meals["expended_calories"] == 2103 and daily_meals["has_workout"]
+    assert daily_meals["protein_shortfall_g"] == daily_meals["macro_targets"]["protein_g"] - 10.12
+    assert daily_meals["remaining_calories"] == daily_meals["calorie_target"] - 320
+    assert summary.json()["trend_kg"] is None
     leap = (await client.get(url, headers=headers, params={"period": "month", "day": "2024-02-20"}))
     assert leap.json()["current"]["end_day"] == "2024-02-29" and len(leap.json()["days"]) == 29
     assert (await client.get(url, headers=headers, params={"day": "2026-03-03"})).status_code == 422
@@ -219,4 +235,5 @@ async def test_managed_report_hides_private_nutrition(auth_case):
     summary = await client.get(f"/profiles/{profile_id}/weekly-summary", headers=manager)
     assert summary.status_code == 200
     assert summary.json()["report"]["current"]["totals"]["nutrition"] is None
+    assert summary.json()["nutrition"] is None
     assert (await client.get(url, headers=stranger)).status_code == 404

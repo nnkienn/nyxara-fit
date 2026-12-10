@@ -44,26 +44,32 @@ Khi tạo tuần mới, backend xét buổi đã hoàn thành trước tuần đ
 
 | Endpoint | Kết quả |
 |---|---|
-| `GET /foods?q=pho&limit=20&offset=0` | Tìm tên, mã trong kho, kcal và macro theo 100 g. |
+| `GET /foods?q=pho&limit=20&offset=0` | Tìm tên và mã của nguyên liệu hoặc món trong kho. Kcal và macro theo `reference_amount` của nhãn. |
+| `GET /dishes?q=pho%20bo` | Tìm món Việt theo tên hoặc biệt danh có hoặc không dấu. |
+| `GET /dishes/{dish_id}?option=them-trung` | Công thức, khẩu phần từng cỡ đã tính, tùy chọn, bước nấu và nguồn. Có thể lặp tham số `option`. |
+| `GET /dishes/catalog` | Tải toàn bộ kho món cùng khẩu phần chuẩn đã tính và `version` để so sánh khi đồng bộ. |
 | `GET /foods/barcodes/{barcode}` | Tên sản phẩm, đơn vị, kcal và macro theo khẩu phần hoặc theo 100 g/100 ml, kèm nguồn Open Food Facts. |
-| `POST /meals/log` | Ghi bữa bằng câu (`text`, tùy chọn `day`, `meal_type`). Trả `status = saved` kèm bữa đã lưu và `remaining_calories` hôm nay khi mọi món chắc chắn, hoặc `status = review` kèm `suggestions` để người dùng chọn món và nhập gram. |
-| `POST /meals/log/photo?day=&meal_type=` | Cùng luồng với ảnh JPEG/PNG/WebP. Ảnh bỏ metadata, thu còn 768 px trước khi gửi model. |
+| `POST /meals/log` | Xem trước bữa từ câu (`text`, tùy chọn `day`, `meal_type`), với `status = review` và `suggestions`. |
+| `POST /meals/log/photo?day=&meal_type=` | Xem trước kết quả nhận diện ảnh, gồm món chính, tối đa hai món thay thế và cỡ đề xuất. |
+| `POST /meals/log/selection` | Xác nhận lựa chọn đã xem, tính lại ở backend và trả bữa đã lưu. |
+| `POST /meals/{meal_id}/repeat` | Lập bản nháp từ bữa đã xác nhận của chính hồ sơ. Body nhận `day`, `meal_type`, `client_id` tùy chọn. |
 | `POST /meals/drafts` | Bản nháp có lượng đã ăn, calo và macro mỗi món và cả bữa, chưa cộng vào nhật ký. Món từ kho nhận thêm `quantity`, `unit` để nhớ khẩu phần riêng. |
 | `PUT /meals/{meal_id}/confirmation` | Xác nhận lượng ăn trong bản nháp đã xem. Gọi lại giữ nguyên bản ghi |
-| `GET /meals/today?limit=20&offset=0` | Mục tiêu, kcal và macro đã ăn và còn lại, cùng các bữa đã xác nhận trong ngày địa phương của hồ sơ. |
+| `GET /meals/today?limit=20&offset=0` | Mục tiêu, lượng nạp, tiêu hao, calo còn lại, macro và bữa đã xác nhận trong ngày địa phương. |
+| `GET /meals/rescue` | `show`, khung giờ, tùy chọn của hồ sơ và tối đa ba món với khẩu phần đã tính. |
+| `POST /meals/rescue/dismiss` | Ẩn thẻ đến hết ngày địa phương. |
+| `PUT /meals/rescue/preferences` | Bật hoặc tắt gợi ý qua `{"enabled":false}`. |
 | `GET /meals?day=2026-12-04&limit=20&offset=0` | Bữa ăn đã xác nhận và tổng kcal, macro của cả ngày đã chọn. |
 | `GET /meals/{meal_id}` | Chi tiết bản nháp hoặc bữa của chính chủ. |
 | `PUT /meals/{meal_id}/portions` | Sửa lượng của bữa đã xác nhận và tính lại kcal, macro theo nhãn lưu sẵn. |
 | `DELETE /meals/{meal_id}` | Bỏ bản nháp hoặc xóa bữa đã ghi |
 
-### Ghi bữa tự động
+### Xem trước và xác nhận bữa
 
-1. Model tách `{name, quantity, unit}` theo JSON Schema (`response_format: json_schema`). Thứ tự model: model nội bộ (`LLM_CHAT_MODEL` cho chữ, `LLM_VISION_MODEL` cho ảnh), rồi model dự phòng nếu hồ sơ đã đồng ý dùng AI bên thứ ba, rồi bộ tách regex (chỉ cho chữ). Sai schema thì hỏi lại 1 lần.
-2. Code chỉ giữ số lượng và đơn vị có trong câu người dùng. Ảnh chỉ được đếm theo chén, quả, ly, lát, cuốn, bắp, muỗng, tối đa 10. Loại bữa đọc từ "sáng/trưa/tối/bữa phụ" hoặc từ `meal_type`.
-3. Món được chọn khi trùng tên hoặc biệt danh, hoặc là kết quả khớp một phần duy nhất, hoặc là món duy nhất hồ sơ đã từng ghi. Các trường hợp khác trả ứng viên.
-4. Gram = số lượng × gram mỗi đơn vị, lấy từ `meal_portions` của hồ sơ trước, rồi `data/fixtures/food_portions.json`. Calo và macro do `meal_item` tính.
-5. Khi mọi món có gram, backend tạo bản nháp và xác nhận ngay. Hoàn tác bằng `DELETE /meals/{meal_id}`, sửa bằng `PUT /meals/{meal_id}/portions`.
-6. Mỗi lần xác nhận hoặc sửa khẩu phần, backend lưu gram mỗi đơn vị của món đó vào `meal_portions` cho hồ sơ.
+1. Văn bản tách `{name, quantity, unit}`, sau đó backend đối chiếu với nội dung người dùng. Dùng bộ tách mẫu khi model lỗi hoặc chưa bật. Kho Việt ưu tiên khi trùng tên hoặc biệt danh. Khẩu phần thông dụng của nguyên liệu dùng số đã lưu theo hồ sơ, rồi bảng khẩu phần USDA.
+2. Model ảnh chọn `dish_id` theo enum sinh từ `dishes.json`, hoặc `other` kèm `other_name`. Mỗi món có tối đa hai `alternatives`, `size` và `quantity`. Các cỡ `small`, `medium`, `large` lần lượt bằng 0,75, 1 và 1,3 khẩu phần chuẩn. Khi ảnh chưa rõ cỡ, API trả `size: null` cùng các khẩu phần để người dùng chọn.
+3. Gửi lựa chọn về `POST /meals/log/selection` hoặc lập nháp rồi xác nhận. Món trong kho Việt nhận mã, cỡ, số lượng, đơn vị tùy chọn và danh sách mã tùy chọn chế biến. Kcal và macro được tính từ gram nguyên liệu. Lựa chọn nhập tay và mã vạch có thể lưu trong cùng bữa.
+4. Sửa lượng qua `PUT /meals/{meal_id}/portions`. Xóa bữa qua `DELETE /meals/{meal_id}`. Backend nhớ gram mỗi đơn vị thông dụng của nguyên liệu khi người dùng xác nhận hoặc sửa.
 
 Mọi endpoint xác thực qua phiên hiện có. Client web gửi CSRF khi ghi. App dùng bearer token. API lấy hồ sơ từ phiên và áp dụng [quy tắc xác minh email khi ghi](#phân-quyền-dữ-liệu-sức-khỏe).
 
@@ -87,11 +93,25 @@ Các giá trị trong `reference_macros` và `food.macros` tính trên cùng lư
 
 Mã GTIN sai hoặc sản phẩm thiếu kcal hoặc thiếu đơn vị rõ ràng trả 422. Mã hợp lệ chưa có trong nguồn trả 404. Khi nguồn gián đoạn trả 503. Với cả hai trường hợp có sản phẩm thiếu hoặc chưa tra được, người dùng có thể nhập số trên nhãn. Chỉ mã sản phẩm được gửi đến Open Food Facts. Thông tin tài khoản và lượng đã ăn do Nyxara Fit giữ.
 
-Ví dụ nhập văn bản `{"text":"Mình ăn 150g cơm trắng và một tô phở bò"}`. Cơm có `amount_g` và `calories`. Phở có `portion_text` để người dùng kiểm tra và nhập gram. Món chưa khớp có `food_id: null`. Chọn lại qua tìm kiếm hoặc nhập tay. Gửi `{"source":"catalog","food_id":"com-trang","amount":150}` trong danh sách `items` để lập nháp từ mã kho. Có thể gửi thêm `day` để ghi bữa cho ngày trước đó. Khi sửa khẩu phần bữa đã xác nhận, gửi `{"amounts":[150,25]}` theo đúng thứ tự món và đơn vị trong chi tiết bữa.
+Ví dụ gửi `{"text":"Mình ăn 150g cơm trắng và một tô phở bò"}`. API trả gram và kcal khi quy được khẩu phần. Món chưa khớp trả `food_id: null` để người dùng tìm hoặc nhập tay. Gửi `{"source":"catalog","food_id":"com-trang","amount":150}` cho nguyên liệu, hoặc `{"source":"dish","dish_id":"pho-bo","size":"medium","quantity":1}` cho món Việt trong `items`. Khi sửa lượng, gửi `{"amounts":[150,25]}` theo thứ tự món và đơn vị đã lưu.
 
-API `/foods` ưu tiên tên và bí danh trong 149 mục tham chiếu USDA. Khi có `LLM_EMBEDDING_MODEL=bge-m3`, API tìm thêm món gần nghĩa bằng vector giữ trong bộ nhớ. Món gợi ý trong `candidates` cần được người dùng chọn trước khi backend áp nhãn calo. Nếu Ollama gián đoạn, tìm theo chữ vẫn hoạt động.
+### Đồng bộ khi mất mạng
 
-API ảnh nhận **byte ảnh trực tiếp** với `Content-Type` là `image/jpeg`, `image/png` hoặc `image/webp`. Backend kiểm tối đa 5 MB và 16 megapixel, xóa metadata trước khi gửi đến Ollama nội bộ và không lưu ảnh. `LLM_VISION_MODEL` là tên model đọc ảnh đã cài ở `LLM_LOCAL_BASE_URL`. API trả `503` nếu model chưa cấu hình hoặc không trả được dữ liệu hợp lệ. Ảnh chỉ phục vụ xem trước. Thực hiện các API lập nháp và xác nhận để lưu.
+`GET /dishes/catalog` xuất kho nạp vào bảng `dishes` từ fixture khi API khởi động, gồm số kcal và macro của từng khẩu phần ở từng cỡ. `version` là SHA-256 của nội dung trả về trong `dishes`. Đổi công thức, nguyên liệu hoặc số liệu làm đổi phiên bản.
+
+Dùng một UUID `client_id` cho mỗi bữa trong hàng đợi. Gửi UUID đó khi xác nhận qua `/meals/log/selection`, hoặc khi gọi `/meals/drafts` hay `/meals/{meal_id}/repeat` rồi xác nhận bản nháp. Nếu gửi lại, Postgres giữ cùng bản ghi của hồ sơ và backend trả bữa đã có. Backend tính theo kho hiện hành khi ghi lần đầu.
+
+### Ảnh và hạn mức
+
+API ảnh nhận byte ảnh JPEG, PNG hoặc WebP. Backend kiểm tối đa 5 MB và 16 megapixel, thu về cạnh dài tối đa 768 px và xóa metadata. Ảnh chỉ xử lý trong bộ nhớ của request. Redis giữ SHA-256 của ảnh sạch và kết quả nhận diện 10 phút theo hồ sơ và loại ảnh.
+
+Ảnh món và ảnh cân dùng chung giới hạn 6 ảnh/phút và 30 ảnh/ngày địa phương. HTTP 429 kèm `Retry-After`. Nhập tay và tìm món vẫn dùng được. Model ảnh nội bộ đọc từ `LLM_VISION_MODEL`. Ảnh món có thể dùng API dự phòng nếu hồ sơ đồng ý. Khi không nhận diện được, API trả 503 để người dùng chuyển sang nhập tay.
+
+### Tiêu hao và gợi ý gần bữa
+
+`expended_calories` lấy BMR × 1,2 cộng phần tập từ MET và thời gian từng bài. Backend ghi mốc bắt đầu khi mở buổi, chốt khoảng thời gian của bài khi chuyển, thay hoặc dừng, và tính cho bài có hiệp đã ghi của buổi đã kết thúc. Khi tính MET, backend giới hạn 20 phút mỗi bài và 120 phút mỗi buổi. Nếu tổng thời lượng sau khi giới hạn từng bài vẫn vượt 120 phút, backend giảm thời lượng các bài theo cùng tỷ lệ. Buổi cũ thiếu thời gian chỉ đóng góp vào lịch sử tập. `protein_shortfall_g` có số khi có buổi đã ghi và tổng đạm trong ngày đầy đủ. `remaining_calories` vẫn là mục tiêu trừ lượng nạp.
+
+`GET /meals/rescue` quyết định `show` theo múi giờ hồ sơ, khung 10:30–12:30 hoặc 16:30–19:00, loại bữa chưa ghi, cài đặt và calo còn lại. Chế độ Đơn giản ẩn thẻ. Mỗi lựa chọn có `dish_id` và khẩu phần đã tính. Dùng `GET /dishes/{dish_id}` xem bước nấu và nguồn.
 
 ## API theo dõi nước và cân nặng
 
@@ -124,6 +144,8 @@ Các API yêu cầu phiên đăng nhập (`401` nếu thiếu). Quyền ghi ho�
 
 `GET /profiles/{profile_id}/weekly-summary` trả `report` có cùng dữ liệu macro và phân quyền như báo cáo tuần, lời nhắn tiếng Việt, `workout_streak_weeks` và kết quả `calorie_review` cho chính chủ. Mỗi tuần có ít nhất một buổi tập hoàn tất được tính vào chuỗi. Tuần đang diễn ra chưa có buổi hoàn tất vẫn giữ chuỗi tính đến tuần trước. Có thể gửi `?day=2026-12-04` để xem tuần chứa ngày đó.
 
+Chính chủ còn nhận `nutrition.days_in_target`, `days_logged` và `net_calories` (tổng nạp trừ tiêu hao trên ngày đã ghi). `nutrition.days` trả `within_target` trong khoảng ±10%, `outside_target` ngoài khoảng hoặc `unlogged` cho ngày chưa ghi. `trend_kg` dùng hai cửa sổ 7 ngày của xu hướng cân. Số buổi hoàn tất nằm trong `report.current.totals.completed_workouts`.
+
 `GET /profiles/me/calorie-review` trả lần xét gần nhất của phiên. Worker xét hai cửa sổ cân kết thúc vào Chủ nhật theo múi giờ hồ sơ. Hai cửa sổ cần ít nhất ba lần cân mỗi tuần. Mục tiêu đã thay đổi tự áp dụng vào `/targets/{profile_id}` và `/meals/today`. Worker chạy lại cùng tuần giữ nguyên quyết định đã đủ dữ liệu. Mức calo vẫn áp dụng sàn của công thức mục tiêu.
 
 ## API coach và xác nhận AI dự phòng
@@ -132,14 +154,13 @@ Các API yêu cầu phiên đăng nhập (`401` nếu thiếu). Quyền ghi ho�
 
 | Trường | Ý nghĩa | API dùng tiếp |
 |---|---|---|
-| `meal` | Bữa đã tự lưu | Hoàn tác: `DELETE /meals/{meal_id}` |
-| `suggestions` (status `review`) | Món chưa chắc khẩu phần | Chọn lại trong Nhật ký (`POST /meals/drafts` rồi `PUT /meals/{meal_id}/confirmation`) |
+| `suggestions` (status `review`) | Món và khẩu phần đang xem trước | Xác nhận qua `POST /meals/log/selection` |
 | `saved_weight` | Số cân đã tự lưu | Hoàn tác: `DELETE /weight-logs/{day}` |
 | `saved_water` | Lần uống nước đã tự lưu | Hoàn tác: `DELETE /water-logs/{entry_id}` |
 | `weight.reading`, `weight.confirmed_previous` | Lệch hơn 3 kg, chưa lưu | `PUT /weight-logs/{day}` với `weight_kg` và `confirmed_previous` |
 | `pain` | Bản nháp báo đau | `POST /workouts/today/actions` với `action: "report_pain"` cùng các trường trong `pain` |
 
-Đặt `LLM_BACKUP_BASE_URL`, `LLM_BACKUP_MODEL`, `LLM_BACKUP_PROVIDER` và `LLM_BACKUP_API_KEY` để bật hãng dự phòng. `GET /profiles/me/ai-preferences` trả tên hãng và `notice`. Sau khi người dùng đọc thông báo, gửi `PUT` cùng đường dẫn với `{"notice":"…","allowed":true}`. Đặt `allowed: false` để thu hồi. Backend kiểm đúng phiên chính chủ và đúng thông báo trước khi gọi hãng. Lộ trình dự phòng chỉ nhận các ứng viên và lựa chọn có kiểu cố định. Chat dự phòng nhận tin nhắn, các lượt trước và bối cảnh calo/lịch tập do code tính, không có tên, email hay số điện thoại. Ghi bữa dự phòng nhận câu ghi bữa hoặc ảnh món. Tóm tắt nhận tín hiệu tổng hợp. Ghi chú hồ sơ không gửi đi.
+Đặt `LLM_BACKUP_BASE_URL`, `LLM_BACKUP_MODEL`, `LLM_BACKUP_PROVIDER`, `LLM_BACKUP_API_KEY` và `LLM_BACKUP_DAILY_LIMIT` để bật hãng dự phòng. Hạn mức phải là số nguyên dương và được truyền vào môi trường container API. Redis đếm tất cả lần thử gọi API ngoài theo ngày UTC trên toàn hệ thống. Hết lượt thì backend ngừng gọi hãng, ghi mã cảnh báo và chuyển nhận diện món sang nhập tay. `GET /profiles/me/ai-preferences` trả tên hãng và `notice`. Sau khi người dùng đọc thông báo, gửi `PUT` cùng đường dẫn với `{"notice":"…","allowed":true}`. Đặt `allowed: false` để thu hồi. Backend kiểm đúng phiên chính chủ và đúng thông báo trước khi gọi hãng. Lộ trình dự phòng chỉ nhận các ứng viên và lựa chọn có kiểu cố định. Chat dự phòng nhận tin nhắn, các lượt trước và bối cảnh calo/lịch tập do code tính, không có tên, email hay số điện thoại. Ghi bữa dự phòng nhận câu ghi bữa hoặc ảnh món. Tóm tắt nhận tín hiệu tổng hợp. Ghi chú hồ sơ không gửi đi.
 
 ## API đăng ký nhắc tập trên web
 
