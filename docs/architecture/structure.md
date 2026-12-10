@@ -32,16 +32,20 @@ Quy ước:
 
 ## Web (`apps/web/src`) và app (`apps/mobile/src`)
 
-Hai bên dùng cùng tên module trong `modules/`, mỗi module là một khu vực của sản phẩm:
+Mỗi module trong `modules/` là một khu vực của sản phẩm. Tên dùng chung cho cả hai nền tảng trừ các mục ghi rõ bên dưới:
 
 | Module | Nội dung |
 |---|---|
 | `auth` | Đăng nhập, đăng ký, khôi phục mật khẩu |
 | `account` | Tài khoản, bảo mật, thiết bị |
+| `admin` (web) | Quản trị người dùng và chỉ số hệ thống |
 | `family` | Quản lý hồ sơ gia đình, đăng nhập QR |
 | `health` | Hồ sơ sức khoẻ, sàng lọc, cài đặt coach |
-| `home` | Màn Hôm nay (web còn chứa landing, Cài đặt và Bắt đầu, sẽ tách) |
-| `journal` | Nhật ký: bữa ăn, nước, cân, kho món, gợi ý món |
+| `landing` (web) | Trang giới thiệu sản phẩm |
+| `today` (web), `home` (app) | Hôm nay, tổng quan tuần và thiết lập lộ trình |
+| `settings` (web), `home/components/home-settings.tsx` (app) | Tổng quan cài đặt và tuỳ chọn |
+| `onboarding` (web) | Trang hướng dẫn bắt đầu |
+| `journal` | Nhật ký, kho món, gợi ý, tổng kết tuần và đồng bộ offline trên app |
 | `workout` | Lộ trình tuần, buổi tập |
 | `exercises` | Hướng dẫn bài tập |
 
