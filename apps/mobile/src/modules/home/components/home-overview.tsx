@@ -1,9 +1,9 @@
 import { router } from "expo-router";
 import { View,RefreshControl,ScrollView } from "react-native";
 import { Text } from "@/components/ui/typography";
-import { formatPlanDate,todayAction } from "@nyxara-fit/shared";
+import { formatPlanDate,todayAction,todayBriefText } from "@nyxara-fit/shared";
 import { WeekPlan } from "@/modules/workout/components/week-plan";
-import { ButtonSurface,Button,Notice,Screen } from "@/components/ui/primitives";
+import { ButtonSurface,Button,Icon,Notice,Screen } from "@/components/ui/primitives";
 import { FitTabBar } from "@/components/navigation/fit-tab-bar";
 import { FitTopBar } from "@/components/navigation/fit-top-bar";
 import { FitMascotIdle } from "@/modules/health/components/fit-mascot-activity";
@@ -23,7 +23,9 @@ export function HomeOverview({ model }: { model: ReturnType<typeof useHome> & { 
   const simple = mode === "simple";
   const ui = overviewStyles;
   const current = overview?.profile === id ? overview : undefined;
-  const { workout, meals, water, weight } = current ?? {};
+  const { workout, meals, water, brief } = current ?? {};
+  const text = brief && todayBriefText(t, brief, locale);
+  const weight = brief?.weight.latest;
   const preview = workout?.preview;
   const activity = workout && todayAction(t, workout.status);
   const day = workout?.day ?? meals?.day ?? water?.day;
@@ -68,18 +70,19 @@ export function HomeOverview({ model }: { model: ReturnType<typeof useHome> & { 
         <View style={ui.greeting}>
           <View style={ui.greetingText}>
             {day && <Text style={styles.muted}>{formatPlanDate(day, locale)}</Text>}
-            <Text accessibilityRole="header" style={styles.title}>{t.dashboard.today}</Text>
-            {values && <Text style={[ui.tag, ui.weekTag]}>
-              {t.dashboard.weekProgress.replace("{done}", values.done).replace("{planned}", values.planned)}
-            </Text>}
+            <Text accessibilityRole="header" style={styles.title}>{text?.greeting ?? t.dashboard.today}</Text>
+            {text?.streak && <Text style={[ui.tag, ui.streak]}>{text.streak}</Text>}
           </View>
           <FitMascotIdle size={68} />
         </View>
+        {text && <View style={ui.basis} accessible accessibilityLabel={`${t.dashboard.planBasis}: ${text.basis.join(", ")}`}>
+          <Text style={ui.basisLabel}>{t.dashboard.planBasis}</Text>
+          <View style={ui.tagRow}>{text.basis.map(item => <Text key={item} style={ui.basisChip}>{item}</Text>)}</View>
+        </View>}
         <View style={[styles.panel, ui.session]}>
           {preview && <View style={ui.tagRow}>
             <Text style={ui.tag}>{t.workout.sessionPosition.replace("{number}", number.format(preview.session_number))
               .replace("{total}", number.format(preview.session_count))}</Text>
-            <Text style={[ui.tag, ui.skyTag]}>{t.profileForm.settings[preview.setting]}</Text>
           </View>}
           <Text accessibilityRole="header" style={styles.header}>{t.workout.title}</Text>
           {preview?.exercises.length ? <ScrollView nestedScrollEnabled style={{ maxHeight: Math.max(64, 64 * fontScale) }}
@@ -91,6 +94,10 @@ export function HomeOverview({ model }: { model: ReturnType<typeof useHome> & { 
           </ScrollView> : activity && <>
             {workout.exercise && <Text style={ui.exerciseName}>{workout.exercise.name_vi}</Text>}
             <Text style={styles.body}>{activity.hint}</Text>
+            {activity.destination === "week" && text?.next && <View style={[ui.tagRow, ui.next]}>
+              <Icon name="calendar" size={14} color={theme.waterStrong} />
+              <Text style={ui.nextText}>{text.next}</Text>
+            </View>}
             {workout.status === "complete" && workout.completed_sets !== undefined && <Text style={styles.muted}>
               {t.workout.completedSets.replace("{count}", number.format(workout.completed_sets))}
             </Text>}
@@ -141,8 +148,9 @@ export function HomeOverview({ model }: { model: ReturnType<typeof useHome> & { 
       <View style={styles.panel}>
         <Text accessibilityRole="header" style={styles.header}>{t.journal.weight}</Text>
         {weight ? <><Text style={ui.waterNumber}>{number.format(weight.weight_kg)} <Text style={styles.muted}>{t.journal.kg}</Text></Text>
-          <Text style={styles.muted}>{formatPlanDate(weight.day, locale)}</Text></>
-          : weight === null && <Text style={styles.muted}>{t.journal.weightEmpty}</Text>}
+          <Text style={styles.muted}>{formatPlanDate(weight.day, locale)}</Text>
+          {text?.trend && <Text style={styles.muted}>{text.trend}</Text>}</>
+          : brief && <Text style={styles.muted}>{t.journal.weightEmpty}</Text>}
         <Button title={t.dashboard.logWeight} variant="secondary" leadingIcon="weight"
           onPress={() => router.navigate({ pathname: "/journal", params: { entry: "weight" } })} />
       </View>

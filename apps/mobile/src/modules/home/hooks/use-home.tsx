@@ -30,7 +30,7 @@ type Overview = {
   workout?: components["schemas"]["TodayWorkout"];
   meals?: components["schemas"]["DailyMeals"];
   water?: components["schemas"]["WaterDay"];
-  weight?: components["schemas"]["WeighIn"] | null;
+  brief?: components["schemas"]["TodayBrief"];
   errors: string[];
 };
 
@@ -186,8 +186,8 @@ export function useHome() {
       standard ? nativeApi.GET("/meals/today", { params: { query: { limit: 1 } }, signal }).then(apiData) : undefined,
       standard ? nativeApi.GET("/water-logs", { params: { query: { limit: 1 } }, signal })
         .then(result => waterProgressData(result, t.dashboard.waterProgressError)) : undefined,
-      standard ? nativeApi.GET("/weight-logs", { params: { query: { limit: 1 } }, signal }).then(apiData) : undefined,
-    ]).then(([workout, meals, water, weights]) => {
+      standard ? nativeApi.GET("/profiles/me/today", { signal }).then(apiData) : undefined,
+    ]).then(([workout, meals, water, brief]) => {
       if (signal?.aborted) return;
       const errors: string[] = [];
       if (workout.status === "rejected") errors.push(t.dashboard.workoutLoadError);
@@ -195,13 +195,13 @@ export function useHome() {
       if (water.status === "rejected") errors.push(nativeError(water.reason, {
         sessionExpired: t.sessionExpired, error: t.dashboard.waterLoadError,
       }));
-      if (weights.status === "rejected") errors.push(nativeError(weights.reason, t));
+      if (brief.status === "rejected") errors.push(nativeError(brief.reason, t));
       setOverview({
         profile: id, errors,
         workout: workout.status === "fulfilled" ? workout.value : undefined,
         meals: meals.status === "fulfilled" ? meals.value : undefined,
         water: water.status === "fulfilled" ? water.value : undefined,
-        weight: weights.status === "fulfilled" ? (weights.value?.[0] ?? null) : undefined,
+        brief: brief.status === "fulfilled" ? brief.value : undefined,
       });
     });
   }, [id, mode, plan?.id, plan?.revision, t, view]);
