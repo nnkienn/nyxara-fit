@@ -263,9 +263,9 @@ const english: InterfaceCopy = {
       play: "Watch Fit train", pause: "Pause",
       example: "Example scenario",
       topics: [
-        { label: "Training", question: "How do I get started at home with just a chair?", answer: "Fit picks from the exercise library based on your space, equipment, and screening results." },
-        { label: "Nutrition & calories", question: "How many calories are in one serving?", answer: "Learn how to read calories per serving and see your personal nutrition targets in your plan." },
-        { label: "Hydration", question: "I often forget to drink water during the day.", answer: "Log a glass from Today or enter the amount you drank in Nutrition." },
+        { question: "How do I get started at home with just a chair?", answer: "Fit picks from the exercise library based on your space, equipment, and screening results." },
+        { question: "How many calories are in one serving?", answer: "Learn how to read calories per serving and see your personal nutrition targets in your plan." },
+        { question: "I often forget to drink water during the day.", answer: "Log a glass from Today or enter the amount you drank in Nutrition." },
       ],
     },
     nutrition: {

@@ -96,9 +96,9 @@ export const standard = {
       pause: "Tạm dừng",
       example: "Tình huống minh họa",
       topics: [
-        { label: "Tập luyện", question: "Tập ở nhà với một chiếc ghế thì bắt đầu thế nào?", answer: "Fit chọn bài từ kho hướng dẫn, dựa trên nơi tập, dụng cụ và kết quả sàng lọc của bạn." },
-        { label: "Ăn uống & calo", question: "Làm sao biết một phần ăn có bao nhiêu calo?", answer: "Xem cách đọc nhãn theo khẩu phần và mục tiêu dinh dưỡng cá nhân trong lộ trình." },
-        { label: "Uống nước", question: "Mình hay quên uống nước trong ngày.", answer: "Ghi nhanh một ly ở Tổng quan hoặc ghi lượng nước thực tế trong Dinh dưỡng." },
+        { question: "Tập ở nhà với một chiếc ghế thì bắt đầu thế nào?", answer: "Fit chọn bài từ kho hướng dẫn, dựa trên nơi tập, dụng cụ và kết quả sàng lọc của bạn." },
+        { question: "Làm sao biết một phần ăn có bao nhiêu calo?", answer: "Xem cách đọc nhãn theo khẩu phần và mục tiêu dinh dưỡng cá nhân trong lộ trình." },
+        { question: "Mình hay quên uống nước trong ngày.", answer: "Ghi nhanh một ly ở Tổng quan hoặc ghi lượng nước thực tế trong Dinh dưỡng." },
       ],
     },
     nutrition: {

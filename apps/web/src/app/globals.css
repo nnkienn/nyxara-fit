@@ -472,7 +472,8 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
 }
 .landing-screenshot { display: block; width: 100%; height: auto; border-radius: var(--radius-hero); box-shadow: var(--shadow-card); }
 
-/* nnkienn: các tình huống demo dùng hàng mở rộng, linh vật chỉ tập khi bấm phát */
+/* nnkienn: linh vật chỉ tập khi bấm phát */
+.landing-demo { background: var(--fit-soft); }
 .fit-demo {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center;
   gap: 1.5rem var(--landing-section-gap); padding-block: var(--landing-section-space);
@@ -485,9 +486,17 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
 .fit-demo-stage .fit-bot-scene { background: transparent; }
 .fit-demo-stage .fit-bot { scale: 1.25; }
 .fit-demo-stage .secondary { justify-self: center; }
-.fit-demo-stage .secondary:focus-visible { outline-color: var(--fit-onInk); }
-.fit-demo-example { align-self: start; }
-.fit-demo-example .fit-demo-question { padding-bottom: .35rem; color: var(--fit-text); font-weight: 600; }
+/* nnkienn: ví dụ hỏi Fit dạng hội thoại, câu hỏi bên phải và câu trả lời của Fit bên trái */
+.fit-demo-example { align-self: start; display: grid; gap: .75rem; }
+.fit-demo-example figcaption { color: var(--fit-muted); font-size: .875rem; font-weight: 600; }
+.fit-demo-example ol { display: grid; gap: 1.125rem; }
+.fit-demo-example li { display: grid; gap: .5rem; }
+.fit-demo-example p { max-width: min(85%, 46ch); padding: .625rem .875rem; }
+.fit-demo-question {
+  justify-self: end; border-radius: 16px 16px 4px 16px;
+  background: var(--fit-surface); border: 1px solid var(--fit-border); color: var(--fit-text); font-weight: 600;
+}
+.fit-demo-answer { justify-self: start; border-radius: 16px 16px 16px 4px; background: var(--fit-accent); color: var(--fit-accentText); }
 @media (prefers-reduced-motion: reduce) {
   .fit-demo-stage .fit-bot-scene[data-animate="true"][data-activity] * { animation: none; }
 }
@@ -533,19 +542,21 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
 .faq-section {
   display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); align-items: start;
   gap: var(--landing-section-gap); padding-block: var(--landing-section-space);
+  border-block-start: 1px solid var(--fit-border);
 }
-:is(.faq-section, .fit-demo-example) details { border-top: 1px solid var(--fit-border); }
-:is(.faq-section, .fit-demo-example) details:last-child { border-bottom: 1px solid var(--fit-border); }
-:is(.faq-section, .fit-demo-example) summary {
+.faq-section details { border-top: 1px solid var(--fit-border); }
+.faq-section details:last-child { border-bottom: 1px solid var(--fit-border); }
+.faq-section summary {
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
   min-height: 52px; list-style: none; padding-block: .75rem; font-weight: 600;
 }
-:is(.faq-section, .fit-demo-example, .landing-menu) summary::-webkit-details-marker { display: none; }
-:is(.faq-section, .fit-demo-example) summary svg { flex: none; color: var(--fit-primaryStrong); }
-:is(.faq-section, .fit-demo-example) details[open] summary svg { transform: rotate(180deg); }
-:is(.faq-section, .fit-demo-example) details p { max-width: 58ch; padding-bottom: 1rem; color: var(--fit-muted); }
+:is(.faq-section, .landing-menu) summary::-webkit-details-marker { display: none; }
+.faq-section summary svg { flex: none; color: var(--fit-primaryStrong); }
+.faq-section details[open] summary svg { transform: rotate(180deg); }
+.faq-section details p { max-width: 58ch; padding-bottom: 1rem; color: var(--fit-muted); }
 
-.landing-close, .landing-footer { background: var(--fit-ink); color: var(--fit-onInk); }
+.landing-close { background: var(--fit-raised); color: var(--fit-text); }
+.landing-footer { background: var(--fit-surface); color: var(--fit-text); }
 .landing-close-inner {
   display: grid; grid-template-columns: clamp(54px, 9vw, 112px) minmax(0, 1fr) auto;
   align-items: center; gap: clamp(.85rem, 2vw, 1.75rem); padding-block: clamp(2rem, 5vw, 4.5rem);

@@ -5,7 +5,7 @@ import type { InterfaceCopy } from "@nyxara-fit/shared";
 import { NavIcon } from "@/components/layout/nav-icon";
 import { FitMascotActivity } from "@/modules/health/components/fit-mascot-activity";
 
-// nnkienn: phát minh họa khi người dùng yêu cầu và giữ ví dụ đọc được khi tắt script
+// nnkienn: phát minh họa khi người dùng yêu cầu; ví dụ hỏi đáp hiện sẵn dạng hội thoại, khác khối Câu hỏi thường gặp
 export function LandingFitDemo({ copy }: { copy: InterfaceCopy["entry"]["fitDemo"] }) {
   const stage = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
@@ -42,13 +42,12 @@ export function LandingFitDemo({ copy }: { copy: InterfaceCopy["entry"]["fitDemo
         <NavIcon name={wantsPlayback ? "pause" : "play"} />{wantsPlayback ? copy.pause : copy.play}
       </button>}
     </div>
-    <div className="fit-demo-example" id="fit-example" role="group" aria-label={copy.example}>
-      {copy.topics.map(({ label, question, answer }, index) =>
-        <details key={label} name="fit-demo-topic" open={index === 0}>
-          <summary>{label}<NavIcon name="chevronDown" /></summary>
-          <p className="fit-demo-question">{question}</p>
-          <p>{answer}</p>
-        </details>)}
-    </div>
+    <figure className="fit-demo-example">
+      <figcaption>{copy.example}</figcaption>
+      <ol>{copy.topics.map(({ question, answer }) => <li key={question}>
+        <p className="fit-demo-question">{question}</p>
+        <p className="fit-demo-answer">{answer}</p>
+      </li>)}</ol>
+    </figure>
   </section>;
 }
