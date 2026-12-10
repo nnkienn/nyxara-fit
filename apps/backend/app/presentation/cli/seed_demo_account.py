@@ -10,16 +10,16 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import State
 
-from app.application.auth import AuthService
-from app.application.health_profile import HEALTH_CONSENT_VERSION, HealthProfileService
-from app.application.meals import CatalogPortion, MealService
-from app.application.tracking import TrackingService
-from app.application.training_plan import TrainingPlanService
+from app.application.auth.accounts import AuthService
+from app.application.health.profile import HEALTH_CONSENT_VERSION, HealthProfileService
+from app.application.nutrition.meals import CatalogPortion, MealService
+from app.application.tracking.logs import TrackingService
+from app.application.training.training_plan import TrainingPlanService
 from app.config import get_settings
-from app.domain.auth import AuthClient, TokenPair
-from app.domain.calories import WeighIn
+from app.domain.auth.accounts import AuthClient, TokenPair
 from app.domain.errors import DomainError
-from app.domain.health import HealthProfile, ScreeningAnswers
+from app.domain.health.profile import HealthProfile, ScreeningAnswers
+from app.domain.nutrition.calories import WeighIn
 from app.infrastructure.adapters.auth.store import SQLAuthStore
 from app.infrastructure.adapters.health.store import SQLHealthStore
 from app.infrastructure.adapters.meals.store import SQLMealStore

@@ -5,7 +5,7 @@ import pyotp
 import pytest
 from sqlalchemy import insert, select, update
 
-from app.application.auth import token_digest
+from app.application.auth.accounts import token_digest
 from app.infrastructure.adapters.auth.models import (
     auth_sessions,
     challenges,

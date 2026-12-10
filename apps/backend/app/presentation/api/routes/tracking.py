@@ -7,9 +7,9 @@ from uuid import UUID
 from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.application.food_tracking_photos import WeightPhotoReading
-from app.application.weekly_summary import WeeklySummary
-from app.domain.calories import CalorieReview, WeighIn, WeightTrend
+from app.application.nutrition.food_tracking_photos import WeightPhotoReading
+from app.application.tracking.weekly_summary import WeeklySummary
+from app.domain.nutrition.calories import CalorieReview, WeighIn, WeightTrend
 from app.domain.tracking import MAX_WATER_ENTRY_ML, ActivityReport, Period, WaterDay, WaterEntry
 from app.presentation.api.auth_dependencies import CurrentActor
 from app.presentation.api.dependencies import Tracking

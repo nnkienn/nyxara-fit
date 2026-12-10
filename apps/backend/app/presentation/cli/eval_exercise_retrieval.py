@@ -5,7 +5,7 @@ from time import perf_counter
 
 import httpx
 
-from app.application.exercise_retrieval import ExerciseRetriever, bm25, guide_passages
+from app.application.training.exercise_retrieval import ExerciseRetriever, bm25, guide_passages
 from app.config import FIXTURE_DIRECTORY, get_settings
 from app.infrastructure.adapters.exercises.catalog import load_catalog
 from app.infrastructure.adapters.llm.openai_compatible import (

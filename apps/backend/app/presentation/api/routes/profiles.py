@@ -3,8 +3,8 @@ from uuid import UUID
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict
 
-from app.application.authorization import authorize
-from app.domain.auth import UIMode
+from app.application.auth.authorization import authorize
+from app.domain.auth.accounts import UIMode
 from app.presentation.api.auth_dependencies import Auth, CurrentActor
 
 router = APIRouter(prefix="/profiles", tags=["Hồ sơ"])

@@ -21,8 +21,8 @@ from webauthn.helpers.structs import (
     UserVerificationRequirement,
 )
 
+from app.domain.auth.passkeys import INVALID_PASSKEY_LOGIN, Passkey, WebAuthnJSON
 from app.domain.errors import InvalidAuthInput, Unauthenticated
-from app.domain.passkeys import INVALID_PASSKEY_LOGIN, Passkey, WebAuthnJSON
 
 TIMEOUT = 300
 INVALID_REGISTRATION = "Không thể đăng ký passkey. Hãy bắt đầu lại."

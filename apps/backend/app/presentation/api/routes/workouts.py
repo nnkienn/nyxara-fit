@@ -5,8 +5,8 @@ from uuid import UUID
 from fastapi import APIRouter, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from app.domain.training import Prescription, SetLog
-from app.domain.workout import Effort, ExerciseAlternatives, Pain, TodayWorkout
+from app.domain.training.progression import Prescription, SetLog
+from app.domain.training.workout import Effort, ExerciseAlternatives, Pain, TodayWorkout
 from app.presentation.api.auth_dependencies import CurrentActor
 from app.presentation.api.dependencies import TodayWorkouts
 

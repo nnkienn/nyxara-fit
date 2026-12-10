@@ -3,10 +3,10 @@ from datetime import date, datetime
 from typing import Protocol
 from uuid import UUID
 
-from app.domain.calories import CalorieReview
-from app.domain.catalog import CatalogExercise
-from app.domain.health import HealthProfile, Plan, PlanItem, Screening, ScreeningAnswers
-from app.domain.workout import StopReason, Workout
+from app.domain.health.profile import HealthProfile, Plan, PlanItem, Screening, ScreeningAnswers
+from app.domain.nutrition.calories import CalorieReview
+from app.domain.training.catalog import CatalogExercise
+from app.domain.training.workout import StopReason, Workout
 
 
 # nnkienn: đọc và ghi dữ liệu sức khỏe trong giao dịch

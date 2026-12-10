@@ -8,8 +8,8 @@ from uuid import UUID, uuid4
 from fastapi import BackgroundTasks, Depends, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app.application.auth import INVALID_SESSION, AuthService
-from app.domain.auth import Actor, AuthClient
+from app.application.auth.accounts import INVALID_SESSION, AuthService
+from app.domain.auth.accounts import Actor, AuthClient
 from app.domain.errors import Forbidden, Unauthenticated
 from app.domain.ports.auth import EmailSender
 from app.infrastructure.adapters.auth.store import SQLAuthStore

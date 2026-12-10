@@ -3,7 +3,7 @@ from datetime import date
 
 import pytest
 
-from app.domain.training import Prescription, SessionLog, SetLog, next_load
+from app.domain.training.progression import Prescription, SessionLog, SetLog, next_load
 
 WEIGHTED = Prescription(3, 8, 12, 50.0, 2.5)
 BODYWEIGHT = replace(WEIGHTED, weight_kg=None)

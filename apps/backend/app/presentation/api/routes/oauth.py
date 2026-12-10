@@ -6,9 +6,9 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field, SecretStr
 
-from app.domain.auth import MfaLogin
+from app.domain.auth.accounts import MfaLogin
+from app.domain.auth.oauth import OAuthPurpose, Provider
 from app.domain.errors import InvalidAuthInput
-from app.domain.oauth import OAuthPurpose, Provider
 from app.infrastructure.adapters.auth.oauth import OAuthOptions, OAuthProviders, OAuthStart
 from app.presentation.api.auth_dependencies import DEVICE_COOKIE, Auth, CurrentActor, is_mobile
 from app.presentation.api.routes.auth import (

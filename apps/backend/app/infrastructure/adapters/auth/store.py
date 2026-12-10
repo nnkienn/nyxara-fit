@@ -6,7 +6,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.auth import (
+from app.domain.auth.accounts import (
     Account,
     AuthEvent,
     AuthSession,
@@ -17,8 +17,8 @@ from app.domain.auth import (
     RefreshToken,
     TotpFactor,
 )
-from app.domain.oauth import ExternalIdentity
-from app.domain.passkeys import Passkey
+from app.domain.auth.oauth import ExternalIdentity
+from app.domain.auth.passkeys import Passkey
 from app.infrastructure.adapters.auth.models import (
     auth_events,
     auth_identities,

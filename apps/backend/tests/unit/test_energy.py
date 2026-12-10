@@ -1,15 +1,15 @@
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 
-from app.domain.energy import (
+from app.domain.nutrition.energy import (
     NutritionDay,
     energy_expenditure,
     nutrition_day,
     summarize_nutrition,
     workout_energy,
 )
-from app.domain.nutrition import BodyProfile
-from app.domain.workout import Workout, WorkoutExercise, advance_workout
+from app.domain.nutrition.targets import BodyProfile
+from app.domain.training.workout import Workout, WorkoutExercise, advance_workout
 
 
 # nnkienn: tính tay nền 1.896 kcal và phần tập 61,25 kcal từ hai mức MET

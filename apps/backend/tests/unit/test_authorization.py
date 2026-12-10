@@ -3,8 +3,8 @@ from uuid import uuid4
 
 import pytest
 
-from app.application.authorization import ProfileAction, authorize
-from app.domain.auth import Actor
+from app.application.auth.authorization import ProfileAction, authorize
+from app.domain.auth.accounts import Actor
 from app.domain.errors import EmailVerificationRequired, NotFound
 
 

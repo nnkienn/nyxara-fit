@@ -9,7 +9,7 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.application.push import due_workout_day, pending_reminders
-from app.application.tracking import TrackingService
+from app.application.tracking.logs import TrackingService
 from app.config import get_service_settings
 from app.domain.errors import NotFound
 from app.infrastructure.adapters.health.store import SQLHealthStore

@@ -4,15 +4,15 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 
-from app.application.ai_preferences import AIBackup, AIPreferences
-from app.application.exercise_guidance import ExerciseGuidanceService
-from app.application.health_profile import HealthProfileService
-from app.application.meals import MealService
+from app.application.health.ai_preferences import AIBackup, AIPreferences
+from app.application.health.profile import HealthProfileService
+from app.application.nutrition.meals import MealService
 from app.application.push import PushService
-from app.application.today_workout import TodayWorkoutService
-from app.application.tracking import TrackingService
-from app.application.training_plan import TrainingPlanService
-from app.application.video_review import VideoReviewService
+from app.application.tracking.logs import TrackingService
+from app.application.training.exercise_guidance import ExerciseGuidanceService
+from app.application.training.today_workout import TodayWorkoutService
+from app.application.training.training_plan import TrainingPlanService
+from app.application.training.video_review import VideoReviewService
 from app.domain.ports.health import HealthStore
 from app.infrastructure.adapters.health.store import SQLHealthStore
 from app.infrastructure.adapters.meals.store import SQLMealStore

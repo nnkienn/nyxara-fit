@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.application import meals as meal_application
+from app.application.nutrition import meals as meal_application
 from app.infrastructure.adapters.meals.models import dishes, meal_logs
 from app.infrastructure.adapters.meals.open_food_facts import OpenFoodFacts
 

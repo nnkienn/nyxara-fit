@@ -9,8 +9,8 @@ from anyio import CapacityLimiter, to_thread
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
 
-from app.application.auth import ACCESS_LIFETIME, INVALID_SESSION, token_digest
-from app.domain.auth import Account
+from app.application.auth.accounts import ACCESS_LIFETIME, INVALID_SESSION, token_digest
+from app.domain.auth.accounts import Account
 from app.domain.errors import InvalidAuthInput, Unauthenticated
 
 

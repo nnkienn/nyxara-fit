@@ -4,10 +4,10 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field, StringConstraints
 
-from app.application.auth import token_digest
-from app.domain.auth import MfaLogin
+from app.application.auth.accounts import token_digest
+from app.domain.auth.accounts import MfaLogin
+from app.domain.auth.passkeys import PasskeyDetails, WebAuthnJSON
 from app.domain.errors import Forbidden
-from app.domain.passkeys import PasskeyDetails, WebAuthnJSON
 from app.presentation.api.auth_dependencies import Auth, CurrentActor, is_mobile, web_csrf_token
 from app.presentation.api.routes.auth import SessionResponse, session_response
 

@@ -5,7 +5,7 @@ import httpx
 from pydantic import BaseModel, BeforeValidator, Field, StringConstraints, ValidationError
 
 from app.domain.errors import FoodLookupUnavailable, InvalidMeal, NotFound
-from app.domain.meals import FoodLabel, MealMacros, MealUnit
+from app.domain.nutrition.meals import FoodLabel, MealMacros, MealUnit
 
 Kcal = Annotated[float, Field(ge=0, le=10000, strict=True)]
 

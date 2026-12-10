@@ -9,12 +9,12 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.application.training_plan import TrainingPlanService
+from app.application.training.training_plan import TrainingPlanService
 from app.config import FIXTURE_DIRECTORY
-from app.domain.health import ScreeningAnswers
-from app.domain.planning import build_slots
+from app.domain.health.profile import ScreeningAnswers
+from app.domain.health.safety import evaluate_screening
 from app.domain.ports.llm import LLMUnavailable
-from app.domain.safety import evaluate_screening
+from app.domain.training.planning import build_slots
 from app.infrastructure.adapters.exercises.catalog import load_catalog, seed_catalog
 from app.infrastructure.adapters.health.models import (
     health_consents,

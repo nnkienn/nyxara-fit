@@ -4,8 +4,8 @@ from datetime import date, datetime, timedelta
 from typing import Literal
 from uuid import UUID
 
-from app.domain.meals import MealMacros, sum_macros
 from app.domain.numbers import round_half_up
+from app.domain.nutrition.meals import MealMacros, sum_macros
 
 Period = Literal["day", "week", "month"]
 MAX_WATER_ENTRY_ML = 3000

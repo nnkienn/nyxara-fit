@@ -4,7 +4,7 @@ from datetime import date
 from typing import Protocol
 from uuid import UUID
 
-from app.domain.health import HealthProfile
+from app.domain.health.profile import HealthProfile
 from app.domain.push import PushSubscriptionStatus
 
 

@@ -3,8 +3,8 @@ from typing import Annotated
 from fastapi import APIRouter, Response
 from pydantic import BaseModel, Field, StrictBool
 
-from app.application.authorization import authorize
-from app.domain.catalog import CatalogExercise
+from app.application.auth.authorization import authorize
+from app.domain.training.catalog import CatalogExercise
 from app.infrastructure.adapters.llm.metrics import prometheus_text
 from app.presentation.api.auth_dependencies import CurrentActor
 from app.presentation.api.dependencies import VideoReviews

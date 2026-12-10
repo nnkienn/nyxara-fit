@@ -8,10 +8,10 @@ from sqlalchemy import Numeric, Select, case, delete, func, insert, select, upda
 from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.auth import UIMode
+from app.domain.auth.accounts import UIMode
 from app.domain.errors import NotFound
-from app.domain.meal_rescue import RescueState
-from app.domain.meals import Meal, MealGroup, MealMacros, MealPortion, MealType
+from app.domain.nutrition.meal_rescue import RescueState
+from app.domain.nutrition.meals import Meal, MealGroup, MealMacros, MealPortion, MealType
 from app.infrastructure.adapters.auth.models import profiles
 from app.infrastructure.adapters.meals.models import (
     meal_logs,

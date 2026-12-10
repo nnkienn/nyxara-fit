@@ -1,14 +1,14 @@
 
 import pytest
 
-from app.application.exercise_graph import related_passages
-from app.application.exercise_retrieval import (
+from app.application.training.exercise_graph import related_passages
+from app.application.training.exercise_retrieval import (
     bm25,
     guide_passages,
     reciprocal_rank_fusion,
 )
 from app.config import FIXTURE_DIRECTORY
-from app.domain.safety import has_urgent_signal
+from app.domain.health.safety import has_urgent_signal
 from app.infrastructure.adapters.exercises.catalog import load_catalog
 
 

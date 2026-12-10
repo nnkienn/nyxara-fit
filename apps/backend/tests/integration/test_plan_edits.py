@@ -6,7 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from test_health_profiles import ANSWERS, MOBILE, PROFILE
 from test_meals import prepare_health, sign_in
 
-from app.application import health_profile, today_workout, training_plan
+from app.application.health import profile as health_profile
+from app.application.training import today_workout, training_plan
 from app.config import FIXTURE_DIRECTORY
 from app.infrastructure.adapters.exercises.catalog import load_catalog, seed_catalog
 

@@ -10,8 +10,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.schema import Table
 
-from app.domain.catalog import CatalogExercise, ExerciseGuide
-from app.domain.exercises import Exercise
+from app.domain.training.catalog import CatalogExercise, ExerciseGuide
+from app.domain.training.exercises import Exercise
 from app.infrastructure.adapters.exercises.models import exercise_guides, exercises
 
 catalog_schema = TypeAdapter(list[CatalogExercise])

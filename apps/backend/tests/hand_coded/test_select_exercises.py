@@ -1,4 +1,4 @@
-from app.domain.exercises import (
+from app.domain.training.exercises import (
     Exercise,
     Slot,
     SlotResult,

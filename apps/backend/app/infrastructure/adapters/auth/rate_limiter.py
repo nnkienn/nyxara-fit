@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
-from app.application.auth import token_digest
+from app.application.auth.accounts import token_digest
 from app.domain.errors import RateLimited
 from app.domain.ports.llm import LLMUnavailable
 

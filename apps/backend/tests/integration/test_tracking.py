@@ -5,8 +5,9 @@ import pytest
 from sqlalchemy import insert
 from test_meals import MOBILE, prepare_health, sign_in
 
-from app.application import meals, tracking
-from app.domain.workout import Workout, WorkoutExercise
+from app.application.nutrition import meals
+from app.application.tracking import logs as tracking
+from app.domain.training.workout import Workout, WorkoutExercise
 from app.infrastructure.adapters.health.models import plan_sessions, plans, screenings, workout_logs
 from app.infrastructure.adapters.health.store import workout_schema
 from app.infrastructure.adapters.meals.models import meal_logs

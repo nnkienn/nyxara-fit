@@ -10,30 +10,30 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
-from app.application.ai_preferences import AIBackup
-from app.application.authorization import authorize
-from app.application.exercise_guidance import ExerciseGuidanceService
-from app.application.exercise_retrieval import ExerciseRetriever, Passage
-from app.application.meals import (
+from app.application.auth.authorization import authorize
+from app.application.health.ai_preferences import AIBackup
+from app.application.nutrition.meals import (
     MealMentions,
     MealService,
     MealSuggestion,
     grounded,
     parse_number,
 )
-from app.application.meals import stated_meal_type as meal_type_in
+from app.application.nutrition.meals import stated_meal_type as meal_type_in
 from app.application.prompts.coach import COACH_AGENT_V2, COACH_RETRY_V1, COACH_TOOLS_V1
-from app.application.today_workout import TodayWorkoutService
-from app.application.tracking import TrackingService
-from app.application.weekly_summary import WeeklySummary
-from app.domain.auth import Actor
-from app.domain.calories import WeighIn
-from app.domain.meals import Meal
+from app.application.tracking.logs import TrackingService
+from app.application.tracking.weekly_summary import WeeklySummary
+from app.application.training.exercise_guidance import ExerciseGuidanceService
+from app.application.training.exercise_retrieval import ExerciseRetriever, Passage
+from app.application.training.today_workout import TodayWorkoutService
+from app.domain.auth.accounts import Actor
+from app.domain.health.safety import URGENT_ADVICE, has_urgent_signal
+from app.domain.nutrition.calories import WeighIn
+from app.domain.nutrition.meals import Meal
 from app.domain.ports.llm import LLMUnavailable, ToolLLM, ToolRequest
-from app.domain.safety import URGENT_ADVICE, has_urgent_signal
 from app.domain.text import terms
 from app.domain.tracking import WATER_GLASS_ML, WaterEntry
-from app.domain.workout import Pain
+from app.domain.training.workout import Pain
 
 CoachTool = Literal[
     "today", "guide", "pain", "meal", "weight", "water", "week", "nutrition", "abstain",

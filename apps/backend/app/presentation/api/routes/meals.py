@@ -14,7 +14,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.application.meals import (
+from app.application.nutrition.meals import (
     BarcodePortion,
     CatalogFood,
     CatalogPortion,
@@ -22,9 +22,9 @@ from app.application.meals import (
     ManualPortion,
     MealLog,
 )
-from app.domain.dishes import Dish, DishCatalogExport
-from app.domain.meal_rescue import MealRescue, RescuePreference
-from app.domain.meals import (
+from app.domain.nutrition.dishes import Dish, DishCatalogExport
+from app.domain.nutrition.meal_rescue import MealRescue, RescuePreference
+from app.domain.nutrition.meals import (
     DailyMeals,
     FoodLabel,
     Meal,

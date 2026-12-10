@@ -6,7 +6,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.errors import HealthConflict
-from app.domain.health import HealthProfile
+from app.domain.health.profile import HealthProfile
 from app.domain.ports.push import PushSubscription
 from app.domain.push import PushSubscriptionStatus
 from app.infrastructure.adapters.health.models import health_profiles

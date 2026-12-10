@@ -3,7 +3,7 @@ from dataclasses import replace
 import pytest
 
 from app.domain.errors import InvalidProfile, UnsafeGoal
-from app.domain.nutrition import BodyProfile, Targets, calc_targets
+from app.domain.nutrition.targets import BodyProfile, Targets, calc_targets
 
 NAM = BodyProfile("male", 28, 170, 78, "light", "lose_fat")
 HOA = BodyProfile("female", 59, 155, 58, "light", "stay_healthy")

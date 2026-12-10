@@ -5,8 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, StrictBool, StringConstraints, field_validator
 
-from app.domain.exercises import Joint
-from app.domain.health import (
+from app.domain.health.profile import (
     HealthProfile,
     HealthStatus,
     Screening,
@@ -14,7 +13,8 @@ from app.domain.health import (
     Setting,
     TechComfort,
 )
-from app.domain.nutrition import ActivityLevel, Goal, Sex, Targets
+from app.domain.nutrition.targets import ActivityLevel, Goal, Sex, Targets
+from app.domain.training.exercises import Joint
 from app.presentation.api.auth_dependencies import CurrentActor
 from app.presentation.api.dependencies import HealthProfiles
 

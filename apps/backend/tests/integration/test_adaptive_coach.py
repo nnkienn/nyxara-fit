@@ -13,10 +13,11 @@ from test_health_profiles import PROFILE
 from test_meals import prepare_health, sign_in
 from test_plan_edits import MONDAY, WORKOUT, make_plan, step
 
-from app.application import health_profile, today_workout, training_plan
 from app.application.coach import reply_problems
-from app.application.food_search import FoodSearch
-from app.application.tracking import TrackingService
+from app.application.health import profile as health_profile
+from app.application.nutrition.food_search import FoodSearch
+from app.application.tracking.logs import TrackingService
+from app.application.training import today_workout, training_plan
 from app.config import FIXTURE_DIRECTORY
 from app.domain.ports.llm import LLMUnavailable, ToolReply, ToolRequest
 from app.domain.push import encode_push_key

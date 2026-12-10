@@ -18,11 +18,11 @@ from app.application.coach import (
     reported_pain,
     retry_messages,
 )
-from app.application.meals import UNIT_ALIASES, MealMentions, grounded
+from app.application.nutrition.meals import UNIT_ALIASES, MealMentions, grounded
 from app.application.prompts.coach import COACH_TOOLS_V1
 from app.config import FIXTURE_DIRECTORY, get_settings
+from app.domain.health.safety import has_urgent_signal
 from app.domain.ports.llm import LLMUnavailable, ToolRequest
-from app.domain.safety import has_urgent_signal
 from app.domain.text import terms
 from app.infrastructure.adapters.llm.openai_compatible import OpenAICompatibleLLM
 

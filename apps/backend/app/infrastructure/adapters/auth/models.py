@@ -15,8 +15,15 @@ from sqlalchemy import (
     Uuid,
 )
 
-from app.domain.auth import Account, AuthSession, Challenge, Profile, RefreshToken, TotpFactor
-from app.domain.passkeys import Passkey
+from app.domain.auth.accounts import (
+    Account,
+    AuthSession,
+    Challenge,
+    Profile,
+    RefreshToken,
+    TotpFactor,
+)
+from app.domain.auth.passkeys import Passkey
 from app.infrastructure.database import Base
 
 metadata = Base.metadata

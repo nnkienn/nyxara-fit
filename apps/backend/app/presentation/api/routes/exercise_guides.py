@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from app.domain.catalog import CatalogExercise, ImageCredit
+from app.domain.training.catalog import CatalogExercise, ImageCredit
 from app.presentation.api.auth_dependencies import CurrentActor
 from app.presentation.api.dependencies import ExerciseGuidance
 

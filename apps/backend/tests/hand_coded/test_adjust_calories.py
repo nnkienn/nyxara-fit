@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from app.domain.calories import WeighIn, adjust_calories
+from app.domain.nutrition.calories import WeighIn, adjust_calories
 
 TODAY = date(2026, 12, 15)
 NAM = [

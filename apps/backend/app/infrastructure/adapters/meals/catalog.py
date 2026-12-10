@@ -6,8 +6,8 @@ from pydantic import BaseModel, Field, TypeAdapter
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.application.meals import CatalogFood, FoodPortion
-from app.domain.dishes import (
+from app.application.nutrition.meals import CatalogFood, FoodPortion
+from app.domain.nutrition.dishes import (
     SIZE_FACTORS,
     Dish,
     DishCatalogExport,
@@ -17,7 +17,7 @@ from app.domain.dishes import (
     dish_serving,
     recipe_label,
 )
-from app.domain.meals import FoodLabel, MealMacros
+from app.domain.nutrition.meals import FoodLabel, MealMacros
 from app.infrastructure.adapters.exercises.catalog import upsert_catalog_rows
 from app.infrastructure.adapters.meals.models import dishes as dishes_table
 

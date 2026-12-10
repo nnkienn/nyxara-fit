@@ -3,11 +3,11 @@ from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from app.application.authorization import authorize
-from app.application.health_profile import HEALTH_CONSENT_VERSION
-from app.domain.auth import Actor
+from app.application.auth.authorization import authorize
+from app.application.health.profile import HEALTH_CONSENT_VERSION
+from app.domain.auth.accounts import Actor
 from app.domain.errors import NotFound, PushUnavailable
-from app.domain.health import HealthProfile
+from app.domain.health.profile import HealthProfile
 from app.domain.ports.health import HealthStore
 from app.domain.ports.push import PushStore, PushSubscription
 from app.domain.push import PushSubscriptionStatus

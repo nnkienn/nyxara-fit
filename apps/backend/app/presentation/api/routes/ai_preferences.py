@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
-from app.application.ai_preferences import AIPreference
+from app.application.health.ai_preferences import AIPreference
 from app.presentation.api.auth_dependencies import CurrentActor
 from app.presentation.api.dependencies import Preferences
 

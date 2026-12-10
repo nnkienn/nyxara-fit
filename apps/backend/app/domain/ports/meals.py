@@ -3,9 +3,9 @@ from datetime import date, datetime
 from typing import Protocol
 from uuid import UUID
 
-from app.domain.auth import UIMode
-from app.domain.meal_rescue import RescueState
-from app.domain.meals import FoodLabel, Meal, MealGroup, MealMacros, MealPortion
+from app.domain.auth.accounts import UIMode
+from app.domain.nutrition.meal_rescue import RescueState
+from app.domain.nutrition.meals import FoodLabel, Meal, MealGroup, MealMacros, MealPortion
 
 
 # nnkienn: tách nguồn dữ liệu mã vạch khỏi nghiệp vụ nhật ký

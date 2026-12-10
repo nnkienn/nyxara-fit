@@ -6,14 +6,14 @@ from uuid import UUID
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, EmailStr, Field, SecretStr
 
-from app.application.auth import (
+from app.application.auth.accounts import (
     ACCESS_LIFETIME,
     CHANGE_EMAIL_MESSAGE,
     FORGOT_MESSAGE,
     INVALID_SESSION,
     REGISTER_MESSAGE,
 )
-from app.domain.auth import (
+from app.domain.auth.accounts import (
     AuthEvent,
     ManagedInvitation,
     ManagedProfile,
@@ -22,8 +22,8 @@ from app.domain.auth import (
     TokenPair,
     TotpStatus,
 )
+from app.domain.auth.oauth import SignInMethods
 from app.domain.errors import Unauthenticated
-from app.domain.oauth import SignInMethods
 from app.presentation.api.auth_dependencies import (
     ACCESS_COOKIE,
     CSRF_COOKIE,

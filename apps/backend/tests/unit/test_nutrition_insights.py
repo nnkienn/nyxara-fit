@@ -3,8 +3,8 @@ from datetime import date, timedelta
 from pydantic import TypeAdapter
 
 from app.config import FIXTURE_DIRECTORY
-from app.domain.calories import WeighIn, weight_trend
-from app.domain.meal_rescue import rescue_suggestions
+from app.domain.nutrition.calories import WeighIn, weight_trend
+from app.domain.nutrition.meal_rescue import rescue_suggestions
 from app.infrastructure.adapters.meals.catalog import DishRecord, build_dishes, load_foods
 
 FOODS = load_foods(FIXTURE_DIRECTORY / "foods.json", FIXTURE_DIRECTORY / "food_portions.json")

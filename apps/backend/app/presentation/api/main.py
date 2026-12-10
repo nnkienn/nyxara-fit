@@ -12,11 +12,10 @@ from fastapi.staticfiles import StaticFiles
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from app.application.exercise_retrieval import ExerciseRetriever
-from app.application.food_search import FoodSearch
-from app.application.meals import CatalogFood, FoodPortion
+from app.application.nutrition.food_search import FoodSearch
+from app.application.nutrition.meals import CatalogFood, FoodPortion
+from app.application.training.exercise_retrieval import ExerciseRetriever
 from app.config import FIXTURE_DIRECTORY, FOOD_CATALOG_URL, get_settings
-from app.domain.calories import WeightConfirmationRequired
 from app.domain.errors import (
     DomainError,
     EmailVerificationRequired,
@@ -38,6 +37,7 @@ from app.domain.errors import (
     Unauthenticated,
     UnsafeGoal,
 )
+from app.domain.nutrition.calories import WeightConfirmationRequired
 from app.infrastructure.adapters.auth.crypto import Argon2Passwords, JWTAuthTokens
 from app.infrastructure.adapters.auth.email import create_email_sender
 from app.infrastructure.adapters.auth.oauth import OAuthProviders

@@ -15,10 +15,10 @@ from cryptography.hazmat.primitives.asymmetric.ec import SECP256R1, EllipticCurv
 from email_validator import EmailNotValidError, validate_email
 from redis.asyncio import Redis
 
-from app.application.auth import token_digest
+from app.application.auth.accounts import token_digest
 from app.config import Settings
+from app.domain.auth.oauth import ExternalIdentity, OAuthPurpose, Provider
 from app.domain.errors import InvalidAuthInput, OAuthUnavailable
-from app.domain.oauth import ExternalIdentity, OAuthPurpose, Provider
 
 EXPIRES = 300
 INVALID_FLOW = "Lượt xác thực không hợp lệ hoặc đã hết hạn. Vui lòng bắt đầu lại."

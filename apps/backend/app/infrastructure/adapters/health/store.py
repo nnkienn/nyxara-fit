@@ -7,10 +7,8 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.calories import CalorieAdjustment, CalorieReview
-from app.domain.catalog import CatalogExercise
 from app.domain.errors import NotFound
-from app.domain.health import (
+from app.domain.health.profile import (
     HealthProfile,
     Plan,
     PlanItem,
@@ -18,8 +16,10 @@ from app.domain.health import (
     Screening,
     ScreeningAnswers,
 )
-from app.domain.training import Prescription
-from app.domain.workout import StopReason, Workout
+from app.domain.nutrition.calories import CalorieAdjustment, CalorieReview
+from app.domain.training.catalog import CatalogExercise
+from app.domain.training.progression import Prescription
+from app.domain.training.workout import StopReason, Workout
 from app.infrastructure.adapters.auth.models import profiles
 from app.infrastructure.adapters.exercises.catalog import query_catalog
 from app.infrastructure.adapters.exercises.models import exercise_guides, exercises

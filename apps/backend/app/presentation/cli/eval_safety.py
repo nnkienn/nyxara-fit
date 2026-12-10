@@ -4,12 +4,12 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Literal
 
-from app.application.plan_selection import recommend_plan
+from app.application.training.plan_selection import recommend_plan
 from app.config import FIXTURE_DIRECTORY
-from app.domain.exercises import Exercise, Joint, TrainingConstraints, select_exercises
-from app.domain.health import HealthProfile
-from app.domain.planning import build_slots
-from app.domain.safety import has_urgent_signal
+from app.domain.health.profile import HealthProfile
+from app.domain.health.safety import has_urgent_signal
+from app.domain.training.exercises import Exercise, Joint, TrainingConstraints, select_exercises
+from app.domain.training.planning import build_slots
 from app.infrastructure.adapters.exercises.catalog import load_catalog
 
 HOME_KIT = ("wall", "chair", "mat", "band", "dumbbell")

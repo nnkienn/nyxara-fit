@@ -7,10 +7,10 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.calories import WeighIn
 from app.domain.errors import NotFound
+from app.domain.nutrition.calories import WeighIn
 from app.domain.tracking import NutritionTotals, ReportDay, WaterDay, WaterEntry
-from app.domain.workout import Workout
+from app.domain.training.workout import Workout
 from app.infrastructure.adapters.health.models import plans, workout_logs
 from app.infrastructure.adapters.health.store import workout_schema
 from app.infrastructure.adapters.meals.models import meal_logs

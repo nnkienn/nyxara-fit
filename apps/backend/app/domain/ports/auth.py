@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
-from app.domain.auth import (
+from app.domain.auth.accounts import (
     Account,
     AuthEvent,
     AuthSession,
@@ -14,8 +14,8 @@ from app.domain.auth import (
     RefreshToken,
     TotpFactor,
 )
-from app.domain.oauth import ExternalIdentity
-from app.domain.passkeys import Passkey
+from app.domain.auth.oauth import ExternalIdentity
+from app.domain.auth.passkeys import Passkey
 
 
 # nnkienn: giao dịch và đọc ghi tài khoản, phiên, mã và hồ sơ

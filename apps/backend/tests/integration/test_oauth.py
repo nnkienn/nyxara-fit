@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import select
 from test_auth import MOBILE, bearer, fake_email, login, sign_up, verify
 
-from app.domain.oauth import ExternalIdentity
+from app.domain.auth.oauth import ExternalIdentity
 from app.infrastructure.adapters.auth.models import auth_identities
 from app.infrastructure.adapters.auth.oauth import OAuthProviders
 

@@ -2,9 +2,9 @@ from datetime import date, datetime
 from typing import Protocol
 from uuid import UUID
 
-from app.domain.calories import WeighIn
+from app.domain.nutrition.calories import WeighIn
 from app.domain.tracking import ReportDay, WaterDay, WaterEntry
-from app.domain.workout import Workout
+from app.domain.training.workout import Workout
 
 
 # nnkienn: ghi nhật ký và đọc số liệu đã lưu để tổng hợp báo cáo

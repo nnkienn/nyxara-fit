@@ -1,0 +1,83 @@
+import asyncio
+from contextlib import suppress
+
+from app.application.training.exercise_retrieval import unit_vector
+from app.domain.ports.llm import Embedder, LLMUnavailable
+from app.domain.text import terms
+
+
+# nnkienn: xếp hạng món theo tên và vector cục bộ, giữ tên khớp chữ trước gợi ý
+class FoodSearch:
+    # nnkienn: giữ kho món và vector một lần cho vòng đời backend
+    def __init__(self, labels: dict[str, tuple[str, ...]], embedder: Embedder | None) -> None:
+        self.labels = labels
+        self.normalized = {key: tuple(" ".join(terms(label)) for label in names)
+                           for key, names in labels.items()}
+        self.embedder = embedder
+        self.vectors: dict[str, list[list[float]]] = {}
+        self.index_task: asyncio.Task[dict[str, list[list[float]]]] | None = None
+
+    # nnkienn: nạp vector kho món cố định một lần, không lưu query người dùng
+    async def build_index(self, embedder: Embedder) -> dict[str, list[list[float]]]:
+        entries = [(key, label) for key, names in self.labels.items()
+                   for label in dict.fromkeys(names)]
+        vectors = []
+        try:
+            async with asyncio.timeout(180):
+                for start in range(0, len(entries), 32):
+                    vectors.extend(await embedder.embed([
+                        label for _, label in entries[start:start + 32]
+                    ]))
+            indexed: dict[str, list[list[float]]] = {}
+            for (key, _), vector in zip(entries, vectors, strict=True):
+                indexed.setdefault(key, []).append(unit_vector(vector))
+            self.vectors = indexed
+        except (LLMUnavailable, TimeoutError, ValueError):
+            return {}
+        return self.vectors
+
+    # nnkienn: đóng việc nạp kho đang chạy trước khi hủy kết nối Ollama của API
+    async def close(self) -> None:
+        if self.index_task is not None:
+            self.index_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await self.index_task
+
+    # nnkienn: khớp chữ sau chuẩn hóa dấu: trùng nguyên tên trước, chứa cụm từ sau
+    def lexical(self, text: str) -> tuple[list[str], list[str]]:
+        needle = " ".join(terms(text))
+        if not needle:
+            return [], []
+        exact = [key for key, names in self.normalized.items() if needle in names]
+        partial = [key for key, names in self.normalized.items()
+                   if key not in exact and any(needle in name for name in names)]
+        return exact, partial
+
+    # nnkienn: món gần nghĩa luôn cần người dùng chọn trước khi backend dùng nhãn calo
+    async def search(self, text: str, limit: int, offset: int = 0) -> list[str]:
+        exact, partial = self.lexical(text)
+        matches = exact + partial
+        if not terms(text):
+            return []
+        if self.embedder is None or len(matches) >= offset + limit:
+            return matches[offset:offset + limit]
+        try:
+            async with asyncio.timeout(5):
+                vectors = self.vectors
+                if not vectors:
+                    if self.index_task is None or self.index_task.done():
+                        self.index_task = asyncio.create_task(self.build_index(self.embedder))
+                    vectors = await asyncio.shield(self.index_task)
+                if not vectors:
+                    return matches[offset:offset + limit]
+                query = unit_vector((await self.embedder.embed([text]))[0])
+                scores = {
+                    key: max(sum(a * b for a, b in zip(query, vector, strict=True))
+                             for vector in aliases)
+                    for key, aliases in vectors.items() if key not in matches
+                }
+        except (LLMUnavailable, TimeoutError, ValueError):
+            return matches[offset:offset + limit]
+        matches.extend(sorted((key for key, score in scores.items() if score >= 0.58),
+                              key=lambda key: (-scores[key], key)))
+        return matches[offset:offset + limit]
