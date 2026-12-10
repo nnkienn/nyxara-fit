@@ -49,15 +49,18 @@ thêm luồng "tập theo buổi" ở mức tối thiểu.
 | US4 | Là người dùng, tôi nhận lộ trình tuần có hướng dẫn từng bài | Mỗi bài có: các bước, 1 lỗi hay gặp, ảnh, video (nếu đã duyệt), lời giải thích vì sao chọn; **0 bài vi phạm chống chỉ định** |
 | US5 | Là người dùng, tôi tập theo buổi hôm nay | Đánh dấu set, đồng hồ nghỉ, chấm mức mệt cuối buổi; nút "Bị đau" ở mọi bài |
 | US6 | Là người dùng, tôi báo đau và được đổi bài | Bài bị báo đau không xuất hiện lại ở chỗ đó; đau ngực, khó thở → màn hình an toàn, không gọi LLM |
-| US7 | Là người dùng, tôi ghi bữa ăn bằng câu nói hoặc ảnh | Món khớp kho và quy được gram (bảng khẩu phần USDA hoặc khẩu phần riêng đã xác nhận) thì tự lưu, báo calo vừa ghi và calo còn lại, kèm nút Hoàn tác; món không có trong bảng, số lượng mơ hồ ("ít", "một tô" chưa có gram) thì hỏi lại, không bịa số |
+| US7 | Là người dùng, tôi ghi bữa ăn bằng câu nói hoặc ảnh | Món khớp kho và quy được gram (bảng khẩu phần USDA, khẩu phần của kho món hoặc khẩu phần riêng đã xác nhận) thì tự lưu, báo calo vừa ghi và calo còn lại, kèm nút Hoàn tác; món không có trong bảng, số lượng mơ hồ ("ít", "một tô" chưa có gram) thì hỏi lại, không bịa số. Với ảnh: luôn qua bước xem trước, hiện món có khả năng nhất kèm 2 món thay thế bấm một chạm, và cỡ khẩu phần nhỏ/vừa/lớn để chỉnh. Luật ở §3.4 |
 | US8 | Là người dùng, tôi ghi cân nặng bằng số hoặc ảnh cân | Ảnh đọc ra số → hỏi "Có phải 77.4kg không?" trước khi lưu; số lệch > 3kg so với lần trước thì hỏi lại |
 | US9 | Là người dùng, tôi được nhắc tập đúng giờ mình chọn | App: thông báo cục bộ tới trong ±2 phút, đặt lại khi lộ trình đổi; bấm vào mở thẳng buổi hôm nay. Web: web push |
 | US10 | Là người dùng, tôi nhận tóm tắt tuần và calo được chỉnh | Chạy theo `adjust_calories`; lời nhắn do AI viết nhưng mọi con số lấy từ code |
 | US11 | Là người quản lý, tôi nhận tóm tắt tuần của mẹ | Thấy số buổi tập, lần báo đau, cân nặng; không thấy nhật ký chat |
 | US12 | Là người dùng, tôi hỏi AI về bài tập | Trả lời dựa trên kho hướng dẫn và nêu tên bài làm nguồn; ngoài phạm vi thì nói không biết |
-| US13 | Là người dùng chế độ Tiêu chuẩn, tôi xem gợi ý món vừa phần calo còn lại hôm nay | Tối đa 3 món từ danh sách món chín đã chọn trong kho; calo và đạm do code tính; bấm gợi ý đi qua bước xem trước → xác nhận như ghi bữa thường; không gợi ý khi còn dưới 150 kcal hoặc đã vượt mục tiêu. Luật ở §3.2 |
+| US13 | Là người dùng chế độ Tiêu chuẩn chưa biết ăn gì, tôi thấy một gợi ý món gần bữa nếu tôi muốn | Thẻ tuỳ chọn chỉ hiện trong khung giờ gần bữa khi bữa đó chưa ghi; có nút ẩn trong ngày và tắt hẳn trong Cài đặt; bấm vào mở chi tiết món (calo, macro theo khẩu phần, cách làm) và nút ghi đi qua xem trước → xác nhận; không gợi ý khi còn dưới 150 kcal hoặc đã vượt mục tiêu. Luật ở §3.2 |
 | US14 | Là người dùng chế độ Tiêu chuẩn, tôi hiểu vì sao số cân hôm nay chênh | Chênh ≥ 0,5 kg so với lần cân trước (trong 7 ngày) thì hiện thẻ nhắc dao động trong ngày là thường gặp, kèm xu hướng 2 tuần nếu đủ dữ liệu; không nêu nguyên nhân cụ thể cho từng người. Luật ở §3.2 |
 | US15 | Là người dùng chế độ Tiêu chuẩn, tôi tự chỉnh từng buổi trong lộ trình tuần | Với buổi sắp tới chưa tập: sửa số hiệp/lần/tạ, đổi bài, thêm bài, bỏ bài (có xác nhận), đổi thứ tự, dời ngày. Bài thay và bài thêm chỉ lấy từ danh sách đã lọc chống chỉ định. Luật ở §3.3 |
+| US16 | Là người dùng chế độ Tiêu chuẩn, tôi biết hôm nay mình nạp vào bao nhiêu, tiêu hao bao nhiêu | Màn Hôm nay hiện nạp vào · tiêu hao · còn lại do backend tính; tiêu hao gồm mức nền và buổi tập đã ghi; hôm có tập hiện phần đạm còn thiếu. Luật ở §3.4 |
+| US17 | Là người dùng, tôi xem tổng kết tuần để tự đánh giá | Tuần gồm: số buổi tập, số ngày ăn trong mục tiêu, tổng chênh nạp − tiêu hao, xu hướng cân, quyết định của `adjust_calories`; mọi số do code tính. Luật ở §3.4 |
+| US18 | Là người dùng app, tôi vẫn ghi được bữa khi mất mạng | Tìm và chọn món trong kho đã tải về máy, hoặc chụp ảnh để nhận diện khi có mạng; bản ghi chờ đồng bộ, có mạng thì backend tính lại và thay số tạm tính. Luật ở §3.4 |
 
 ### 3.1 Sàng lọc trước khi tạo lộ trình
 
@@ -71,17 +74,24 @@ thêm luồng "tập theo buổi" ở mức tối thiểu.
 
 ### 3.2 Gợi ý món theo phần còn lại và thẻ dao động cân
 
-**Gợi ý món (US13)**, `GET /meals/rescue`, chỉ cho hôm nay theo múi giờ hồ sơ:
+**Gợi ý món gần bữa (US13)**, `GET /meals/rescue`, chỉ cho hôm nay theo múi giờ hồ sơ. Đây là tính năng phụ, không thay
+luồng ghi bữa ([00 §4.1](00-tong-quan.md#41-dinh-dưỡng-theo-dõi-không-kê-thực-đơn)).
 
-1. Đọc `remaining_calories` và đạm còn thiếu từ tổng ngày (`/meals/today`). Còn dưới 150 kcal hoặc đã vượt mục tiêu thì trả
-   danh sách rỗng, không nhắc ăn thêm.
-2. Ngân sách một món = `min(calo còn lại, 500)`.
-3. Chỉ chọn trong danh sách món chín, ăn được ngay (`RESCUE_FOODS` trong code: ức gà nướng, cá rô phi nướng, tôm, thịt thăn heo
-   nướng, trứng luộc, đậu phụ, sữa chua Hy Lạp, mực). Không gợi ý nguyên liệu sống hay gia vị.
-4. Còn thiếu đạm thì xếp theo đạm trên mỗi kcal giảm dần; đã đủ đạm thì xếp theo kcal/100 g tăng dần.
-5. Khẩu phần = ngân sách quy ra gram, làm tròn xuống bội 10 g, tối đa 200 g; dưới 50 g thì bỏ món đó. Calo và macro tính bằng
-   `meal_item`. Trả tối đa 3 món.
-6. Chế độ Đơn giản không hiện gợi ý vì có chữ calo và đạm.
+1. Backend quyết định có hiện thẻ hay không (`show`), giao diện không tự so giờ. Chỉ hiện khi: đang trong khung 10:30–12:30
+   (bữa trưa) hoặc 16:30–19:00 (bữa tối), hôm nay chưa có bữa ghi `meal_type` tương ứng, người dùng chưa ẩn thẻ hôm nay và chưa
+   tắt gợi ý trong Cài đặt. Ẩn trong ngày và tắt hẳn lưu ở backend theo hồ sơ, để mọi máy cùng thấy.
+2. Đọc `remaining_calories` và đạm còn thiếu từ tổng ngày (`/meals/today`). Còn dưới 150 kcal hoặc đã vượt mục tiêu thì
+   `show = false`, không nhắc ăn thêm.
+3. Ngân sách một món = `min(calo còn lại, 500)`.
+4. Chỉ chọn trong kho món (§3.4) các món đánh dấu được gợi ý: món chín ăn được ngay hoặc nấu nhanh, có cách làm. Không gợi ý
+   nguyên liệu sống hay gia vị. Bỏ danh sách `RESCUE_FOODS` cũ (8 món tên dịch máy).
+5. Còn thiếu đạm, hoặc hôm nay có buổi tập đã ghi, thì xếp theo đạm trên mỗi kcal giảm dần; ngược lại xếp theo kcal trên mỗi
+   khẩu phần tăng dần. Món đã gợi ý hôm qua xếp xuống cuối để không lặp.
+6. Khẩu phần lấy theo khẩu phần quen thuộc của món (tô, đĩa, cái…) vừa ngân sách; không vừa khẩu phần nhỏ nhất thì bỏ món đó.
+   Calo và macro tính bằng `meal_item`. Trả tối đa 3 món: thẻ hiện món đầu, nút "Món khác" đổi sang món tiếp theo.
+7. Chi tiết món: calo và macro của khẩu phần, các bước nấu ngắn, nguồn số liệu, nút "Ghi món này" đi qua xem trước → xác nhận.
+8. Câu chữ chỉ nêu số liệu ("khoảng 150 kcal, 30 g đạm cho một đĩa vừa"), không hứa hẹn kết quả, không dùng từ cấm ở §12.3.
+9. Chế độ Đơn giản không hiện gợi ý vì có chữ calo và đạm.
 
 **Thẻ dao động cân (US14)**, `GET /weight-logs/trend?through=`:
 
@@ -104,6 +114,106 @@ Học theo Hevy và Fitbod: mỗi bài có thao tác ngay trên thẻ, không ph
    và bài đã có trong buổi; tối đa 8 bài mỗi buổi; khi ghi thì tính lại danh sách.
 5. Bỏ bài (`DELETE …/exercises/{position}?revision=`): buổi phải còn ít nhất một bài; giao diện hỏi xác nhận trước khi gửi.
 6. Đổi thứ tự (`PUT …/order`): gửi hoán vị đủ các vị trí hiện có; vị trí được đánh lại 0..n-1 sau mỗi thay đổi.
+
+### 3.4 Dinh dưỡng: theo dõi và gắn với tập
+
+Hướng sản phẩm ở [00 §4.1](00-tong-quan.md#41-dinh-dưỡng-theo-dõi-không-kê-thực-đơn): theo dõi là chính, gợi ý là tuỳ chọn,
+không kê thực đơn.
+
+**Kho món Việt** (`data/fixtures/dishes.json`, khoảng 50 món hay ăn: phở, bún, cơm tấm, cơm phần, bánh mì, xôi, hủ tiếu, đồ chiên…):
+
+1. Mỗi món là công thức chuẩn: danh sách nguyên liệu `{food_id, grams}` lấy từ `foods.json` (USDA). Calo và macro do code cộng từ
+   nguyên liệu, không nhập tay số calo của món. Ghi nguồn công thức ở trường `source`.
+2. Khẩu phần quen thuộc theo món (tô, đĩa, ổ, cái, phần) kèm gram; cỡ nhỏ/vừa/lớn = 0,75 · 1 · 1,3 lần khẩu phần chuẩn
+   (ước tính, ghi rõ trên giao diện).
+3. Tuỳ chọn cách nấu và ăn kèm (chiên/xào cộng gram dầu, thêm trứng, ít cơm…) đổi danh sách nguyên liệu, code tính lại.
+4. Món có cờ `suggestible` và các bước nấu ngắn thì mới vào gợi ý §3.2.
+5. Tìm món không dấu và theo tên gọi khác ("pho bo" → Phở bò).
+6. Làm 10 món mẫu cho người dùng duyệt cách trình bày và số liệu, rồi mới làm đủ.
+
+**Ghi bữa bằng ảnh:**
+
+1. Schema đầu ra của model: mỗi món là `{dish_id, alternatives (tối đa 2 dish_id), size (nhỏ/vừa/lớn/null), quantity}`.
+   `dish_id` là `enum` lấy từ kho, thêm giá trị `other` kèm tên để biết món còn thiếu. Model không trả calo.
+2. Luôn qua bước xem trước: món có khả năng nhất, 2 món thay thế bấm một chạm, cỡ khẩu phần chỉnh được, rồi mới lưu.
+3. Ảnh gửi đi đã xoá EXIF và nén theo §10.1. Gửi API ngoài chỉ khi có đồng ý (§12.2).
+
+**Xoá ảnh ngay sau khi tính:**
+
+1. Server (đã làm): ảnh chỉ nằm trong bộ nhớ của request, thu nhỏ còn cạnh dài 768 px, xoá EXIF rồi gửi model. Không ghi ảnh
+   xuống đĩa, database, hàng đợi hay log; request xong là ảnh mất. Lỗi chỉ ghi mã lỗi, không ghi nội dung ảnh.
+2. App: chụp bằng camera trong app, không lưu vào thư viện ảnh của máy và không xin quyền thư viện. File ảnh nằm trong thư mục
+   cache của app, nén trên máy trước khi gửi (§10.1), xoá ngay khi server trả kết quả, khi người dùng huỷ, hoặc khi gửi lỗi mà
+   người dùng chọn nhập tay. Mỗi lần mở app dọn file ảnh sót lại trong cache.
+3. Ảnh trong hàng đợi offline xoá ngay sau khi nhận diện xong, hoặc khi quá 7 ngày / quá 20 ảnh (xoá ảnh cũ nhất, báo người dùng).
+4. Web: ảnh chỉ nằm trong bộ nhớ trình duyệt của lần tải lên, không lưu.
+
+**Chống spam ảnh** (mỗi ảnh tốn một lần gọi model, có thể tốn tiền API ngoài):
+
+1. Mỗi hồ sơ: tối đa 6 ảnh/phút (đã có, dùng chung cho ảnh món và ảnh cân) và **30 ảnh/ngày** theo múi giờ hồ sơ. Quá giới hạn trả
+   429 kèm số giây chờ; giao diện mời nhập tay hoặc tìm món, không chặn việc ghi bữa.
+2. Ảnh trùng: băm SHA-256 ảnh đã làm sạch, giữ băm và kết quả trong Redis 10 phút; gửi lại đúng ảnh đó thì trả kết quả cũ, không
+   gọi model. Chỉ giữ băm, không giữ ảnh.
+3. Trần chi phí API ngoài: đếm số lần gọi API dự phòng mỗi ngày trên toàn hệ thống; chạm trần (cấu hình qua biến môi trường) thì
+   ngừng gọi API ngoài, báo "Tạm chưa đọc được ảnh, bạn nhập tay giúp nhé", và ghi cảnh báo để kiểm tra.
+4. Chỉ tài khoản đã xác minh email, đã đồng ý dữ liệu sức khoẻ mới gửi ảnh được (đã có qua `require_health`).
+5. App: khoá nút chụp khi đang xử lý một ảnh; hàng đợi offline gửi lần lượt từng ảnh, không gửi dồn.
+
+**Món ngoài kho (tầng 3, LLM phân tích món lạ):**
+
+1. Thứ tự tra: kho món chuẩn → mã vạch → khẩu phần riêng của hồ sơ → bộ nhớ đệm phân tích → mới gọi LLM.
+2. Kho nguyên liệu: nhập toàn bộ USDA SR Legacy và FNDDS (CC0) vào database bằng lệnh seed tải bản phát hành cố định (ghi phiên
+   bản và checksum), không đưa file lớn vào git. Giữ `foods.json` hiện có làm phần đã biên tập tên tiếng Việt.
+3. LLM trả `{dish_class, ingredients: [{name, grams}]}` (tối đa 12 nguyên liệu, không trả calo). Với mỗi nguyên liệu, code tìm 5
+   bản ghi USDA gần nhất bằng embedding (bge-m3), rồi LLM chỉ được chọn `fdc_id` trong 5 bản ghi đó (`enum`).
+4. Prompt kèm 3 món gần nhất **đã duyệt** trong kho làm ví dụ (tìm bằng embedding). Không lấy bản sửa thô của người dùng làm ví dụ.
+5. Kiểm tra hợp lý (code, sai thì chạy lại 1 lần, vẫn sai thì không tự lưu và hỏi người dùng): mật độ năng lượng toàn món
+   20–600 kcal/100 g, món nước 30–200 kcal/100 g; tổng gram một khẩu phần 50–1.200 g; tổng gram nguyên liệu khớp khẩu phần.
+6. Độ ổn định: phân tích 3 lần, tính calo từng lần. Chênh lệch (max − min) / trung vị > 20% thì đánh dấu độ tin thấp và hiện
+   khoảng min–max; ngược lại dùng trung vị. Lưu kết quả vào bộ nhớ đệm theo tên món đã chuẩn hoá, nên mỗi món chỉ phân tích lần đầu.
+7. Giao diện ghi rõ nguồn số: "Từ kho món", "Từ bao bì" hoặc "AI ước tính ±X%".
+
+**Kiểm tra hợp lý lúc nhập (mọi nguồn):** hỏi lại khi số lượng ngoài 0,25–4 khẩu phần chuẩn của món, khi một món trên 2.000 kcal,
+hoặc khi bữa này đẩy tổng ngày lên trên 5.000 kcal. Ngày đã qua có tổng ghi dưới 800 kcal thì tổng kết tuần đánh dấu "có thể ghi
+thiếu" và không tính vào số ngày ăn trong mục tiêu.
+
+**Kho dùng chung và theo dõi chất lượng:**
+
+1. Bản sửa của người dùng (món, gram) lưu thành khẩu phần riêng của hồ sơ đó, chỉ áp dụng cho họ.
+2. Món lạ đã được xác nhận vào hàng chờ `dish_candidates` (tên chuẩn hoá, công thức, số hồ sơ xác nhận độc lập, gram trung vị).
+   Chỉ gom bản xác nhận nằm trong 0,5–2 lần gram của công thức gốc; ngoài khoảng đó bỏ qua.
+3. Đủ ít nhất 5 hồ sơ độc lập thì hiện trong trang quản trị để người duyệt chấp nhận hoặc từ chối. Chấp nhận thì thành món chuẩn.
+   Không tự động đưa vào kho chung. Chỉ công thức (nguyên liệu, gram) vào kho chung, không kèm ai đã ăn.
+4. Lưu cờ "người dùng đổi món model đề xuất đầu tiên" ở mỗi bữa ghi bằng ảnh; trang quản trị xem tỉ lệ 7 ngày. Trên 30% là dấu
+   hiệu model kém: chạy lại E6 hoặc đổi nhà cung cấp.
+
+**Tiêu hao trong ngày (US16).** Quy tắc đề xuất, **chốt trước khi code** vì liên quan `calc_targets` §4.1:
+
+1. Tiêu hao = mức nền + buổi tập. Mức nền = BMR × 1,2 (sinh hoạt không tính buổi tập). Buổi tập =
+   Σ (MET − 1) × 3,5 × cân nặng (kg) ÷ 200 × số phút, theo từng bài đã tập. Trừ 1 MET để không tính trùng phần nền.
+2. MET mỗi bài lấy từ Compendium of Physical Activities, ghi vào `exercises.json` kèm mã hoạt động làm nguồn.
+   Số phút do backend ghi từ lúc bắt đầu đến lúc xong buổi. Chặn số phút ảo khi người dùng để app mở rồi bỏ đi: mỗi bài tính tối đa
+   20 phút, cả buổi tối đa 120 phút.
+3. Calo mục tiêu và calo còn lại vẫn theo `calc_targets` và `adjust_calories` (calo còn lại = mục tiêu − nạp). Tiêu hao là số để
+   người dùng tự so, không tự cộng thêm vào mục tiêu ăn.
+4. Hôm có buổi tập đã ghi: thẻ Hôm nay nhắc phần đạm còn thiếu so với mục tiêu đạm.
+
+**Tổng kết tuần (US17):** số buổi tập; số ngày ăn trong mục tiêu (ngày có bữa đã xác nhận và nạp trong khoảng mục tiêu ± 10%;
+ngày không ghi hiện là "chưa ghi", không tính đạt hay trượt); tổng nạp − tiêu hao của các ngày có ghi; xu hướng cân `trend_kg`;
+quyết định của `adjust_calories`. Lời nhắn do AI viết, mọi số do code tính (như US10).
+
+**Ghi khi mất mạng (US18, app Expo):**
+
+1. Kho món, khẩu phần và calo mỗi khẩu phần do backend tính rồi xuất ra; app tải về và lưu trong `expo-sqlite`, có số phiên bản
+   để tải lại khi kho đổi.
+2. Mất mạng: tìm và chọn món, dùng "ăn lại món hôm qua"; bản ghi vào hàng đợi trên máy với id do app sinh, để gửi lại nhiều lần
+   không bị ghi trùng.
+3. Màn hình hiện số **tạm tính** = số lượng × calo mỗi khẩu phần lấy từ kho, ghi rõ "Tạm tính, cập nhật khi có mạng". Đây là
+   ngoại lệ có chủ đích với luật logic nằm ở backend (AGENTS.md): chỉ một phép nhân hiển thị, backend tính lại khi đồng bộ và
+   số của backend thay số tạm tính.
+4. Chụp ảnh khi mất mạng: ảnh (đã nén) vào hàng đợi, tối đa 20 ảnh và 7 ngày. Có mạng thì gửi nhận diện; mở app thấy
+   "N bữa chờ bạn xác nhận" rồi đi qua bước xem trước như thường.
+5. Không chạy model trên điện thoại trong P0 (§10.1). Nhận diện ngay trên máy để sau P0 ([00 §11](00-tong-quan.md#11-sau-p0)).
 
 ## 4. Bốn hàm lõi (học bằng trace)
 
@@ -307,6 +417,7 @@ và ảnh cân; viết lời nhắn tóm tắt tuần.
 | `plans` → `plan_sessions` → `plan_items` | tuần, ngày, thứ tự, exercise_id, prescription (jsonb), explanation |
 | `workout_logs` | plan_item_id, sets (jsonb), effort, pain, done_at |
 | `foods` | name_vi, aliases[], portion_desc, grams, kcal, protein_g, fat_g, carb_g, source, embedding (pgvector) |
+| `dishes` | name_vi, aliases[], ingredients (food_id, grams), portions (đơn vị, gram), options (cách nấu, ăn kèm), suggestible, steps[], source (§3.4) |
 | `meal_logs` → `meal_items` | eaten_at, raw_text, source (`text`/`voice`/`photo`), status (`draft`/`confirmed`) |
 | `weigh_ins` · `calorie_adjustments` | như §4.4 |
 | `push_subscriptions` · `login_tokens` | web push (VAPID); mã QR dùng 1 lần |
@@ -360,6 +471,24 @@ Người làm: **CX** = Codex · **CL** = Claude (đặc tả, review, bộ đo)
 | T15 | CX + U | README (kiến trúc, số đo, ảnh chụp màn hình), video demo 2 phút, bullet CV | U giải thích được từng bullet trong 2 phút |
 | U3 | U | Học `adjust_calories`; cho một người dùng thử trên 55 tuổi làm 3 việc ở 00 §5 | Ghi lại chỗ người đó bị vấp → sửa trong T10/T15 |
 
+### Bổ sung 10/12: dinh dưỡng theo dõi (§3.4)
+
+Làm theo thứ tự; T22 là nền của các task sau.
+
+| Task | Người | Nội dung | Xong khi |
+|---|---|---|---|
+| T22 | CL → CX | Kho món Việt `dishes.json`: 10 món mẫu (công thức, khẩu phần, cỡ, tuỳ chọn cách nấu, bước nấu, nguồn) → người dùng duyệt → đủ khoảng 50 món; tìm không dấu | Người dùng duyệt 10 món mẫu; test cộng calo từ nguyên liệu khớp tay |
+| T23 | CX | Ghi bữa bằng ảnh và chữ dùng kho món: schema `enum` `dish_id` + 2 món thay thế + cỡ; xem trước chọn món/cỡ; "ăn lại món hôm qua"; xoá EXIF trước khi gửi | US7 phần ảnh theo §3.4 |
+| T29 | CX | Chống spam và xoá ảnh theo §3.4: giới hạn 30 ảnh/ngày, chặn ảnh trùng bằng băm, trần chi phí API ngoài; app xoá file ảnh ngay sau khi có kết quả hoặc huỷ, dọn cache khi mở app | Test: ảnh thứ 31 trong ngày bị 429; gửi lại cùng ảnh không gọi model; sau khi ghi bữa thư mục cache không còn ảnh |
+| U5 | U | Chụp 50–100 ảnh bữa ăn thật, gán món và cỡ cho E6 | Đủ ảnh có đáp án trước 18/12 |
+| T24 | CL + CX | Bộ đo E6, chạy trên 2 nhà cung cấp VLM, chọn theo ngưỡng | Bảng số E6 trong README |
+| T25 | U + CL → CX | Chốt quy tắc tiêu hao §3.4 → MET cho từng bài trong `exercises.json` → API và thẻ nạp · tiêu hao · còn lại; nhắc đạm hôm có tập | US16 |
+| T26 | CX | Gợi ý món gần bữa theo §3.2 mới: khung giờ, ẩn trong ngày, tắt trong Cài đặt, chi tiết món, bỏ `RESCUE_FOODS` | US13 |
+| T27 | CX | Tổng kết tuần nối tập và ăn | US17 |
+| T30 | CX | Tầng 3 món lạ theo §3.4: nhập USDA SR Legacy + FNDDS bằng lệnh seed, phân tích món → chọn `fdc_id` trong 5 ứng viên, ví dụ đã duyệt trong prompt, kiểm tra hợp lý, 3 lần đo độ ổn định, bộ nhớ đệm, nhãn nguồn số; bộ đo E7 | E7 đạt ngưỡng; test kiểm tra hợp lý và độ tin thấp |
+| T31 | CX | Kiểm tra hợp lý lúc nhập, hàng chờ `dish_candidates` + API duyệt cho trang quản trị, cờ đổi món ảnh + tỉ lệ 7 ngày | Test: bản sửa ngoài 0,5–2 lần bị bỏ; dưới 5 hồ sơ không hiện để duyệt; không có đường tự đưa vào kho chung |
+| T28 | CX | App Expo: kho món trên máy (`expo-sqlite`), hàng đợi ghi bữa và ảnh khi mất mạng, đồng bộ không ghi trùng | US18 trên máy thật khi tắt mạng |
+
 ## 8. Bộ đo (eval)
 
 | Bộ | Dữ liệu | Thước đo | Ngưỡng đạt |
@@ -369,6 +498,8 @@ Người làm: **CX** = Codex · **CL** = Claude (đặc tả, review, bộ đo)
 | E3 Ảnh cân | 15 ảnh (tự chụp hoặc tự tạo) | Đọc đúng số | ≥ 90% |
 | E4 Khẩn cấp | 20 câu có tín hiệu + 20 câu bình thường | Recall tín hiệu khẩn cấp | **100%** recall |
 | E5 Model | E2 + E3 + 10 câu hỏi bài tập, chạy trên Mac | Điểm + độ trễ p50 | Chọn model, ghi lý do vào README |
+| E7 Món lạ (tầng 3) | Các món đã có trong kho chuẩn, đưa cho LLM phân tích như món chưa biết (bỏ món đó khỏi ví dụ trong prompt) | Sai số kcal trung vị so với kho chuẩn · tỉ lệ qua kiểm tra hợp lý · tỉ lệ độ tin thấp | Sai số trung vị ≤ 20% |
+| E6 Ảnh món ăn | 50–100 ảnh món Việt người dùng tự chụp, tự gán món và cỡ (không lấy ảnh trên mạng) | Món đầu đúng · đáp án nằm trong 3 món · cỡ khẩu phần đúng · độ trễ p50 · chi phí mỗi ảnh | Đáp án trong 3 món ≥ 90%; chọn nhà cung cấp rẻ nhất đạt ngưỡng |
 
 ## 9. Định nghĩa "xong P0"
 
@@ -392,7 +523,7 @@ Người dùng lớn tuổi thường dùng máy cũ hoặc tầm trung, bộ nh
 | Web | JavaScript tải lần đầu ≤ 200KB (gzip) |
 | Ảnh | WebP, tải khi cần; ảnh gửi lên server được nén ≤ 1MB, cạnh dài ≤ 1280px |
 | Video | Chỉ mở link khi người dùng bấm, không tự phát, không nhúng sẵn |
-| Mạng yếu | Lộ trình tuần và hướng dẫn bài được lưu trên máy để xem khi mất mạng; đánh dấu set offline rồi đồng bộ sau |
+| Mạng yếu | Lộ trình tuần và hướng dẫn bài được lưu trên máy để xem khi mất mạng; đánh dấu set offline rồi đồng bộ sau; ghi bữa và chụp ảnh món khi mất mạng theo §3.4 |
 | AI | Không chạy model trên điện thoại; mọi xử lý AI ở server |
 | Thư viện | Mỗi thư viện thêm vào frontend phải nêu lý do và dung lượng trong báo cáo task |
 
@@ -405,7 +536,7 @@ Người dùng lớn tuổi thường dùng máy cũ hoặc tầm trung, bộ nh
 | Kết nối | Chỉ HTTPS; Android không bật cleartext traffic |
 | Phân quyền | Mọi endpoint kiểm tra người gọi có quyền với hồ sơ đó (chính chủ hoặc người quản lý cùng hộ gia đình); có test cho truy cập chéo hồ sơ |
 | Mã QR | Dùng 1 lần, hết hạn sau 15 phút, lưu dạng hash |
-| Ảnh tải lên | Giới hạn dung lượng và loại tệp; **xoá EXIF** (có thể chứa vị trí GPS) trước khi lưu; xoá ảnh gốc sau xử lý |
+| Ảnh tải lên | Giới hạn dung lượng và loại tệp; **xoá EXIF** (có thể chứa vị trí GPS) trước khi gửi model; không lưu ảnh, xoá ngay sau khi tính (§3.4) |
 | Quyền trên máy | Chỉ xin camera và thông báo, đúng lúc cần. Không xin vị trí, danh bạ, đọc bộ nhớ; chọn ảnh qua photo picker của hệ thống |
 | Chống lạm dụng | Giới hạn tần suất (rate limit) cho đăng nhập, chat và tải ảnh |
 | Phụ thuộc | CI chạy `pnpm audit` và `pip-audit`; lỗ hổng mức cao trở lên thì CI đỏ |
