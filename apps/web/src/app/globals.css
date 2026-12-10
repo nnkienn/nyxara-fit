@@ -422,7 +422,7 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
   text-wrap: balance; overflow-wrap: break-word; min-width: 0;
 }
 .landing-section-copy { display: grid; gap: 1rem; align-content: center; }
-.landing-section-copy > p, .mode-preview p, .fit-demo-copy p { color: var(--fit-muted); max-width: 52ch; }
+.landing-section-copy > p, .app-download p, .fit-demo-copy p { color: var(--fit-muted); max-width: 52ch; }
 .landing-split {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center;
   gap: var(--landing-section-gap); padding-block: var(--landing-section-space);
@@ -459,22 +459,29 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
   .fit-demo-stage .fit-bot-scene[data-animate="true"][data-activity] * { animation: none; }
 }
 
-.mode-preview { display: grid; gap: clamp(1.5rem, 3vw, 2.5rem); padding-block: var(--landing-section-space); }
-.mode-preview-heading p { margin-top: .75rem; }
-.mode-samples {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 17rem)); justify-content: center;
-  gap: clamp(1.5rem, 7vw, 6rem); padding: clamp(1.25rem, 4vw, 3rem);
-  background: var(--fit-soft); border-radius: var(--radius-card);
+/* nnkienn: tải ứng dụng: chữ và ô cửa hàng bên trái, hai màn app thật bên phải, chú thích dưới ảnh */
+.app-download {
+  display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); align-items: center;
+  gap: var(--landing-section-gap); padding-block: var(--landing-section-space);
 }
-.mode-samples figure { display: grid; grid-template-rows: 1fr auto; gap: .875rem; min-width: 0; }
-.mode-samples h3, .tour-steps h3 { font: 600 1.125rem/1.25 var(--font-display); }
-.mode-samples figcaption p { margin-top: .35rem; }
+.app-download-copy > p { margin-top: .75rem; }
+.store-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 13rem)); justify-content: center; gap: clamp(1rem, 3vw, 2rem); }
+.store-slots li {
+  display: grid; justify-items: center; gap: .25rem; padding: 1.25rem 1rem 1.125rem; text-align: center;
+  background: var(--fit-surface); border: 1px solid var(--fit-border); border-radius: var(--radius-card);
+}
+.store-qr {
+  display: grid; place-items: center; width: 100%; max-width: 10rem; aspect-ratio: 1; margin-block-end: .625rem;
+  border: 1.5px dashed var(--fit-inputBorder); border-radius: 12px; background: var(--fit-raised); color: var(--fit-muted);
+}
+.store-qr svg { width: 36px; height: 36px; }
+.store-slots strong { font: 600 1.125rem/1.25 var(--font-display); }
+.store-slots small { color: var(--fit-muted); }
+.app-download .app-download-note { margin-top: 1rem; font-size: .9375rem; }
+.tour-steps h3 { font: 600 1.125rem/1.25 var(--font-display); }
 
-.workout-preview {
-  display: grid; justify-items: center; padding: clamp(1.25rem, 4vw, 3rem);
-  background: var(--fit-waterSurface); border-radius: var(--radius-card);
-}
-.workout-preview img { max-width: 270px; }
+.workout-preview { display: grid; justify-items: center; }
+.workout-preview img { max-width: 300px; }
 .tour-steps { display: grid; gap: .875rem; list-style: decimal; padding-inline-start: 1.35rem; }
 .tour-steps li { padding-inline-start: .375rem; }
 .tour-steps li::marker { color: var(--fit-primaryStrong); font-weight: 600; }
@@ -566,7 +573,7 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
   .landing-menu nav > a + a { border-top: 1px solid var(--fit-border); }
 }
 @media (max-width: 760px) {
-  .hero-layout, .landing-split, .fit-demo, .faq-section { grid-template-columns: minmax(0, 1fr); }
+  .hero-layout, .landing-split, .fit-demo, .faq-section, .app-download { grid-template-columns: minmax(0, 1fr); }
   .hero-copy h1 { font-size: clamp(2.25rem, 9vw, 4rem); }
   .fit-demo-stage { grid-column: auto; grid-row: auto; min-height: 18rem; }
   .fit-demo-stage .fit-bot { scale: 1.08; }
@@ -583,7 +590,7 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
   .landing-login span { display: none; }
   .header-dropdown > summary { gap: .25rem; padding-inline: .375rem; }
   .header-language-icon { display: none; }
-  .mode-samples { grid-template-columns: minmax(0, 15rem); }
+  .store-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .nutrition-media { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 430px) {
@@ -603,6 +610,93 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
   .landing-bar .fit-app-wordmark, .landing-bar .fit-wordmark { display: none; }
   .landing-actions > .header-dropdown:first-child .header-dropdown-panel { inset-inline-start: 0; inset-inline-end: auto; }
 }
+/* nnkienn: chuyển động landing: mở trang thì lời chào hiện theo thứ tự đọc, cuộn tới đâu ảnh sản phẩm
+   và hội thoại hiện tới đó, menu và câu hỏi mở ra mượt; giảm chuyển động thì mọi thứ đứng yên */
+@keyframes landing-enter { from { opacity: 0; translate: 0 12px; filter: blur(4px); } }
+@keyframes landing-photo { from { clip-path: inset(4% round var(--radius-card)); scale: 1.03; } to { clip-path: inset(0 round var(--radius-card)); scale: 1; } }
+@keyframes landing-rise { from { opacity: 0; translate: 0 32px; } }
+@keyframes landing-from-end { from { opacity: 0; translate: 24px 0; } }
+@keyframes landing-from-start { from { opacity: 0; translate: -24px 0; } }
+@keyframes landing-highlight { from { background-size: 0% 100%; } }
+/* Fit nhún, bật lên rồi tiếp đất kiểu hoạt hình: chân đặt ở đáy ảnh nên co giãn tính từ đáy */
+@keyframes fit-hop {
+  0%, 100% { transform: none; }
+  18% { transform: scale(1.08, .9); }
+  45% { transform: translateY(-22%) scale(.94, 1.06) rotate(-4deg); }
+  72% { transform: scale(1.06, .94); }
+  86% { transform: translateY(-4%); }
+}
+@keyframes fit-run-in { from { translate: calc(-1 * min(45vw, 420px)) 0; } }
+@keyframes fit-run-step { from { transform: translateY(0) rotate(-7deg); } to { transform: translateY(-14%) rotate(7deg); } }
+
+/* nnkienn: linh vật Fit là điểm nhấn riêng của landing, chân đặt ở đáy nên mọi cú nhảy co giãn từ đáy */
+.landing-mascot { display: block; transform-origin: 50% 100%; }
+.landing-mascot img { display: block; width: 100%; height: auto; transform-origin: 50% 100%; }
+.hero-copy h1 span {
+  width: fit-content; padding-inline: .06em; margin-inline: -.06em;
+  background: linear-gradient(transparent 64%, color-mix(in srgb, var(--fit-primary) 24%, transparent) 64% 92%, transparent 92%) no-repeat 0 0 / 100% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-copy h1 span { animation: landing-highlight 600ms var(--ease-out) 450ms both; }
+  @media (scripting: enabled) {
+    .landing-mascot:not([data-seen]) img { opacity: 0; }
+  }
+  .landing-mascot[data-hop] { animation: fit-hop 650ms var(--ease-out); }
+  .landing-close-mascot[data-seen] img {
+    animation: fit-run-in 1100ms cubic-bezier(.2, 0, 0, 1) both, fit-run-step 160ms ease-in-out 6 alternate, fit-hop 650ms var(--ease-out) 1150ms;
+  }
+
+  .hero-copy > * { animation: landing-enter 300ms var(--ease-out) both; }
+  .hero-copy > :nth-child(2) { animation-delay: 100ms; }
+  .hero-copy > :nth-child(3) { animation-delay: 200ms; }
+  .hero-photo { animation: landing-photo 700ms var(--ease-out) 100ms both; }
+
+  .faq-section details { interpolate-size: allow-keywords; }
+  .faq-section details::details-content {
+    height: 0; overflow: clip;
+    transition: height var(--dur-short) var(--ease-out), content-visibility var(--dur-short) allow-discrete;
+  }
+  .faq-section details[open]::details-content { height: auto; }
+  .faq-section summary svg { transition: transform var(--dur-short) var(--ease-out); }
+
+  :is(.header-dropdown-panel, .landing-menu nav) {
+    transform-origin: top right; transition: opacity var(--dur-short) var(--ease-out), translate var(--dur-short) var(--ease-out), scale var(--dur-short) var(--ease-out);
+    @starting-style { opacity: 0; translate: 0 -8px; scale: .97; }
+  }
+  .header-dropdown > summary > svg:last-child { transition: rotate var(--dur-short) var(--ease-out); }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.workout-preview, .nutrition-media, .portion-example, .fit-demo-stage, .store-slots li, .tour-steps li) {
+      animation: landing-rise both cubic-bezier(.2, 0, 0, 1); animation-timeline: view(); animation-range: entry 5% cover 30%;
+    }
+    .store-slots li:nth-child(2) { animation-range: entry 20% cover 40%; }
+  }
+}
+
+/* nnkienn: hội thoại mẫu: câu hỏi hiện, Fit gõ ba chấm rồi trả lời, từng lượt cách nhau 2,4 giây; câu trả lời
+   luôn giữ chỗ nên trang không xô; giảm chuyển động hoặc tắt script thì hiện đủ ngay, không có ba chấm */
+@keyframes fit-typing-window { 0%, 100% { opacity: 0; } 12%, 88% { opacity: 1; } }
+@keyframes fit-typing-dot { 50% { translate: 0 -3px; opacity: 1; } }
+.fit-demo-reply { display: grid; justify-items: start; }
+.fit-demo-reply > * { grid-area: 1 / 1; }
+.fit-demo-typing {
+  display: none; align-self: start; gap: 4px; align-items: center; padding: .75rem .875rem;
+  border-radius: 16px 16px 16px 4px; background: var(--fit-accent);
+}
+.fit-demo-typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--fit-accentText); opacity: .45; }
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .fit-demo-example { --turn-gap: 2400ms; }
+  .fit-demo-typing { display: flex; opacity: 0; }
+  .fit-demo-example:not([data-play]) :is(.fit-demo-question, .fit-demo-answer) { opacity: 0; }
+  [data-play] .fit-demo-question { animation: landing-from-end 350ms var(--ease-out) calc(var(--turn) * var(--turn-gap)) both; }
+  [data-play] .fit-demo-typing { animation: fit-typing-window 1100ms linear calc(var(--turn) * var(--turn-gap) + 400ms) both; }
+  [data-play] .fit-demo-typing i { animation: fit-typing-dot 500ms ease-in-out calc(var(--turn) * var(--turn-gap) + 450ms) 2; }
+  [data-play] .fit-demo-typing i:nth-child(2) { animation-delay: calc(var(--turn) * var(--turn-gap) + 570ms); }
+  [data-play] .fit-demo-typing i:nth-child(3) { animation-delay: calc(var(--turn) * var(--turn-gap) + 690ms); }
+  [data-play] .fit-demo-answer { animation: landing-from-start 350ms var(--ease-out) calc(var(--turn) * var(--turn-gap) + 1500ms) both; }
+}
+
 /* nnkienn: chữ lớn và các cặp màu tương phản cao ở chế độ Đơn giản */
 .simple-mode { color: var(--fit-text); font-size: max(1.6875rem, 20pt); overflow-wrap: anywhere; }
 .simple-mode :is(p, label, input, textarea, select, a, button) { line-height: 1.45; }
