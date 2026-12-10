@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback,useEffect,useEffectEvent,useRef,useState,type FormEvent } from "react";
-import { apiData, type DraftItem, type components } from "@nyxara-fit/shared";
+import { apiData, type DraftItem, type MealItemDisplay, type components } from "@nyxara-fit/shared";
 import { browserApi,errorText } from "@/client/api";
 import { useConfirmation } from "@/components/layout/confirm-dialog";
 import { useFitCopy } from "@/i18n/copy";
@@ -32,6 +32,8 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
   const [history, setHistory] = useState<components["schemas"]["MealHistoryDay"]>();
   const [daily, setDaily] = useState<components["schemas"]["DailyMeals"]>();
   const [suggestions, setSuggestions] = useState<Suggestion[]>();
+  const [photoReviewId, setPhotoReviewId] = useState<string>();
+  const accepted = useRef(new Set<string>());
   const [draft, setDraft] = useState<Meal>();
   const [editing, setEditing] = useState<Meal>();
   const [mealType, setMealType] = useState<MealType>();
@@ -127,9 +129,11 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
       if (result.meal_type) setMealType(result.meal_type);
       setRecognitionVersion(current => current + 1);
       setSuggestions(result.suggestions);
+      setPhotoReviewId(result.photo_review_id ?? undefined);
       return;
     }
     setSuggestions(undefined);
+    setPhotoReviewId(undefined);
     composer.current?.close();
     setUndoable(result.meal);
     setMessage(today && result.remaining_calories != null
@@ -149,6 +153,7 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
     if (!text) return;
     void run(async () => {
       setSuggestions(undefined);
+      setPhotoReviewId(undefined);
       await applyLog(await meal.log({ text, day, meal_type: mealType }));
       form.reset();
     });
@@ -169,6 +174,7 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
   function analyzePhoto(file: File) {
     void run(async () => {
       setSuggestions(undefined);
+      setPhotoReviewId(undefined);
       setDishSeed(undefined);
       let image: Blob;
       try {
@@ -216,9 +222,12 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
   }, [photo, busy, draft, setPhoto]);
 
   // nnkienn: tạo bản nháp từ món và gram đã được người dùng kiểm tra
-  function preview(items: DraftItem[]) {
+  function preview(items: DraftItem[], names: readonly MealItemDisplay[], photo_review_id?: string) {
     void run(async () => {
-      setDraft(await meal.createDraft({ day, items, meal_type: mealType }));
+      accepted.current = new Set();
+      const body = { day, items, meal_type: mealType, photo_review_id };
+      const created = await meal.write(confirm_unusual => meal.createDraft({ ...body, confirm_unusual }), names, accepted.current);
+      if (created) setDraft(created);
     });
   }
 
@@ -226,9 +235,12 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
   function repeat(entry: Meal) {
     openComposer(entry.meal_type ?? undefined);
     void run(async () => {
-      setDraft(apiData(await browserApi.POST("/meals/{meal_id}/repeat", {
-        params: { path: { meal_id: entry.id } }, body: { meal_type: entry.meal_type },
-      })));
+      accepted.current = new Set();
+      const created = await meal.write(async confirm_unusual => apiData(await browserApi.POST("/meals/{meal_id}/repeat", {
+        params: { path: { meal_id: entry.id } }, body: { meal_type: entry.meal_type, confirm_unusual },
+      })), entry.items.map(item => ({ name: item.food.name, amount: item.amount, unit: copy.units[item.food.unit] })), accepted.current);
+      if (created) setDraft(created);
+      else setError(t.nutrition.editRepeat);
     });
   }
 
@@ -243,9 +255,18 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
   // nnkienn: xác nhận cùng mã bản nháp để thao tác có thể gửi lại an toàn
   function confirm(entry: Meal) {
     void run(async () => {
-      setUndoable(await meal.confirm(entry.id));
+      const saved = await meal.write(flag => meal.confirm(entry.id, flag), entry.items.map(item => ({
+        name: item.food.name, amount: item.amount, unit: copy.units[item.food.unit],
+      })), accepted.current);
+      if (!saved) {
+        await meal.remove(entry.id);
+        setDraft(undefined);
+        return;
+      }
+      setUndoable(saved);
       setDraft(undefined);
       setSuggestions(undefined);
+      setPhotoReviewId(undefined);
       setMessage(copy.mealSaved);
       composer.current?.close();
       onChange();
@@ -271,11 +292,14 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
   }
 
   // nnkienn: chỉ gửi khẩu phần khi chỉnh bữa, dùng nhãn và phép tính đã lưu ở backend
-  function savePortions(event: FormEvent<HTMLFormElement>, meal: Meal) {
+  function savePortions(event: FormEvent<HTMLFormElement>, entry: Meal) {
     event.preventDefault();
     const amounts = new FormData(event.currentTarget).getAll("amount").map(Number);
     void run(async () => {
-      apiData(await browserApi.PUT("/meals/{meal_id}/portions", { params: { path: { meal_id: meal.id } }, body: { amounts } }));
+      const saved = await meal.write(async confirm_unusual => apiData(await browserApi.PUT("/meals/{meal_id}/portions", {
+        params: { path: { meal_id: entry.id } }, body: { amounts, confirm_unusual },
+      })), entry.items.map((item, index) => ({ name: item.food.name, amount: amounts[index], unit: copy.units[item.food.unit] })));
+      if (!saved) return;
       setEditing(undefined);
       await load();
     });
@@ -285,6 +309,7 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
   function openComposer(type?: MealType, seed?: DishSeed) {
     setError("");
     setSuggestions(undefined);
+    setPhotoReviewId(undefined);
     setDishSeed(seed);
     setComposerVersion(current => current + 1);
     setMealType(type);
@@ -296,6 +321,6 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
     number, confirm, remove, error, daily, history, loadError, load, openComposer, message, undoable, undo, rescue,
     macroGrams, rescueError, time, editing, savePortions, setEditing, offset, setOffset, repeat,
     dishSeed, composerVersion, rescueIndex, setRescueIndex, dismissRescue, locale, recognitionVersion,
-    confirmation,
+    confirmation, mealConfirmation: meal.confirmation, photoReviewId,
   };
 }

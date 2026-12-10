@@ -1,16 +1,18 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { apiData, dishItem, servingText, type Dish, type DishItem, type DishServing } from "@nyxara-fit/shared";
+import { apiData, dishItem, servingText, type Dish, type DraftItem, type MealItemDisplay, type DishServing } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 
+import { DishEstimate } from "./dish-estimate";
+
 export type DishSeed = { id: string; serving?: DishServing };
 
 // nnkienn: tìm món trong kho và đọc lại khẩu phần khi đổi cách chế biến
-export function DishPicker({ seed, busy, onPick }: {
-  seed?: DishSeed; busy: boolean; onPick: (item: DishItem) => void;
+export function DishPicker({ seed, busy, onPick, onManual }: {
+  seed?: DishSeed; busy: boolean; onPick: (item: DraftItem, display: MealItemDisplay) => void; onManual: (name: string) => void;
 }) {
   const { t, locale } = useFitCopy();
   const copy = t.nutrition;
@@ -75,7 +77,10 @@ export function DishPicker({ seed, busy, onPick }: {
     </form>}
     {loading && <p role="status">{t.loading}</p>}
     {error && <Notice status="alert">{error}</Notice>}
-    {!loading && matches?.length === 0 && <p>{copy.noDishes}</p>}
+    {!loading && !selected && matches?.length === 0 && search && <>
+      <p>{copy.noDishes}</p>
+      <DishEstimate key={search.q} name={search.q} busy={busy} onPick={onPick} onManual={onManual} onCatalog={setSelected} />
+    </>}
     {!selected && matches?.map(item => <button key={item.id} className="secondary" type="button" disabled={busy || loading}
       onClick={() => { setPortion(undefined); setOptions([]); setSelected(item.id); }}>{item.name_vi}</button>)}
     {dish && <div className="flow">
@@ -101,7 +106,7 @@ export function DishPicker({ seed, busy, onPick }: {
       {!!dish.steps.length && <><h4>{copy.steps}</h4><ol>{dish.steps.map((step, index) => <li key={index}>{step}</li>)}</ol></>}
       <p className="muted">{copy.source} · {dish.source}</p>
       <button className="button" type="button" disabled={!portion || !(Number(quantity) > 0 && Number(quantity) <= 100) || busy || loading || !!error}
-        onClick={() => { if (portion) onPick(dishItem(dish.id, portion, Number(quantity), options)); }}>{copy.logDish}</button>
+        onClick={() => { if (portion) onPick(dishItem(dish.id, portion, Number(quantity), options), { name: dish.name_vi, amount: Number(quantity), unit: portion.unit }); }}>{copy.logDish}</button>
     </div>}
   </section>;
 }

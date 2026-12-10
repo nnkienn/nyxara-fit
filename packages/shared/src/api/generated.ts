@@ -1169,6 +1169,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/meals/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Estimate Meal */
+        post: operations["estimateMeal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/meals/log": {
         parameters: {
             query?: never;
@@ -1598,6 +1615,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/dish-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Dish Candidates */
+        get: operations["listDishCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/dish-candidates/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Review Dish Candidate */
+        put: operations["reviewDishCandidate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/dish-photo-quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dish Photo Quality */
+        get: operations["getDishPhotoQuality"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1958,12 +2026,35 @@ export interface components {
             /** Source */
             source: string;
         };
+        /** DishCandidate */
+        DishCandidate: {
+            estimate: components["schemas"]["DishEstimate"];
+            /** Profile Count */
+            profile_count: number;
+            /** Median Grams */
+            median_grams: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "rejected";
+        };
         /** DishCatalogExport */
         DishCatalogExport: {
             /** Version */
             version: string;
             /** Dishes */
             dishes: components["schemas"]["Dish"][];
+        };
+        /** DishEstimate */
+        DishEstimate: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            recipe: components["schemas"]["RecipeTrial"];
+            error: components["schemas"]["EstimateError"];
         };
         /** DishItemInput */
         DishItemInput: {
@@ -1998,6 +2089,11 @@ export interface components {
             /** Ingredients */
             ingredients: components["schemas"]["Ingredient"][];
         };
+        /** DishReviewInput */
+        DishReviewInput: {
+            /** Approved */
+            approved: boolean;
+        };
         /** DishSelection */
         DishSelection: {
             /** Dish Id */
@@ -2031,9 +2127,16 @@ export interface components {
         /** DraftInput */
         DraftInput: {
             /** Items */
-            items: (components["schemas"]["ManualItemInput"] | components["schemas"]["BarcodeItemInput"] | components["schemas"]["CatalogItemInput"] | components["schemas"]["DishItemInput"])[];
+            items: (components["schemas"]["ManualItemInput"] | components["schemas"]["BarcodeItemInput"] | components["schemas"]["CatalogItemInput"] | components["schemas"]["DishItemInput"] | components["schemas"]["EstimateItemInput"])[];
+            /** Photo Review Id */
+            photo_review_id?: string | null;
             /** Client Id */
             client_id?: string | null;
+            /**
+             * Confirm Unusual
+             * @default false
+             */
+            confirm_unusual?: boolean;
             /** Day */
             day?: string | null;
             /** Meal Type */
@@ -2046,6 +2149,32 @@ export interface components {
              * Format: email
              */
             email: string;
+        };
+        /** EstimateError */
+        EstimateError: {
+            /** Percent */
+            percent: number;
+            /** Low Confidence */
+            low_confidence: boolean;
+            /** Min Kcal */
+            min_kcal: number | null;
+            /** Max Kcal */
+            max_kcal: number | null;
+        };
+        /** EstimateItemInput */
+        EstimateItemInput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            source: "ai_estimate";
+            /**
+             * Estimate Id
+             * Format: uuid
+             */
+            estimate_id: string;
+            /** Amount */
+            amount: number;
         };
         /** ExerciseAlternative */
         ExerciseAlternative: {
@@ -2137,6 +2266,9 @@ export interface components {
             source_url?: string | null;
             /** @default {} */
             macros?: components["schemas"]["MealMacros"];
+            /** Nutrition Source */
+            nutrition_source?: ("dish_catalog" | "usda" | "barcode" | "ai_estimate" | "manual") | null;
+            estimate_error?: components["schemas"]["EstimateError"] | null;
         };
         /** FoodPortion */
         FoodPortion: {
@@ -2290,6 +2422,8 @@ export interface components {
             food_id: string;
             /** Grams */
             grams: number;
+            /** Name */
+            name?: string | null;
         };
         /** InitialLoadInput */
         InitialLoadInput: {
@@ -2383,6 +2517,8 @@ export interface components {
             macros?: components["schemas"]["MealMacros"];
             /** Meal Type */
             meal_type?: ("breakfast" | "lunch" | "dinner" | "snack") | null;
+            /** Photo First Changed */
+            photo_first_changed?: boolean | null;
         };
         /** MealGroup */
         MealGroup: {
@@ -2420,6 +2556,11 @@ export interface components {
             /** @default {} */
             macros?: components["schemas"]["MealMacros"];
             portion?: components["schemas"]["MealPortion"] | null;
+            /** Standard Amount */
+            standard_amount?: number | null;
+            /** Estimate Id */
+            estimate_id?: string | null;
+            estimate_error?: components["schemas"]["EstimateError"] | null;
         };
         /** MealLog */
         MealLog: {
@@ -2437,6 +2578,8 @@ export interface components {
             day?: string | null;
             /** Meal Type */
             meal_type?: ("breakfast" | "lunch" | "dinner" | "snack") | null;
+            /** Photo Review Id */
+            photo_review_id?: string | null;
         };
         /** MealMacros */
         MealMacros: {
@@ -2460,6 +2603,20 @@ export interface components {
         MealPortionsInput: {
             /** Amounts */
             amounts: number[];
+            /**
+             * Confirm Unusual
+             * @default false
+             */
+            confirm_unusual?: boolean;
+        };
+        /** MealQuoteInput */
+        MealQuoteInput: {
+            /** Name */
+            name: string;
+            /** Barcode */
+            barcode?: string | null;
+            /** Amount */
+            amount?: number | null;
         };
         /** MealRescue */
         MealRescue: {
@@ -2503,12 +2660,19 @@ export interface components {
         MealSelectionInput: {
             /** Client Id */
             client_id?: string | null;
+            /**
+             * Confirm Unusual
+             * @default false
+             */
+            confirm_unusual?: boolean;
             /** Day */
             day?: string | null;
             /** Meal Type */
             meal_type?: ("breakfast" | "lunch" | "dinner" | "snack") | null;
+            /** Photo Review Id */
+            photo_review_id?: string | null;
             /** Items */
-            items: (components["schemas"]["DishSelection"] | (components["schemas"]["ManualItemInput"] | components["schemas"]["BarcodeItemInput"] | components["schemas"]["CatalogItemInput"] | components["schemas"]["DishItemInput"]))[];
+            items: (components["schemas"]["DishSelection"] | (components["schemas"]["ManualItemInput"] | components["schemas"]["BarcodeItemInput"] | components["schemas"]["CatalogItemInput"] | components["schemas"]["DishItemInput"] | components["schemas"]["EstimateItemInput"]))[];
         };
         /** MealSuggestion */
         MealSuggestion: {
@@ -2596,13 +2760,27 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "unlogged" | "within_target" | "outside_target";
+            status: "unlogged" | "within_target" | "outside_target" | "possibly_underlogged";
             /** Calorie Target */
             calorie_target?: number | null;
             /** Consumed Calories */
             consumed_calories?: number | null;
             /** Expended Calories */
             expended_calories?: number | null;
+        };
+        /** NutritionQuote */
+        NutritionQuote: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "review" | "manual";
+            item?: components["schemas"]["MealItem"] | null;
+            /** Dish Id */
+            dish_id?: string | null;
+            estimate?: components["schemas"]["DishEstimate"] | null;
+            /** Message */
+            message?: string | null;
         };
         /** NutritionTotals */
         NutritionTotals: {
@@ -2703,6 +2881,17 @@ export interface components {
             created_at: string;
             /** Last Used At */
             last_used_at: string | null;
+        };
+        /** PhotoQuality */
+        PhotoQuality: {
+            /** Total */
+            total: number;
+            /** Changed */
+            changed: number;
+            /** Changed Rate */
+            changed_rate: number | null;
+            /** Needs Review */
+            needs_review: boolean;
         };
         /** Plan */
         Plan: {
@@ -2865,6 +3054,17 @@ export interface components {
             /** Last Sent Day */
             last_sent_day: string | null;
         };
+        /** RecipeTrial */
+        RecipeTrial: {
+            /**
+             * Dish Class
+             * @enum {string}
+             */
+            dish_class: "solid" | "soup";
+            /** Ingredients */
+            ingredients: components["schemas"]["Ingredient"][];
+            label: components["schemas"]["FoodLabel"];
+        };
         /** RecoveryCodesResponse */
         RecoveryCodesResponse: {
             /** Recovery Codes */
@@ -2924,6 +3124,11 @@ export interface components {
         RepeatMealInput: {
             /** Client Id */
             client_id?: string | null;
+            /**
+             * Confirm Unusual
+             * @default false
+             */
+            confirm_unusual?: boolean;
             /** Day */
             day?: string | null;
             /** Meal Type */
@@ -5855,6 +6060,39 @@ export interface operations {
             };
         };
     };
+    estimateMeal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MealQuoteInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NutritionQuote"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     logMealText: {
         parameters: {
             query?: never;
@@ -6060,7 +6298,9 @@ export interface operations {
     };
     confirmMeal: {
         parameters: {
-            query?: never;
+            query?: {
+                confirm_unusual?: boolean;
+            };
             header?: never;
             path: {
                 meal_id: string;
@@ -6769,6 +7009,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listDishCandidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DishCandidate"][];
+                };
+            };
+        };
+    };
+    reviewDishCandidate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DishReviewInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DishCandidate"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getDishPhotoQuality: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoQuality"];
                 };
             };
         };

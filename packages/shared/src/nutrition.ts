@@ -53,3 +53,28 @@ export function weeklyNutrition(summary: components["schemas"]["WeeklySummary"],
 export function nutritionDayLabel(day: components["schemas"]["NutritionDay"], t: InterfaceCopy, locale: Locale) {
   return `${formatPlanDate(day.day, locale)} · ${t.nutrition[day.status]}`;
 }
+
+// nnkienn: dùng nguồn và khoảng calo theo khẩu phần đã được máy chủ tính
+export function mealItemNutrition(item: components["schemas"]["MealItem"], t: InterfaceCopy, locale: Locale,
+  simple = false) {
+  const copy = t.nutrition;
+  const n = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const { food, estimate_error: error } = item;
+  const sources = { dish_catalog: copy.catalogSource, usda: copy.usdaSource, barcode: copy.packageSource,
+    ai_estimate: error && !simple ? copy.aiSourceError.replace("{percent}", n.format(error.percent)) : copy.aiSource,
+    manual: copy.manualSource };
+  // ponytail: bữa cũ lưu trước khi có nhãn nguồn thì hiện như nhập tay
+  const source: string = sources[food.nutrition_source ?? "manual"];
+
+  const value = error?.low_confidence && error.min_kcal != null && error.max_kcal != null
+    ? `${n.format(error.min_kcal)}–${n.format(error.max_kcal)}` : n.format(item.calories);
+  return { source, energy: `${value} ${t.plan.calorieUnit}` };
+}
+
+// nnkienn: chuyển phản hồi tra món sang mã và lượng mà API ghi bữa nhận
+export function quotedMealItem(quote: components["schemas"]["NutritionQuote"], amount: number): DraftItem | undefined {
+  if (!quote.item || !(amount > 0 && amount <= 3000)) return;
+  const { food, estimate_id } = quote.item;
+  if (estimate_id) return { source: "ai_estimate", estimate_id, amount };
+  if (food.barcode) return { source: "barcode", barcode: food.barcode, unit: food.unit, amount };
+}

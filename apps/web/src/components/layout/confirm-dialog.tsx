@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } f
 import { useFitCopy } from "@/i18n/copy";
 
 // nnkienn: xác nhận bằng hộp thoại native, Escape và Hủy trả focus về nút mở
-export function ConfirmDialog({ dialog, title, description, confirm, onConfirm, onDismiss, danger }: {
+export function ConfirmDialog({ dialog, title, description, confirm, onConfirm, onDismiss, danger, cancelLabel }: {
   dialog: RefObject<HTMLDialogElement | null>;
   title: string;
   description?: string;
@@ -10,6 +10,7 @@ export function ConfirmDialog({ dialog, title, description, confirm, onConfirm, 
   onConfirm: () => void;
   onDismiss?: () => void;
   danger?: boolean;
+  cancelLabel?: string;
 }) {
   const { t } = useFitCopy();
   const id = useId();
@@ -22,9 +23,9 @@ export function ConfirmDialog({ dialog, title, description, confirm, onConfirm, 
     }}>
     <form method="dialog" className="flow">
       <h2 id={id}>{title}</h2>
-      {description && <p id={id + "-description"}>{description}</p>}
+      {description && <p id={id + "-description"} style={{ whiteSpace: "pre-line" }}>{description}</p>}
       <div className="actions">
-        <button className="secondary" value="cancel" autoFocus>{t.journal.cancel}</button>
+        <button className="secondary" value="cancel" autoFocus>{cancelLabel ?? t.journal.cancel}</button>
         <button className={danger ? "danger-button" : "button"} value="confirm">{confirm}</button>
       </div>
     </form>
@@ -35,7 +36,7 @@ export function ConfirmDialog({ dialog, title, description, confirm, onConfirm, 
 export function useConfirmation() {
   const dialog = useRef<HTMLDialogElement>(null);
   const pending = useRef<(confirmed: boolean) => void>(undefined);
-  const [prompt, setPrompt] = useState<{ title: string; label: string; danger: boolean }>();
+  const [prompt, setPrompt] = useState<{ title: string; label: string; danger: boolean; description?: string; cancelLabel?: string }>();
 
   // nnkienn: kết thúc mỗi yêu cầu đúng một lần, kể cả khi rời màn
   function settle(confirmed: boolean) {
@@ -50,17 +51,18 @@ export function useConfirmation() {
   }, [prompt]);
 
   // nnkienn: giữ nguyên dữ liệu thao tác trong lúc hộp thoại mở
-  function requestConfirmation(title: string, label: string, danger = false) {
+  function requestConfirmation(title: string, label: string, danger = false,
+    options?: { description?: string; cancelLabel?: string }) {
     if (!dialog.current || pending.current) return Promise.resolve(false);
     return new Promise<boolean>(resolve => {
       pending.current = resolve;
-      setPrompt({ title, label, danger });
+      setPrompt({ title, label, danger, ...options });
     });
   }
 
   return {
     requestConfirmation,
     confirmation: <ConfirmDialog dialog={dialog} title={prompt?.title ?? ""} confirm={prompt?.label ?? ""} danger={prompt?.danger}
-      onConfirm={() => settle(true)} onDismiss={() => settle(false)} />,
+      description={prompt?.description} cancelLabel={prompt?.cancelLabel} onConfirm={() => settle(true)} onDismiss={() => settle(false)} />,
   };
 }

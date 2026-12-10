@@ -11,13 +11,15 @@ export function createFitApi(baseUrl: string, transport?: (request: Request) => 
 // nnkienn: giữ status, thông báo nghiệp vụ và trường lỗi khi API trả lỗi
 export class FitApiError extends Error {
   readonly status: number;
+  readonly body: unknown;
   readonly fields: readonly (string | number)[];
 
   // nnkienn: giữ trường lỗi bên cạnh status để cả trình duyệt và Node có thể đọc
-  constructor(status: number, message?: string, fields: readonly (string | number)[] = []) {
+  constructor(status: number, message?: string, fields: readonly (string | number)[] = [], body?: unknown) {
     super(message);
     this.status = status;
     this.fields = fields;
+    this.body = body;
     this.name = "FitApiError";
   }
 }
@@ -34,7 +36,7 @@ export function apiData<T>(result: { data?: T; error?: unknown; response: Respon
         if (typeof field === "string" || typeof field === "number") fields.add(field);
       }
     }
-    throw new FitApiError(result.response.status, typeof detail === "string" ? detail : undefined, [...fields]);
+    throw new FitApiError(result.response.status, typeof detail === "string" ? detail : undefined, [...fields], error);
   }
   return result.data as T;
 }

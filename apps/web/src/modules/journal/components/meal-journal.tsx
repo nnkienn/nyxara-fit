@@ -8,7 +8,7 @@ import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
 
 import { useMealJournal,pageSize } from "../hooks/use-meal-journal";
 import { MealComposer } from "./meal-composer";
-import { servingText } from "@nyxara-fit/shared";
+import { mealItemNutrition, servingText } from "@nyxara-fit/shared";
 import { PortionField } from "./portion-field";
 
 // nnkienn: tìm món, đọc bản nháp được tính sẵn và xác nhận trước khi cộng vào ngày
@@ -118,10 +118,13 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
             <button className="secondary" type="button" onClick={() => setEditing(undefined)} disabled={busy}>{copy.cancel}</button>
           </div>
         </form> : <>
-          <ul className="fit-nutrition-log">{meal.items.map((item, index) => <li key={index}>
-            <span>{item.food.name}{item.food.barcode ? ` · ${t.nutrition.packageSource}` : item.food.source_url ? <> · <a href={item.food.source_url}>{t.nutrition.source}</a></> : null}</span>
-            <span>{number.format(item.amount)} {copy.units[item.food.unit]}, {number.format(item.calories)} {t.plan.calorieUnit}</span>
-          </li>)}</ul>
+          <ul className="fit-nutrition-log">{meal.items.map((item, index) => {
+            const nutrition = mealItemNutrition(item, t, locale);
+            return <li key={index}>
+              <span>{item.food.name} · {nutrition.source}</span>
+              <span>{number.format(item.amount)} {copy.units[item.food.unit]}, {nutrition.energy}</span>
+            </li>;
+          })}</ul>
           <div className="actions">
             <button className="secondary" onClick={() => repeat(meal)} disabled={busy || !!draft}>{t.nutrition.repeat}</button>
             <button className="secondary" onClick={() => setEditing(meal)} disabled={busy}>{copy.edit}</button>
@@ -139,5 +142,6 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
     </div>}
     </section>
     {confirmation}
+    {model.mealConfirmation}
   </>;
 }

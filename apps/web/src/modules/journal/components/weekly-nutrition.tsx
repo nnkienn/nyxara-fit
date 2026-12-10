@@ -5,7 +5,7 @@ import { Loading, Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 
 // nnkienn: tổng kết tuần chỉ dùng số liệu và phân loại của backend
-export function WeeklyNutrition({ profileId, day }: { profileId: string; day?: string }) {
+export function WeeklyNutrition({ profileId, day, dayOnly }: { profileId: string; day?: string; dayOnly?: boolean }) {
   const { t, locale } = useFitCopy();
   const [summary, setSummary] = useState<components["schemas"]["WeeklySummary"]>();
   const [error, setError] = useState("");
@@ -25,6 +25,10 @@ export function WeeklyNutrition({ profileId, day }: { profileId: string; day?: s
     return () => controller.abort();
   }, [profileId, day, attempt, t.journal.reportLoadError, t.offline]);
 
+  if (dayOnly) {
+    const point = summary?.nutrition?.days.find(entry => entry.day === (day ?? summary.report.current.through_day));
+    return point?.status === "possibly_underlogged" ? <Notice>{t.nutrition.possibly_underlogged}</Notice> : null;
+  }
   if (summary && !summary.nutrition) return null;
   return <section className="panel flow">
     <h2>{t.nutrition.weekly}</h2>

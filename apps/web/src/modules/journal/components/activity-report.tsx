@@ -41,6 +41,8 @@ export function ActivityReport({ profileId }: { profileId: string }) {
       <button className="button">{copy.viewReport}</button>
     </form>
     {filter.period === "week" && <WeeklyNutrition key={profileId + (filter.day ?? "")} profileId={profileId} day={filter.day} />}
+    {filter.period === "day" && report && <WeeklyNutrition key={report.current.through_day} profileId={profileId}
+      day={report.current.through_day} dayOnly />}
     {error && <><Notice status="alert">{error}</Notice><button className="secondary" onClick={retry}>{t.retry}</button></>}
     {!report && !error && <Loading />}
     {report && <>

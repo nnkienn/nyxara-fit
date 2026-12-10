@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { dishItem, recognizedItem, servingText, type Dish, type DishServing, type DraftItem, type MealSuggestion } from "@nyxara-fit/shared";
+import { dishItem, recognizedItem, servingText, type Dish, type DishServing, type DraftItem, type MealItemDisplay, type MealSuggestion } from "@nyxara-fit/shared";
 import { useFitCopy } from "@/i18n/copy";
 import { PortionField } from "./portion-field";
 
@@ -7,7 +7,7 @@ type Choice = { dish?: Dish; portion?: DishServing };
 
 // nnkienn: cho đổi món từ ảnh bằng một lần bấm rồi chọn khẩu phần trước khi lập nháp
 export function MealRecognition({ suggestions, busy, onPreview }: {
-  suggestions: MealSuggestion[]; busy: boolean; onPreview: (items: DraftItem[]) => void;
+  suggestions: MealSuggestion[]; busy: boolean; onPreview: (items: DraftItem[], names: MealItemDisplay[]) => void;
 }) {
   const { t, locale } = useFitCopy();
   const copy = t.journal;
@@ -31,10 +31,16 @@ export function MealRecognition({ suggestions, busy, onPreview }: {
     if (doseMissing) return;
     const fields = new FormData(event.currentTarget);
     const amounts = fields.getAll("amount");
-    onPreview(suggestions.map((item, index) => {
+    const items = suggestions.map((item, index) => {
       const { dish, portion } = choices[index];
       return portion ? dishItem(dish?.id ?? item.dish_id!, portion, Number(amounts[index]))
         : recognizedItem(item, String(fields.get(`food-${index}`)), Number(amounts[index]));
+    });
+    onPreview(items, suggestions.map((item, index) => {
+      const choice = choices[index];
+      const selected = item.candidates?.find(food => food.id === fields.get(`food-${index}`));
+      return { name: choice.dish?.name_vi ?? selected?.label.name ?? item.name,
+        amount: Number(amounts[index]), unit: choice.portion?.unit ?? t.plan.gram };
     }));
   }}>
     {suggestions.map((item, index) => {

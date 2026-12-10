@@ -11,6 +11,7 @@ import { NutritionSummary } from "../components/nutrition-summary";
 import { MealJournal } from "../components/meal-journal";
 import { WaterJournal } from "../components/water-journal";
 import { WeightJournal } from "../components/weight-journal";
+import { WeeklyNutrition } from "../components/weekly-nutrition";
 import { loadActivityReport } from "../use-activity-report";
 import { useJournalProfile } from "../use-journal-profile";
 import { useMealCapture } from "../meal-capture";
@@ -160,6 +161,7 @@ function StandardJournal({ profileId, sessionError, retry }: { profileId?: strin
       {error && <><Notice status="alert">{error}</Notice><button className="secondary" onClick={() => setAttempt(current => current + 1)}>{t.retry}</button></>}
       {!selected && !error && !sessionError && <NutritionSummary title={t.journal.summary} compact loading /> }
       {selected && <div className="fit-nutrition-day-content" key={selected}>
+        {selected !== today && profileId && <WeeklyNutrition key={logVersion} profileId={profileId} day={selected} dayOnly />}
         <div className="fit-nutrition-grid">
           <MealJournal day={selected} today={selected === today} targetVersion={targetVersion} onLockChange={setMealLock} onChange={refreshCalendar} />
           <WaterJournal day={selected} onChange={refreshCalendar} />

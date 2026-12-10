@@ -9,7 +9,8 @@ export { interfaceCopy, languageNames, type InterfaceCopy, type Locale } from ".
 export { formatRestTime } from "./workout-clock";
 export { managedQrToken, readManagedQr } from "./managed-qr";
 export { todayAction } from "./today-action";
-export { dishItem, recognizedItem, servingText, weeklyNutrition, nutritionDayLabel,
+export { mealWarnings, mealWarningText, writeMeal, type MealWarning, type MealItemDisplay } from "./meal-confirmation";
+export { dishItem, recognizedItem, servingText, mealItemNutrition, quotedMealItem, weeklyNutrition, nutritionDayLabel,
   type Dish, type DishItem, type DishServing, type DraftItem, type MealSuggestion } from "./nutrition";
 export { formatPlanDate, shiftCalendarDay, previewPlanChange, savePlanChange, previewWorkoutSwap,
   type ChangeOption, type PlanChange } from "./plan-edits";

@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
-import { apiData, type components, type paths } from "@nyxara-fit/shared";
+import { apiData, mealWarningText, writeMeal, type MealItemDisplay, type components, type paths } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
+import { useConfirmation } from "@/components/layout/confirm-dialog";
 import { useFitCopy } from "@/i18n/copy";
 
 type DraftInput = paths["/meals/drafts"]["post"]["requestBody"]["content"]["application/json"];
@@ -20,8 +21,9 @@ export function mealDraftItem(fields: FormData, item?: components["schemas"]["Me
 }
 
 // nnkienn: dùng chung hợp đồng và trạng thái ghi bữa cho hai chế độ
-export function useMealActions() {
-  const { t } = useFitCopy();
+export function useMealActions(simple = false) {
+  const { t, locale } = useFitCopy();
+  const { requestConfirmation, confirmation } = useConfirmation();
   const writing = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -37,6 +39,14 @@ export function useMealActions() {
     finally { writing.current = false; setBusy(false); }
   }
 
+  // nnkienn: hiển thị cảnh báo ghi bữa với hai lựa chọn và giữ đúng payload khi gửi lại
+  function write<T>(action: (confirm?: true) => Promise<T>, items: readonly MealItemDisplay[], accepted?: Set<string>) {
+    const copy = t.nutrition.warnings;
+    return writeMeal(action, warnings => requestConfirmation(copy.title, copy.save, false, {
+      description: mealWarningText(warnings, items, t, locale, simple), cancelLabel: copy.edit,
+    }), accepted);
+  }
+
   // nnkienn: giữ nguyên câu nhập để backend nhận dạng và quyết định có tự lưu
   async function log(body: components["schemas"]["MealTextInput"]) {
     return apiData(await browserApi.POST("/meals/log", { body }));
@@ -48,8 +58,8 @@ export function useMealActions() {
   }
 
   // nnkienn: xác nhận trên cùng mã bản nháp để có thể gửi lại
-  async function confirm(meal_id: string) {
-    return apiData(await browserApi.PUT("/meals/{meal_id}/confirmation", { params: { path: { meal_id } } }));
+  async function confirm(meal_id: string, confirm_unusual?: true) {
+    return apiData(await browserApi.PUT("/meals/{meal_id}/confirmation", { params: { path: { meal_id }, query: { confirm_unusual } } }));
   }
 
   // nnkienn: hủy hoặc hoàn tác bằng mã bữa do API trả
@@ -57,5 +67,5 @@ export function useMealActions() {
     return apiData(await browserApi.DELETE("/meals/{meal_id}", { params: { path: { meal_id } } }));
   }
 
-  return { busy, error, setError, run, log, createDraft, confirm, remove };
+  return { busy, error, setError, run, write, confirmation, log, createDraft, confirm, remove };
 }
