@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { interfaceCopy, type Locale } from "@nyxara-fit/shared";
+import { interfaceCopy,type Locale } from "@nyxara-fit/shared";
 import { localizedAlternates } from "@/app/localized-paths";
 
 // nnkienn: URL và nội dung chia sẻ theo ngôn ngữ hiện tại

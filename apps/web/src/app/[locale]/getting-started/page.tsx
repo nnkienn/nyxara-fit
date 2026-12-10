@@ -1,5 +1,5 @@
-import { GettingStarted, guideMetadata } from "@/modules/home/pages/getting-started";
-import { type LocaleParams, routeLocale } from "@/i18n/routing";
+import { GettingStarted,guideMetadata } from "@/modules/onboarding/pages/getting-started";
+import { type LocaleParams,routeLocale } from "@/i18n/routing";
 
 // nnkienn: metadata của hướng dẫn theo ngôn ngữ trong URL
 export async function generateMetadata(props: LocaleParams) {

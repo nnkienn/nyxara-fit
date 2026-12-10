@@ -1,9 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
-import { interfaceCopy, type Locale } from "@nyxara-fit/shared";
-import { localizedAlternates, localizedPaths } from "@/app/localized-paths";
+import { interfaceCopy,type Locale } from "@nyxara-fit/shared";
+import { localizedAlternates,localizedPaths } from "@/app/localized-paths";
 import { NavIcon } from "@/components/layout/nav-icon";
-import { PublicEntryLink, PublicShell } from "@/components/layout/public-shell";
+import { PublicEntryLink,PublicShell } from "@/components/layout/public-shell";
 import { LandingFitDemo } from "../landing-fit-demo";
 import { LandingMascot } from "../landing-mascot";
 

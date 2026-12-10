@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect,useRef,useState,type CSSProperties } from "react";
 import type { InterfaceCopy } from "@nyxara-fit/shared";
 import { NavIcon } from "@/components/layout/nav-icon";
 import { FitMascotActivity } from "@/modules/health/components/fit-mascot-activity";

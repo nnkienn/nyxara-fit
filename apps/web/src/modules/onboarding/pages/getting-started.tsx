@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { interfaceCopy, type Locale } from "@nyxara-fit/shared";
-import { PublicEntryLink, PublicShell } from "@/components/layout/public-shell";
-import { localizedAlternates, localizedPaths } from "@/app/localized-paths";
+import { interfaceCopy,type Locale } from "@nyxara-fit/shared";
+import { PublicEntryLink,PublicShell } from "@/components/layout/public-shell";
+import { localizedAlternates,localizedPaths } from "@/app/localized-paths";
 
 // nnkienn: mô tả và URL hướng dẫn khớp với nội dung từng ngôn ngữ
 export function guideMetadata(locale: Locale): Metadata {

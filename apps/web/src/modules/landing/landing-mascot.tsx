@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState, type AnimationEvent } from "react";
+import { useEffect,useRef,useState,type AnimationEvent } from "react";
 import fitMascot from "../../../../../packages/shared/assets/fit-mascot.png";
 
 // nnkienn: linh vật landing diễn một lần khi lọt vào màn hình và nhảy lên khi được rê hoặc chạm

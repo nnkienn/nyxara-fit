@@ -1,6 +1,6 @@
-import LandingPage from "@/modules/home/pages/landing-page";
-import { landingMetadata } from "@/modules/home/landing-metadata";
-import { type LocaleParams, routeLocale } from "@/i18n/routing";
+import LandingPage from "@/modules/landing/pages/landing-page";
+import { landingMetadata } from "@/modules/landing/landing-metadata";
+import { type LocaleParams,routeLocale } from "@/i18n/routing";
 
 // nnkienn: SEO của landing đi theo ngôn ngữ trong URL
 export async function generateMetadata(props: LocaleParams) {
