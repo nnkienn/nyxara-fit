@@ -38,7 +38,7 @@ export function PublicShell({ children, locale, page = "home" }: {
     { label: copy.guide, href: localizedPaths.guide[locale] },
     { label: isLanding ? copy.questions : copy.faq, href: home + "#questions" },
   ];
-  const navigation = [...headerNavigation, { label: copy.modes, href: home + "#display" }];
+  const navigation = [...headerNavigation, { label: copy.appNav, href: home + "#app" }];
   // nnkienn: đóng menu và trả focus về nút mở khi chọn mục hoặc nhấn Escape
   function closeMenu(restoreFocus = true) {
     if (!menu.current?.open) return;

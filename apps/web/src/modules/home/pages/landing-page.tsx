@@ -5,13 +5,13 @@ import { localizedAlternates, localizedPaths } from "@/app/localized-paths";
 import { NavIcon } from "@/components/layout/nav-icon";
 import { PublicEntryLink, PublicShell } from "@/components/layout/public-shell";
 import { LandingFitDemo } from "../landing-fit-demo";
-import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
+import { LandingMascot } from "../landing-mascot";
 
 // nnkienn: giới thiệu lộ trình và hai cách dùng Fit bằng ảnh chụp ứng dụng
 export default function LandingPage({ locale }: { locale: Locale }) {
   const { t } = interfaceCopy(locale);
   const copy = t.entry;
-  const { nutrition } = copy;
+  const { nutrition, getApp } = copy;
   const guide = localizedPaths.guide[locale];
   const url = localizedAlternates("home", locale)?.canonical;
   const schema = url && JSON.stringify({
@@ -50,7 +50,7 @@ export default function LandingPage({ locale }: { locale: Locale }) {
       </div>
       <div className="workout-preview">
         <Image className="landing-screenshot" src="/images/product-week.webp" alt={copy.screenshots.week}
-          width={780} height={1688} sizes="(max-width: 360px) 72vw, 270px" />
+          width={780} height={1688} sizes="(max-width: 400px) 76vw, 300px" />
       </div>
     </section>
 
@@ -84,23 +84,20 @@ export default function LandingPage({ locale }: { locale: Locale }) {
       <LandingFitDemo copy={copy.fitDemo} />
     </div>
 
-    <section id="display" className="landing-wrap mode-preview" aria-labelledby="mode-title">
-      <div className="mode-preview-heading">
-        <h2 id="mode-title" className="landing-section-title">{copy.modesTitle}</h2>
-        <p>{copy.modesBody}</p>
+    <section id="app" className="landing-wrap app-download" aria-labelledby="app-title">
+      <div className="app-download-copy">
+        <h2 id="app-title" className="landing-section-title">{getApp.title}</h2>
+        <p>{getApp.body}</p>
+        <p className="app-download-note">{getApp.webNote}</p>
       </div>
-      <div className="mode-samples">
-        <figure id="standard-preview">
-          <figcaption><h3>{copy.standard}</h3><p>{copy.standardBody}</p></figcaption>
-          <Image className="landing-screenshot" src="/images/product-today.webp" alt={copy.screenshots.today}
-            width={780} height={1688} sizes="(max-width: 352px) 90vw, 272px" />
-        </figure>
-        <figure id="simple-preview">
-          <figcaption><h3>{copy.simple}</h3><p>{copy.simpleBody}</p></figcaption>
-          <Image className="landing-screenshot" src="/images/product-simple.webp" alt={copy.screenshots.simple}
-            width={780} height={1688} sizes="(max-width: 352px) 90vw, 272px" />
-        </figure>
-      </div>
+      {/* nnkienn: mỗi cửa hàng một khung cỡ mã QR; khi app lên Google Play và App Store thì đặt mã QR và link thật vào đúng khung này */}
+      <ul className="store-slots" role="list">
+        {[getApp.stores.play, getApp.stores.apple].map(store => <li key={store}>
+          <span className="store-qr" aria-hidden="true"><NavIcon name="qr" /></span>
+          <strong>{store}</strong>
+          <small>{getApp.soon}</small>
+        </li>)}
+      </ul>
     </section>
 
     <section id="questions" className="landing-wrap faq-section" aria-labelledby="faq-title">
@@ -114,7 +111,7 @@ export default function LandingPage({ locale }: { locale: Locale }) {
 
     <section className="landing-close">
       <div className="landing-wrap landing-close-inner">
-        <Image src={fitMascot} alt="" sizes="(max-width: 430px) 54px, 112px" />
+        <LandingMascot className="landing-close-mascot" sizes="(max-width: 430px) 54px, 112px" />
         <h2 className="landing-section-title">{copy.close}</h2>
         <PublicEntryLink locale={locale} label={copy.startPlan} />
       </div>

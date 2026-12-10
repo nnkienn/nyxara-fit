@@ -1,17 +1,31 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { InterfaceCopy } from "@nyxara-fit/shared";
 import { NavIcon } from "@/components/layout/nav-icon";
 import { FitMascotActivity } from "@/modules/health/components/fit-mascot-activity";
 
-// nnkienn: phát minh họa khi người dùng yêu cầu; ví dụ hỏi đáp hiện sẵn dạng hội thoại, khác khối Câu hỏi thường gặp
+// nnkienn: phát minh họa khi người dùng yêu cầu; hội thoại mẫu diễn một lần khi cuộn tới (hỏi, Fit gõ, trả lời)
 export function LandingFitDemo({ copy }: { copy: InterfaceCopy["entry"]["fitDemo"] }) {
   const stage = useRef<HTMLDivElement>(null);
+  const chat = useRef<HTMLElement>(null);
   const [visible, setVisible] = useState(false);
+  const [chatSeen, setChatSeen] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(true);
   const [wantsPlayback, setWantsPlayback] = useState(false);
   const playing = visible && wantsPlayback && !reducedMotion;
+
+  useEffect(() => {
+    if (!chat.current) return;
+    // nnkienn: chỉ bắt đầu hội thoại khi khung chat đã lọt vào màn hình, diễn một lần rồi thôi theo dõi
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      setChatSeen(true);
+      observer.disconnect();
+    }, { threshold: .35 });
+    observer.observe(chat.current);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     if (!stage.current) return;
@@ -42,11 +56,14 @@ export function LandingFitDemo({ copy }: { copy: InterfaceCopy["entry"]["fitDemo
         <NavIcon name={wantsPlayback ? "pause" : "play"} />{wantsPlayback ? copy.pause : copy.play}
       </button>}
     </div>
-    <figure className="fit-demo-example">
+    <figure className="fit-demo-example" ref={chat} data-play={chatSeen || undefined}>
       <figcaption>{copy.example}</figcaption>
-      <ol>{copy.topics.map(({ question, answer }) => <li key={question}>
+      <ol>{copy.topics.map(({ question, answer }, index) => <li key={question} style={{ "--turn": index } as CSSProperties}>
         <p className="fit-demo-question">{question}</p>
-        <p className="fit-demo-answer">{answer}</p>
+        <div className="fit-demo-reply">
+          <span className="fit-demo-typing" aria-hidden="true"><i /><i /><i /></span>
+          <p className="fit-demo-answer">{answer}</p>
+        </div>
       </li>)}</ol>
     </figure>
   </section>;
