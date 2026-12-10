@@ -11,7 +11,7 @@ import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
 export default function LandingPage({ locale }: { locale: Locale }) {
   const { t } = interfaceCopy(locale);
   const copy = t.entry;
-  const { nutrition, coachGuide } = copy;
+  const { nutrition } = copy;
   const guide = localizedPaths.guide[locale];
   const url = localizedAlternates("home", locale)?.canonical;
   const schema = url && JSON.stringify({
@@ -27,64 +27,19 @@ export default function LandingPage({ locale }: { locale: Locale }) {
     <section className="landing-hero" aria-labelledby="landing-title">
       <div className="landing-wrap hero-layout">
         <div className="hero-copy">
-          <h1 id="landing-title">{copy.heroTitle} <br />{copy.heroTitleEnd}</h1>
+          <h1 id="landing-title">{copy.heroTitle} <span>{copy.heroTitleEnd}</span></h1>
           <p className="hero-description">{copy.description}</p>
           <div className="hero-actions">
             <PublicEntryLink locale={locale} label={copy.startPlan} />
-            <Link href="#fit-demo" className="secondary">{copy.fitDemo.play}</Link>
-          </div>
-          <ul className="hero-chips" role="list">
-            <li><NavIcon name="workout" />{copy.homeSetting}</li>
-            <li><NavIcon name="bowl" />{t.journal.logMeal}</li>
-            <li><NavIcon name="water" />{copy.waterTracking}</li>
-          </ul>
-        </div>
-
-        <div className="hero-stage">
-          <Image className="hero-portrait" src="/images/nyxara-fit-gym-portrait.webp" alt={copy.image}
-            width={672} height={1080} preload sizes="(max-width: 448px) 92vw, (max-width: 900px) 416px, (max-width: 1234px) 36vw, 434px" />
-          <aside className="hero-workout" aria-label={copy.heroWorkout.example}>
-            <Image className="hero-mascot" src={fitMascot} alt="" sizes="96px" />
-            <p className="hero-workout-label">{copy.todayPreview}</p>
-            <h2>{copy.heroWorkout.title}</h2>
-            <ol>
-              {copy.heroWorkout.exercises.map((exercise, index) =>
-                <li key={exercise}><span aria-hidden="true">{index + 1}</span>{exercise}</li>)}
-            </ol>
-            <PublicEntryLink locale={locale} label={t.workout.start} />
-          </aside>
-          <div className="hero-water">
-            <span className="hero-water-icon"><NavIcon name="water" /></span>
-            <div><p>{t.dashboard.water}</p><strong>+{t.dashboard.waterQuickAmount.replace("{amount}", "250")}</strong></div>
+            <a href="#features" className="secondary">{copy.previewPlan}</a>
           </div>
         </div>
-      </div>
-    </section>
-
-    <LandingFitDemo copy={copy.fitDemo} />
-
-    <section id="display" className="landing-wrap mode-preview" aria-labelledby="mode-title">
-      <div className="mode-preview-heading">
-        <h2 id="mode-title" className="landing-section-title">{copy.modesTitle}</h2>
-        <p>{copy.modesBody}</p>
-      </div>
-      <div className="mode-samples">
-        <figure id="standard-preview">
-          <figcaption><h3>{copy.standard}</h3><p>{copy.standardBody}</p></figcaption>
-          <Image className="landing-screenshot" src="/images/product-today.webp" alt={copy.screenshots.today}
-            width={780} height={1688} sizes="(max-width: 352px) 90vw, 320px" />
-        </figure>
-        <figure id="simple-preview">
-          <figcaption><h3>{copy.simple}</h3><p>{copy.simpleBody}</p></figcaption>
-          <Image className="landing-screenshot" src="/images/product-simple.webp" alt={copy.screenshots.simple}
-            width={780} height={1688} sizes="(max-width: 352px) 90vw, 320px" />
-        </figure>
+        <Image className="hero-photo" src="/images/nyxara-fit-gym-workout.webp" alt={copy.image}
+          width={1440} height={1080} preload sizes="(max-width: 760px) 94vw, (max-width: 1240px) 51vw, 620px" />
       </div>
     </section>
 
     <section id="features" className="landing-wrap landing-split product-tour" aria-labelledby="feature-title">
-      <Image className="landing-screenshot workout-image" src="/images/product-week.webp" alt={copy.screenshots.week}
-        width={780} height={1688} sizes="(max-width: 352px) 90vw, 320px" />
       <div className="landing-section-copy">
         <h2 id="feature-title" className="landing-section-title">{copy.fit}</h2>
         <p>{copy.fitBody}</p>
@@ -92,6 +47,10 @@ export default function LandingPage({ locale }: { locale: Locale }) {
           {copy.workflow.map(({ title, text }) => <li key={title}><h3>{title}</h3><p>{text}</p></li>)}
         </ol>
         <Link href={guide} className="landing-text-link">{copy.guide}</Link>
+      </div>
+      <div className="workout-preview">
+        <Image className="landing-screenshot" src="/images/product-week.webp" alt={copy.screenshots.week}
+          width={780} height={1688} sizes="(max-width: 360px) 72vw, 270px" />
       </div>
     </section>
 
@@ -121,15 +80,26 @@ export default function LandingPage({ locale }: { locale: Locale }) {
       </div>
     </section>
 
-    <section className="coach-guide-section" aria-labelledby="coach-guide-title">
-      <div className="landing-wrap landing-split coach-guide-layout">
-        <Image className="coach-guide-image" src="/images/nyxara-fit-together.webp" alt={coachGuide.image} width={1080} height={1350}
-          sizes="(max-width: 460px) 92vw, 420px" />
-        <div className="landing-section-copy">
-          <h2 id="coach-guide-title" className="landing-section-title">{coachGuide.title}</h2>
-          <p>{coachGuide.body}</p>
-          <Link href={guide} className="secondary">{coachGuide.action}</Link>
-        </div>
+    <div className="landing-demo">
+      <LandingFitDemo copy={copy.fitDemo} />
+    </div>
+
+    <section id="display" className="landing-wrap mode-preview" aria-labelledby="mode-title">
+      <div className="mode-preview-heading">
+        <h2 id="mode-title" className="landing-section-title">{copy.modesTitle}</h2>
+        <p>{copy.modesBody}</p>
+      </div>
+      <div className="mode-samples">
+        <figure id="standard-preview">
+          <figcaption><h3>{copy.standard}</h3><p>{copy.standardBody}</p></figcaption>
+          <Image className="landing-screenshot" src="/images/product-today.webp" alt={copy.screenshots.today}
+            width={780} height={1688} sizes="(max-width: 352px) 90vw, 272px" />
+        </figure>
+        <figure id="simple-preview">
+          <figcaption><h3>{copy.simple}</h3><p>{copy.simpleBody}</p></figcaption>
+          <Image className="landing-screenshot" src="/images/product-simple.webp" alt={copy.screenshots.simple}
+            width={780} height={1688} sizes="(max-width: 352px) 90vw, 272px" />
+        </figure>
       </div>
     </section>
 
