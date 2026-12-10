@@ -36,7 +36,7 @@ def usda_food(row) -> USDAFood:
     return USDAFood(row.fdc_id, FoodLabel(
         row.name, row.kcal, 100, "g",
         source_url=f"https://fdc.nal.usda.gov/food-details/{row.fdc_id}/nutrients",
-        macros=MealMacros(row.protein_g, row.fat_g, row.carb_g),
+        macros=MealMacros(row.protein_g, row.fat_g, row.carb_g), nutrition_source="usda",
     ))
 
 

@@ -60,7 +60,7 @@ def load_foods(path: Path, portions_path: Path) -> dict[str, CatalogFood]:
             record.name, record.kcal, 100, "g",
             source_url=f"https://fdc.nal.usda.gov/food-details/{record.fdc_id}/nutrients",
             macros=MealMacros(record.protein_g, record.fat_g, record.carb_g),
-            nutrition_source="dish_catalog",
+            nutrition_source="usda",
         ), record.aliases, tuple(portions.get(record.id, ())))
         for record in records
     }

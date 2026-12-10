@@ -84,7 +84,7 @@ class ManualItemInput(BaseModel):
         values = self.reference_macros.model_dump() if self.reference_macros is not None else {}
         label = FoodLabel(
             self.name, self.reference_kcal, reference_amount, self.unit,
-            macros=MealMacros(**values),
+            macros=MealMacros(**values), nutrition_source="manual",
         )
         return ManualPortion(label, self.amount)
 

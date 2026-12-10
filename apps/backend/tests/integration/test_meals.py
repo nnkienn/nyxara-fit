@@ -188,6 +188,7 @@ async def test_barcode_adapter_uses_serving(auth_case):
         meal = draft.json()
         assert meal["calories"] == 192
         assert meal["items"][1]["food"]["barcode"] == BARCODE
+        assert [item["food"]["nutrition_source"] for item in meal["items"]] == ["manual", "barcode"]
         assert meal["items"][1]["macros"] == {"protein_g": 0.6, "fat_g": None, "carb_g": 4.1}
         del product["nutriments"]["energy-kcal_serving"]
         assert (await client.get(f"/foods/barcodes/{BARCODE}", headers=headers)).status_code == 422

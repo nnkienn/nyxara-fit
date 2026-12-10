@@ -8,7 +8,8 @@ from uuid import UUID
 from app.domain.numbers import round_half_up
 
 MealUnit = Literal["g", "ml", "serving"]
-NutritionSource = Literal["dish_catalog", "barcode", "ai_estimate"]
+# nnkienn: nguồn số dinh dưỡng của từng món, giao diện chỉ hiển thị theo giá trị này
+NutritionSource = Literal["dish_catalog", "usda", "barcode", "ai_estimate", "manual"]
 MealType = Literal["breakfast", "lunch", "dinner", "snack"]
 
 
