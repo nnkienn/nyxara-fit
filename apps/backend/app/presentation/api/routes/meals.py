@@ -2,7 +2,7 @@ from dataclasses import replace
 from datetime import date
 from functools import partial
 from typing import Annotated, Literal, Self
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Path, Query, Request, Response
 from pydantic import (
@@ -10,15 +10,18 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    StrictBool,
     StringConstraints,
     model_validator,
 )
 
+from app.application.nutrition.estimates import NutritionQuote
 from app.application.nutrition.meals import (
     BarcodePortion,
     CatalogFood,
     CatalogPortion,
     DishSelection,
+    EstimatePortion,
     ManualPortion,
     MealLog,
 )
@@ -34,6 +37,7 @@ from app.domain.nutrition.meals import (
     MealUnit,
     normalize_barcode,
 )
+from app.domain.text import terms
 from app.presentation.api.auth_dependencies import CurrentActor
 from app.presentation.api.dependencies import BackupAI, Meals
 from app.presentation.api.photo_upload import PHOTO_REQUEST, read_photo_upload
@@ -123,8 +127,21 @@ class DishItemInput(DishSelection):
         return DishSelection.model_validate(self.model_dump(exclude={"source"}))
 
 
+# nnkienn: gửi mã ước tính từ bản xem trước và lượng người dùng xác nhận
+class EstimateItemInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source: Literal["ai_estimate"]
+    estimate_id: UUID
+    amount: Amount
+
+    # nnkienn: backend tra lại nhãn gốc trước khi lưu
+    def portion(self) -> EstimatePortion:
+        return EstimatePortion(self.estimate_id, self.amount)
+
+
 ItemInput = Annotated[
-    ManualItemInput | BarcodeItemInput | CatalogItemInput | DishItemInput,
+    ManualItemInput | BarcodeItemInput | CatalogItemInput | DishItemInput | EstimateItemInput,
     Field(discriminator="source"),
 ]
 
@@ -134,7 +151,9 @@ class DraftInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     items: Annotated[list[ItemInput], Field(min_length=1, max_length=12)]
+    photo_review_id: UUID | None = None
     client_id: UUID | None = None
+    confirm_unusual: StrictBool = False
     day: date | None = None
     meal_type: MealType | None = None
 
@@ -153,6 +172,7 @@ class MealPortionsInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     amounts: Annotated[list[Amount], Field(min_length=1, max_length=12)]
+    confirm_unusual: StrictBool = False
 
 
 # nnkienn: tìm món xác nhận được theo tên hoặc cách gọi địa phương
@@ -178,7 +198,10 @@ async def search_dishes(
 
 # nnkienn: tải kho và các cỡ đã tính về thiết bị để xem khi mất mạng
 @router.get("/dishes/catalog", operation_id="exportDishCatalog")
-async def export_dish_catalog(actor: CurrentActor, service: Meals) -> DishCatalogExport:
+async def export_dish_catalog(
+    actor: CurrentActor, service: Meals, response: Response,
+) -> DishCatalogExport:
+    response.headers["Cache-Control"] = "no-cache"
     return service.offline_catalog(actor)
 
 
@@ -189,6 +212,27 @@ async def get_dish(
     option: Annotated[list[str] | None, Query(max_length=10)] = None,
 ) -> Dish:
     return service.dish(actor, dish_id, tuple(option or ()))
+
+
+# nnkienn: yêu cầu tra một tên món, mã vạch và lượng ăn nếu đã biết
+class MealQuoteInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+    barcode: Barcode | None = None
+    amount: Amount | None = None
+
+
+# nnkienn: xem trước nguồn số và sai số của món lạ, không tự lưu
+@router.post("/meals/estimate", operation_id="estimateMeal")
+async def estimate_meal(
+    payload: MealQuoteInput, actor: CurrentActor, service: Meals, backup: BackupAI,
+    request: Request, response: Response,
+) -> NutritionQuote:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.quote(
+        actor, payload.name, payload.barcode, payload.amount, request.app.state.llm, backup,
+    )
 
 
 # nnkienn: "trưa nay ăn 1 chén cơm" → trả khẩu phần xem trước để xác nhận
@@ -213,10 +257,17 @@ async def log_meal_photo(
     response.headers["Cache-Control"] = "no-store"
     state = request.app.state
     preview = await state.photo_cache.recognize(
-        actor.profile_id, "meal-v2", image, MealLog,
+        actor.profile_id, f"meal-v2:{service.dish_catalog.version}", image, MealLog,
         partial(service.recognize_photo, actor, image, state.food_tracking_vision, backup),
     )
-    return replace(preview, day=day, meal_type=meal_type)
+    review_id = None
+    if preview.suggestions:
+        review_id = uuid4()
+        first = preview.suggestions[0]
+        choice = ("dish:" + first.dish_id if first.dish_id
+                  else "name:" + " ".join(terms(first.name)))
+        await state.photo_cache.remember_first_photo_choice(actor.profile_id, review_id, choice)
+    return replace(preview, day=day, meal_type=meal_type, photo_review_id=review_id)
 
 
 # nnkienn: ngày và loại bữa do người dùng chọn qua bản xem trước
@@ -224,6 +275,7 @@ class RepeatMealInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     client_id: UUID | None = None
+    confirm_unusual: StrictBool = False
 
     day: date | None = None
     meal_type: MealType | None = None
@@ -231,6 +283,7 @@ class RepeatMealInput(BaseModel):
 
 # nnkienn: gửi lựa chọn món/cỡ qua luồng ghi bữa hiện có
 class MealSelectionInput(RepeatMealInput):
+    photo_review_id: UUID | None = None
     items: Annotated[list[DishSelection | ItemInput], Field(min_length=1, max_length=12)]
 
 
@@ -245,7 +298,8 @@ async def log_meal_selection(
     ]
     return await service.log_mentions(
         actor, day=payload.day, meal_type=payload.meal_type,
-        client_id=payload.client_id, selected=portions,
+        client_id=payload.client_id, selected=portions, confirm_unusual=payload.confirm_unusual,
+        photo_review_id=payload.photo_review_id,
     )
 
 
@@ -256,7 +310,10 @@ async def repeat_meal(
     service: Meals, response: Response,
 ) -> Meal:
     response.headers["Cache-Control"] = "no-store"
-    return await service.repeat(actor, meal_id, payload.day, payload.meal_type, payload.client_id)
+    return await service.repeat(
+        actor, meal_id, payload.day, payload.meal_type, payload.client_id,
+        confirm_unusual=payload.confirm_unusual,
+    )
 
 
 # nnkienn: trả nhãn, đơn vị và nguồn để kiểm lại trước khi lập biên nhận khẩu phần
@@ -277,7 +334,8 @@ async def draft_meal(
     response.headers["Cache-Control"] = "no-store"
     return await service.draft(
         actor, [item.portion() for item in payload.items], payload.day, payload.meal_type,
-        client_id=payload.client_id,
+        client_id=payload.client_id, confirm_unusual=payload.confirm_unusual,
+        photo_review_id=payload.photo_review_id,
     )
 
 
@@ -285,9 +343,10 @@ async def draft_meal(
 @router.put("/meals/{meal_id}/confirmation", operation_id="confirmMeal")
 async def confirm_meal(
     meal_id: UUID, actor: CurrentActor, service: Meals, response: Response,
+    confirm_unusual: bool = False,
 ) -> Meal:
     response.headers["Cache-Control"] = "no-store"
-    return await service.confirm(actor, meal_id)
+    return await service.confirm(actor, meal_id, confirm_unusual=confirm_unusual)
 
 
 # nnkienn: tổng ngày theo múi giờ hồ sơ, phân trang danh sách lịch sử trong ngày
@@ -359,7 +418,9 @@ async def update_meal_portions(
     service: Meals, response: Response,
 ) -> Meal:
     response.headers["Cache-Control"] = "no-store"
-    return await service.edit_portions(actor, meal_id, payload.amounts)
+    return await service.edit_portions(
+        actor, meal_id, payload.amounts, confirm_unusual=payload.confirm_unusual,
+    )
 
 
 # nnkienn: cho phép bỏ bản nháp hoặc xóa bữa đã xác nhận

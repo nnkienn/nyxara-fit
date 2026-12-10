@@ -113,3 +113,12 @@ Các trường `met` và `met_code` trong `exercises.json` lấy giá trị từ
 
 - `02022` 3,8 cho kéo xà, `02024` 2,8 cho bài thân giữa nhẹ, `02052` 5,0 cho squat và gập hông có tạ, `02054` 3,5 cho các bài kháng lực khác, `02056` 3,0 cho kháng lực thân người, `02101` 2,3 cho vận động khớp nhẹ, `02140` 2,5 làm đại diện cho bài nhẹ có ghế và thăng bằng, `02340` 2,8 cho đứng lên ngồi xuống ghế. [Compendium 2024, bài điều hoà thể lực](https://pacompendium.com/conditioning-exercise/)
 - `17151` 2,3 cho đi rất chậm và `17152` 2,8 làm đại diện cho bước tại chỗ và bước ngang nhẹ. [Compendium 2024, đi bộ](https://pacompendium.com/walking/)
+
+## Kho nguyên liệu USDA cho món ngoài kho
+
+Lệnh `python -m app.presentation.cli.seed_usda` nhập dữ liệu CC0 từ các bản phát hành cố định dưới đây. Mã phần dinh dưỡng là 1008 cho kcal và 1003/1004/1005 cho đạm, chất béo và tinh bột, theo 100 g. Bản ghi thiếu trường vẫn được giữ nhưng chỉ bản ghi đủ số mới vào tập ứng viên tính món. [Giấy phép FoodData Central](https://fdc.nal.usda.gov/api-guide/#licensing)
+
+| Phiên bản | SHA-256 |
+|---|---|
+| [SR Legacy 2018-04 CSV](https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_csv_2018-04.zip) | `b80817294b8850530aaedf2e515c02593b1824f763a0ff356e5c2081643e6fd0` |
+| [FNDDS 2021–2023, phát hành 2024-10-31 JSON](https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_survey_food_json_2024-10-31.zip) | `dfb06ae7ddc397ccd570b91c14b75438ab2ba39f64f22d321f61d4a52a77f3eb` |

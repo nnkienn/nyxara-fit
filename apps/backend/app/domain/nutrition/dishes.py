@@ -16,6 +16,7 @@ SIZE_FACTORS: dict[DishSize, Decimal] = {
 class Ingredient:
     food_id: str
     grams: float
+    name: str | None = None
 
 
 # nnkienn: một cách chế biến hoặc món ăn kèm thay đổi công thức chuẩn
@@ -72,7 +73,8 @@ def recipe_label(
     if weight <= 0 or min(kcal, protein, fat, carb) < 0:
         raise ValueError("Công thức có khối lượng hoặc thành phần dinh dưỡng sai.")
     return FoodLabel(name, float(kcal), float(weight), "g",
-                     macros=MealMacros(float(protein), float(fat), float(carb)))
+                     macros=MealMacros(float(protein), float(fat), float(carb)),
+                     nutrition_source="dish_catalog")
 
 
 # nnkienn: dùng chung phép tính khẩu phần cho kho, ghi bữa và gợi ý gần bữa

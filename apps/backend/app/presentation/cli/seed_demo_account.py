@@ -12,6 +12,7 @@ from starlette.datastructures import State
 
 from app.application.auth.accounts import AuthService
 from app.application.health.profile import HEALTH_CONSENT_VERSION, HealthProfileService
+from app.application.nutrition.estimates import DishEstimator
 from app.application.nutrition.meals import CatalogPortion, MealService
 from app.application.tracking.logs import TrackingService
 from app.application.training.training_plan import TrainingPlanService
@@ -22,6 +23,8 @@ from app.domain.health.profile import HealthProfile, ScreeningAnswers
 from app.domain.nutrition.calories import WeighIn
 from app.infrastructure.adapters.auth.store import SQLAuthStore
 from app.infrastructure.adapters.health.store import SQLHealthStore
+from app.infrastructure.adapters.meals.catalog import export_catalog
+from app.infrastructure.adapters.meals.estimates import SQLEstimateStore
 from app.infrastructure.adapters.meals.store import SQLMealStore
 from app.infrastructure.adapters.tracking.store import SQLTrackingStore
 from app.presentation.api.main import create_app, lifespan
@@ -84,8 +87,11 @@ async def seed_demo_account(state: State, db: AsyncSession, email: str, password
     meals = MealService(
         SQLMealStore(db), health_store, state.food_catalog, state.auth_limiter.limit_food_lookup,
         state.foods, state.food_search, state.auth_limiter.limit_food_search,
-        dishes=state.dishes, tracking=SQLTrackingStore(db),
-        exercise_met=state.exercise_met, dish_catalog=state.dish_catalog,
+        dishes=state.fixture_dishes, tracking=SQLTrackingStore(db),
+        exercise_met=state.exercise_met, dish_catalog=export_catalog(state.fixture_dishes),
+        photos=state.photo_cache,
+        estimator=DishEstimator(SQLEstimateStore(db), state.food_search,
+                                state.settings.llm_embedding_model),
     )
     for days_ago, portions in (
         (2, [CatalogPortion("pho-thit", 350)]),

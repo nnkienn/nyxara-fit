@@ -1,5 +1,6 @@
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
+from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -9,10 +10,12 @@ from pydantic import ValidationError
 from test_meals import prepare_health, sign_in
 
 from app.config import Settings
+from app.domain.auth.accounts import Actor
 from app.domain.ports.llm import LLMUnavailable
 from app.infrastructure.adapters.auth import rate_limiter
 from app.infrastructure.adapters.llm.fake import FakeLLM
 from app.presentation.api import main as api_main
+from app.presentation.api.auth_dependencies import current_actor
 
 
 # nnkienn: ghi bữa bằng lời: xem trước, xác nhận, nhớ khẩu phần riêng và hoàn tác
@@ -234,10 +237,11 @@ async def test_photo_meal_log(auth_case):
     json_headers = {key: value for key, value in headers.items() if key != "Content-Type"}
     saved = await client.post("/meals/log/selection", headers=json_headers, json={
         "items": [{"dish_id": "trung-chien", "size": "small", "quantity": 1}], "meal_type": "snack",
+        "photo_review_id": review["photo_review_id"],
     })
     assert saved.json()["status"] == "saved" and saved.json()["meal"]["calories"] == 87
     meal = saved.json()["meal"]
-    assert meal["meal_type"] == "snack"
+    assert meal["meal_type"] == "snack" and meal["photo_first_changed"] is False
     repeated = await client.post(f"/meals/{meal['id']}/repeat", headers=json_headers, json={})
     assert repeated.status_code == 201
     assert repeated.json()["items"] == meal["items"]
@@ -258,6 +262,27 @@ async def test_photo_meal_log(auth_case):
         with Image.open(BytesIO(call.image)) as cleaned:
             assert cleaned.format == "JPEG" and not cleaned.getexif()
             assert max(cleaned.size) <= 768
+
+    switched = await client.post("/meals/log/selection", headers=json_headers, json={
+        "items": [{"dish_id": "tom-luoc", "size": "medium", "quantity": 1}],
+        "photo_review_id": duplicate.json()["photo_review_id"],
+    })
+    assert switched.json()["meal"]["photo_first_changed"] is True
+    endpoint = "/admin/dish-photo-quality"
+    assert (await client.get(endpoint, headers=json_headers)).status_code == 403
+
+    # nnkienn: xem số gộp, một lần giữ nguyên và một lần đổi món
+    async def admin_actor():
+        return Actor(uuid4(), uuid4(), UUID(profile), True, frozenset(), True, "admin", True)
+
+    app = client._transport.app
+    app.dependency_overrides[current_actor] = admin_actor
+    try:
+        assert (await client.get(endpoint, headers=json_headers)).json() == {
+            "total": 2, "changed": 1, "changed_rate": 0.5, "needs_review": True,
+        }
+    finally:
+        app.dependency_overrides.pop(current_actor)
 
 
 # nnkienn: từ chối ảnh trước khi đọc body nếu chưa xác minh hoặc chưa có hồ sơ

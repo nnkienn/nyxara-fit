@@ -120,6 +120,13 @@ class SQLMealStore:
             meal_logs.c.id == meal_id, meal_logs.c.profile_id == profile_id
         ))
 
+    # nnkienn: dùng cùng phép cộng ngày cho kiểm tra và nhật ký
+    async def consumed_calories(self, profile_id: UUID, day: date) -> int:
+        totals = await self.db.execute(
+            confirmed_meal_totals(profile_id).where(meal_logs.c.day == day)
+        )
+        return totals.mappings().one()["consumed_calories"]
+
     # nnkienn: chỉ cộng bữa đã xác nhận, kể cả các dòng ngoài trang hiện tại
     # tổng theo loại bữa xếp sáng → phụ, chưa phân loại cuối
     async def confirmed(

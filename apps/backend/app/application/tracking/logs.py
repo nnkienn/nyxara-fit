@@ -246,6 +246,7 @@ class TrackingService:
                     )
                     points.append(nutrition_day(
                         point.day, targets.calories, point.nutrition.consumed_calories, expended,
+                        today=now.astimezone(ZoneInfo(profile.timezone)).date(),
                     ))
                 nutrition = summarize_nutrition(tuple(points))
         streak = weekly_streak(

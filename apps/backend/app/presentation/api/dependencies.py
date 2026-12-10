@@ -6,7 +6,9 @@ from fastapi import Depends, Request
 
 from app.application.health.ai_preferences import AIBackup, AIPreferences
 from app.application.health.profile import HealthProfileService
-from app.application.nutrition.meals import MealService
+from app.application.nutrition.estimates import DishEstimator
+from app.application.nutrition.food_search import FoodSearch
+from app.application.nutrition.meals import CatalogFood, FoodPortion, MealService
 from app.application.push import PushService
 from app.application.tracking.logs import TrackingService
 from app.application.training.exercise_guidance import ExerciseGuidanceService
@@ -15,6 +17,8 @@ from app.application.training.training_plan import TrainingPlanService
 from app.application.training.video_review import VideoReviewService
 from app.domain.ports.health import HealthStore
 from app.infrastructure.adapters.health.store import SQLHealthStore
+from app.infrastructure.adapters.meals.catalog import approved_dishes, export_catalog
+from app.infrastructure.adapters.meals.estimates import SQLEstimateStore
 from app.infrastructure.adapters.meals.store import SQLMealStore
 from app.infrastructure.adapters.push.push import public_push_key
 from app.infrastructure.adapters.push.push_store import SQLPushStore
@@ -90,12 +94,37 @@ VideoReviews = Annotated[VideoReviewService, Depends(video_review_service)]
 async def meal_service(request: Request) -> AsyncIterator[MealService]:
     state = request.app.state
     async with state.session_factory() as session:
+        async with session.begin():
+            published = await approved_dishes(session)
+        dishes = state.fixture_dishes | published
+        foods = state.foods
+        search = state.food_search
+        export = export_catalog(dishes)
+        if published:
+            foods = {
+                dish.id: CatalogFood(
+                    dish.id, dish.portions[0].item.food, dish.aliases,
+                    tuple(FoodPortion(part.unit, part.item.amount, dish.source)
+                          for part in dish.portions if part.size == "medium"),
+                ) for dish in published.values()
+            } | foods
+            indexed = getattr(state, "published_food_search", None)
+            if indexed is None or indexed[0] != export.version:
+                search = FoodSearch(
+                    {key: (food.label.name, *food.aliases) for key, food in foods.items()},
+                    search.embedder,
+                )
+                state.published_food_search = (export.version, search)
+            else:
+                search = indexed[1]
         yield MealService(
             SQLMealStore(session), SQLHealthStore(session), state.food_catalog,
-            state.auth_limiter.limit_food_lookup, state.foods,
-            state.food_search, state.auth_limiter.limit_food_search, dishes=state.dishes,
+            state.auth_limiter.limit_food_lookup, foods,
+            search, state.auth_limiter.limit_food_search, dishes=dishes,
             tracking=SQLTrackingStore(session), exercise_met=state.exercise_met,
-            dish_catalog=state.dish_catalog,
+            dish_catalog=export, photos=state.photo_cache,
+            estimator=DishEstimator(SQLEstimateStore(session), search,
+                                    state.settings.llm_embedding_model),
         )
 
 

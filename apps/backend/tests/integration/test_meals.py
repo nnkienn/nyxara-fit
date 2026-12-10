@@ -278,3 +278,34 @@ async def test_offline_dish_catalog_and_meal_retry(auth_case):
     assert independent["meal"]["id"] != created["meal"]["id"]
     assert independent["meal"]["calories"] == 150
     assert (await client.get("/meals/today", headers=headers)).json()["total"] == 1
+
+
+
+# nnkienn: bữa vượt ngưỡng cần đồng ý rõ và lần xác nhận nháp kiểm lại tổng ngày
+@pytest.mark.anyio
+async def test_meal_unusual_amount_requires_acknowledgement(auth_case):
+    client, mail, _ = auth_case
+    profile, headers = await sign_in(client, mail)
+    await prepare_health(client, profile, headers)
+    url = "/meals/log/selection"
+    dense = {**MANUAL, "reference_kcal": 1000, "amount": 300}
+    payload = {"items": [dense], "client_id": str(uuid4())}
+    warning = await client.post(url, headers=headers, json=payload)
+    assert warning.status_code == 409
+    assert warning.json()["code"] == "meal_confirmation_required"
+    assert warning.json()["warnings"][0]["code"] == "item_over_2000"
+    assert (await client.get("/meals/today", headers=headers)).json()["total"] == 0
+    assert (await client.post(url, headers=headers, json={
+        **payload, "confirm_unusual": True,
+    })).status_code == 200
+    draft = await client.post("/meals/drafts", headers=headers, json={
+        "items": [{**dense, "amount": 200}],
+    })
+    assert draft.status_code == 201
+    next_meal = await client.post(url, headers=headers, json={"items": [MANUAL]})
+    assert next_meal.status_code == 200
+    confirm = f"/meals/{draft.json()['id']}/confirmation"
+    warning = await client.put(confirm, headers=headers)
+    assert warning.status_code == 409
+    assert warning.json()["warnings"][0]["code"] == "day_over_5000"
+    assert (await client.put(confirm + "?confirm_unusual=true", headers=headers)).status_code == 200

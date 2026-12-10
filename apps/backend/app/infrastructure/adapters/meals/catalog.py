@@ -19,7 +19,9 @@ from app.domain.nutrition.dishes import (
 )
 from app.domain.nutrition.meals import FoodLabel, MealMacros
 from app.infrastructure.adapters.exercises.catalog import upsert_catalog_rows
+from app.infrastructure.adapters.meals.estimates import usda_food
 from app.infrastructure.adapters.meals.models import dishes as dishes_table
+from app.infrastructure.adapters.meals.models import usda_foods
 
 Grams = Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]
 
@@ -58,6 +60,7 @@ def load_foods(path: Path, portions_path: Path) -> dict[str, CatalogFood]:
             record.name, record.kcal, 100, "g",
             source_url=f"https://fdc.nal.usda.gov/food-details/{record.fdc_id}/nutrients",
             macros=MealMacros(record.protein_g, record.fat_g, record.carb_g),
+            nutrition_source="dish_catalog",
         ), record.aliases, tuple(portions.get(record.id, ())))
         for record in records
     }
@@ -81,7 +84,7 @@ class DishRecord(BaseModel):
     portions: Annotated[tuple[DishPortionRecord, ...], Field(min_length=1)]
     options: tuple[DishOption, ...]
     suggestible: bool
-    steps: Annotated[tuple[str, ...], Field(min_length=3, max_length=5)]
+    steps: Annotated[tuple[str, ...], Field(max_length=5)]
     source: str
 
 
@@ -121,6 +124,8 @@ async def load_dishes(
 ) -> dict[str, Dish]:
     schema = TypeAdapter(list[DishRecord])
     records = schema.validate_json(path.read_bytes())
+    if any(len(record.steps) < 3 for record in records):
+        raise ValueError("Công thức biên tập cần ít nhất ba bước.")
     checked = build_dishes(records, foods)
     await upsert_catalog_rows(
         db, dishes_table, "id",
@@ -136,3 +141,20 @@ def export_catalog(dishes: dict[str, Dish]) -> DishCatalogExport:
     entries = tuple(dishes.values())
     content = TypeAdapter(tuple[Dish, ...]).dump_json(entries)
     return DishCatalogExport(sha256(content).hexdigest(), entries)
+
+
+
+# nnkienn: đọc món đã duyệt từ Postgres để có hiệu lực cả trên tiến trình API khác
+async def approved_dishes(db: AsyncSession) -> dict[str, Dish]:
+    rows = await db.execute(select(dishes_table).where(
+        dishes_table.c.id.like("approved-%"),
+    ).order_by(dishes_table.c.id))
+    records = [DishRecord.model_validate(dict(row)) for row in rows.mappings()]
+    if not records:
+        return {}
+    ids = {int(part.food_id.removeprefix("usda-"))
+           for record in records for part in record.ingredients}
+    rows = await db.execute(select(usda_foods).where(usda_foods.c.fdc_id.in_(ids)))
+    foods = {f"usda-{item.fdc_id}": CatalogFood(f"usda-{item.fdc_id}", item.label, ())
+             for item in map(usda_food, rows)}
+    return build_dishes(records, foods)

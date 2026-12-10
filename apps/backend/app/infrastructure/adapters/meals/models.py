@@ -4,6 +4,7 @@ from sqlalchemy import (
     Column,
     Date,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -15,6 +16,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
+from sqlalchemy.types import UserDefinedType
 
 from app.infrastructure.adapters.auth.models import profiles
 from app.infrastructure.database import Base
@@ -33,6 +35,7 @@ meal_logs = Table(
     Column("macros", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
     Column("meal_type", Text),
     Column("client_id", Uuid),
+    Column("photo_first_changed", Boolean),
     UniqueConstraint("profile_id", "client_id", name="uq_meal_logs_profile_client_id"),
     CheckConstraint("calories >= 0", name="ck_meal_logs_calories"),
     CheckConstraint(
@@ -79,4 +82,58 @@ dishes = Table(
     Column("suggestible", Boolean, nullable=False),
     Column("steps", ARRAY(Text), nullable=False),
     Column("source", Text, nullable=False),
+)
+
+
+
+# nnkienn: kiểu vector của extension PostgreSQL có sẵn
+class Vector(UserDefinedType):
+    cache_ok = True
+
+    # nnkienn: dùng vector không cố định chiều theo model đã seed
+    def get_col_spec(self, **kwargs):
+        return "vector"
+
+
+# nnkienn: lưu các bản ghi USDA và vector theo phiên bản model embedding
+usda_foods = Table(
+    "usda_foods", Base.metadata,
+    Column("fdc_id", Integer, primary_key=True),
+    Column("name", Text, nullable=False),
+    Column("release", Text, nullable=False),
+    Column("kcal", Float),
+    Column("protein_g", Float),
+    Column("fat_g", Float),
+    Column("carb_g", Float),
+    Column("embedding_model", Text, nullable=False),
+    Column("embedding", Vector(), nullable=False),
+)
+
+
+# nnkienn: kết quả phân tích đã qua kiểm tra, chỉ khóa theo tên món chuẩn hoá
+dish_estimates = Table(
+    "dish_estimates", Base.metadata,
+    Column("id", Uuid, primary_key=True),
+    Column("name_key", Text, nullable=False, unique=True),
+    Column("data", JSONB, nullable=False),
+)
+
+
+# nnkienn: hàng chờ công thức, quyết định chỉ do quản trị viên thực hiện
+dish_candidates = Table(
+    "dish_candidates", Base.metadata,
+    Column("estimate_id", ForeignKey(dish_estimates.c.id), primary_key=True),
+    Column("status", Text, nullable=False, server_default="pending"),
+    CheckConstraint("status IN ('pending', 'approved', 'rejected')",
+                    name="ck_dish_candidates_status"),
+)
+
+
+# nnkienn: tách xác nhận riêng của hồ sơ khỏi kho món công khai
+dish_candidate_votes = Table(
+    "dish_candidate_votes", Base.metadata,
+    Column("estimate_id", ForeignKey(dish_candidates.c.estimate_id, ondelete="CASCADE"),
+           primary_key=True),
+    Column("profile_id", ForeignKey(profiles.c.id, ondelete="CASCADE"), primary_key=True),
+    Column("grams", Float, nullable=False),
 )

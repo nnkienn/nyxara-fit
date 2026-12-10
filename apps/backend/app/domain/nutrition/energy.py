@@ -48,7 +48,7 @@ def workout_energy(
 @dataclass(frozen=True)
 class NutritionDay:
     day: date
-    status: Literal["unlogged", "within_target", "outside_target"]
+    status: Literal["unlogged", "within_target", "outside_target", "possibly_underlogged"]
     calorie_target: int | None = None
     consumed_calories: int | None = None
     expended_calories: int | None = None
@@ -64,7 +64,11 @@ class WeeklyNutrition:
 
 
 # nnkienn: tính ngưỡng ±10% theo mục tiêu của đúng ngày, không xếp loại ngày chưa ghi
-def nutrition_day(day: date, target: int, consumed: int, expenditure: int) -> NutritionDay:
+def nutrition_day(
+    day: date, target: int, consumed: int, expenditure: int, *, today: date | None = None,
+) -> NutritionDay:
+    if today is not None and day < today and consumed < 800:
+        return NutritionDay(day, "possibly_underlogged", target, consumed, expenditure)
     status = "within_target" if 90 * target <= 100 * consumed <= 110 * target else "outside_target"
     return NutritionDay(day, status, target, consumed, expenditure)
 
