@@ -15,7 +15,7 @@ from app.infrastructure.adapters.health.models import plans, workout_logs
 from app.infrastructure.adapters.health.store import workout_schema
 from app.infrastructure.adapters.meals.models import meal_logs
 from app.infrastructure.adapters.meals.store import confirmed_meal_totals, macro_schema
-from app.infrastructure.adapters.tracking.models import water_logs, weigh_ins
+from app.infrastructure.adapters.tracking.models import habit_waterings, water_logs, weigh_ins
 
 water_columns = (water_logs.c.id, water_logs.c.day, water_logs.c.amount_ml, water_logs.c.created_at)
 
@@ -113,6 +113,24 @@ class SQLTrackingStore:
         await self.db.execute(delete(weigh_ins).where(
             weigh_ins.c.profile_id == profile_id, weigh_ins.c.day == day,
         ))
+
+    # nnkienn: cây thói quen — đếm ngày tưới và lấy ngày gần nhất trong một truy vấn
+    async def waterings(self, profile_id: UUID, through: date) -> tuple[int, date | None]:
+        count, last = (await self.db.execute(
+            select(func.count(), func.max(habit_waterings.c.day)).where(
+                habit_waterings.c.profile_id == profile_id, habit_waterings.c.day <= through,
+            )
+        )).one()
+        return count, last
+
+    # nnkienn: cây thói quen — bấm tưới lại trong ngày không cộng thêm
+    async def save_watering(self, profile_id: UUID, day: date, now: datetime) -> None:
+        await self.db.execute(
+            pg_insert(habit_waterings).values(profile_id=profile_id, day=day, created_at=now)
+            .on_conflict_do_nothing(index_elements=[
+                habit_waterings.c.profile_id, habit_waterings.c.day,
+            ])
+        )
 
     # nnkienn: đọc ngày đã hoàn thành từ nhật ký, không lấy buổi dừng vì đau
     async def completed_workout_days(self, profile_id: UUID, through: date) -> tuple[date, ...]:

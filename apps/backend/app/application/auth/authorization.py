@@ -24,6 +24,7 @@ ProfileAction = Literal[
     "create_plan",
     "edit_plan",
     "write_workout",
+    "water_tree",
 ]
 EMAIL_VERIFICATION_ACTIONS: set[ProfileAction] = {
     "write_health_consent",
@@ -35,6 +36,7 @@ EMAIL_VERIFICATION_ACTIONS: set[ProfileAction] = {
     "create_plan",
     "edit_plan",
     "write_workout",
+    "water_tree",
     "ai_preferences",
     "push_preferences",
 }

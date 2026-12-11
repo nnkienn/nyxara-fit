@@ -37,3 +37,12 @@ weigh_ins = Table(
     Column("weight_kg", Numeric(5, 2), nullable=False),
     CheckConstraint("weight_kg BETWEEN 30 AND 250", name="ck_weigh_ins_weight"),
 )
+
+# nnkienn: cây thói quen — mỗi hồ sơ tưới tối đa một lần mỗi ngày địa phương
+habit_waterings = Table(
+    "habit_waterings",
+    Base.metadata,
+    Column("profile_id", ForeignKey(profiles.c.id, ondelete="CASCADE"), primary_key=True),
+    Column("day", Date, primary_key=True),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+)

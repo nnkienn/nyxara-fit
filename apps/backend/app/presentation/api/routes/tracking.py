@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.application.nutrition.food_tracking_photos import WeightPhotoReading
 from app.application.tracking.today_brief import TodayBrief
 from app.application.tracking.weekly_summary import WeeklySummary
+from app.domain.habit_tree import HabitTree
 from app.domain.nutrition.calories import CalorieReview, WeighIn, WeightTrend
 from app.domain.tracking import MAX_WATER_ENTRY_ML, ActivityReport, Period, WaterDay, WaterEntry
 from app.presentation.api.auth_dependencies import CurrentActor
@@ -191,3 +192,17 @@ async def get_weekly_summary(
 ) -> WeeklySummary:
     response.headers["Cache-Control"] = "no-store"
     return await service.weekly_summary(actor, profile_id, day)
+
+
+# nnkienn: cây thói quen — độ lớn cây, tâm trạng và ba việc hôm nay của chính chủ
+@router.get("/habit-tree", tags=["Cây thói quen"], operation_id="getHabitTree")
+async def get_habit_tree(actor: CurrentActor, service: Tracking, response: Response) -> HabitTree:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.habit_tree(actor)
+
+
+# nnkienn: cây thói quen — tưới cây hôm nay, gửi lại trong ngày không cộng thêm
+@router.post("/habit-tree/water", tags=["Cây thói quen"], operation_id="waterHabitTree")
+async def water_habit_tree(actor: CurrentActor, service: Tracking, response: Response) -> HabitTree:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.water_tree(actor)

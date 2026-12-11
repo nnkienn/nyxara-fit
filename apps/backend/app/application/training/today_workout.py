@@ -42,7 +42,7 @@ class TodayWorkoutService:
         authorize(actor, "read", actor.profile_id)
         async with self.store.transaction():
             await self.store.lock_profile(actor.profile_id)
-            view, workout, health, plan = await self._workout_locked(actor.profile_id)
+            view, workout, health, plan = await self.workout_locked(actor.profile_id)
             if (not preview or view.status != "ready" or workout is None
                     or health is None or plan is None):
                 return view
@@ -67,7 +67,7 @@ class TodayWorkoutService:
         authorize(actor, "write_workout", profile_id)
         async with self.store.transaction():
             await self.store.lock_profile(profile_id)
-            view, workout, health, plan = await self._workout_locked(profile_id)
+            view, workout, health, plan = await self.workout_locked(profile_id)
             if workout is None or health is None or plan is None:
                 raise HealthConflict("Hãy mở bài đang tập trước khi đổi bài.")
             choices = await self._workout_alternatives(profile_id, workout, health, plan)
@@ -107,7 +107,7 @@ class TodayWorkoutService:
         authorize(actor, "write_workout", profile_id)
         async with self.store.transaction():
             await self.store.lock_profile(profile_id)
-            view, workout, health, plan = await self._workout_locked(profile_id)
+            view, workout, health, plan = await self.workout_locked(profile_id)
             if view.status == "stopped":
                 return view
             emergency = action == "report_pain" and pain == "urgent"
@@ -155,7 +155,7 @@ class TodayWorkoutService:
             return workout_view(day, plan.id, workout)
 
     # nnkienn: đưa lộ trình cũ vào buổi tập và giữ trạng thái dừng đã ghi trong ngày
-    async def _workout_locked(
+    async def workout_locked(
         self, profile_id: UUID
     ) -> tuple[TodayWorkout, Workout | None, HealthProfile | None, Plan | None]:
         health, screening, day, plan = await active_plan_locked(self.store, profile_id)

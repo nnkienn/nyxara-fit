@@ -29,6 +29,7 @@ def local_midnight(monkeypatch):
 
     monkeypatch.setattr(tracking, "datetime", FrozenDatetime)
     monkeypatch.setattr(meals, "datetime", FrozenDatetime)
+    return FrozenDatetime
 
 
 # nnkienn: kiểm ghi, sửa, gửi lại, xem theo ngày, xóa và tách riêng từng hồ sơ
@@ -276,3 +277,33 @@ async def test_today_brief(auth_case, monkeypatch):
     assert (brief["streak_weeks"], brief["next_day"]) == (1, None)
     assert (brief["week_completed"], brief["week_planned"]) == (0, 0)
     assert brief["weight"]["latest"] == {"day": "2026-03-02", "weight_kg": 79.9}
+
+
+# nnkienn: cây thói quen — chỉ tưới khi đủ nước và bữa đã xác nhận, tưới lại không cộng thêm
+@pytest.mark.anyio
+async def test_habit_tree_watering(auth_case, local_midnight, monkeypatch):
+    monkeypatch.setattr(training_plan, "datetime", local_midnight)
+    client, mail, db = auth_case
+    profile_id, headers = await sign_in(client, mail)
+    await prepare_health(client, profile_id, headers)
+    tree = await client.get("/habit-tree", headers=headers)
+    assert tree.status_code == 200, tree.text
+    assert tree.json()["day"] == str(TODAY)
+    assert tree.json()["stage"] == "seed" and tree.json()["can_water"] is False
+    assert tree.json()["goals"]["workout"] == {"done": True, "state": "rest"}
+    assert (await client.post("/habit-tree/water", headers=headers)).status_code == 409
+
+    entry = {"day": str(TODAY), "amount_ml": 2000}
+    saved = await client.put(f"/water-logs/{uuid4()}", headers=headers, json=entry)
+    assert saved.status_code == 201
+    await db.execute(insert(meal_logs).values(
+        profile_id=UUID(profile_id), id=uuid4(), day=TODAY, created_at=NOW,
+        confirmed_at=NOW, items=[], calories=98, macros={"protein_g": 5, "fat_g": 2, "carb_g": 15},
+    ))
+    ready = (await client.get("/habit-tree", headers=headers)).json()
+    assert ready["can_water"] is True and ready["mood"] == "waiting"
+    watered = await client.post("/habit-tree/water", headers=headers)
+    assert watered.status_code == 200, watered.text
+    assert watered.json()["stage"] == "sprout" and watered.json()["mood"] == "happy"
+    again = await client.post("/habit-tree/water", headers=headers)
+    assert again.json()["watered_days"] == 1 and again.json()["can_water"] is False

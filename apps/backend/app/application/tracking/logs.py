@@ -20,9 +20,11 @@ from app.application.nutrition.food_tracking_photos import WeightPhotoReading, r
 from app.application.prompts.food_tracking import SCALE_PHOTO_V1
 from app.application.tracking.today_brief import TodayBrief, today_brief
 from app.application.tracking.weekly_summary import WeeklySummary, weekly_message, weekly_streak
+from app.application.training.today_workout import TodayWorkoutService
 from app.application.training.training_plan import active_plan_locked
 from app.domain.auth.accounts import Actor
-from app.domain.errors import InvalidTrackingDate, UnsafeGoal
+from app.domain.errors import HealthConflict, InvalidTrackingDate, UnsafeGoal
+from app.domain.habit_tree import HabitTree, habit_goals, habit_tree
 from app.domain.health.profile import body_profile
 from app.domain.nutrition.calories import (
     CalorieReview,
@@ -44,6 +46,7 @@ from app.domain.ports.llm import LLMClient, VisionClient
 from app.domain.ports.tracking import TrackingStore
 from app.domain.tracking import (
     ActivityReport,
+    NutritionTotals,
     Period,
     ReportWindow,
     WaterDay,
@@ -270,6 +273,33 @@ class TrackingService:
         backup = partial(self.ai_backup.backup_for, actor, profile_id) if self.ai_backup else None
         message = await weekly_message(report.current.totals, self.llm, backup)
         return WeeklySummary(report, review, message, streak, nutrition, trend)
+
+    # nnkienn: cây thói quen — ba việc hôm nay và độ lớn cây đọc trong cùng giao dịch hồ sơ
+    async def _habit_tree(self, profile_id: UUID) -> HabitTree:
+        view, *_ = await TodayWorkoutService(self.health).workout_locked(profile_id)
+        point, = await self.store.report_days(
+            profile_id, view.day, view.day, include_nutrition=True,
+        )
+        nutrition = point.nutrition or NutritionTotals()
+        count, last = await self.store.waterings(profile_id, view.day)
+        goals = habit_goals(nutrition.water_ml, nutrition.confirmed_meals, view.status)
+        return habit_tree(view.day, count, last, goals)
+
+    # nnkienn: cây thói quen — chỉ chính chủ xem cây của mình
+    async def habit_tree(self, actor: Actor) -> HabitTree:
+        async with self._profile(actor, "read", actor.profile_id):
+            return await self._habit_tree(actor.profile_id)
+
+    # nnkienn: cây thói quen — tưới khi đủ ba việc; tưới lại trong ngày trả cây hiện tại
+    async def water_tree(self, actor: Actor) -> HabitTree:
+        async with self._profile(actor, "water_tree", actor.profile_id) as (_, now):
+            tree = await self._habit_tree(actor.profile_id)
+            if tree.watered_today:
+                return tree
+            if not tree.can_water:
+                raise HealthConflict("Hãy xong đủ ba việc hôm nay rồi tưới cây nhé.")
+            await self.store.save_watering(actor.profile_id, tree.day, now)
+            return await self._habit_tree(actor.profile_id)
 
     # nnkienn: xét một lần cho tuần vừa kết thúc, giữ khóa cùng luồng sửa số cân
     async def review_calories(self, profile_id: UUID, now: datetime) -> bool:
