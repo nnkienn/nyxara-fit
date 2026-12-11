@@ -7,12 +7,18 @@ import { useFitCopy } from "@/i18n/copy";
 import { LanguageSwitch } from "./language-switch";
 import { FitBrand } from "./fit-brand";
 import { NavIcon } from "./nav-icon";
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { MealCaptureButton } from "@/modules/journal/meal-capture";
 import fitMascot from "../../../../../packages/shared/assets/fit-mascot.png";
 
 const ExerciseQuestions = dynamic(() => import("@/modules/exercises/pages/exercise-questions").then(module => module.ExerciseQuestions));
 export { NavIcon } from "./nav-icon";
+
+const coachEvent = "fit:open-coach";
+// nnkienn: vườn nhỏ — thẻ trong trang mở hộp trò chuyện của Shell mà không cần truyền ref
+export function openFitCoach() {
+  window.dispatchEvent(new Event(coachEvent));
+}
 
 // nnkienn: bảng ghi nhanh mở từ nút + giữa thanh tab, mỗi việc một màu theo loại dữ liệu
 function QuickLog({ sheet }: { sheet: RefObject<HTMLDialogElement | null> }) {
@@ -49,10 +55,16 @@ export function Shell({ children, actions, simple = false, appChrome = false, na
   const [coachOpened, setCoachOpened] = useState(false);
   const hasNavigation = navigation && !simple;
   // nnkienn: tải trò chuyện khi người dùng mở trợ lý
-  const openCoach = () => {
+  const openCoach = useCallback(() => {
     setCoachOpened(true);
     coach.current?.showModal();
-  };
+  }, []);
+  // nnkienn: vườn nhỏ — nghe lời mời trò chuyện từ thẻ Fit trên trang
+  useEffect(() => {
+    if (!hasNavigation) return;
+    window.addEventListener(coachEvent, openCoach);
+    return () => window.removeEventListener(coachEvent, openCoach);
+  }, [hasNavigation, openCoach]);
   return (
     <div data-screen={screen} className={[simple && "simple-mode", appChrome && "app-shell", hasNavigation && "app-shell-nav"].filter(Boolean).join(" ")}>
       {appChrome && <a className="app-skip" href="#app-main">{t.dashboard.skip}</a>}

@@ -1,7 +1,6 @@
 "use client";
 
 import { useFitCopy } from "@/i18n/copy";
-import Image from "next/image";
 import { Link } from "@/i18n/navigation";
 import { useCallback,useEffect,useRef,useState } from "react";
 import { apiData,formatPlanDate,todayAction,todayBriefText,waterProgressData,type components } from "@nyxara-fit/shared";
@@ -9,11 +8,11 @@ import { browserApi,errorText } from "@/client/api";
 import { WeekPlan } from "@/modules/workout/components/week-plan";
 import { WorkoutWeekDots } from "@/modules/workout/components/workout-week-dots";
 import { NavIcon,Notice } from "@/components/layout/shell";
-import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
 import { useActivityReport,weekProgressText } from "@/modules/journal/use-activity-report";
 import { useTodayWorkout } from "@/modules/workout/use-today-workout";
 import { NutritionSummary } from "@/modules/journal/components/nutrition-summary";
 import { WeightJournal } from "@/modules/journal/components/weight-journal";
+import { HabitTreeCard, useHabitTree } from "./habit-tree";
 import "@/modules/journal/nutrition.css";
 
 type Plan = components["schemas"]["Plan"];
@@ -38,6 +37,7 @@ export function Dashboard({ plan, profileId, goal, caution, error, onPlanChange 
 
   const { today, error: workoutError } = useTodayWorkout(attempt, plan.revision);
   const { report, error: reportError, retry: retryReport } = useActivityReport(profileId, "week", undefined, plan.revision);
+  const habit = useHabitTree(`${water?.total_ml}:${nutrition?.day}:${today?.status}:${attempt}`);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -115,7 +115,6 @@ export function Dashboard({ plan, profileId, goal, caution, error, onPlanChange 
           <h1 id="fit-dashboard-title" tabIndex={-1}>{text?.greeting ?? t.dashboard.today}</h1>
           {text?.streak && <p className="fit-tag dashboard-streak"><NavIcon name="flame" />{text.streak}</p>}
         </div>
-        <Image src={fitMascot} alt="" sizes="72px" priority />
       </header>
       {text && <div className="dashboard-basis">
         <p id="fit-plan-basis">{t.dashboard.planBasis}</p>
@@ -154,6 +153,8 @@ export function Dashboard({ plan, profileId, goal, caution, error, onPlanChange 
           <span className="sr-only">{t.loading}</span>
         </div>}
       </section>
+      {/* nnkienn: vườn nhỏ — thẻ cây ngay sau buổi tập (buổi kế tiếp luôn đứng đầu); ghi nước ngay trong thẻ */}
+      <HabitTreeCard state={habit} quickWater={water && { amount: water.glass_ml, busy: savingWater, error: waterSaveError, onAdd: logGlass }} />
     </div>
 
     <section className="dashboard-hero" aria-label={t.dashboard.todayNutrition}>

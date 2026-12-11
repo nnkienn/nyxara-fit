@@ -1014,7 +1014,6 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
   border-radius: var(--radius-hero); background: var(--gradient-dawn);
 }
 .dashboard-heading { display: flex; justify-content: space-between; align-items: end; gap: 8px; }
-.dashboard-heading img { width: 72px; height: auto; flex: none; }
 .dashboard-date { font-size: .875rem; font-weight: 500; }
 .fit-tag {
   display: inline-flex; align-items: center; gap: 4px; width: fit-content;
@@ -1152,7 +1151,8 @@ span.fit-metric-meter::after {
 
 @media (min-width: 60rem) {
   .fit-dashboard { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-  .fit-dashboard .dashboard-band { grid-row: span 2; }
+  /* nnkienn: vườn nhỏ — dải đầu trang chứa thẻ cây nên trải hết chiều ngang */
+  .fit-dashboard .dashboard-band { grid-column: 1 / -1; }
   .fit-dashboard > :is(.dashboard-week, .fit-nutrition-weight) { grid-column: 1 / -1; }
 }
 @media (max-width: 25rem) {

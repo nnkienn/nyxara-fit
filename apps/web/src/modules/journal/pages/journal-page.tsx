@@ -15,6 +15,7 @@ import { WeeklyNutrition } from "../components/weekly-nutrition";
 import { loadActivityReport } from "../use-activity-report";
 import { useJournalProfile } from "../use-journal-profile";
 import { useMealCapture } from "../meal-capture";
+import { HabitTreeStrip } from "@/modules/today/components/habit-tree";
 import "../nutrition.css";
 
 // nnkienn: mở nhật ký theo chế độ của hồ sơ đã xác thực
@@ -154,6 +155,8 @@ function StandardJournal({ profileId, sessionError, retry }: { profileId?: strin
           </button>;
         })}
       </div>}
+      {/* nnkienn: vườn nhỏ — chỉ ngày hôm nay mới chăm cây; tải lại sau mỗi lần ghi hoặc xoá bữa, nước */}
+      {selected && selected === today && <HabitTreeStrip version={logVersion} />}
       {calendarError && <div className="actions"><Notice status="alert">{calendarError}</Notice>
         <button className="secondary" onClick={refreshCalendar}>{t.retry}</button></div>}
       {mealLock === "draft" && <Notice>{t.journal.discardMeal}</Notice>}

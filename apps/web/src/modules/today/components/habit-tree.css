@@ -1,0 +1,188 @@
+/* nnkienn: vườn nhỏ — cảnh cây to ở trên (desktop: bên trái), tiêu đề, hành trình 6 mốc và ba việc bên dưới (desktop: bên phải);
+   thứ tự nhìn khớp thứ tự DOM */
+.habit-tree {
+  --tree-pad: 20px;
+  --tree-tile: max(10px, calc(var(--radius-card) - var(--tree-pad)));
+  display: grid; grid-template-columns: minmax(0, 1fr); overflow: hidden; scroll-margin-block-start: 16px;
+  background: var(--fit-surface); border: 1px solid transparent; border-radius: var(--radius-card);
+  box-shadow: 0 0 0 1px var(--panel-edge), var(--shadow-card);
+}
+.habit-tree-loading { gap: 12px; padding: var(--tree-pad); }
+.habit-tree-loading .habit-tree-title { justify-self: start; }
+.habit-tree-skeleton { height: 340px; border-radius: var(--tree-tile); }
+
+/* Cảnh: trời bình minh, mặt trời, đồi hồng; chip → bong bóng → chậu cây xếp theo dòng nên không bao giờ đè nhau */
+.habit-tree-scene {
+  position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+  min-height: 380px; padding: 16px 16px 18px; overflow: hidden;
+  background:
+    radial-gradient(circle at calc(100% - 64px) 64px, #fff6d6 0 22px, #ffe3a8aa 34px, transparent 48px),
+    radial-gradient(120% 70px at 50% 100%, color-mix(in srgb, var(--fit-pink) 45%, var(--fit-dawnFrom)) 98%, transparent 100%),
+    linear-gradient(180deg, var(--fit-dawnTo), var(--fit-dawnMid) 62%, var(--fit-dawnFrom));
+}
+.habit-tree[data-mood="crying"] .habit-tree-scene {
+  background:
+    radial-gradient(120% 70px at 50% 100%, color-mix(in srgb, var(--fit-pink) 30%, var(--fit-dawnFrom)) 98%, transparent 100%),
+    linear-gradient(180deg, color-mix(in srgb, var(--fit-waterSoft) 70%, var(--fit-muted)), var(--fit-dawnMid) 70%, var(--fit-dawnFrom));
+}
+/* .habit-tree đứng trước để thắng cỡ chữ h2 chung của trang */
+.habit-tree .habit-tree-title {
+  margin: 0; padding: 6px 14px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--fit-surface) 88%, transparent);
+  color: var(--fit-streak); font: 700 .9375rem/1.3 var(--font-body); letter-spacing: 0;
+}
+.habit-tree-art { align-self: center; flex: none; height: 230px; width: auto; margin-block-start: auto; overflow: visible; }
+.habit-tree-plant { transform-box: fill-box; transform-origin: 50% 100%; }
+.habit-tree-fit {
+  position: absolute; inset-block-end: 14px; inset-inline-end: 14px; width: 92px; height: auto;
+  transform-origin: 50% 100%; pointer-events: none;
+}
+.habit-tree-bubble {
+  max-width: min(19rem, 82%); margin: 0; padding: 10px 14px; border-radius: 18px 18px 18px 6px;
+  background: var(--fit-surface); color: var(--fit-text); font-weight: 600; font-size: 1rem; line-height: 1.4; text-wrap: pretty;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--fit-ink) 10%, transparent), 0 8px 20px -12px color-mix(in srgb, var(--fit-ink) 40%, transparent);
+}
+/* Fit nói thì bong bóng nép về phía Fit, đuôi chỉ xuống Fit */
+.habit-tree-bubble[data-speaker="fit"] { align-self: flex-end; border-radius: 18px 18px 6px 18px; }
+.habit-tree[data-mood="crying"] .habit-tree-bubble { background: var(--fit-waterSurface); color: var(--fit-waterStrong); }
+
+/* Thân thẻ */
+.habit-tree-body { display: grid; gap: 16px; align-content: start; min-width: 0; padding: var(--tree-pad); }
+.habit-tree-head { display: grid; gap: 4px; }
+.habit-tree-stage { margin: 0; color: var(--fit-streak); font-weight: 700; font-size: .875rem; }
+.habit-tree-headline { margin: 0; font: 700 1.375rem/1.25 var(--font-display); letter-spacing: -.01em; color: var(--fit-text); text-wrap: balance; }
+.habit-tree-how { margin: 0; color: var(--fit-muted); }
+
+.habit-tree-path { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.habit-tree-path::before {
+  content: ""; position: absolute; inset-inline: 8%; inset-block-start: 14px; height: 4px; border-radius: 2px; background: var(--fit-track);
+}
+.habit-tree-path li { position: relative; display: grid; justify-items: center; gap: 6px; text-align: center; font-size: .8125rem; font-weight: 600; color: var(--fit-muted); }
+.habit-tree-dot {
+  display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+  border: 2px solid var(--fit-muted); background: var(--fit-surface); color: var(--fit-onBrand);
+}
+.habit-tree-dot svg { width: 18px; height: 18px; }
+.habit-tree-path [data-state="past"] .habit-tree-dot { border-color: var(--tree-done); background: var(--tree-done); }
+.habit-tree-path [data-state="now"] { color: var(--fit-streak); }
+.habit-tree-path [data-state="now"] .habit-tree-dot { border: 4px solid var(--fit-primaryBright); box-shadow: 0 0 0 4px var(--fit-streakSurface); }
+.habit-tree-path [data-state="next"] .habit-tree-dot svg { width: 22px; height: 22px; }
+
+.habit-tree-tasks-wrap { display: grid; gap: 10px; }
+.habit-tree .habit-tree-tasks-title { margin: 0; font: 700 1rem/1.3 var(--font-body); letter-spacing: 0; }
+.habit-tree-tasks-title span { color: var(--fit-muted); font-weight: 600; }
+.habit-tree-tasks { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.habit-tree-tasks li {
+  display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 10px 10px 12px;
+  border-radius: var(--tree-tile); background: var(--fit-soft);
+}
+.habit-tree-tasks li[data-done] { background: color-mix(in srgb, var(--tree-done) 9%, var(--fit-surface)); }
+.habit-tree-task-text { display: grid; flex: 1; min-width: 0; line-height: 1.3; }
+.habit-tree-task-text small { color: var(--fit-muted); font-size: .875rem; font-variant-numeric: tabular-nums; }
+
+/* Vòng tiến độ: rãnh nhạt, cung màu theo việc; xong thì kín màu lá */
+.habit-tree-ring { --ring: var(--fit-water); position: relative; display: grid; place-items: center; flex: none; width: 44px; height: 44px; color: var(--ring); }
+.habit-tree-tasks [data-task="meals"] .habit-tree-ring { --ring: var(--fit-carbs); }
+.habit-tree-tasks [data-task="workout"] .habit-tree-ring { --ring: var(--fit-energy); }
+.habit-tree-tasks li[data-done] .habit-tree-ring { --ring: var(--tree-done); }
+.habit-tree-ring > svg:first-child { position: absolute; inset: 0; width: 100%; height: 100%; rotate: -90deg; fill: none; stroke-width: 4; stroke-linecap: round; }
+.habit-tree-ring circle { stroke: var(--fit-track); }
+.habit-tree-ring .habit-tree-arc { stroke: var(--ring); }
+.habit-tree-ring > svg:last-child { width: 20px; height: 20px; }
+
+.habit-tree-quick {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; min-height: 44px; padding: 0 16px;
+  border: 1.5px solid var(--fit-accentOutline); border-radius: var(--radius-pill); background: var(--fit-surface);
+  color: var(--fit-accentText); font-weight: 600; font-size: .9375rem; text-decoration: none; font-variant-numeric: tabular-nums;
+  --button-hover: var(--fit-accent);
+}
+@media (hover: hover) { a.habit-tree-quick:hover { background: var(--fit-accent); } }
+
+.habit-tree-water {
+  width: 100%; min-height: var(--fit-buttonLargeHeight); font-size: 1.0625rem;
+  background-image: var(--gradient-energy);
+}
+.habit-tree-water > svg { width: 20px; height: 20px; }
+.habit-tree-status { display: flex; justify-content: center; align-items: center; gap: 6px; margin: 0; color: var(--fit-muted); text-align: center; }
+.habit-tree-status[data-watered] { color: var(--fit-text); font-weight: 600; }
+.habit-tree-status svg { width: 20px; height: 20px; color: var(--tree-done); flex: none; }
+
+/* Desktop: cảnh bên trái, thông tin bên phải */
+@media (min-width: 60rem) {
+  .habit-tree:not([data-simple], .habit-tree-loading) { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+  .habit-tree:not([data-simple]) .habit-tree-scene { min-height: 540px; padding: 24px 28px 22px; }
+  .habit-tree:not([data-simple]) .habit-tree-art { height: 360px; }
+  .habit-tree:not([data-simple]) .habit-tree-body { --tree-pad: 32px; gap: 20px; }
+  .habit-tree:not([data-simple]) .habit-tree-headline { font-size: 1.75rem; }
+  .habit-tree:not([data-simple]) .habit-tree-bubble { font-size: 1.125rem; }
+  .habit-tree:not([data-simple]) .habit-tree-fit { width: 140px; inset-inline-end: 28px; }
+}
+@media (max-width: 30rem) {
+  .habit-tree-path li { font-size: .75rem; line-height: 1.2; }
+  /* nnkienn: vườn nhỏ — trên điện thoại cảnh co theo nội dung để thẻ buổi tập không bị đẩy quá xa */
+  .habit-tree-scene { min-height: 0; }
+  .habit-tree-art { height: 180px; }
+  .habit-tree:not([data-simple]) .habit-tree-fit { width: 76px; }
+}
+@media (max-width: 25rem) {
+  .habit-tree { --tree-pad: 16px; }
+  /* nnkienn: vườn nhỏ — màn 320px: vòng và nút nhỏ lại để tên việc không bị bẻ dòng */
+  .habit-tree-tasks li { gap: 8px; padding-inline: 8px; }
+  .habit-tree-ring { width: 32px; height: 32px; }
+  .habit-tree-ring > svg:last-child { width: 16px; height: 16px; }
+  .habit-tree-quick { padding-inline: 12px; }
+}
+
+/* nnkienn: chế độ Đơn giản — một cột, chữ ≥ 20px, nút cao, không hành trình và danh sách việc */
+.habit-tree[data-simple] { --tree-pad: 24px; }
+.habit-tree[data-simple] .habit-tree-bubble { font-size: 1.25rem; max-width: 100%; }
+.habit-tree[data-simple] :is(.habit-tree-title, .habit-tree-stage, .habit-tree-status) { font-size: 1.25rem; }
+.habit-tree[data-simple] .habit-tree-status { color: var(--fit-text); font-weight: 600; }
+.habit-tree[data-simple] .habit-tree-headline { font-size: 1.5rem; }
+.habit-tree[data-simple] .habit-tree-water { min-height: 72px; font-size: 1.25rem; }
+
+/* nnkienn: vườn nhỏ — dải cây ở trang Dinh dưỡng: chậu nhỏ, một dòng trạng thái, một lối về thẻ cây */
+.habit-strip {
+  display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; grid-template-areas: "art title link" "art line line";
+  align-items: center; gap: 2px 12px; padding: 10px 12px 12px 10px;
+  border: 1px solid transparent; border-radius: var(--radius-tile);
+  background: linear-gradient(135deg, var(--fit-dawnTo), var(--fit-dawnMid) 55%, var(--fit-dawnFrom));
+  box-shadow: 0 0 0 1px var(--panel-edge);
+}
+.habit-strip-art { grid-area: art; width: 48px; height: auto; }
+.habit-strip-text { display: contents; }
+.habit-strip .habit-strip-text h2 { grid-area: title; margin: 0; font: 700 .9375rem/1.3 var(--font-body); letter-spacing: 0; color: var(--fit-streak); }
+.habit-strip h2 span { color: var(--fit-muted); font-weight: 600; }
+.habit-strip p:not(.sr-only) { grid-area: line; margin: 0; color: var(--fit-text); font-weight: 600; line-height: 1.35; }
+.habit-strip-link { grid-area: link; }
+.habit-strip-link.habit-tree-quick { min-height: 40px; padding-inline: 14px; font-size: .875rem; }
+.habit-strip-link.button { min-height: 44px; padding-inline: 16px; background-image: var(--gradient-energy); }
+.habit-strip-link > svg { width: 18px; height: 18px; }
+
+/* nnkienn: vườn nhỏ — mọi chuyển động chạy hữu hạn (dưới 5 giây) và chỉ khi người dùng cho phép chuyển động;
+   nước mắt dùng backwards để chạy xong vẫn đứng yên trên mặt chậu, giữ dấu hiệu đang khóc */
+@media (prefers-reduced-motion: no-preference) {
+  .habit-tree-tears path { transform-box: fill-box; animation: habit-tear 1.6s ease-in 3 backwards; }
+  .habit-tree-tears path:last-child { animation-delay: .8s; }
+  .habit-tree-can { transform-box: fill-box; transform-origin: 100% 50%; animation: habit-can 1200ms cubic-bezier(.2, 0, 0, 1) both; }
+  .habit-tree-drops circle { animation: habit-drop 500ms ease-in 300ms 3 both; }
+  .habit-tree-drops circle:nth-child(2) { animation-delay: 420ms; }
+  .habit-tree-drops circle:nth-child(3) { animation-delay: 540ms; }
+  .habit-tree-fit { animation: fit-hop 650ms var(--ease-out) 300ms both, habit-fit-idle 2.8s ease-in-out 1s; }
+  .habit-strip p:not(.sr-only) { animation: habit-pop 320ms var(--ease-out) both; transform-origin: 0 50%; }
+  .habit-tree-bubble { animation: habit-pop 320ms var(--ease-out) 150ms both; transform-origin: 0 100%; }
+  .habit-tree-arc { transition: stroke-dashoffset 600ms var(--ease-out); }
+  .habit-tree-tasks li { transition: background-color 300ms var(--ease-out); }
+  [data-grew] .habit-tree-plant { animation: habit-grow 600ms cubic-bezier(.2, 0, 0, 1) both, habit-sway 1s ease-in-out 600ms 4 alternate; }
+  .habit-tree-burst > g { animation: habit-burst 900ms cubic-bezier(.2, 0, 0, 1) 200ms both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .habit-tree-burst { display: none; }
+}
+@keyframes habit-pop { from { opacity: 0; scale: .9; } }
+@keyframes habit-sway { from { rotate: -1.5deg; } to { rotate: 1.5deg; } }
+@keyframes habit-grow { from { scale: .82; opacity: 0; } }
+@keyframes habit-tear { 0% { opacity: 0; translate: 0 0; } 25% { opacity: 1; } 100% { opacity: 0; translate: 0 14px; } }
+@keyframes habit-can { 0% { opacity: 0; translate: 12px -8px; } 25% { opacity: 1; translate: 0 0; rotate: 0deg; } 45%, 85% { rotate: -24deg; } 100% { opacity: 0; rotate: 0deg; } }
+@keyframes habit-drop { from { opacity: 1; translate: 0 0; } to { opacity: 0; translate: -6px 70px; } }
+@keyframes habit-fit-idle { 0%, 50%, 100% { translate: 0 0; rotate: 0deg; } 25% { translate: 0 -6px; rotate: -4deg; } 75% { translate: 0 -6px; rotate: 4deg; } }
+@keyframes habit-burst { from { opacity: 1; translate: 0 0; scale: .6; } to { opacity: 0; translate: var(--dx) var(--dy); scale: 1; rotate: 120deg; } }
