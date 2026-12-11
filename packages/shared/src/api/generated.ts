@@ -1598,6 +1598,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/habit-tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Habit Tree */
+        get: operations["getHabitTree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/habit-tree/water": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Water Habit Tree */
+        post: operations["waterHabitTree"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/videos": {
         parameters: {
             query?: never;
@@ -2296,10 +2330,60 @@ export interface components {
             /** Source */
             source: string;
         };
+        /** GoalCount */
+        GoalCount: {
+            /** Done */
+            done: boolean;
+            /** Current */
+            current: number;
+            /** Target */
+            target: number;
+            /** Remaining */
+            remaining: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HabitGoals */
+        HabitGoals: {
+            water: components["schemas"]["GoalCount"];
+            meals: components["schemas"]["GoalCount"];
+            workout: components["schemas"]["WorkoutGoal"];
+        };
+        /** HabitTree */
+        HabitTree: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Watered Days */
+            watered_days: number;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "seed" | "sprout" | "sapling" | "tree" | "blossom" | "fruit";
+            /** Stage Index */
+            stage_index: number;
+            /** Next Stage */
+            next_stage: ("seed" | "sprout" | "sapling" | "tree" | "blossom" | "fruit") | null;
+            /** Waterings To Next */
+            waterings_to_next: number | null;
+            /** Watered Today */
+            watered_today: boolean;
+            /** Can Water */
+            can_water: boolean;
+            /**
+             * Mood
+             * @enum {string}
+             */
+            mood: "happy" | "waiting" | "crying";
+            goals: components["schemas"]["HabitGoals"];
+            /** Goals Left */
+            goals_left: number;
         };
         /** HealthProfile */
         HealthProfile: {
@@ -3733,6 +3817,16 @@ export interface components {
             sets?: components["schemas"]["SetLog"][];
             /** Elapsed Seconds */
             elapsed_seconds?: number | null;
+        };
+        /** WorkoutGoal */
+        WorkoutGoal: {
+            /** Done */
+            done: boolean;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pending" | "complete" | "rest" | "stopped";
         };
         /** WorkoutPainInput */
         WorkoutPainInput: {
@@ -7027,6 +7121,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getHabitTree: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HabitTree"];
+                };
+            };
+        };
+    };
+    waterHabitTree: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HabitTree"];
                 };
             };
         };

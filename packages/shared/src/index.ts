@@ -18,3 +18,5 @@ export { formatPlanDate, shiftCalendarDay, previewPlanChange, savePlanChange, pr
 export { fitRepMs, startFitRoutine, type FitMove } from "./fit-routine";
 export { profileWizardSteps, profileFieldLabels, profileChoices, profileDraft, profileFieldVisible, invalidProfileFields, profileFieldError, profileRequest, planReviewDetails,
   type ProfileDraft, type ProfileField } from "./coach-profile";
+export { treeApple, treeArt, treeBurst, treeCan, treeDone, treeDrops, treeTears, treeViewBox, type TreeMood, type TreeShape } from "./habit-tree-art";
+export { habitTreeStripLine, habitTreeView } from "./habit-tree-view";
