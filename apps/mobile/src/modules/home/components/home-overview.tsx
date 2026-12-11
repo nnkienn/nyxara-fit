@@ -10,6 +10,7 @@ import { FitMascotIdle } from "@/modules/health/components/fit-mascot-activity";
 import { NutritionSummary,NutritionSkeleton } from "@/modules/journal/components/nutrition-summary";
 
 import { WeekDots } from "@/modules/workout/components/week-progress";
+import { HabitTreeCard } from "./habit-tree";
 
 import type { useHome } from "../hooks/use-home";
 
@@ -18,7 +19,7 @@ export function HomeOverview({ model }: { model: ReturnType<typeof useHome> & { 
   const {
     overviewStyles, overview, id, t, locale, status, week, refreshOverview, refreshing, top, setView, easy, styles,
     error, theme, page, fontScale, weekOffset, reduce, waterError, waterSaving, logGlass, weekChangeError, plan,
-    updateWeekPlan, mode,
+    updateWeekPlan, mode, habit,
   } = model;
   const simple = mode === "simple";
   const ui = overviewStyles;
@@ -51,8 +52,10 @@ export function HomeOverview({ model }: { model: ReturnType<typeof useHome> & { 
       {current?.errors.map(message => <Notice key={message} text={message} alert large />)}
       <Button large minimumHeight={72} title={activity?.destination === "workout" ? activity.label : t.workout.open}
         onPress={() => router.push("/workout")} />
-      <Button large minimumHeight={64} variant="secondary" title={t.journal.logMeal} onPress={() => router.push("/journal")} />
+      {/* nnkienn: vườn nhỏ — khi đủ việc, nút Tưới thay chỗ nút Ghi bữa để giữ tối đa hai nút */}
+      {!habit.tree?.can_water && <Button large minimumHeight={64} variant="secondary" title={t.journal.logMeal} onPress={() => router.push("/journal")} />}
     </View>
+    <HabitTreeCard state={habit} simple />
     <View style={ui.simpleWeek}>
       <Text style={styles.simpleBody}>{easy.weekTitle}</Text>
       {values ? <Text style={ui.simpleWeekNumber}>{easy.weekTotal.replace("{done}", values.done).replace("{planned}", values.planned)}</Text>
@@ -73,7 +76,6 @@ export function HomeOverview({ model }: { model: ReturnType<typeof useHome> & { 
             <Text accessibilityRole="header" style={styles.title}>{text?.greeting ?? t.dashboard.today}</Text>
             {text?.streak && <Text style={[ui.tag, ui.streak]}>{text.streak}</Text>}
           </View>
-          <FitMascotIdle size={68} />
         </View>
         {text && <View style={ui.basis} accessible accessibilityLabel={`${t.dashboard.planBasis}: ${text.basis.join(", ")}`}>
           <Text style={ui.basisLabel}>{t.dashboard.planBasis}</Text>
@@ -108,6 +110,8 @@ export function HomeOverview({ model }: { model: ReturnType<typeof useHome> & { 
           }} /> : !current ? <View style={ui.skeleton} accessible accessibilityRole="progressbar" accessibilityLabel={t.loading} />
             : <Button title={t.retry} variant="secondary" busy={refreshing} onPress={refreshOverview} />}
         </View>
+        {/* nnkienn: vườn nhỏ — thẻ cây ngay sau buổi tập (buổi kế tiếp luôn đứng đầu); ghi nước ngay trong thẻ */}
+        <HabitTreeCard state={habit} quickWater={water && { amount: water.glass_ml, busy: waterSaving, error: waterError, onAdd: logGlass }} />
       </View>
       {error ? <Notice text={error} alert /> : null}
       {caution}

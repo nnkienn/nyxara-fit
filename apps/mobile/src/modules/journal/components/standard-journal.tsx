@@ -14,6 +14,7 @@ import { JournalSheet } from "./journal-sheet";
 import { MealEntrySheet } from "./meal-entry-sheet";
 import { OfflineMeals } from "./offline-meals";
 import { WeeklyNutrition } from "./weekly-nutrition";
+import { HabitTreeStrip } from "@/modules/home/components/habit-tree";
 
 // nnkienn: hiển thị nhật ký theo ngày và mở biểu mẫu theo mục
 export function StandardJournal({ model }: { model: ReturnType<typeof useJournal> }) {
@@ -140,6 +141,8 @@ export function StandardJournal({ model }: { model: ReturnType<typeof useJournal
     {composer === "report" && model.profileId && <JournalSheet title={t.nutrition.weekly} close={closeComposer} locked={false}>
       <WeeklyNutrition key={model.profileId} profileId={model.profileId} />
     </JournalSheet>}
+    {/* nnkienn: vườn nhỏ — chỉ ngày hôm nay mới chăm cây; tải lại khi số bữa, calo đã ăn hoặc nước thay đổi */}
+    {day === today && meals && water && <HabitTreeStrip version={`${meals.total}:${meals.consumed_calories}:${water.total_ml}`} />}
     {draft && <Notice text={copy.discardMeal} />}
     {!entry && !meals && <NutritionSkeleton />}
     {!!loadError && <><Notice text={loadError} alert /><Button title={t.retry} onPress={() => load()} disabled={busy} variant="secondary" /></>}

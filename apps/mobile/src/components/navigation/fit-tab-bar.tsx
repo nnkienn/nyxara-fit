@@ -1,7 +1,7 @@
 import { selectionAsync } from "expo-haptics";
 import { router, type Href } from "expo-router";
-import { useState } from "react";
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { useEffect, useState } from "react";
+import { DeviceEventEmitter, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { FitTheme } from "@nyxara-fit/shared";
 import { useReduceMotion } from "@/components/a11y/system";
@@ -10,6 +10,12 @@ import { useFitAppearance, useThemeStyle } from "@/components/ui/appearance";
 import { ButtonSurface, energyGradient, Icon, useFitStyles, type IconName } from "@/components/ui/primitives";
 import { Text } from "@/components/ui/typography";
 import { ExerciseChat, useExerciseThread } from "@/modules/exercises/components/exercise-questions";
+
+const coachEvent = "fit:open-coach";
+// nnkienn: vườn nhỏ — mở khung trò chuyện từ bất kỳ thẻ nào trên màn có thanh tab
+export function openFitCoach() {
+  DeviceEventEmitter.emit(coachEvent);
+}
 
 type Tab = "today" | "workout" | "journal";
 
@@ -49,6 +55,11 @@ export function FitTabBar({ active }: { active: Tab }) {
   const reduce = useReduceMotion();
   const compact = (width - left - right) / Math.max(1, fontScale) < 375;
   const [open, setOpen] = useState<"quick" | "coach">();
+  // nnkienn: vườn nhỏ — thẻ Fit trên Hôm nay mở cùng khung trò chuyện của thanh tab
+  useEffect(() => {
+    const subscription = DeviceEventEmitter.addListener(coachEvent, () => setOpen("coach"));
+    return () => subscription.remove();
+  }, []);
   const thread = useExerciseThread(undefined, true);
   const tabs = [
     { key: "today", href: "/", icon: "today", label: t.dashboard.today },

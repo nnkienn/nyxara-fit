@@ -21,6 +21,7 @@ import { useNutritionQueue } from "@/modules/journal/hooks/use-nutrition-queue";
 import { useWorkoutWeek } from "@/modules/workout/components/week-progress";
 
 import { createOverviewStyles,createSettingsStyles } from "../components/home-styles";
+import { useHabitTree } from "../components/habit-tree";
 
 type Mode = components["schemas"]["ProfileResponse"]["ui_mode"];
 type Status = components["schemas"]["HealthStatus"];
@@ -73,6 +74,8 @@ export function useHome() {
   const weekOffset = useRef(0);
   const { online } = useNutritionQueue();
   const [offlineHome, setOfflineHome] = useState(false);
+  // nnkienn: vườn nhỏ — tải lại cây mỗi lần Tổng quan tải lại hoặc ghi nước
+  const habit = useHabitTree(overview);
   const week = useWorkoutWeek(id && plan ? id : undefined, plan?.revision);
   useEffect(() => {
     if (!settingsShortcut || !id || !status) return;
@@ -324,7 +327,7 @@ export function useHome() {
     t, id, status, busy, error, load, mode, view, styles, week, plan, edit, verify, finishSetup, setVerify, setEdit,
     planReadFailed, creating, planReady, setPlanReady, weekChangeError, generate, easy, dialog, settingsStyles,
     changeMode, setView, confirmSignOut, lock, setError, managed, locale, askConfirmation, changeLanguage,
-    overviewStyles, overview, refreshOverview, refreshing, top, theme, page, fontScale, weekOffset, reduce,
+    overviewStyles, overview, habit, refreshOverview, refreshing, top, theme, page, fontScale, weekOffset, reduce,
     waterError, waterSaving, logGlass, updateWeekPlan,
   };
 }
