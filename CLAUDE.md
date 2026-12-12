@@ -11,6 +11,16 @@
 - **Người dùng** trace, tìm lỗi và giải thích 4 hàm ở docs/product/01 §4, hiểu luồng (agent, tool calling, deploy) đủ để trả lời phỏng vấn.
 - Hạn 22/12/2026. Project chạy song song với Nyxara Care, Care vẫn là ưu tiên: không để project này ăn giờ của Care.
 
+## Định hướng mới và nghiên cứu (13/12/2026)
+
+- Định hướng, quyết định đã chốt và thứ tự đợt A: [AGENTS.md §8](AGENTS.md#8-định-hướng-mới-và-nghiên-cứu-đã-làm-cập-nhật-13122026).
+  Ghi ở AGENTS.md để Codex cũng đọc được. Không chép lại nội dung sang đây.
+- Kết luận chung: [docs/product/02-thi-truong.md](docs/product/02-thi-truong.md). Báo cáo gốc của Codex: [docs/research/](docs/research/).
+- **Cách rà soát hai AI** (người dùng muốn dùng cho mọi phân tích lớn): Claude tự nghiên cứu, Codex rà độc lập bằng
+  `codex exec -s read-only -o <báo cáo>.md - < <prompt>.md`, đối chiếu rồi `codex exec resume` để tranh luận chỗ lệch. Kết luận
+  ghi vào docs/product/, báo cáo gốc lưu ở docs/research/ đặt tên `YYYY-MM-DD-<chủ-đề>.md`, ghi rõ chỗ hai bên lệch và cách chốt.
+- Docs chưa commit thì worktree mới của Codex không thấy. Muốn Codex dùng nghiên cứu khi triển khai thì phải commit docs trước.
+
 ## Rà soát giao diện từ hai app tham khảo
 
 Đối chiếu ngày 06/12/2026 từ 12 ảnh trong `/home/nnkienn/Documents/UI tham khảo`, mã Nyxara Fit web/PWA và Expo, cùng ảnh chụp web ở kích thước điện thoại. Hai nhóm ảnh được gọi theo luồng nhìn thấy trên màn hình. Bảng dưới đây là thứ tự đề xuất cho các task UI tiếp theo. Phạm vi P0 và các ràng buộc về chế độ hiển thị vẫn theo đặc tả. [Phạm vi P0](docs/product/01-p0-mvp.md) · [Hai chế độ giao diện](docs/product/00-tong-quan.md#5-giao-diện-theo-người-dùng)

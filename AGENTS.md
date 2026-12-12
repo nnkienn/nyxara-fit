@@ -99,3 +99,26 @@
   3. **Lệch đặc tả:** chỗ làm khác docs/product/01 và lý do.
   4. **Câu hỏi treo.**
 - Đặc tả mơ hồ hoặc mâu thuẫn thì dừng và hỏi, không tự đoán ở các chỗ liên quan sức khoẻ (§2).
+
+## 8. Định hướng mới và nghiên cứu đã làm (cập nhật 13/12/2026)
+
+Đọc mục này trước mọi task về sản phẩm, onboarding, ghi bữa, vận động hoặc tích hợp thiết bị.
+
+- **Định hướng:** Nyxara Fit là app **calo + tập luyện + AI đồng hành cho người trẻ** (dân văn phòng 22–32 tuổi mới tập, sinh viên
+  18–24 tuổi). Không định vị là app sức khoẻ. Ba mẹ chỉ xem calo và vận động, làm sau đợt ra mắt. Giá thử Pro 39.000đ/tháng ·
+  299.000đ/năm. Beta kín cuối tháng 12, PWA chạy chiến dịch tháng 1.
+- **Nguồn:** kết luận chung Claude + Codex ở [docs/product/02-thi-truong.md](docs/product/02-thi-truong.md) (§10 các quyết định đã
+  chốt, §11 đo vận động và kho món). Báo cáo gốc của từng vòng rà soát ở [docs/research/](docs/research/). Khi báo cáo gốc và
+  02 lệch nhau thì 02 thắng.
+- **Chưa đổi luật:** §1–§2 vẫn áp dụng nguyên văn cho tới khi docs/product/00, 01 được sửa theo định hướng mới. Rút gọn sàng lọc
+  cần đặc tả trước khi sửa logic. Căn cứ pháp lý ở §1 sẽ cập nhật sang Luật 91/2025/QH15 và NĐ 356/2025 (hiệu lực 01/01/2026).
+- **Thứ tự việc đã thống nhất (đợt A):**
+  1. Ảnh nhận ra món ngoài kho (`other`): không khoá cả bữa, cho người dùng bấm ước tính qua `POST /meals/estimate`, nhập nhãn hoặc
+     bỏ riêng món đó.
+  2. Ghi vận động tự do: loại + phút + mức Nhẹ/Vừa/Nặng, hiện phút là số chính. Chỉ hiện «kcal ước tính» khi hoạt động có mã
+     Compendium 2024 rõ và người dùng 19–59 tuổi. Không cộng calo vận động vào ngân sách ăn.
+  3. Buổi kết thúc với 0 hiệp không được tính là đã tập.
+  4. «Ăn lại» ngay trên màn ghi bữa, rồi món hay ăn, nhập nhãn, mã vạch mobile.
+  5. Tăng kho món: AI soạn nháp, người duyệt, `recipe_label()` tính số. 50 món trước 22/12, 100 cuối tháng 12, 200 giữa tháng 1.
+- **Không làm trong P0:** đếm bước bằng gia tốc kế, GPS nền, HealthKit/Health Connect (cần dev build). Dữ liệu ngoài USDA và
+  Open Food Facts chỉ nhập khi đã có giấy phép (§1).
