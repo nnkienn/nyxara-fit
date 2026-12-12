@@ -11,7 +11,7 @@ from app.application.training.exercise_swaps import (
 from app.application.training.training_plan import active_plan_locked
 from app.domain.auth.accounts import Actor
 from app.domain.errors import HealthConflict
-from app.domain.health.profile import HealthProfile, Plan
+from app.domain.health.profile import HealthProfile, Plan, PlanSession
 from app.domain.ports.health import HealthStore
 from app.domain.training.progression import Prescription, SetLog
 from app.domain.training.workout import (
@@ -19,6 +19,7 @@ from app.domain.training.workout import (
     Effort,
     ExerciseAlternative,
     ExerciseAlternatives,
+    NextWorkout,
     Pain,
     TodayWorkout,
     Workout,
@@ -29,6 +30,26 @@ from app.domain.training.workout import (
     close_exercise_interval,
     workout_view,
 )
+
+
+# nnkienn: chọn cùng các bài có thể tập cho buổi hôm nay và buổi kế tiếp
+def workout_items(session: PlanSession, excluded: frozenset[str]) -> tuple[WorkoutExercise, ...]:
+    return tuple(
+        WorkoutExercise(item.pattern, item.exercise_id, item.name_vi, item.explanation,
+                        prescription=item.prescription)
+        for item in session.items
+        if item.exercise_id and item.name_vi and item.exercise_id not in excluded
+    )
+
+
+# nnkienn: tìm buổi gần nhất sau ngày địa phương có ít nhất một bài có thể tập
+def select_next_workout(
+    plan: Plan, today: date, excluded: frozenset[str],
+) -> tuple[date, tuple[WorkoutExercise, ...]] | None:
+    for session in sorted(plan.sessions, key=lambda session: session.day):
+        if session.day > today and (items := workout_items(session, excluded)):
+            return session.day, items
+    return None
 
 
 # nnkienn: điều phối buổi tập trong ngày và ghi thao tác theo phiên
@@ -43,23 +64,44 @@ class TodayWorkoutService:
         async with self.store.transaction():
             await self.store.lock_profile(actor.profile_id)
             view, workout, health, plan = await self.workout_locked(actor.profile_id)
-            if (not preview or view.status != "ready" or workout is None
-                    or health is None or plan is None):
+            if not preview or health is None or plan is None:
                 return view
-            guides = {entry.exercise.id: entry.guide for entry in await self.store.catalog()}
-            exercises = []
-            for item in workout.items:
-                guide = guides.get(item.exercise_id)
-                exercises.append(WorkoutPreviewExercise(
-                    item.exercise_id, item.name_vi, item.prescription,
-                    guide.image_url if guide else None, guide.image_credit if guide else None,
-                ))
-            session_number = next(
-                i for i, session in enumerate(plan.sessions, 1) if session.day == view.day
+            return await self._with_preview(actor.profile_id, view, workout, health, plan)
+
+    # nnkienn: dùng dữ liệu đã khóa cho bản xem trước ngày tập và ngày kế tiếp
+    async def _with_preview(
+        self, profile_id: UUID, view: TodayWorkout, workout: Workout | None,
+        health: HealthProfile, plan: Plan,
+    ) -> TodayWorkout:
+        if workout is not None and view.status in ("ready", "rest"):
+            return replace(view, preview=await self._preview(health, plan, view.day, workout.items))
+        if view.status in ("rest_day", "no_exercises", "complete", "stopped"):
+            upcoming = select_next_workout(
+                plan, view.day, await self.store.pain_exercise_ids(profile_id),
             )
-            return replace(view, preview=WorkoutPreview(
-                health.setting, session_number, len(plan.sessions), tuple(exercises),
+            if upcoming:
+                day, items = upcoming
+                return replace(view, next=NextWorkout(
+                    day, await self._preview(health, plan, day, items),
+                ))
+        return view
+
+    # nnkienn: dùng chung minh họa, vị trí buổi và liều tập trong bản xem trước
+    async def _preview(
+        self, health: HealthProfile, plan: Plan, day: date, items: tuple[WorkoutExercise, ...],
+    ) -> WorkoutPreview:
+        guides = {entry.exercise.id: entry.guide for entry in await self.store.catalog()}
+        exercises = []
+        for item in items:
+            guide = guides.get(item.exercise_id)
+            exercises.append(WorkoutPreviewExercise(
+                item.exercise_id, item.name_vi, item.prescription,
+                guide.image_url if guide else None, guide.image_credit if guide else None,
             ))
+        session_number = next(
+            i for i, session in enumerate(plan.sessions, 1) if session.day == day
+        )
+        return WorkoutPreview(health.setting, session_number, len(plan.sessions), tuple(exercises))
 
     # nnkienn: chỉ gợi ý đổi bài đang thực hiện sau khi kiểm trạng thái và an toàn
     async def workout_exercise_options(self, actor: Actor) -> ExerciseAlternatives:
@@ -102,6 +144,7 @@ class TodayWorkoutService:
         set_log: SetLog | None = None,
         initial_load: Prescription | None = None,
         expected_pain_exercise_id: str | None = None,
+        preview: bool = False,
     ) -> TodayWorkout:
         profile_id = actor.profile_id
         authorize(actor, "write_workout", profile_id)
@@ -109,6 +152,8 @@ class TodayWorkoutService:
             await self.store.lock_profile(profile_id)
             view, workout, health, plan = await self.workout_locked(profile_id)
             if view.status == "stopped":
+                if preview and health is not None and plan is not None:
+                    return await self._with_preview(profile_id, view, workout, health, plan)
                 return view
             emergency = action == "report_pain" and pain == "urgent"
             if (
@@ -152,7 +197,10 @@ class TodayWorkoutService:
                 )
             workout = replace(workout, revision=workout.revision + 1)
             await self.store.save_workout(plan.id, day, workout, now)
-            return workout_view(day, plan.id, workout)
+            view = workout_view(day, plan.id, workout)
+            if preview:
+                return await self._with_preview(profile_id, view, workout, health, plan)
+            return view
 
     # nnkienn: đưa lộ trình cũ vào buổi tập và giữ trạng thái dừng đã ghi trong ngày
     async def workout_locked(
@@ -169,12 +217,7 @@ class TodayWorkoutService:
         workout = await self.store.workout(plan.id, day)
         if workout is None:
             excluded = await self.store.pain_exercise_ids(profile_id)
-            items = tuple(
-                WorkoutExercise(item.pattern, item.exercise_id, item.name_vi, item.explanation,
-                                prescription=item.prescription)
-                for item in plan.today_session.items
-                if item.exercise_id and item.name_vi and item.exercise_id not in excluded
-            )
+            items = workout_items(plan.today_session, excluded)
             if not items:
                 return TodayWorkout(day, "no_exercises"), None, health, plan
             workout = Workout(items, initial_plan_revision=plan.revision)

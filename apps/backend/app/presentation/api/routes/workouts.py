@@ -106,6 +106,7 @@ async def update_today_workout(
     ],
     actor: CurrentActor,
     service: TodayWorkouts,
+    preview: bool = False,
 ) -> TodayWorkout:
     recorded = payload if isinstance(payload, WorkoutStepInput) else None
     initial = recorded.initial_load if recorded else None
@@ -121,4 +122,5 @@ async def update_today_workout(
         ) if initial else None,
         expected_pain_exercise_id=(payload.exercise_id
                                    if isinstance(payload, WorkoutPainInput) else None),
+        preview=preview,
     )

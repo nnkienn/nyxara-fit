@@ -99,6 +99,13 @@ class WorkoutPreview:
     exercises: tuple[WorkoutPreviewExercise, ...]
 
 
+# nnkienn: ngày và nội dung buổi tập kế tiếp trong lộ trình
+@dataclass(frozen=True)
+class NextWorkout:
+    day: date
+    preview: WorkoutPreview
+
+
 # nnkienn: hợp đồng trả trạng thái hiện tại và bản xem trước khi được yêu cầu
 @dataclass(frozen=True)
 class TodayWorkout:
@@ -116,6 +123,7 @@ class TodayWorkout:
     swapped: bool = False
     skipped: bool = False
     preview: WorkoutPreview | None = None
+    next: NextWorkout | None = None
 
 
 # nnkienn: lựa chọn thay cùng nhóm động tác để frontend hiện danh sách đã lọc

@@ -19,7 +19,7 @@ from app.domain.health.profile import (
 from app.domain.nutrition.calories import CalorieAdjustment, CalorieReview
 from app.domain.training.catalog import CatalogExercise
 from app.domain.training.progression import Prescription
-from app.domain.training.workout import StopReason, Workout
+from app.domain.training.workout import Phase, StopReason, Workout
 from app.infrastructure.adapters.auth.models import profiles
 from app.infrastructure.adapters.exercises.catalog import query_catalog
 from app.infrastructure.adapters.exercises.models import exercise_guides, exercises
@@ -290,12 +290,18 @@ class SQLHealthStore:
             await self.db.execute(insert(plan_items), items)
 
     # nnkienn: giữ cả ngày có tiến độ ở lộ trình trước cùng hồ sơ khi xét dời buổi
-    async def workout_days(self, profile_id: UUID, start: date, end: date) -> frozenset[date]:
-        days = await self.db.scalars(
-            select(workout_logs.c.day).join(plans, workout_logs.c.plan_id == plans.c.id)
+    async def workout_days(
+        self, profile_id: UUID, start: date, end: date,
+    ) -> dict[date, set[Phase]]:
+        rows = await self.db.execute(
+            select(workout_logs.c.day, workout_logs.c.details)
+            .join(plans, workout_logs.c.plan_id == plans.c.id)
             .where(plans.c.profile_id == profile_id, workout_logs.c.day.between(start, end))
         )
-        return frozenset(days)
+        days: dict[date, set[Phase]] = {}
+        for day, details in rows:
+            days.setdefault(day, set()).add(workout_schema.validate_python(details).phase())
+        return days
 
     # nnkienn: đổi ngày của buổi chưa tập và giữ nguyên mã cùng các bài trong buổi
     async def reschedule(self, plan_id: UUID, session_id: UUID, new_day: date) -> None:

@@ -1,8 +1,8 @@
 from collections.abc import Awaitable, Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from functools import partial
-from typing import get_args
+from typing import Literal, get_args
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
@@ -19,13 +19,13 @@ from app.domain.auth.accounts import Actor
 from app.domain.errors import HealthConflict, NotFound
 from app.domain.health.profile import (
     HealthProfile,
-    Plan,
     PlanItem,
-    PlanSession,
     Screening,
     SessionSchedule,
     body_profile,
 )
+from app.domain.health.profile import Plan as StoredPlan
+from app.domain.health.profile import PlanSession as StoredSession
 from app.domain.nutrition.targets import calc_targets
 from app.domain.ports.health import HealthStore
 from app.domain.ports.llm import LLMClient
@@ -39,20 +39,49 @@ STALE_PLAN = "Lộ trình vừa thay đổi. Hãy tải lại để tiếp tục
 ADDED_EXPLANATION = "Bài bạn tự thêm, đã lọc theo hồ sơ, sàng lọc và dụng cụ."
 MAX_SESSION_ITEMS = 8
 
+SessionStatus = Literal["done", "missed", "today", "upcoming"]
+
+
+# nnkienn: chỉ gắn trạng thái khi đã biết ngày địa phương và nhật ký của hồ sơ
+@dataclass(frozen=True, kw_only=True)
+class PlanSession(StoredSession):
+    status: SessionStatus
+
+
+# nnkienn: bắt buộc trạng thái trong cả lịch tuần và buổi hôm nay trả cho ứng dụng
+@dataclass(frozen=True)
+class Plan(StoredPlan):
+    sessions: tuple[PlanSession, ...]
+    today_session: PlanSession | None = None
+
+
+# nnkienn: buổi đã hoàn thành luôn được ghi nhận, kể cả ngay hôm nay
+def session_status(day: date, today: date, completed: bool) -> SessionStatus:
+    if completed:
+        return "done"
+    if day < today:
+        return "missed"
+    return "today" if day == today else "upcoming"
+
 
 # nnkienn: chọn buổi hôm nay và đánh dấu buổi còn sửa được theo nhật ký của hồ sơ
-async def with_today(store: HealthStore, profile_id: UUID, plan: Plan, today: date) -> Plan:
-    logged = await store.workout_days(profile_id, today, plan.week_start + timedelta(days=6))
-    plan = replace(plan, sessions=tuple(
-        replace(session, editable=session.day >= today and session.day not in logged)
+async def with_today(store: HealthStore, profile_id: UUID, plan: StoredPlan, today: date) -> Plan:
+    start = plan.week_start
+    logged = await store.workout_days(profile_id, start, start + timedelta(days=6))
+    sessions = tuple(
+        PlanSession(
+            session.day, session.items, session.id,
+            editable=session.day >= today and session.day not in logged,
+            status=session_status(session.day, today, "complete" in logged.get(session.day, ())),
+        )
         for session in plan.sessions
-    ))
-    session = next((session for session in plan.sessions if session.day == today), None)
+    )
+    session = next((session for session in sessions if session.day == today), None)
     if session is not None:
         session = replace(
             session, items=tuple(item for item in session.items if item.exercise_id is not None)
         )
-    return replace(plan, today_session=session)
+    return Plan(plan.id, start, sessions, plan.screening, session, plan.revision)
 
 
 # nnkienn: dùng cùng hồ sơ, sàng lọc và tuần địa phương cho lộ trình và nhật ký
@@ -160,7 +189,7 @@ class TrainingPlanService:
                     load.next if load else None, load.reason if load else None,
                 ))
             day = week + timedelta(days=index * 7 // len(slots))
-            sessions.append(PlanSession(day, tuple(items), uuid4()))
+            sessions.append(StoredSession(day, tuple(items), uuid4()))
             offset += len(results)
 
         async with self.store.transaction():
@@ -181,7 +210,7 @@ class TrainingPlanService:
             existing = await self.store.plan(profile_id, week, revision, screening)
             if existing is not None:
                 return await with_today(self.store, profile_id, existing, today)
-            plan = Plan(uuid4(), week, tuple(sessions), screening.result)
+            plan = StoredPlan(uuid4(), week, tuple(sessions), screening.result)
             await self.store.save_plan(profile_id, revision, screening.id, plan)
             return await with_today(self.store, profile_id, plan, today)
 
@@ -203,7 +232,7 @@ class TrainingPlanService:
         )
         if not session.editable:
             raise HealthConflict("Chỉ chỉnh được buổi sắp tới hoặc buổi hôm nay chưa bắt đầu.")
-        return health, today, plan, session, logged_days
+        return health, today, plan, session, frozenset(logged_days)
 
     # nnkienn: tính cửa sổ dời buổi từ lịch hiện hành và mọi nhật ký của hồ sơ
     @staticmethod

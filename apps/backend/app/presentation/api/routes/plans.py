@@ -6,7 +6,8 @@ from uuid import UUID
 from fastapi import APIRouter, Path, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from app.domain.health.profile import Plan, SessionSchedule
+from app.application.training.training_plan import Plan
+from app.domain.health.profile import SessionSchedule
 from app.domain.training.progression import Prescription
 from app.domain.training.workout import ExerciseAlternatives
 from app.infrastructure.adapters.llm.metrics import observe

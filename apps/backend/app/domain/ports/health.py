@@ -6,7 +6,7 @@ from uuid import UUID
 from app.domain.health.profile import HealthProfile, Plan, PlanItem, Screening, ScreeningAnswers
 from app.domain.nutrition.calories import CalorieReview
 from app.domain.training.catalog import CatalogExercise
-from app.domain.training.workout import StopReason, Workout
+from app.domain.training.workout import Phase, StopReason, Workout
 
 
 # nnkienn: đọc và ghi dữ liệu sức khỏe trong giao dịch
@@ -43,7 +43,10 @@ class HealthStore(Protocol):
     async def save_plan(
         self, profile_id: UUID, revision: UUID, screening_id: UUID, plan: Plan
     ) -> None: ...
-    async def workout_days(self, profile_id: UUID, start: date, end: date) -> frozenset[date]: ...
+    # nnkienn: gom trạng thái nhật ký theo ngày trên mọi phiên bản lộ trình
+    async def workout_days(
+        self, profile_id: UUID, start: date, end: date,
+    ) -> dict[date, set[Phase]]: ...
     async def reschedule(self, plan_id: UUID, session_id: UUID, new_day: date) -> None: ...
     async def save_session_items(
         self, plan_id: UUID, session_id: UUID, items: tuple[PlanItem, ...],

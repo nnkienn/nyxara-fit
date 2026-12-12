@@ -1,32 +1,38 @@
 from dataclasses import asdict
 from datetime import UTC, datetime
+from uuid import UUID
 
 import pytest
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 from test_health_profiles import ANSWERS, MOBILE, PROFILE
 from test_meals import prepare_health, sign_in
 
 from app.application.health import profile as health_profile
+from app.application.tracking import logs
 from app.application.training import today_workout, training_plan
 from app.config import FIXTURE_DIRECTORY
 from app.infrastructure.adapters.exercises.catalog import load_catalog, seed_catalog
+from app.infrastructure.adapters.health.models import plan_items
 
-MONDAY = datetime(2026, 12, 7, 3, tzinfo=UTC)
 WORKOUT = "/workouts/today"
 
 
 # nnkienn: giữ thứ Hai theo múi giờ hồ sơ trong các ca chỉnh lịch
 @pytest.fixture
 def monday(monkeypatch):
-    # nnkienn: chỉ cố định thời gian của luồng lịch và buổi tập
-    class Monday(datetime):
+    # nnkienn: dùng chung mốc thời gian cho lộ trình, buổi tập và báo cáo
+    class Clock(datetime):
+        instant = datetime(2026, 12, 7, 3, tzinfo=UTC)
+
         # nnkienn: trả đúng mốc cho cả UTC và múi giờ địa phương
         @classmethod
         def now(cls, tz=None):
-            return MONDAY.astimezone(tz)
+            return cls.instant.astimezone(tz)
 
-    for module in (health_profile, today_workout, training_plan):
-        monkeypatch.setattr(module, "datetime", Monday)
+    for module in (health_profile, today_workout, training_plan, logs):
+        monkeypatch.setattr(module, "datetime", Clock)
+    return Clock
 
 
 # nnkienn: tạo lộ trình từ kho thật và dữ liệu người tập giả
@@ -50,11 +56,14 @@ async def make_plan(auth_case):
 
 
 # nnkienn: chỉ giữ khóa buổi, ngày và phiên bản được backend trả về
-async def step(client, headers, view, action, **extra):
-    return await client.post(WORKOUT + "/actions", headers=headers, json={
+async def step(client, headers, view, action, *, preview=False, **extra):
+    payload = {
         **{field: view[field] for field in ("plan_id", "day", "revision")},
         "action": action, **extra,
-    })
+    }
+    return await client.post(
+        WORKOUT + "/actions", headers=headers, params={"preview": preview}, json=payload,
+    )
 
 
 # nnkienn: dời buổi giữ mã, tránh ngày trùng, ngăn bắt đầu từ bản xem cũ
@@ -79,9 +88,20 @@ async def test_reschedule_checks_dates_and_stale_workout(auth_case, monday):
         })).status_code == 409
     moved = await client.put(schedule, headers=owner, json={"day": next_day, "revision": 0})
     assert moved.status_code == 200, moved.text
-    assert moved.json()["sessions"][0] == {**first, "day": next_day}
+    assert moved.json()["sessions"][0] == {**first, "day": next_day, "status": "upcoming"}
     assert moved.json()["today_session"] is None
-    assert (await client.get(WORKOUT, headers=owner)).json()["status"] == "rest_day"
+    rest_day = (await client.get(WORKOUT, headers=owner)).json()
+    assert rest_day["status"] == "rest_day" and rest_day["next"] is None
+    upcoming = (await client.get(WORKOUT, headers=owner, params={"preview": True})).json()
+    assert upcoming["preview"] is None and upcoming["day"] == today
+    assert upcoming["next"]["day"] == next_day
+    preview = upcoming["next"]["preview"]
+    assert (preview["setting"], preview["session_number"], preview["session_count"]) == (
+        "home", 1, 3,
+    )
+    assert [item["exercise_id"] for item in preview["exercises"]] == [
+        item["exercise_id"] for item in first["items"] if item["exercise_id"]
+    ]
 
     second_schedule = f"{url}/sessions/{second['id']}/schedule"
     new = await client.put(second_schedule, headers=owner, json={"day": today, "revision": 1})
@@ -101,6 +121,55 @@ async def test_reschedule_checks_dates_and_stale_workout(auth_case, monday):
     assert (await client.put(second_schedule, headers=owner, json={
         "day": "2026-12-10", "revision": 3,
     })).status_code == 409
+
+
+# nnkienn: chỉ mở bản xem buổi kế tiếp khi hôm nay đã dừng, đã xong hoặc không có bài
+@pytest.mark.anyio
+@pytest.mark.parametrize("status", ["complete", "stopped", "no_exercises"])
+async def test_next_workout_for_terminal_or_empty_session(auth_case, monday, status):
+    client, _, owner, url, plan = await make_plan(auth_case)
+    options = {"headers": owner, "params": {"preview": True}}
+    ready = (await client.get(WORKOUT, **options)).json()
+    assert ready["status"] == "ready" and ready["next"] is None
+    if status == "no_exercises":
+        async with (
+            AsyncSession(auth_case[2], join_transaction_mode="create_savepoint") as db,
+            db.begin(),
+        ):
+            await db.execute(update(plan_items).where(
+                plan_items.c.session_id == UUID(plan["today_session"]["id"]),
+            ).values(exercise_id=None))
+    else:
+        view = (await step(client, owner, ready, "start")).json()
+        if status == "stopped":
+            result = await step(client, owner, view, "report_pain", preview=True, pain="ongoing")
+        else:
+            for _ in ready["preview"]["exercises"]:
+                view = (await step(client, owner, view, "next")).json()
+            result = await step(client, owner, view, "finish", preview=True)
+        assert result.status_code == 200, result.text
+        assert result.json()["next"]["day"] == plan["sessions"][1]["day"]
+    today = (await client.get(WORKOUT, **options)).json()
+    assert today["status"] == status
+    assert today["preview"] is None
+    assert today["next"]["day"] == plan["sessions"][1]["day"]
+
+    current = (await client.get(url, headers=owner)).json()
+    assert current["today_session"]["status"] == ("done" if status == "complete" else "today")
+    assert current["sessions"][0]["status"] == current["today_session"]["status"]
+    monday.instant = datetime(2026, 12, 9, 18, tzinfo=UTC)
+    later = (await client.get(url, headers=owner)).json()
+    assert [session["status"] for session in later["sessions"]] == [
+        "done" if status == "complete" else "missed", "missed", "upcoming",
+    ]
+    assert later["today_session"] is None
+    profile = url.removeprefix("/plans/")
+    report = await client.get(f"/profiles/{profile}/reports", headers=owner,
+                              params={"period": "week"})
+    assert report.status_code == 200, report.text
+    assert {day["day"] for day in report.json()["days"] if day["completed_workouts"]} == {
+        session["day"] for session in later["sessions"] if session["status"] == "done"
+    }
 
 
 # nnkienn: thay bài đã lên lịch rồi đổi bài giữa buổi mà vẫn giữ hiệp và thời gian nghỉ
@@ -132,19 +201,24 @@ async def test_replace_planned_and_active_exercises(auth_case, monday):
     ready = (await client.get(WORKOUT, headers=owner)).json()
     started = await step(client, owner, ready, "start")
     assert started.json()["exercise"]["exercise_id"] == alternative
-    logged = (await step(client, owner, started.json(), "record_set")).json()
+    logged = (await step(client, owner, started.json(), "record_set", preview=True)).json()
+    assert logged["preview"]["exercises"][0]["exercise_id"] == alternative
+    assert logged["next"] is None
+    resumed = await client.get(WORKOUT, headers=owner, params={"preview": True})
+    assert resumed.json() == logged
     options = (await client.get(WORKOUT + "/alternatives", headers=owner)).json()
     assert options["revision"] == logged["revision"]
     exercise = options["alternatives"][0]["exercise_id"]
-    edited = await step(client, owner, logged, "swap_exercise", exercise_id=exercise)
+    edited = await step(client, owner, logged, "swap_exercise", preview=True, exercise_id=exercise)
     assert edited.status_code == 200, edited.text
     state = edited.json()
     assert state["exercise"]["exercise_id"] == exercise and state["swapped"]
     assert state["completed_sets"] == 1 and state["exercise"]["sets_completed"] == 0
     assert state["status"] == "rest" and state["rest_started_at"] == logged["rest_started_at"]
+    assert state["preview"]["exercises"][0]["exercise_id"] == exercise
     stale = await step(client, owner, logged, "swap_exercise", exercise_id=exercise)
     assert stale.status_code == 409
-    assert (await client.get(WORKOUT, headers=owner)).json() == state
+    assert (await client.get(WORKOUT, headers=owner)).json() == {**state, "preview": None}
     assert (await client.get(slot + "/alternatives", headers=owner)).status_code == 409
     assert not (await client.get(url, headers=owner)).json()["today_session"]["editable"]
 
