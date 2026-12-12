@@ -32,14 +32,6 @@ export function SettingsOverview({ model }: { model: ReturnType<typeof useFitPag
     </>}
   </section> : <SettingsLayout section="overview" title={easy.settings} description={t.settings.description} family={family}>
     {error && <Notice status="alert">{error}</Notice>}
-    {stage === "ready" && <section className="fit-setting-group" aria-labelledby="fit-settings-progress">
-      <h2 id="fit-settings-progress">{t.settings.progress}</h2>
-      <div className="fit-setting-list">
-        <Link className="fit-setting-row" href="/app/reports">
-          <span><strong>{t.journal.reports}</strong><small>{t.journal.reportsHint}</small></span><NavIcon name="forward" />
-        </Link>
-      </div>
-    </section>}
     {(stage === "ready" || stage === "stopped") && <section className="fit-setting-group" aria-labelledby="fit-settings-health">
       <h2 id="fit-settings-health">{t.profile}</h2>
       <div className="fit-setting-list">

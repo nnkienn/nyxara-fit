@@ -1,9 +1,12 @@
 "use client";
 
-import { Loading, Notice, Shell } from "@/components/layout/shell";
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
+import { Notice, Shell } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 import { Link } from "@/i18n/navigation";
-import { ActivityReport } from "../components/activity-report";
+import { JournalSwitch } from "../components/journal-switch";
+import { ActivityReport, ReportLoading } from "../components/activity-report";
 import { useJournalProfile } from "../use-journal-profile";
 import { useActivityReport, useWorkoutGoal, weekProgressText } from "../use-activity-report";
 
@@ -25,19 +28,26 @@ function SimpleReport({ profileId }: { profileId: string }) {
   </Shell>;
 }
 
+// nnkienn: chỉ đọc bộ lọc URL cho báo cáo cá nhân ở chế độ Tiêu chuẩn
+function PersonalReport({ profileId }: { profileId: string }) {
+  const params = useSearchParams();
+  return <ActivityReport profileId={profileId} query={params} />;
+}
+
 // nnkienn: báo cáo theo chế độ của cùng hồ sơ đã xác thực
 export function ReportsPage() {
-  const { t, easy } = useFitCopy();
+  const { t } = useFitCopy();
   const { profile, error, retry } = useJournalProfile();
   if (profile?.ui_mode === "simple") return <SimpleReport profileId={profile.id} />;
 
-  return <Shell appChrome navigation={profile ? "settings" : undefined}>
-    <div className="flow fit-journal">
-      <Link className="back" href="/account">{easy.settings}</Link>
-      <header className="fit-settings-heading"><h1>{t.journal.reports}</h1><p>{t.journal.reportsHint}</p></header>
-      {error && <><Notice status="alert">{error}</Notice><button className="secondary" onClick={retry}>{t.retry}</button></>}
-      {!profile && !error && <Loading />}
-      {profile && <ActivityReport profileId={profile.id} />}
+  return <Shell appChrome navigation={profile ? "journal" : undefined}>
+    <div className="flow fit-reports">
+      <h1>{t.journal.reports}</h1>
+      <JournalSwitch current="reports" />
+      {error ? <><Notice status="alert">{error}</Notice><button className="secondary" onClick={retry}>{t.retry}</button></>
+        : <Suspense fallback={<ReportLoading />}>
+          {profile ? <PersonalReport profileId={profile.id} /> : <ReportLoading />}
+        </Suspense>}
     </div>
   </Shell>;
 }

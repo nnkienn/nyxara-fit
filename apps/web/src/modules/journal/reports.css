@@ -1,0 +1,96 @@
+/* nnkienn: lọc kỳ theo lịch hồ sơ, giữ vùng chạm khi nhãn xuống dòng */
+.fit-reports, .fit-report, .fit-report .flow { grid-template-columns: minmax(0, 1fr); }
+.fit-reports, .fit-report { min-width: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.fit-report .fit-journal-bar { align-items: center; padding: .75rem; gap: .5rem; }
+.fit-report-periods { display: flex; flex-wrap: wrap; padding: .2rem; border-radius: var(--radius-card); background: var(--fit-background); }
+.fit-report-periods .segment-button { flex: 1; padding-inline: .8rem; min-height: 44px; }
+.fit-report-range { min-width: 0; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: .35rem; align-items: center; }
+.fit-report-range .icon-button:not(:disabled) { --button-fill: var(--fit-soft); }
+.fit-report-range strong { min-height: 1.5em; text-align: center; font-size: .94rem; }
+.fit-report-range time { display: inline-block; max-width: 100%; }
+.fit-journal-bar label { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4rem; font-size: .875rem; }
+.fit-journal-bar input {
+  min-width: 0; max-width: 100%; min-height: 44px; padding: .35rem .5rem; font-size: 1rem;
+  background: var(--fit-surface); border: 1px solid var(--fit-inputBorder); border-radius: var(--radius-field);
+}
+.fit-report-filter-loading { min-height: 5rem; }
+
+/* nnkienn: cùng kích thước thẻ khi tải và khi hiện số liệu */
+.fit-report-kpis { display: grid; gap: var(--fit-gap); grid-template-columns: minmax(0, 1fr); }
+.fit-report-kpis > div {
+  display: flex; flex-direction: column; gap: .35rem; min-height: 9.75rem; padding: 1rem;
+  background: linear-gradient(150deg, var(--fit-soft), var(--fit-surface) 75%);
+}
+.fit-report-kpis > [data-metric="water"], .fit-report-kpis > [data-metric="check"] {
+  background: linear-gradient(150deg, var(--fit-waterSurface), var(--fit-surface) 75%);
+}
+.fit-report-kpis dt { display: flex; align-items: center; gap: .45rem; font-weight: 650; }
+.fit-report-kpis svg { color: var(--fit-primary); flex: none; }
+.fit-report-kpis :is([data-metric="water"], [data-metric="check"]) svg { color: var(--fit-water); }
+.fit-report-kpis dd:not(.fit-number) { color: var(--fit-muted); font-size: .85rem; }
+.fit-report-kpis dd:last-child { margin-top: auto; }
+.fit-report-kpis .fit-number { font-size: clamp(1.45rem, 2.6vw, 1.9rem); }
+.fit-report-kpis .fit-workout-week-dots { margin: .2rem 0; }
+.fit-report-pain { background: var(--fit-dangerSurface); color: var(--fit-danger); }
+p.fit-report-pain { display: flex; align-items: center; gap: .6rem; padding: 1rem; border-radius: var(--radius-field); }
+.fit-report-pain svg { flex: none; }
+.fit-report-week .actions { justify-content: space-between; }
+.fit-report-days { gap: 0; }
+.fit-report-days h2 { margin-bottom: .8rem; }
+.fit-report-day summary { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; font-size: .9rem; }
+.fit-report-day summary::-webkit-details-marker { display: none; }
+.fit-report-day time { color: var(--fit-text); }
+.fit-report-day summary .fit-tag { padding: .22rem .5rem; font-size: .77rem; }
+.fit-report-day .fit-tag:not(.fit-report-pain) { color: var(--fit-waterStrong); background: var(--fit-waterSurface); }
+.fit-report-intake { margin-inline-start: auto; }
+.fit-report-day[open] summary svg { rotate: 180deg; }
+
+/* nnkienn: mỗi ngày có một cột và một mốc riêng trên cùng trục kcal */
+.fit-calories { min-height: 25rem; }
+.fit-calorie-plot { display: flex; gap: 2px; position: relative; height: 12rem; margin: .75rem .5rem 1.75rem 3rem; }
+.fit-calorie-grid {
+  position: absolute; inset-inline: -3rem 0; display: flex; align-items: center; gap: .45rem;
+  translate: 0 50%; font-size: .75rem; color: var(--fit-muted); pointer-events: none;
+}
+.fit-calorie-grid::after { content: ""; flex: 1; height: 1px; background: var(--fit-border); }
+.fit-calorie-point { flex: 1; min-width: 0; cursor: help; }
+.fit-calorie-point:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.fit-calorie-column { position: relative; height: 100%; display: flex; justify-content: center; align-items: end; }
+.fit-calorie-column small { position: absolute; top: calc(100% + .25rem); color: var(--fit-muted); font-size: .75rem; }
+.fit-calorie-bar { width: min(100%, 1.65rem); border-radius: 4px 4px 0 0; }
+.fit-calorie-legend { display: flex; flex-wrap: wrap; gap: .45rem .9rem; font-size: .8rem; }
+.fit-calorie-legend li { display: flex; gap: .4rem; align-items: center; }
+.fit-calorie-legend i { flex: none; width: .8rem; height: .8rem; border-radius: 3px; }
+.fit-calorie-bar, .fit-calorie-legend i { background: var(--fit-water); }
+.fit-calories [data-status="within_target"] { background: var(--fit-protein); }
+.fit-calories [data-status="outside_target"] { background: var(--gradient-energy); }
+.fit-calories [data-status="possibly_underlogged"] { background: var(--fit-carbs); }
+.fit-calories [data-status="unlogged"] { background: transparent; border: 1px dashed var(--fit-muted); }
+.fit-calorie-bar[data-status="unlogged"] { height: 100%; }
+.fit-calories .fit-calorie-target { width: 100%; height: 0; background: none; border-top: 2px dashed var(--fit-text); }
+.fit-calorie-column .fit-calorie-target { position: absolute; }
+.fit-calorie-legend .fit-calorie-target { width: 1.25rem; }
+.fit-calorie-tip {
+  position: absolute; inset-inline: -3rem 0; bottom: 100%; z-index: 1; display: none; width: fit-content; max-width: calc(100% + 3rem);
+  margin: auto; padding: .65rem 1rem; background: var(--fit-ink); color: var(--fit-onInk); border-radius: var(--radius-field); font-size: .84rem;
+}
+.fit-calorie-point:hover .fit-calorie-tip, .fit-calorie-plot:not(:has(.fit-calorie-point:hover)) .fit-calorie-point:focus .fit-calorie-tip { display: grid; }
+.fit-calories summary { min-height: 44px; padding-block: .625rem; color: var(--fit-primaryStrong); font-weight: 650; }
+.fit-calories table { width: 100%; table-layout: fixed; font-size: .82rem; text-align: start; }
+.fit-calories :is(th, td) { padding: .5rem .2rem; border-top: 1px solid var(--fit-border); text-align: start; }
+
+@media (min-width: 900px) {
+  .fit-report-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 899px) {
+  .fit-report-grid { grid-template-columns: minmax(0, 1fr); }
+  .fit-report .fit-journal-bar { flex-direction: column; align-items: stretch; }
+  .fit-report-filter-loading { min-height: 12rem; }
+  .fit-report-kpis { gap: .6rem; }
+  .fit-report-kpis > div { min-height: 7.75rem; }
+}
+@media (max-width: 520px) {
+  .fit-report .panel { padding: .85rem; }
+  .fit-report-periods .segment-button { padding-inline: .3rem; }
+  .fit-report-range strong { font-size: .85rem; }
+}

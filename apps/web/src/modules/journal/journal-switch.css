@@ -1,0 +1,7 @@
+/* nnkienn: phân đoạn điều hướng dùng trạng thái trang của liên kết */
+.fit-journal-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.fit-journal-switch .segment-button { width: 100%; background-color: var(--button-fill, var(--fit-surface)); }
+.fit-journal-switch [aria-current="page"] {
+  --button-fill: var(--fit-accent); --button-text: var(--fit-accentText);
+  --button-shadow: inset 0 0 0 2px var(--fit-primary);
+}
