@@ -571,11 +571,29 @@ const english: InterfaceCopy = {
     finish: "Done",
     restDay: "Rest day",
     // nnkienn: nhãn buổi tập theo trạng thái của lộ trình
-    sessionStatus: { done: "Done", missed: "Missed", today: "Today", upcoming: "Upcoming" },
+    sessionStatus: { ended: "Ended", done: "Done", missed: "Missed", today: "Today", upcoming: "Upcoming" },
     missedDay: "Missed", restLabel: "Rest", moveDay: "Reschedule",
     missedHint: "You missed this workout. Move it to another day if there’s still time.",
     restHint: "No workout on this day. Rest is part of the plan too.",
     locked: "This workout is past or already started, so it can no longer be edited.",
+  },
+  freeActivity: {
+    close: "Close activity log", label: "Other activity", clear: "Clear intensity",
+    open: "Log activity", kind: "How did you move today?", name: "Activity name",
+    kinds: { walking: "Walking", running: "Running", cycling: "Cycling", dancing: "Dancing", swimming: "Swimming", pickleball: "Pickleball", other: "Other" },
+    duration: "Minutes (1–600)", intensity: "Intensity", optional: "Optional",
+    levels: { light: "Light · You can talk comfortably", moderate: "Moderate · You can talk but singing is hard", vigorous: "Vigorous · You can only say a few words" },
+    reference: {
+      walking: "Light, moderate and vigorous correspond to slow, moderate and brisk walking.",
+      running: "Estimates use 8–8.4 km/h for moderate runs and 9.7–10.1 km/h for vigorous runs.",
+      cycling: "Estimates use under 16 km/h for light rides and 19–22 km/h for moderate rides.",
+      dancing: "Estimates cover moderate modern dance practice.",
+      swimming: "Estimates cover light, leisurely swimming.",
+    },
+    save: "Save activity", today: "Today’s activities", minutes: "{count} min",
+    summary: "Other activity: {count} min", estimate: "about {count} kcal (estimated)",
+    cap: "Estimates cover up to 120 minutes per entry.",
+    empty: "You haven’t logged any activities today.", confirm: "Delete this activity?",
   },
   workout: {
     // nnkienn: chữ hiển thị ở bản xem trước buổi tập
@@ -588,6 +606,7 @@ const english: InterfaceCopy = {
     restDay: "Today is a rest day on your plan.",
     noExercises: "There are no suitable exercises today.",
     overviewTitles: {
+      ended: "You ended the workout without logging any sets.",
       rest_day: "Let’s take a rest day",
       no_exercises: "No exercises today",
       no_plan: "Let’s plan your workouts",

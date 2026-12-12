@@ -70,7 +70,8 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange }: WeekP
   const selectedSession = plan.sessions.find(session => session.day === selected);
   const revision = plan.revision ?? 0;
   const activePanel = panel?.planId === plan.id && panel.revision === revision &&
-    plan.sessions.some(session => session.id === panel.sessionId && session.editable) ? panel : undefined;
+    plan.sessions.some(session => session.id === panel.sessionId &&
+      (panel.kind === "choices" && panel.change.position === undefined ? session.can_reschedule : session.editable)) ? panel : undefined;
   const fields = [
     ["sets", copy.sets], ["rep_min", copy.repMin], ["rep_max", copy.repMax],
     ["weight_kg", copy.weight], ["weight_step_kg", copy.weightStep],
@@ -243,7 +244,12 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange }: WeekP
       (here.change.position === undefined || here.change.position === "add") ? here.change : undefined;
     const testID = `week-plan.${session.id}`;
     return <View style={ui.session}>
-      {!session.editable && <Text style={styles.muted}>{copy.locked}</Text>}
+      {session.status === "ended" ? <Text style={styles.muted}>{t.workout.overviewTitles.ended}</Text>
+        : session.status === "missed" && session.can_reschedule ? <>
+          <Text style={styles.muted}>{copy.missedHint}</Text>
+          {sessionChoices ? renderChoices(sessionChoices) : <Button {...locked} title={copy.moveDay} variant="secondary"
+            testID={`${testID}.move-button`} onPress={() => handlePreview(session)} />}
+        </> : !session.editable && <Text style={styles.muted}>{copy.locked}</Text>}
       {session.items.map((item, index) => {
         const exerciseId = item.exercise_id;
         const pattern = t.plan.patterns[item.pattern];
@@ -321,12 +327,12 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange }: WeekP
           </View>}
         </View>;
       })}
-      {sessionChoices && renderChoices(sessionChoices)}
+      {session.editable && sessionChoices && renderChoices(sessionChoices)}
       {session.editable && <View style={ui.actions}>
         <Button {...locked} title={copy.add} leadingIcon="plus" variant="secondary" testID={`${testID}.add-button`}
           onPress={() => handlePreview(session, "add")} />
-        <Button {...locked} title={copy.move} variant="secondary" testID={`${testID}.move-button`}
-          onPress={() => handlePreview(session)} />
+        {session.can_reschedule && <Button {...locked} title={copy.move} variant="secondary" testID={`${testID}.move-button`}
+          onPress={() => handlePreview(session)} />}
       </View>}
     </View>;
   }

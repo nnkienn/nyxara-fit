@@ -30,6 +30,7 @@ export function WeeklyNutrition({ summary }: { summary: Summary }) {
   return <section className="panel flow fit-report-week">
     <div className="actions"><h2>{t.nutrition.weekly}</h2><WorkoutStreak weeks={workout_streak_weeks} /></div>
     {locale === "vi" && <p>{summary.message}</p>}
+    <p>{t.freeActivity.summary.replace("{count}", number.format(summary.report.current.totals.activity_minutes))}</p>
     <dl className="fit-report-values">
       <div><dt>{t.nutrition.inTarget}</dt><dd>{nutrition
         ? `${number.format(nutrition.days_in_target)}/${number.format(nutrition.days_logged)}` : t.journal.noValue}</dd></div>

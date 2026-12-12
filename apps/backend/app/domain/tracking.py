@@ -7,11 +7,34 @@ from uuid import UUID
 from app.domain.numbers import round_half_up
 from app.domain.nutrition.meals import MealMacros, sum_macros
 
+ActivityKind = Literal[
+    "walking", "running", "cycling", "dancing", "swimming", "pickleball", "other",
+]
+Intensity = Literal["light", "moderate", "vigorous"]
+MAX_ACTIVITY_MINUTES = 600
 Period = Literal["day", "week", "month"]
 MAX_WATER_ENTRY_ML = 3000
 WATER_GLASS_ML = 250
 # nnkienn: mốc theo dõi 8 ly của ứng dụng, tham khảo hướng dẫn NHS về 6–8 ly chất lỏng
 WATER_TRACKING_GOAL_ML = 8 * WATER_GLASS_ML
+
+
+# nnkienn: vận động tự ghi theo ngày hồ sơ, giữ nguyên số phút thực
+@dataclass(frozen=True)
+class FreeActivity:
+    id: UUID
+    day: date
+    kind: ActivityKind
+    minutes: int
+    intensity: Intensity | None
+    name: str | None
+    created_at: datetime
+
+
+# nnkienn: số kcal chỉ có khi đủ dữ liệu ước tính
+@dataclass(frozen=True)
+class ActivityEntry(FreeActivity):
+    estimated_kcal: int | None
 
 
 # nnkienn: một lần ghi nước thuộc ngày địa phương được người dùng chọn
@@ -63,6 +86,7 @@ class NutritionTotals:
 class ReportDay:
     day: date
     nutrition: NutritionTotals | None
+    activity_minutes: int
     completed_workouts: int
     completed_sets: int
     had_pain: bool
@@ -74,6 +98,7 @@ class ReportDay:
 @dataclass(frozen=True)
 class ReportTotals:
     nutrition: NutritionTotals | None
+    activity_minutes: int
     completed_workouts: int
     completed_sets: int
     days_with_pain: int
@@ -126,6 +151,7 @@ def summarize(days: tuple[ReportDay, ...]) -> ReportTotals:
             confirmed_meals=sum(day.confirmed_meals for day in nutrition),
             consumed_macros=sum_macros(day.consumed_macros for day in nutrition),
         ) if nutrition else None,
+        activity_minutes=sum(day.activity_minutes for day in days),
         completed_workouts=sum(day.completed_workouts for day in days),
         completed_sets=sum(day.completed_sets for day in days),
         days_with_pain=sum(day.had_pain for day in days),

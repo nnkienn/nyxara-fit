@@ -1,11 +1,11 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from functools import partial
 from math import ceil
-from uuid import UUID
+from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 from app.application.auth.authorization import ProfileAction, authorize
@@ -25,7 +25,7 @@ from app.application.training.training_plan import active_plan_locked
 from app.domain.auth.accounts import Actor
 from app.domain.errors import HealthConflict, InvalidTrackingDate, UnsafeGoal
 from app.domain.habit_tree import HabitTree, habit_goals, habit_tree
-from app.domain.health.profile import body_profile
+from app.domain.health.profile import HealthProfile, body_profile
 from app.domain.nutrition.calories import (
     CalorieReview,
     WeighIn,
@@ -36,6 +36,7 @@ from app.domain.nutrition.calories import (
 )
 from app.domain.nutrition.energy import (
     NutritionDay,
+    activity_kcal,
     nutrition_day,
     summarize_nutrition,
     workout_energy,
@@ -45,7 +46,12 @@ from app.domain.ports.health import HealthStore
 from app.domain.ports.llm import LLMClient, VisionClient
 from app.domain.ports.tracking import TrackingStore
 from app.domain.tracking import (
+    MAX_ACTIVITY_MINUTES,
+    ActivityEntry,
+    ActivityKind,
     ActivityReport,
+    FreeActivity,
+    Intensity,
     NutritionTotals,
     Period,
     ReportWindow,
@@ -74,19 +80,72 @@ class TrackingService:
     @asynccontextmanager
     async def _profile(
         self, actor: Actor, action: ProfileAction, profile_id: UUID,
-    ) -> AsyncIterator[tuple[str, datetime]]:
+    ) -> AsyncIterator[tuple[HealthProfile, datetime]]:
         authorize(actor, action, profile_id)
         async with self.health.transaction():
             await self.health.lock_profile(profile_id)
             profile, _ = await require_health(self.health, profile_id)
-            yield profile.timezone, datetime.now(UTC)
+            yield profile, datetime.now(UTC)
+
+    # nnkienn: dùng tuổi và số cân hiệu lực vào đúng ngày hoạt động
+    async def _activity_entries(
+        self, profile_id: UUID, profile: HealthProfile, days: dict[date, list[FreeActivity]],
+    ) -> list[ActivityEntry]:
+        entries = []
+        for day, activities in days.items():
+            age = body_profile(profile, day).age
+            weight = await self.health.latest_weight(profile_id, day)
+            if weight is None:
+                weight = profile.weight_kg
+            for activity in activities:
+                entries.append(ActivityEntry(
+                    **asdict(activity), estimated_kcal=activity_kcal(activity, age, weight),
+                ))
+        return entries
+
+    # nnkienn: kiểm giới hạn cả ngày và thêm trong cùng khóa hồ sơ
+    async def add_activity(
+        self, actor: Actor, day: date | None, kind: ActivityKind, minutes: int,
+        intensity: Intensity | None, name: str | None,
+    ) -> ActivityEntry:
+        profile_id = actor.profile_id
+        async with self._profile(actor, "write_workout", profile_id) as (profile, now):
+            day = tracking_day(day, now.astimezone(ZoneInfo(profile.timezone)).date())
+            logs = await self.store.activities_between(profile_id, day, day)
+            if sum(item.minutes for item in logs.get(day, ())) + minutes > MAX_ACTIVITY_MINUTES:
+                raise HealthConflict(
+                    f"Tổng thời gian vận động tự do tối đa {MAX_ACTIVITY_MINUTES} phút mỗi ngày."
+                )
+            activity = FreeActivity(uuid4(), day, kind, minutes, intensity, name, now)
+            await self.store.add_activity(profile_id, activity)
+            entries = await self._activity_entries(profile_id, profile, {day: [activity]})
+            return entries[0]
+
+    # nnkienn: mặc định hôm nay, hỗ trợ xem từ ngày đã chọn tới hết ngày cuối
+    async def activities(
+        self, actor: Actor, day: date | None, through: date | None,
+    ) -> list[ActivityEntry]:
+        profile_id = actor.profile_id
+        async with self._profile(actor, "read", profile_id) as (profile, now):
+            today = now.astimezone(ZoneInfo(profile.timezone)).date()
+            start = tracking_day(day, today)
+            end = tracking_day(through, today) if through else start
+            if end < start:
+                raise InvalidTrackingDate("Ngày kết thúc phải từ ngày bắt đầu trở đi.")
+            days = await self.store.activities_between(profile_id, start, end)
+            return await self._activity_entries(profile_id, profile, days)
+
+    # nnkienn: chỉ cho chính chủ xóa hoạt động của mình
+    async def delete_activity(self, actor: Actor, entry_id: UUID) -> None:
+        async with self._profile(actor, "write_workout", actor.profile_id):
+            await self.store.delete_activity(actor.profile_id, entry_id)
 
     # nnkienn: tạo hoặc sửa lần ghi theo mã đã cấp cho thao tác đó
     async def save_water(
         self, actor: Actor, entry_id: UUID, day: date, amount_ml: int,
     ) -> tuple[WaterEntry, bool]:
-        async with self._profile(actor, "write_water", actor.profile_id) as (timezone, now):
-            tracking_day(day, now.astimezone(ZoneInfo(timezone)).date())
+        async with self._profile(actor, "write_water", actor.profile_id) as (profile, now):
+            tracking_day(day, now.astimezone(ZoneInfo(profile.timezone)).date())
             return await self.store.save_water(actor.profile_id, entry_id, day, amount_ml, now)
 
     # nnkienn: đọc chi tiết lần ghi theo phiên chính chủ
@@ -98,8 +157,8 @@ class TrackingService:
     async def water_day(
         self, actor: Actor, day: date | None, limit: int, offset: int,
     ) -> WaterDay:
-        async with self._profile(actor, "read", actor.profile_id) as (timezone, now):
-            day = tracking_day(day, now.astimezone(ZoneInfo(timezone)).date())
+        async with self._profile(actor, "read", actor.profile_id) as (profile, now):
+            day = tracking_day(day, now.astimezone(ZoneInfo(profile.timezone)).date())
             return await self.store.water_day(actor.profile_id, day, limit, offset)
 
     # nnkienn: xóa lần ghi theo phiên chính chủ và cập nhật tổng ngay ở lần đọc sau
@@ -111,8 +170,8 @@ class TrackingService:
     async def save_weight(
         self, actor: Actor, reading: WeighIn, confirmed_previous: WeighIn | None,
     ) -> bool:
-        async with self._profile(actor, "write_weight", actor.profile_id) as (timezone, now):
-            tracking_day(reading.day, now.astimezone(ZoneInfo(timezone)).date())
+        async with self._profile(actor, "write_weight", actor.profile_id) as (profile, now):
+            tracking_day(reading.day, now.astimezone(ZoneInfo(profile.timezone)).date())
             previous = await self._previous_weight(actor.profile_id, reading)
             if previous is not None and confirmed_previous != previous:
                 raise WeightConfirmationRequired(previous)
@@ -131,22 +190,22 @@ class TrackingService:
     async def preview_weight(
         self, actor: Actor, weight_kg: float,
     ) -> tuple[WeighIn, WeighIn | None]:
-        async with self._profile(actor, "write_weight", actor.profile_id) as (timezone, now):
-            reading = WeighIn(now.astimezone(ZoneInfo(timezone)).date(), weight_kg)
+        async with self._profile(actor, "write_weight", actor.profile_id) as (profile, now):
+            reading = WeighIn(now.astimezone(ZoneInfo(profile.timezone)).date(), weight_kg)
             return reading, await self._previous_weight(actor.profile_id, reading)
 
     # nnkienn: trả số cân lịch sử theo thứ tự gần nhất trước
     async def weight_history(
         self, actor: Actor, through: date | None, limit: int, offset: int,
     ) -> tuple[WeighIn, ...]:
-        async with self._profile(actor, "read", actor.profile_id) as (timezone, now):
-            through = tracking_day(through, now.astimezone(ZoneInfo(timezone)).date())
+        async with self._profile(actor, "read", actor.profile_id) as (profile, now):
+            through = tracking_day(through, now.astimezone(ZoneInfo(profile.timezone)).date())
             return await self.store.weights(actor.profile_id, through, limit, offset)
 
     # nnkienn: xu hướng cân tới ngày đã chọn, đọc đủ 14 lần cân gần nhất cho hai cửa sổ tuần
     async def weight_trend(self, actor: Actor, through: date | None) -> WeightTrend:
-        async with self._profile(actor, "read", actor.profile_id) as (timezone, now):
-            through = tracking_day(through, now.astimezone(ZoneInfo(timezone)).date())
+        async with self._profile(actor, "read", actor.profile_id) as (profile, now):
+            through = tracking_day(through, now.astimezone(ZoneInfo(profile.timezone)).date())
             return weight_trend(await self.store.weights(actor.profile_id, through, 14, 0), through)
 
     # nnkienn: kiểm quyền trước khi tiếp nhận ảnh cân cá nhân
@@ -169,9 +228,9 @@ class TrackingService:
     async def report(
         self, actor: Actor, profile_id: UUID, period: Period, anchor: date | None,
     ) -> ActivityReport:
-        async with self._profile(actor, "read_report", profile_id) as (timezone, now):
+        async with self._profile(actor, "read_report", profile_id) as (profile, now):
             return await self._report_locked(
-                profile_id, period, anchor, timezone, now,
+                profile_id, period, anchor, profile.timezone, now,
                 include_nutrition=profile_id == actor.profile_id,
             )
 
@@ -249,6 +308,9 @@ class TrackingService:
                 workouts = await self.store.workouts_between(
                     profile_id, report.current.start_day, through,
                 )
+                activities = await self.store.activities_between(
+                    profile_id, report.current.start_day, through,
+                )
                 points = []
                 for point in report.days:
                     if point.nutrition is None or point.nutrition.confirmed_meals == 0:
@@ -259,6 +321,7 @@ class TrackingService:
                     )
                     expended, _ = workout_energy(
                         body, workouts.get(point.day, ()), self.exercise_met,
+                        activities.get(point.day, ()),
                     )
                     points.append(nutrition_day(
                         point.day, targets.calories, point.nutrition.consumed_calories, expended,

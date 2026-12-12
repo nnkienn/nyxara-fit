@@ -3,12 +3,23 @@ from typing import Protocol
 from uuid import UUID
 
 from app.domain.nutrition.calories import WeighIn
-from app.domain.tracking import ReportDay, WaterDay, WaterEntry
+from app.domain.tracking import FreeActivity, ReportDay, WaterDay, WaterEntry
 from app.domain.training.workout import Workout
 
 
 # nnkienn: ghi nhật ký và đọc số liệu đã lưu để tổng hợp báo cáo
 class TrackingStore(Protocol):
+    # nnkienn: thêm một lần vận động ngoài lộ trình
+    async def add_activity(self, profile_id: UUID, activity: FreeActivity) -> None: ...
+
+    # nnkienn: nhóm theo ngày để tính tiêu hao cùng các buổi theo lịch
+    async def activities_between(
+        self, profile_id: UUID, start: date, end: date,
+    ) -> dict[date, list[FreeActivity]]: ...
+
+    # nnkienn: xóa đúng hoạt động thuộc hồ sơ
+    async def delete_activity(self, profile_id: UUID, entry_id: UUID) -> None: ...
+
     async def save_water(
         self, profile_id: UUID, entry_id: UUID, day: date, amount_ml: int, now: datetime,
     ) -> tuple[WaterEntry, bool]: ...

@@ -5,19 +5,77 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Request, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.application.nutrition.food_tracking_photos import WeightPhotoReading
 from app.application.tracking.today_brief import TodayBrief
 from app.application.tracking.weekly_summary import WeeklySummary
 from app.domain.habit_tree import HabitTree
 from app.domain.nutrition.calories import CalorieReview, WeighIn, WeightTrend
-from app.domain.tracking import MAX_WATER_ENTRY_ML, ActivityReport, Period, WaterDay, WaterEntry
+from app.domain.tracking import (
+    MAX_ACTIVITY_MINUTES,
+    MAX_WATER_ENTRY_ML,
+    ActivityEntry,
+    ActivityKind,
+    ActivityReport,
+    Intensity,
+    Period,
+    WaterDay,
+    WaterEntry,
+)
 from app.presentation.api.auth_dependencies import CurrentActor
 from app.presentation.api.dependencies import Tracking
 from app.presentation.api.photo_upload import PHOTO_REQUEST, local_vision, read_photo_upload
 
 router = APIRouter()
+
+
+# nnkienn: chỉ nhận thông tin tự khai, không nhận mã hồ sơ hoặc kcal
+class ActivityInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    day: date | None = None
+    kind: ActivityKind
+    minutes: Annotated[int, Field(strict=True, ge=1, le=MAX_ACTIVITY_MINUTES)]
+    intensity: Intensity | None = None
+    name: Annotated[str, StringConstraints(
+        strip_whitespace=True, min_length=1, max_length=60, pattern=r"^[^\x00]+$",
+    )] | None = None
+
+    # nnkienn: bắt buộc tên riêng cho loại khác và mức cho các môn có bảng MET
+    @model_validator(mode="after")
+    def validate_activity(self):
+        if (self.kind == "other") != (self.name is not None):
+            raise ValueError("Chỉ nhập tên hoạt động khi chọn Khác.")
+        if self.intensity is None and self.kind not in ("pickleball", "other"):
+            raise ValueError("Hãy chọn mức vận động.")
+        return self
+
+
+# nnkienn: ghi vận động ngoài lộ trình theo ngày hồ sơ
+@router.post("/activity-logs", tags=["Vận động"], operation_id="addActivity", status_code=201)
+async def add_activity(
+    payload: ActivityInput, actor: CurrentActor, service: Tracking, response: Response,
+) -> ActivityEntry:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.add_activity(actor, **payload.model_dump())
+
+
+# nnkienn: xem một ngày hoặc khoảng ngày của chính chủ
+@router.get("/activity-logs", tags=["Vận động"], operation_id="listActivities")
+async def list_activities(
+    actor: CurrentActor, service: Tracking, response: Response,
+    day: date | None = None, through: date | None = None,
+) -> list[ActivityEntry]:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.activities(actor, day, through)
+
+
+# nnkienn: bỏ lần ghi vận động nhập nhầm
+@router.delete("/activity-logs/{entry_id}", tags=["Vận động"], operation_id="deleteActivity",
+               status_code=204)
+async def delete_activity(entry_id: UUID, actor: CurrentActor, service: Tracking) -> None:
+    await service.delete_activity(actor, entry_id)
 
 
 # nnkienn: chỉ nhận ngày và số ml của lần ghi nước

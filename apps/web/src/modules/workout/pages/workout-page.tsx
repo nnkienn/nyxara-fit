@@ -12,6 +12,7 @@ import { WorkoutStreak } from "@/modules/journal/components/weekly-nutrition";
 import { useActivityReport, useWorkoutGoal, weekProgressText } from "@/modules/journal/use-activity-report";
 import { Loading, NavIcon, Notice, Shell } from "@/components/layout/shell";
 import { ChangeOptions } from "../components/change-options";
+import { FreeActivity } from "../components/free-activity";
 import { WeekPlan } from "../components/week-plan";
 import { WorkoutWeekDots } from "../components/workout-week-dots";
 import "../workout.css";
@@ -66,7 +67,7 @@ function WorkoutContent() {
   const finishAgreed = useRef(false);
   const untrained = useRef<number>(undefined);
   const status = workout?.status;
-  const idle = status === "rest_day" || status === "no_exercises" || status === "no_plan";
+  const idle = status === "ended" || status === "rest_day" || status === "no_exercises" || status === "no_plan";
   const progressProfile = !simple && (week || idle || status === "complete") ? profileId : undefined;
   const progress = useActivityReport(progressProfile, week ? "weekly-summary" : "week", workout?.day, workout?.revision);
   const goal = useWorkoutGoal(progressProfile);
@@ -215,6 +216,7 @@ function WorkoutContent() {
   const weekProgress = <>
     {progress.report && <div className="fit-workout-done-progress">
       <p>{weekText ?? `${t.journal.workouts}: ${number.format(progress.report.current.totals.completed_workouts)}`}</p>
+      <p>{t.freeActivity.summary.replace("{count}", number.format(progress.report.current.totals.activity_minutes))}</p>
       {goal.goal != null && <WorkoutWeekDots completed={progress.report.current.totals.completed_workouts} goal={goal.goal} />}
     </div>}
     {progress.summary && <WorkoutStreak weeks={progress.summary.workout_streak_weeks} />}
@@ -418,6 +420,8 @@ function WorkoutContent() {
           <Link className="secondary" href="/app/reports">{copy.weekReport}</Link>
         </div>
       </div>;
+  } else if (status === "ended") {
+    actions = <><p>{copy.noSets}</p>{back}</>;
   } else if (status === "ready") {
     actions = <div className="workout-actions">
       <button className="button" disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined} onClick={() => send({ action: "start" })}>{copy.start}</button>{back}
@@ -474,6 +478,7 @@ function WorkoutContent() {
         </div>
         {error && <Notice status="alert">{error}</Notice>}
         {notice && <Notice>{notice}</Notice>}
+        {!week && <FreeActivity key={workout.day} onChange={progress.retry} />}
         {week ? <>
           <section className="panel fit-week-progress" aria-label={copy.weekProgressTitle}>
             {!progress.report && !progress.error ? <Loading /> : weekProgress}

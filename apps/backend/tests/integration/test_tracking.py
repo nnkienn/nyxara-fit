@@ -204,7 +204,8 @@ async def test_report_periods_and_totals(auth_case):
 @pytest.mark.anyio
 async def test_managed_report_hides_private_nutrition(auth_case):
     client, mail, db = auth_case
-    _, manager = await sign_in(client, mail)
+    manager_id, manager = await sign_in(client, mail)
+    await prepare_health(client, manager_id, manager)
     _, stranger = await sign_in(client, mail)
     root = "/auth/managed-profiles"
     created = await client.post(root, headers=manager, json={"display_name": "Bác Hoa"})
@@ -216,6 +217,12 @@ async def test_managed_report_hides_private_nutrition(auth_case):
         "/auth/managed-login", headers=MOBILE, json={"code": invite.json()["qr_token"]},
     )
     owner = {"Authorization": f"Bearer {session.json()['access_token']}"}
+    activity = await client.post("/activity-logs", headers=owner, json={
+        "kind": "pickleball", "minutes": 15,
+    })
+    assert activity.status_code == 201 and activity.json()["intensity"] is None
+    path = "/activity-logs/" + activity.json()["id"]
+    assert (await client.delete(path, headers=manager)).status_code == 404
     saved = await client.put(f"/water-logs/{uuid4()}", headers=owner, json={
         "day": str(TODAY), "amount_ml": 250,
     })
@@ -305,3 +312,63 @@ async def test_habit_tree_watering(auth_case, local_midnight, monkeypatch):
     assert watered.json()["stage"] == "sprout" and watered.json()["mood"] == "happy"
     again = await client.post("/habit-tree/water", headers=headers)
     assert again.json()["watered_days"] == 1 and again.json()["can_water"] is False
+
+
+# nnkienn: ghi ngoài lịch, giới hạn ngày, quyền, tiêu hao và ngân sách ăn
+@pytest.mark.anyio
+async def test_activity_logs(auth_case):
+    client, mail, db = auth_case
+    profile, owner = await sign_in(client, mail)
+    second, other = await sign_in(client, mail)
+    _, unverified = await sign_in(client, mail, verify=False)
+    url = "/activity-logs"
+    run = {"kind": "running", "minutes": 30, "intensity": "moderate"}
+    assert (await client.get(url)).status_code == 401
+    assert (await client.post(url, headers=unverified, json=run)).status_code == 403
+    await prepare_health(client, profile, owner)
+    await prepare_health(client, second, other)
+    for invalid in (
+        {"minutes": 0}, {"minutes": 601}, {"minutes": 2.5}, {"kind": "invalid"},
+        {"intensity": None}, {"kind": "other"}, {"kind": "other", "name": " "},
+        {"kind": "other", "name": "a" * 61}, {"name": "abc"}, {"day": "2026-03-03"},
+        {"profile_id": second}, {"estimated_kcal": 50},
+    ):
+        assert (await client.post(url, headers=owner, json=run | invalid)).status_code == 422
+    await db.execute(insert(meal_logs).values(
+        profile_id=UUID(profile), id=uuid4(), day=TODAY, created_at=NOW,
+        confirmed_at=NOW, items=[], calories=400, macros={},
+    ))
+    await client.put("/weight-logs/2026-03-02", headers=owner, json={"weight_kg": 80})
+    before = (await client.get("/meals/today", headers=owner)).json()
+    created = await client.post(url, headers=owner, json=run)
+    assert created.status_code == 201, created.text
+    entry = created.json()
+    assert entry["day"] == str(TODAY) and entry["estimated_kcal"] == 315
+    path = f"{url}/{entry['id']}"
+    assert (await client.get(url, headers=other)).json() == []
+    assert (await client.delete(path, headers=other)).status_code == 404
+    assert (await client.get(url, headers=owner)).json() == [entry]
+    custom = await client.post(url, headers=owner, json={
+        "kind": "other", "name": "  Leo núi  ", "minutes": 600, "day": "2026-03-01",
+    })
+    assert custom.json()["name"] == "Leo núi" and custom.json()["estimated_kcal"] is None
+    span = await client.get(url + "?day=2026-03-01&through=2026-03-02", headers=owner)
+    assert span.json() == [entry, custom.json()]
+    assert (await client.get(url + "?day=2026-03-01", headers=owner)).json() == [custom.json()]
+    pickle = {"kind": "pickleball", "minutes": 570, "intensity": "light"}
+    saved = (await client.post(url, headers=owner, json=pickle)).json()
+    assert saved["intensity"] == "light" and saved["estimated_kcal"] is None
+    excess = await client.post(url, headers=owner, json={"kind": "pickleball", "minutes": 1})
+    assert excess.status_code == 409 and "600" in excess.json()["detail"]
+    daily = (await client.get("/meals/today", headers=owner)).json()
+    assert daily["expended_calories"] == before["expended_calories"] + 315
+    for key in ("calorie_target", "remaining_calories", "has_workout", "protein_shortfall_g"):
+        assert daily[key] == before[key]
+    summary = (await client.get(f"/profiles/{profile}/weekly-summary", headers=owner)).json()
+    assert summary["nutrition"]["days"][0]["expended_calories"] == daily["expended_calories"]
+    totals = summary["report"]["current"]["totals"]
+    assert totals["activity_minutes"] == summary["report"]["days"][0]["activity_minutes"] == 600
+    assert totals["completed_workouts"] == summary["workout_streak_weeks"] == 0
+    assert (await client.delete(path, headers=owner)).status_code == 204
+    assert (await client.get("/meals/today", headers=owner)).json() == before
+    assert (await client.get(url, headers=owner)).json() == [saved]

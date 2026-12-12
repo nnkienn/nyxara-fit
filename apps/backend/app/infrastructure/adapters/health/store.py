@@ -340,7 +340,10 @@ class SQLHealthStore:
                    workout_logs.c.details["effort"].as_integer().is_not(None))
             .order_by(workout_logs.c.day, workout_logs.c.updated_at.desc())
         )
-        return [(day, workout_schema.validate_python(details)) for day, details in rows]
+        return [
+            (day, workout) for day, details in rows
+            if (workout := workout_schema.validate_python(details)).phase() == "complete"
+        ]
 
     # nnkienn: ghi nguyên tử tiến độ, hiệp, kết quả và báo đau trong một bản ghi
     async def save_workout(

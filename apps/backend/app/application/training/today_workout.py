@@ -75,7 +75,7 @@ class TodayWorkoutService:
     ) -> TodayWorkout:
         if workout is not None and view.status in ("ready", "rest"):
             return replace(view, preview=await self._preview(health, plan, view.day, workout.items))
-        if view.status in ("rest_day", "no_exercises", "complete", "stopped"):
+        if view.status in ("rest_day", "no_exercises", "complete", "ended", "stopped"):
             upcoming = select_next_workout(
                 plan, view.day, await self.store.pain_exercise_ids(profile_id),
             )
