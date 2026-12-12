@@ -1,4 +1,4 @@
-import { router,useFocusEffect,useNavigation } from "expo-router";
+import { router,useFocusEffect,useLocalSearchParams,useNavigation } from "expo-router";
 import { useCallback,useEffect,useRef,useState } from "react";
 import { BackHandler,useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -6,6 +6,7 @@ import { apiData,FitApiError,previewWorkoutSwap,type components } from "@nyxara-
 import { useFitAppearance,useThemeStyle } from "@/components/ui/appearance";
 import { nativeApi,nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
+import { parseStringParam } from "@/components/navigation/route-param";
 import { useFitStyles } from "@/components/ui/primitives";
 import { useWorkoutWeek } from "../components/week-progress";
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -29,6 +30,7 @@ export function useWorkout() {
   const { top, bottom, left, right } = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
   const navigation = useNavigation();
+  const weekShortcut = parseStringParam(useLocalSearchParams().view, ["week"]);
   const copy = t.workout;
   const [workout, setWorkout] = useState<Workout>();
   const [profileId, setProfileId] = useState<string>();
@@ -88,7 +90,7 @@ export function useWorkout() {
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   // nnkienn: tải lộ trình khi mở Cả tuần, dùng phản hồi mới nhất khi chỉnh lịch
-  async function loadWeek() {
+  const loadWeek = useCallback(async () => {
     if (!profileId) return;
     setWeekError("");
     setWeekChangeError("");
@@ -97,7 +99,17 @@ export function useWorkout() {
     } catch (failure) {
       setWeekError(nativeError(failure, { error: t.setup.loadError, sessionExpired: t.sessionExpired }));
     }
-  }
+  }, [profileId, t.setup.loadError, t.sessionExpired]);
+
+  // nnkienn: mở Cả tuần theo tham số một lần khi đã có hồ sơ
+  useFocusEffect(useCallback(() => {
+    if (!weekShortcut || !profileId || simple === undefined) return;
+    if (!simple) {
+      setWeek(true);
+      void loadWeek();
+    }
+    router.setParams({ view: undefined });
+  }, [loadWeek, profileId, simple, weekShortcut]));
 
   const resting = workout?.status === "rest" && !painStep && !urgent;
   useFocusEffect(useCallback(() => {

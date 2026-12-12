@@ -2,8 +2,9 @@
 
 import { useFitCopy } from "@/i18n/copy";
 import Image from "next/image";
+import { useSearchParams } from "next/navigation";
 import { Link, useRouter } from "@/i18n/navigation";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { apiData, FitApiError, formatPlanDate, formatRestTime, previewWorkoutSwap, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { ConfirmDialog } from "@/components/layout/confirm-dialog";
@@ -30,14 +31,19 @@ const settingPhotos = {
   other: undefined,
 } satisfies Record<components["schemas"]["WorkoutPreview"]["setting"], string | undefined>;
 
-// nnkienn: buổi tập theo từng bước, dùng trạng thái và revision do backend cấp
+// nnkienn: bọc phần đọc tham số lịch để tuyến có thể render tĩnh
 export function WorkoutPage() {
+  return <Suspense fallback={<Loading />}><WorkoutContent /></Suspense>;
+}
+
+// nnkienn: buổi tập theo từng bước, dùng trạng thái và revision do backend cấp
+function WorkoutContent() {
   const { t, easy, locale } = useFitCopy();
   const copy = t.workout;
   const router = useRouter();
   const [workout, setWorkout] = useState<Workout>();
   const [profileId, setProfileId] = useState<string>();
-  const [week, setWeek] = useState(false);
+  const week = useSearchParams().get("view") === "week";
   const [plan, setPlan] = useState<components["schemas"]["Plan"] | null>();
   const [weekError, setWeekError] = useState("");
   const [simple, setSimple] = useState(false);
@@ -91,15 +97,24 @@ export function WorkoutPage() {
   }, [workout?.status, workout?.exercise?.exercise_id, painStep, urgent, alternatives, restChoice]);
 
   // nnkienn: tải lộ trình khi mở Cả tuần, dùng phản hồi mới nhất khi chỉnh lịch
-  async function loadWeek() {
+  const loadWeek = useCallback(async (signal?: AbortSignal) => {
     if (!profileId) return;
     setWeekError("");
     try {
-      setPlan(apiData(await browserApi.GET("/plans/{profile_id}", { params: { path: { profile_id: profileId } } })));
+      const next = apiData(await browserApi.GET("/plans/{profile_id}", { params: { path: { profile_id: profileId } }, signal }));
+      if (!signal?.aborted) setPlan(next);
     } catch (failure) {
-      setWeekError(errorText(failure, t.setup.loadError));
+      if (!signal?.aborted) setWeekError(errorText(failure, t.setup.loadError));
     }
-  }
+  }, [profileId, t.setup.loadError]);
+
+  // nnkienn: tải lịch theo URL khi đã biết hồ sơ và chế độ hiển thị
+  useEffect(() => {
+    if (!week || simple || !profileId) return;
+    const controller = new AbortController();
+    void loadWeek(controller.signal);
+    return () => controller.abort();
+  }, [loadWeek, profileId, simple, week]);
 
   const resting = workout?.status === "rest" && !painStep && !urgent;
   useEffect(() => {
@@ -436,15 +451,15 @@ export function WorkoutPage() {
           </div>
         </header>}
         <div className="fit-workout-switch" role="group" aria-label={t.dashboard.training} data-week={week || undefined}>
-          <button type="button" className="segment-button" aria-pressed={!week} onClick={() => setWeek(false)}>{t.dashboard.today}</button>
-          <button type="button" className="segment-button" aria-pressed={week} onClick={() => {
-            setWeek(true);
-            if (!week) void loadWeek();
-          }}>{copy.wholeWeek}</button>
+          {/* nnkienn: đồng bộ hai phân đoạn Tập luyện với URL */}
+          <button type="button" className="segment-button" aria-pressed={!week}
+            onClick={() => router.replace("/app/workout", { scroll: false })}>{t.dashboard.today}</button>
+          <button type="button" className="segment-button" aria-pressed={week}
+            onClick={() => router.replace("/app/workout?view=week", { scroll: false })}>{copy.wholeWeek}</button>
         </div>
         {error && <Notice status="alert">{error}</Notice>}
         {notice && <Notice>{notice}</Notice>}
-        {week ? (weekError ? <div className="flow"><Notice status="alert">{weekError}</Notice><button className="secondary" onClick={loadWeek}>{t.retry}</button></div>
+        {week ? (weekError ? <div className="flow"><Notice status="alert">{weekError}</Notice><button className="secondary" onClick={() => void loadWeek()}>{t.retry}</button></div>
           : plan && profileId ? <WeekPlan fromWorkout plan={plan} profileId={profileId} today={workout.day} onChange={next => { setPlan(next); void load(); }} />
           : <Notice>{plan === null ? t.plan.empty : t.loading}</Notice>) : status === "ready" && preview ? <>
           <ol className="fit-workout-exercises" aria-label={copy.title}>
