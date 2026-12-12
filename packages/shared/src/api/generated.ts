@@ -2850,6 +2850,15 @@ export interface components {
             /** Challenge */
             challenge: string;
         };
+        /** NextWorkout */
+        NextWorkout: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            preview: components["schemas"]["WorkoutPreview"];
+        };
         /** NutritionDay */
         NutritionDay: {
             /**
@@ -3080,6 +3089,11 @@ export interface components {
              * @default false
              */
             editable?: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "done" | "missed" | "today" | "upcoming";
         };
         /** Prescription */
         Prescription: {
@@ -3584,6 +3598,7 @@ export interface components {
              */
             skipped?: boolean;
             preview?: components["schemas"]["WorkoutPreview"] | null;
+            next?: components["schemas"]["NextWorkout"] | null;
         };
         /** TotpDisableRequest */
         TotpDisableRequest: {
@@ -5980,7 +5995,9 @@ export interface operations {
     };
     updateTodayWorkout: {
         parameters: {
-            query?: never;
+            query?: {
+                preview?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;

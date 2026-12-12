@@ -14,13 +14,13 @@ type Item = components["schemas"]["PlanItem"];
 type Panel = { kind: "move" | "add" | "replace" | "load" | "remove"; position?: number };
 
 // nnkienn: dải 7 ngày, xem gọn buổi của ngày đang chọn, bấm «Sửa buổi» mới hiện thao tác chỉnh
-export function WeekPlan({ plan, profileId, today, onChange, fromWorkout = false }: {
+export function WeekPlan({ plan, profileId, today, initialDay, onChange, fromWorkout = false }: {
   plan: Plan; profileId: string; today?: string; fromWorkout?: boolean; onChange: (plan: Plan | null) => void;
+  initialDay?: string;
 }) {
   const { t, locale } = useFitCopy();
   const copy = t.planEdit;
-  const [selected, setSelected] = useState(() => (plan.sessions.find(item => item.day === today)
-    ?? plan.sessions.find(item => item.editable) ?? plan.sessions[0])?.day ?? plan.week_start);
+  const [picked, setSelected] = useState<string>();
   const [editing, setEditing] = useState(false);
   const [panel, setPanel] = useState<Panel>();
   const [change, setChange] = useState<PlanChange>();
@@ -33,6 +33,8 @@ export function WeekPlan({ plan, profileId, today, onChange, fromWorkout = false
   const number = new Intl.NumberFormat(locale);
   const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
   const days = Array.from({ length: 7 }, (_, offset) => shiftCalendarDay(plan.week_start, offset));
+  const defaultDay = initialDay ?? (plan.sessions.find(item => item.editable) ?? plan.sessions[0])?.day;
+  const selected = picked && days.includes(picked) ? picked : defaultDay && days.includes(defaultDay) ? defaultDay : plan.week_start;
   const session = plan.sessions.find(item => item.day === selected);
   const count = (item: Session) => item.items.filter(entry => entry.exercise_id).length;
 
@@ -183,14 +185,16 @@ export function WeekPlan({ plan, profileId, today, onChange, fromWorkout = false
     <div className="fit-plan-days" role="group" aria-label={t.dashboard.weekDays}>
       {days.map(day => {
         const item = plan.sessions.find(entry => entry.day === day);
+        // nnkienn: giữ mốc hôm nay trên ngày nghỉ hoặc buổi đã hoàn tất
+        const dayStatus = item ? copy.sessionStatus[item.status] : copy.restDay;
+        const labels = day === today && item?.status !== "today" ? [t.dashboard.today, dayStatus] : [dayStatus];
         return <button key={day} type="button" className="fit-plan-day" aria-pressed={day === selected}
-          data-session={!!item} data-today={day === today}
-          aria-label={`${formatPlanDate(day, locale)}, ${item
-            ? t.dashboard.exerciseCount.replace("{count}", number.format(count(item))) : copy.restDay}`}
+          data-today={day === today} aria-current={day === today ? "date" : undefined}
+          aria-label={`${formatPlanDate(day, locale)}, ${labels.join(", ")}`}
           onClick={() => pick(day)}>
           <span>{weekday.format(new Date(`${day}T00:00:00Z`))}</span>
           <strong>{number.format(Number(day.slice(8)))}</strong>
-          <i aria-hidden="true" />
+          {labels.map(label => <small key={label}>{label}</small>)}
         </button>;
       })}
     </div>
@@ -201,7 +205,6 @@ export function WeekPlan({ plan, profileId, today, onChange, fromWorkout = false
       <div className="fit-plan-day-head">
         <div>
           <h3><time dateTime={selected}>{formatPlanDate(selected, locale)}</time></h3>
-          {selected === today && <span className="fit-tag">{t.dashboard.today}</span>}
           <p>{session
             ? t.dashboard.exerciseCount.replace("{count}", number.format(count(session))) : copy.restDay}</p>
         </div>

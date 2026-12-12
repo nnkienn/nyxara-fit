@@ -3,13 +3,13 @@ import { impactAsync,ImpactFeedbackStyle } from "expo-haptics";
 import { useLayoutEffect,type ReactNode } from "react";
 import { Linking, ScrollView, View } from "react-native";
 import { Text } from "@/components/ui/typography";
-import { formatRestTime, type components } from "@nyxara-fit/shared";
+import { formatRestTime, workoutDose } from "@nyxara-fit/shared";
 import { FitTabBar } from "@/components/navigation/fit-tab-bar";
 import { LanguageSwitch } from "@/components/localization/language";
 import { ButtonSurface,Button,Icon,Notice,Screen } from "@/components/ui/primitives";
 import { ChangeOptions } from "../components/change-options";
 import { WeekPlan } from "../components/week-plan";
-import { WeekDots,WeekReport } from "../components/week-progress";
+import { WeekReport,WorkoutWeekSummary } from "../components/week-progress";
 import { WeeklyNutrition } from "@/modules/journal/components/weekly-nutrition";
 
 import type { Command, Pain, useWorkout } from "../hooks/use-workout";
@@ -26,15 +26,13 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
     send, setPainStep, busy, error, notice, setError, setUrgent, pain, setPain, resting, now, setAlternatives,
     steps, ui, openSwap, afterRestAction, setAfterRestAction, setChooseAfterRest, effort, setEffort, progress,
     weeklyGoal, setReportOpen, load, navigation, plan, setPlan, setWeekChangeError, left, right, bottom, reportOpen,
-    complete, top, week, setWeek, loadWeek, weekError, profileId, weekChangeError, theme, dialog, fontScale,
+    complete, idle, top, week, setWeek, loadWeek, weekError, profileId, weekChangeError, theme, dialog, fontScale,
   } = model;
   const body = simple ? styles.simpleBody : styles.body;
   const status = workout?.status;
   const current = workout?.exercise;
   const number = new Intl.NumberFormat(locale);
-  const dose = (rx: components["schemas"]["Prescription"]) => copy.prescription
-    .replace("{sets}", number.format(rx.sets))
-    .replace("{reps}", rx.rep_min === rx.rep_max ? number.format(rx.rep_min) : `${number.format(rx.rep_min)}–${number.format(rx.rep_max)}`);
+  const nextExercise = workout?.exercise_number && workout.preview?.exercises[workout.exercise_number];
   const back = <Button title={simple ? t.back : copy.back} large={simple} variant="secondary" onPress={() => router.dismissTo("/")} />;
   const title = urgent || status === "stopped" ? copy.stopped
     : painStep === "screen" ? copy.safetyQuestion : painStep === "location" ? copy.painPrompt
@@ -125,7 +123,7 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
       {steps?.map((step, index) => <Text style={body} key={index}>{index + 1}. {step}</Text>)}
       {sets}
     </> : <>
-      {current.prescription && <Text style={ui.target}>{dose(current.prescription)}</Text>}
+      {current.prescription && <Text style={ui.target}>{workoutDose(t, number, current.prescription).volume}</Text>}
       {setTracker}
       <Text style={ui.tip}>{current.explanation}</Text>
       <View style={ui.actionRow}>
@@ -164,6 +162,7 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
         <RestClock time={clock} />
         <Text accessibilityRole="header" style={[ui.sessionTitle, ui.center]}>{current.name_vi}</Text>
         <Text style={ui.restTag}>{copy.completedSets.replace("{count}", number.format(setsDone))}</Text>
+        {nextExercise ? <Text style={[styles.body, ui.center]}>{copy.nextUp.replace("{name}", nextExercise.name_vi)}</Text> : null}
         <Button title={t.planEdit.replace} variant="secondary" disabled={busy} onPress={openSwap} />
       </>;
       pinnedActions = simple ? <>
@@ -198,14 +197,10 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
       <DoneBadge total={number.format(workout?.completed_sets ?? 0)} label={copy.totalRounds} simple />{back}
     </> : <>
       <DoneBadge total={number.format(workout?.completed_sets ?? 0)} label={copy.totalSets} />
-      {progress.report && <View style={ui.completionWeek}>
+      <View style={ui.completionWeek}>
         <Text style={styles.header}>{t.dashboard.weekTitle}</Text>
-        <Text style={styles.body}>{weeklyGoal != null ? t.dashboard.weekProgress
-          .replace("{done}", number.format(progress.report.current.totals.completed_workouts))
-          .replace("{planned}", number.format(weeklyGoal)) : t.journal.workouts + ": " + number.format(progress.report.current.totals.completed_workouts)}</Text>
-        {weeklyGoal != null && <WeekDots done={progress.report.current.totals.completed_workouts} goal={weeklyGoal} />}
-      </View>}
-      {progress.error && <Notice text={progress.error} alert />}
+        <WorkoutWeekSummary week={progress} goal={weeklyGoal} />
+      </View>
       <Button title={copy.backToday} onPress={() => router.dismissTo("/")} />
       <Button title={copy.weekReport} variant="secondary" onPress={() => setReportOpen(true)} />
     </>;
@@ -222,7 +217,7 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
 
   const custom = simple === false && !!workout;
   const overview = custom && !urgent && !painStep && !alternatives
-    && (status === "ready" || status === "rest_day" || status === "no_exercises" || status === "no_plan");
+    && (status === "ready" || idle);
   const moving = !urgent && !painStep && !alternatives && (status === "exercise" || status === "rest");
   const hideHeader = custom || (simple && ((status === "rest" && !chooseAfterRest) || !!painStep));
   const restScreen = moving && resting && !chooseAfterRest;
@@ -250,7 +245,7 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
     {pinnedActions}
   </View>;
 
-  if (reportOpen && complete && !simple) return <View style={[styles.background, { flex: 1, paddingTop: top }]}>
+  if (reportOpen && (complete || idle) && workout && !simple) return <View style={[styles.background, { flex: 1, paddingTop: top }]}>
     <Screen tabbed>
       <Text accessibilityRole="header" style={styles.title}>{t.journal.reports}</Text>
       <Button title={t.back} variant="secondary" onPress={() => setReportOpen(false)} />
@@ -258,15 +253,17 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
       {profileId && <WeeklyNutrition key={profileId} profileId={profileId} />}
       {!week && <Button title={copy.wholeWeek} variant="secondary" onPress={() => { setWeek(true); void loadWeek(); }} />}
       {week && (weekError ? <><Notice text={weekError} alert /><Button title={t.retry} variant="secondary" onPress={loadWeek} /></>
-        : plan && profileId ? <WeekPlan plan={plan} profileId={profileId} onChange={updateWeekPlan} />
+        : plan && profileId ? <WeekPlan key={plan.id} plan={plan} profileId={profileId} today={workout.day}
+          initialDay={idle ? workout.next?.day ?? workout.day : workout.day}
+          onChange={updateWeekPlan} />
         : <Notice text={plan === null ? t.plan.empty : t.loading} />)}
       {week && weekChangeError && <Notice text={weekChangeError} alert />}
     </Screen>
     <FitTabBar active="workout" />
   </View>;
 
-  if (overview && workout) return <WorkoutOverview model={model} workout={workout} title={title}
-    actions={actions} dose={dose} updateWeekPlan={updateWeekPlan} />;
+  if (overview && workout) return <WorkoutOverview model={model} workout={workout}
+    updateWeekPlan={updateWeekPlan} />;
 
   if (custom && workout) {
     const centered = status === "effort" || complete;

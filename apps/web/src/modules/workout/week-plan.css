@@ -4,25 +4,27 @@
 .fit-plan-header h2 { font-size: 1.35rem; font-weight: 780; }
 .fit-plan-header p, .fit-plan-hint, .fit-plan-empty { color: var(--fit-muted); font-size: .9rem; }
 
-/* Dải ngày: ngày có buổi có chấm, ngày đang chọn nền thương hiệu */
-.fit-plan-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .3rem; }
+/* nnkienn: dải ngày tự xuống dòng để nhãn trạng thái có chỗ đọc */
+.fit-plan-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.1rem), 1fr)); gap: .3rem; }
+/* nnkienn: vùng chạm ngày có đủ chỗ cho nhãn dài */
 .fit-plan-day {
-  display: grid; justify-items: center; gap: .1rem; min-height: 4.1rem; padding: .45rem .1rem; border-radius: 14px;
-  border: 1px solid transparent; background: var(--fit-background); color: var(--fit-muted); font-variant-numeric: tabular-nums;
+  display: flex; flex-direction: column; align-items: center; gap: .15rem; min-height: 44px; min-width: 0;
+  padding: .45rem .25rem; border-radius: 14px; border: 1px solid transparent; background: var(--fit-background);
+  color: var(--fit-muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
 }
 .fit-plan-day span { font-size: .72rem; font-weight: 700; }
 .fit-plan-day strong { color: var(--fit-text); font-size: 1.08rem; font-weight: 800; line-height: 1.2; }
-.fit-plan-day i { width: 6px; height: 6px; border-radius: 50%; background: transparent; }
-.fit-plan-day[data-session="true"] i { background: var(--fit-primary); }
+/* nnkienn: trạng thái ngày đọc được bằng chữ trên cả nền được chọn */
+.fit-plan-day small { font-size: .72rem; line-height: 1.2; }
 .fit-plan-day[data-today="true"] { border-color: var(--fit-accentOutline); }
 .fit-plan-day[aria-pressed="true"] { background: var(--fit-primary); color: var(--fit-primaryText); }
 .fit-plan-day[aria-pressed="true"] strong { color: var(--fit-primaryText); }
-.fit-plan-day[aria-pressed="true"][data-session="true"] i { background: var(--fit-primaryText); }
 .fit-plan-day:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 
 /* Buổi của ngày đang chọn */
 .fit-plan-day-view { display: grid; gap: .75rem; }
-.fit-plan-day-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+/* nnkienn: nút sửa có thể xuống hàng ở kích thước chữ lớn */
+.fit-plan-day-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
 .fit-plan-day-head h3 { font-size: 1.05rem; font-weight: 780; }
 .fit-plan-day-head p { color: var(--fit-muted); font-size: .86rem; font-weight: 650; }
 .fit-plan-day-head > button { flex: none; min-height: 44px; padding-inline: 1rem; }

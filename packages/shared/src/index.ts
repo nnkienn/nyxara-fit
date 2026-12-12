@@ -8,7 +8,7 @@ export { appearanceKey, appearanceModes, appearanceTheme, defaultAppearance, par
 export { interfaceCopy, languageNames, type InterfaceCopy, type Locale } from "./copy/english";
 export { formatRestTime } from "./workout-clock";
 export { managedQrToken, readManagedQr } from "./managed-qr";
-export { todayAction } from "./today-action";
+export { todayAction, workoutDose } from "./today-action";
 export { todayBriefText } from "./today-brief";
 export { mealWarnings, mealWarningText, writeMeal, type MealWarning, type MealItemDisplay } from "./meal-confirmation";
 export { dishItem, recognizedItem, servingText, mealItemNutrition, quotedMealItem, weeklyNutrition, nutritionDayLabel,

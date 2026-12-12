@@ -1,6 +1,16 @@
 import type { components } from "./api/generated";
 import type { InterfaceCopy } from "./copy/english";
 
+// nnkienn: định dạng liều và mức tạ từ cùng bản xem trước cho web và Expo
+export function workoutDose(t: InterfaceCopy, number: Intl.NumberFormat, rx: components["schemas"]["Prescription"]) {
+  const reps = rx.rep_min === rx.rep_max ? number.format(rx.rep_min)
+    : `${number.format(rx.rep_min)}–${number.format(rx.rep_max)}`;
+  return {
+    volume: t.workout.prescription.replace("{sets}", number.format(rx.sets)).replace("{reps}", reps),
+    weight: rx.weight_kg == null ? undefined : t.planEdit.weightValue.replace("{weight}", number.format(rx.weight_kg)),
+  };
+}
+
 // nnkienn: hành động tập hôm nay độc lập với nhật ký bữa ăn
 export function todayAction(t: InterfaceCopy, status: components["schemas"]["TodayWorkout"]["status"]) {
   const continueWorkout = { label: t.dashboard.continueWorkout, destination: "workout" } as const;

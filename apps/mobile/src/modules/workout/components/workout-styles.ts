@@ -7,7 +7,14 @@ import { dawnGradient } from "@/components/ui/primitives";
 export const createUi = (theme: FitTheme) => StyleSheet.create({
   hero: { ...dawnGradient(theme), borderRadius: theme.radius, overflow: "hidden" },
   heroImage: { width: "100%", aspectRatio: 2 },
-  heroCopy: { padding: 16, gap: 8 },
+  // nnkienn: giữ hàng chữ co được cạnh Fit ở màn hẹp
+  heroRow: { flexDirection: "row", alignItems: "center", padding: 16, gap: 8 },
+  // nnkienn: tiêu đề và nhãn tự xuống dòng khi bật chữ lớn
+  heroCopy: { flex: 1, minWidth: 0, gap: 8 },
+  // nnkienn: Fit tĩnh trên hero không có ảnh
+  heroMascot: { width: 72, height: 80, resizeMode: "contain" },
+  // nnkienn: giữ bề rộng đọc của tổng quan như màn tập trên tablet
+  overview: { width: "100%", maxWidth: 560, alignSelf: "center" },
   tags: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   tag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: theme.buttonRadius,
     overflow: "hidden", backgroundColor: theme.accent, color: theme.accentText, fontSize: 13, fontWeight: "600" },
@@ -28,7 +35,8 @@ export const createUi = (theme: FitTheme) => StyleSheet.create({
     borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: theme.accent },
   badgeText: { color: theme.accentText, fontSize: 13, fontWeight: "700", fontVariant: ["tabular-nums"] },
   exerciseName: { color: theme.text, fontSize: 16, fontWeight: "700" },
-  dose: { color: theme.accentText, fontSize: 13, fontWeight: "600", paddingHorizontal: 9, paddingVertical: 3, borderRadius: theme.buttonRadius,
+  // nnkienn: nhãn liều co theo bề rộng cột khi dùng chữ lớn
+  dose: { maxWidth: "100%", flexShrink: 1, color: theme.accentText, fontSize: 13, fontWeight: "600", paddingHorizontal: 9, paddingVertical: 3, borderRadius: theme.buttonRadius,
     backgroundColor: theme.accent, overflow: "hidden" },
   dock: { width: "100%", maxWidth: 512, alignSelf: "center", paddingBottom: 4, gap: 8 },
   sessionPage: { width: "100%", maxWidth: 560, alignSelf: "center", paddingHorizontal: 16, gap: 16 },

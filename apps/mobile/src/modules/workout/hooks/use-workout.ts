@@ -56,18 +56,23 @@ export function useWorkout() {
   const [askConfirmation, dialog] = useConfirmDialog();
   const sending = useRef(false);
   const complete = workout?.status === "complete";
-  const progress = useWorkoutWeek(complete && !simple ? profileId : undefined, workout?.revision);
+  const status = workout?.status;
+  const idle = status === "rest_day" || status === "no_exercises" || status === "no_plan";
+  const showProgress = complete || (idle && (reportOpen || (!week && !weekShortcut)));
+  const progressProfile = !simple && showProgress ? profileId : undefined;
+  const progress = useWorkoutWeek(progressProfile, workout?.revision, workout?.day);
 
+  // nnkienn: tải mục tiêu tuần cho tổng quan và màn đã hoàn tất
   useEffect(() => {
-    if (!complete || simple || !profileId) return;
+    if (!progressProfile) return;
     const controller = new AbortController();
     const { signal } = controller;
     setWeeklyGoal(undefined);
-    void nativeApi.GET("/profiles/{profile_id}/health", { params: { path: { profile_id: profileId } }, signal })
+    void nativeApi.GET("/profiles/{profile_id}/health", { params: { path: { profile_id: progressProfile } }, signal })
       .then(apiData).then(result => { if (!signal.aborted) setWeeklyGoal(result.health?.sessions_per_week ?? null); })
       .catch(() => { if (!signal.aborted) setWeeklyGoal(null); });
     return () => controller.abort();
-  }, [complete, profileId, simple]);
+  }, [progressProfile]);
 
   // nnkienn: lấy lại tiến độ khi chuyển ứng dụng hoặc quay về từ màn hướng dẫn
   const load = useCallback(async () => {
@@ -169,6 +174,7 @@ export function useWorkout() {
     setNotice("");
     try {
       const next = apiData(await nativeApi.POST("/workouts/today/actions", {
+        params: { query: { preview: simple === false } },
         body: { ...command, plan_id: version.plan_id, day: version.day, revision: version.revision ?? 0 },
       }));
       setWorkout(next);
@@ -199,6 +205,6 @@ export function useWorkout() {
     send, setPainStep, busy, error, notice, setError, setUrgent, pain, setPain, resting, now, setAlternatives,
     steps, ui, openSwap, afterRestAction, setAfterRestAction, setChooseAfterRest, effort, setEffort, progress,
     weeklyGoal, setReportOpen, load, navigation, plan, setPlan, setWeekChangeError, left, right, bottom, reportOpen,
-    complete, top, week, setWeek, loadWeek, weekError, profileId, weekChangeError, theme, dialog, fontScale,
+    complete, idle, top, week, setWeek, loadWeek, weekError, profileId, weekChangeError, theme, dialog, fontScale,
   };
 }

@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
-import { apiData, FitApiError, formatPlanDate, previewPlanChange, savePlanChange,
+import { StyleSheet, View, useWindowDimensions } from "react-native";
+import { apiData, FitApiError, formatPlanDate, previewPlanChange, savePlanChange, shiftCalendarDay,
   type components, type PlanChange } from "@nyxara-fit/shared";
 import { nativeApi, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
@@ -21,12 +21,16 @@ type Panel = { planId: string; sessionId: string; revision: number } & (
 type WeekPlanProps = {
   readonly plan: Plan;
   readonly profileId: string;
+  readonly today: string;
+  readonly initialDay: string;
   readonly onChange: (plan: Plan | null, error?: string) => void;
 };
 
+// nnkienn: dải ngày xuống hàng theo bề rộng chữ và màn hình
 const ui = StyleSheet.create({
-  sessionHeader: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 8 },
-  sessionTitle: { flexShrink: 1 },
+  days: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  day: { flexGrow: 1, maxWidth: "100%", minHeight: 44, padding: 5, alignItems: "center", gap: 3, borderRadius: 12 },
+  dayLabel: { textAlign: "center", fontSize: 12 },
   session: { gap: 10 },
   card: { gap: 8, padding: 10, borderRadius: 12 },
   itemHeader: { flexDirection: "row", gap: 8 },
@@ -47,18 +51,23 @@ function inputNumber(value: string) {
 }
 
 // nnkienn: chỉnh buổi trong lộ trình tuần theo quyền và phiên bản backend trả về
-export function WeekPlan({ plan, profileId, onChange }: WeekPlanProps) {
+export function WeekPlan({ plan, profileId, today, initialDay, onChange }: WeekPlanProps) {
   const { theme } = useFitAppearance();
   const styles = useFitStyles();
   const { t, locale } = useLanguage();
   const copy = t.planEdit;
-  const [openSession, setOpenSession] = useState<string>();
+  const { fontScale } = useWindowDimensions();
+  const [picked, setPicked] = useState<string>();
   const [panel, setPanel] = useState<Panel>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const writing = useRef(false);
   const number = new Intl.NumberFormat(locale);
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
+  const days = Array.from({ length: 7 }, (_, offset) => shiftCalendarDay(plan.week_start, offset));
+  const selected = picked && days.includes(picked) ? picked : days.includes(initialDay) ? initialDay : plan.week_start;
+  const selectedSession = plan.sessions.find(session => session.day === selected);
   const revision = plan.revision ?? 0;
   const activePanel = panel?.planId === plan.id && panel.revision === revision &&
     plan.sessions.some(session => session.id === panel.sessionId && session.editable) ? panel : undefined;
@@ -147,7 +156,11 @@ export function WeekPlan({ plan, profileId, onChange }: WeekPlanProps) {
   // nnkienn: gửi ngay lựa chọn dời ngày, thêm bài hoặc đổi bài khi người dùng chạm
   function handleChoose(change: PlanChange, value: string) {
     const message = change.position === undefined ? copy.moved : change.position === "add" ? copy.added : copy.replaced;
-    save(message, () => savePlanChange(nativeApi, change, value));
+    save(message, async () => {
+      const next = await savePlanChange(nativeApi, change, value);
+      if (change.position === undefined) setPicked(value);
+      return next;
+    });
   }
 
   // nnkienn: hoán đổi hai vị trí gốc kề nhau, dùng thứ tự mới từ backend sau khi lưu
@@ -223,116 +236,127 @@ export function WeekPlan({ plan, profileId, onChange }: WeekPlanProps) {
     </View>;
   }
 
+  // nnkienn: giữ các thao tác chỉnh riêng cho buổi của ngày đang xem
+  function renderSession(session: Session) {
+    const here = activePanel?.sessionId === session.id ? activePanel : undefined;
+    const sessionChoices = here?.kind === "choices" &&
+      (here.change.position === undefined || here.change.position === "add") ? here.change : undefined;
+    const testID = `week-plan.${session.id}`;
+    return <View style={ui.session}>
+      {!session.editable && <Text style={styles.muted}>{copy.locked}</Text>}
+      {session.items.map((item, index) => {
+        const exerciseId = item.exercise_id;
+        const pattern = t.plan.patterns[item.pattern];
+        const name = item.name_vi ?? pattern;
+        const mine = here?.kind === "choices" ? here.change.position === item.position ? here : undefined
+          : here?.position === item.position ? here : undefined;
+        const itemTestID = `${testID}.item-${item.position}`;
+        return <View key={item.position} style={[ui.card, { backgroundColor: theme.background }]}>
+          <View style={ui.itemHeader}>
+            <Text style={[styles.muted, ui.number, { color: theme.primaryStrong, backgroundColor: theme.soft }]}>
+              {number.format(index + 1)}
+            </Text>
+            <View style={ui.itemDetails}>
+              <Text style={[styles.muted, { color: theme.primaryStrong }]}>{pattern}</Text>
+              {exerciseId && <ButtonSurface {...locked} accessibilityRole="link" accessibilityLabel={name}
+                testID={`${itemTestID}.exercise-link`}
+                onPress={() => router.push({ pathname: "/exercise/[exerciseId]", params: { exerciseId } })}
+                style={ui.link}>
+                <Text style={styles.link}>{name}</Text>
+              </ButtonSurface>}
+              {exerciseId && <Text style={item.prescription ? styles.body : styles.muted}>{formatLoad(item.prescription)}</Text>}
+              <Text style={styles.muted}>{item.explanation}</Text>
+            </View>
+          </View>
+          {session.editable && <View style={ui.actions} accessibilityLabel={copy.actionsFor.replace("{name}", name)}>
+            {exerciseId && <Button {...locked} title={copy.editLoad} variant="secondary"
+              testID={`${itemTestID}.load-button`} onPress={() => handleOpenItem(session.id, item, "load")} />}
+            <Button {...locked} title={copy.replace} variant="secondary" testID={`${itemTestID}.replace-button`}
+              onPress={() => handlePreview(session, item.position)} />
+            <ButtonSurface {...locked} accessibilityLabel={`${copy.remove}, ${name}`}
+              testID={`${itemTestID}.remove-button`} onPress={() => handleOpenItem(session.id, item, "remove")}
+              style={[ui.iconButton, styles.destructive]} pressedStyle={styles.destructivePressed}>
+              <Icon name="trash" color={theme.danger} />
+            </ButtonSurface>
+            {session.items.length > 1 && <>
+              <ButtonSurface {...locked} disabled={busy || index === 0} accessibilityLabel={copy.moveUp.replace("{name}", name)}
+                testID={`${itemTestID}.up-button`} style={[ui.iconButton, styles.secondary]}
+                onPress={() => handleReorder(session, index, -1)}>
+                <Icon name="back" color={theme.text} style={{ transform: [{ rotate: "90deg" }] }} />
+              </ButtonSurface>
+              <ButtonSurface {...locked} disabled={busy || index === session.items.length - 1}
+                accessibilityLabel={copy.moveDown.replace("{name}", name)}
+                testID={`${itemTestID}.down-button`} style={[ui.iconButton, styles.secondary]}
+                onPress={() => handleReorder(session, index, 1)}>
+                <Icon name="back" color={theme.text} style={{ transform: [{ rotate: "-90deg" }] }} />
+              </ButtonSurface>
+            </>}
+          </View>}
+          {mine?.kind === "choices" && renderChoices(mine.change)}
+          {mine?.kind === "load" && <View style={editorStyle}>
+            <Text accessibilityRole="header" style={styles.header}>{copy.editLoad}</Text>
+            <View style={[ui.actions, { alignItems: "flex-end" }]}>
+              {fields.map(([field, label]) => <View key={field} style={ui.field}>
+                <Text style={styles.muted}>{label}</Text>
+                <TextInput accessibilityLabel={label} keyboardType={field.startsWith("weight") ? "decimal-pad" : "number-pad"}
+                  style={styles.input} value={mine.fields[field]} editable={!busy}
+                  onChangeText={value => setPanel({ ...mine, fields: { ...mine.fields, [field]: value } })} />
+              </View>)}
+            </View>
+            <Text style={styles.muted}>{copy.weightHint}</Text>
+            {alert}
+            <View style={ui.actions}>
+              <Button {...locked} title={copy.save} testID={`${itemTestID}.save-button`} onPress={() => handleSaveLoad(mine)} />
+              <Button {...locked} title={t.security.cancel} variant="secondary" onPress={handleCancel} />
+            </View>
+          </View>}
+          {mine?.kind === "remove" && <View style={[ui.editor, styles.destructive]}>
+            <Text style={styles.body}>{copy.removeConfirm.replace("{name}", name)}</Text>
+            {alert}
+            <View style={ui.actions}>
+              <Button {...locked} title={copy.remove} variant="destructive"
+                testID={`${itemTestID}.confirm-remove-button`} onPress={() => handleRemove(mine)} />
+              <Button {...locked} title={copy.keep} variant="secondary" onPress={handleCancel} />
+            </View>
+          </View>}
+        </View>;
+      })}
+      {sessionChoices && renderChoices(sessionChoices)}
+      {session.editable && <View style={ui.actions}>
+        <Button {...locked} title={copy.add} leadingIcon="plus" variant="secondary" testID={`${testID}.add-button`}
+          onPress={() => handlePreview(session, "add")} />
+        <Button {...locked} title={copy.move} variant="secondary" testID={`${testID}.move-button`}
+          onPress={() => handlePreview(session)} />
+      </View>}
+    </View>;
+  }
+
   return <View style={styles.panel} accessibilityState={{ busy }}>
     <Text accessibilityRole="header" style={styles.header}>{t.plan.title}</Text>
     <Text style={styles.muted}>{t.plan.from} {formatPlanDate(plan.week_start, locale)}</Text>
+    <View style={ui.days} accessibilityRole="tablist" accessibilityLabel={t.dashboard.weekDays}>
+      {days.map(day => {
+        const session = plan.sessions.find(item => item.day === day);
+        // nnkienn: giữ mốc hôm nay trên ngày nghỉ hoặc buổi đã hoàn tất
+        const dayStatus = session ? copy.sessionStatus[session.status] : copy.restDay;
+        const labels = day === today && session?.status !== "today" ? [t.dashboard.today, dayStatus] : [dayStatus];
+        const active = day === selected;
+        const color = active ? theme.primaryText : theme.text;
+        return <ButtonSurface key={day} {...locked} accessibilityRole="tab" accessibilityState={{ selected: active }}
+          accessibilityLabel={`${formatPlanDate(day, locale)}, ${labels.join(", ")}`}
+          testID={session ? `week-plan.${session.id}.expand-button` : undefined}
+          style={[ui.day, { flexBasis: 62 * fontScale, backgroundColor: active ? theme.primary : theme.raised }]}
+          onPress={() => { handleCancel(); setPicked(day); setNotice(""); }}>
+          <Text style={[ui.dayLabel, { color }]}>{weekday.format(new Date(`${day}T00:00:00Z`))}</Text>
+          <Text style={[styles.body, { color }]}>{number.format(Number(day.slice(8)))}</Text>
+          {labels.map(label => <Text key={label} style={[ui.dayLabel, { color }]}>{label}</Text>)}
+        </ButtonSurface>;
+      })}
+    </View>
     {!activePanel && alert}
     {notice ? <Notice text={notice} /> : null}
     {busy && <Notice text={t.loading} />}
-    {plan.sessions.map(session => {
-      const expanded = openSession === session.id;
-      const here = expanded && activePanel?.sessionId === session.id ? activePanel : undefined;
-      const title = `${t.plan.session} ${formatPlanDate(session.day, locale)}`;
-      const sessionChoices = here?.kind === "choices" &&
-        (here.change.position === undefined || here.change.position === "add") ? here.change : undefined;
-      const testID = `week-plan.${session.id}`;
-      return <View style={styles.divider} key={session.id}>
-        <ButtonSurface {...locked} accessibilityState={{ expanded }} accessibilityLabel={title}
-          testID={`${testID}.expand-button`} onPress={() => {
-            if (writing.current) return;
-            handleCancel();
-            setOpenSession(expanded ? undefined : session.id);
-          }} style={ui.sessionHeader}>
-          <Text style={[styles.header, ui.sessionTitle]}>{title}</Text>
-          <Icon name="back" size={18} color={theme.text} style={{ transform: [{ rotate: expanded ? "90deg" : "-90deg" }] }} />
-        </ButtonSurface>
-        {expanded && <View style={ui.session}>
-          {session.items.map((item, index) => {
-            const exerciseId = item.exercise_id;
-            const pattern = t.plan.patterns[item.pattern];
-            const name = item.name_vi ?? pattern;
-            const mine = here?.kind === "choices" ? here.change.position === item.position ? here : undefined
-              : here?.position === item.position ? here : undefined;
-            const itemTestID = `${testID}.item-${item.position}`;
-            return <View key={item.position} style={[ui.card, { backgroundColor: theme.background }]}>
-              <View style={ui.itemHeader}>
-                <Text style={[styles.muted, ui.number, { color: theme.primaryStrong, backgroundColor: theme.soft }]}>
-                  {number.format(index + 1)}
-                </Text>
-                <View style={ui.itemDetails}>
-                  <Text style={[styles.muted, { color: theme.primaryStrong }]}>{pattern}</Text>
-                  {exerciseId && <ButtonSurface {...locked} accessibilityRole="link" accessibilityLabel={name}
-                    testID={`${itemTestID}.exercise-link`}
-                    onPress={() => router.push({ pathname: "/exercise/[exerciseId]", params: { exerciseId } })}
-                    style={ui.link}>
-                    <Text style={styles.link}>{name}</Text>
-                  </ButtonSurface>}
-                  {exerciseId && <Text style={item.prescription ? styles.body : styles.muted}>{formatLoad(item.prescription)}</Text>}
-                  <Text style={styles.muted}>{item.explanation}</Text>
-                </View>
-              </View>
-              {session.editable && <View style={ui.actions} accessibilityLabel={copy.actionsFor.replace("{name}", name)}>
-                {exerciseId && <Button {...locked} title={copy.editLoad} variant="secondary"
-                  testID={`${itemTestID}.load-button`} onPress={() => handleOpenItem(session.id, item, "load")} />}
-                <Button {...locked} title={copy.replace} variant="secondary" testID={`${itemTestID}.replace-button`}
-                  onPress={() => handlePreview(session, item.position)} />
-                <ButtonSurface {...locked} accessibilityLabel={`${copy.remove}, ${name}`}
-                  testID={`${itemTestID}.remove-button`} onPress={() => handleOpenItem(session.id, item, "remove")}
-                  style={[ui.iconButton, styles.destructive]} pressedStyle={styles.destructivePressed}>
-                  <Icon name="trash" color={theme.danger} />
-                </ButtonSurface>
-                {session.items.length > 1 && <>
-                  <ButtonSurface {...locked} disabled={busy || index === 0} accessibilityLabel={copy.moveUp.replace("{name}", name)}
-                    testID={`${itemTestID}.up-button`} style={[ui.iconButton, styles.secondary]}
-                    onPress={() => handleReorder(session, index, -1)}>
-                    <Icon name="back" color={theme.text} style={{ transform: [{ rotate: "90deg" }] }} />
-                  </ButtonSurface>
-                  <ButtonSurface {...locked} disabled={busy || index === session.items.length - 1}
-                    accessibilityLabel={copy.moveDown.replace("{name}", name)}
-                    testID={`${itemTestID}.down-button`} style={[ui.iconButton, styles.secondary]}
-                    onPress={() => handleReorder(session, index, 1)}>
-                    <Icon name="back" color={theme.text} style={{ transform: [{ rotate: "-90deg" }] }} />
-                  </ButtonSurface>
-                </>}
-              </View>}
-              {mine?.kind === "choices" && renderChoices(mine.change)}
-              {mine?.kind === "load" && <View style={editorStyle}>
-                <Text accessibilityRole="header" style={styles.header}>{copy.editLoad}</Text>
-                <View style={[ui.actions, { alignItems: "flex-end" }]}>
-                  {fields.map(([field, label]) => <View key={field} style={ui.field}>
-                    <Text style={styles.muted}>{label}</Text>
-                    <TextInput accessibilityLabel={label} keyboardType={field.startsWith("weight") ? "decimal-pad" : "number-pad"}
-                      style={styles.input} value={mine.fields[field]} editable={!busy}
-                      onChangeText={value => setPanel({ ...mine, fields: { ...mine.fields, [field]: value } })} />
-                  </View>)}
-                </View>
-                <Text style={styles.muted}>{copy.weightHint}</Text>
-                {alert}
-                <View style={ui.actions}>
-                  <Button {...locked} title={copy.save} testID={`${itemTestID}.save-button`} onPress={() => handleSaveLoad(mine)} />
-                  <Button {...locked} title={t.security.cancel} variant="secondary" onPress={handleCancel} />
-                </View>
-              </View>}
-              {mine?.kind === "remove" && <View style={[ui.editor, styles.destructive]}>
-                <Text style={styles.body}>{copy.removeConfirm.replace("{name}", name)}</Text>
-                {alert}
-                <View style={ui.actions}>
-                  <Button {...locked} title={copy.remove} variant="destructive"
-                    testID={`${itemTestID}.confirm-remove-button`} onPress={() => handleRemove(mine)} />
-                  <Button {...locked} title={copy.keep} variant="secondary" onPress={handleCancel} />
-                </View>
-              </View>}
-            </View>;
-          })}
-          {sessionChoices && renderChoices(sessionChoices)}
-          {session.editable && <View style={ui.actions}>
-            <Button {...locked} title={copy.add} leadingIcon="plus" variant="secondary" testID={`${testID}.add-button`}
-              onPress={() => handlePreview(session, "add")} />
-            <Button {...locked} title={copy.move} variant="secondary" testID={`${testID}.move-button`}
-              onPress={() => handlePreview(session)} />
-          </View>}
-        </View>}
-      </View>;
-    })}
+    <Text accessibilityRole="header" style={styles.header}>{formatPlanDate(selected, locale)}</Text>
+    {selectedSession ? renderSession(selectedSession) : <Text style={styles.muted}>{copy.restHint}</Text>}
   </View>;
 }

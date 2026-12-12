@@ -11,7 +11,7 @@ import { Text } from "@/components/ui/typography";
 type Report = components["schemas"]["ActivityReport"];
 
 // nnkienn: đọc báo cáo tuần theo múi giờ hồ sơ khi vào lại màn hình
-export function useWorkoutWeek(profileId?: string, revision?: number) {
+export function useWorkoutWeek(profileId?: string, revision?: number, day?: string) {
   const { t } = useLanguage();
   const [result, setResult] = useState<{ report?: Report; error?: string; profileId: string }>();
   const [attempt, setAttempt] = useState(0);
@@ -20,14 +20,14 @@ export function useWorkoutWeek(profileId?: string, revision?: number) {
     const controller = new AbortController();
     const { signal } = controller;
     void nativeApi.GET("/profiles/{profile_id}/reports", {
-      params: { path: { profile_id: profileId }, query: { period: "week" } }, signal,
+      params: { path: { profile_id: profileId }, query: { period: "week", day } }, signal,
     }).then(apiData).then(report => {
       if (!signal.aborted) setResult({ profileId, report });
     }).catch((failure: unknown) => {
       if (!signal.aborted) setResult({ profileId, error: nativeError(failure, { sessionExpired: t.sessionExpired, error: t.journal.reportLoadError }) });
     });
     return () => controller.abort();
-  }, [attempt, profileId, revision, t]));
+  }, [attempt, profileId, revision, day, t]));
   return {
     report: result?.profileId === profileId ? result?.report : undefined,
     error: result?.profileId === profileId ? result?.error : undefined,
@@ -45,6 +45,23 @@ export function WeekDots({ done, goal }: { done: number; goal: number }) {
       index < done && energyGradient(theme),
     ]} />)}
   </View>;
+}
+
+// nnkienn: dùng cùng tiến độ tuần ở ngày nghỉ và sau khi lưu buổi tập
+export function WorkoutWeekSummary({ week, goal }: { week: ReturnType<typeof useWorkoutWeek>; goal?: number | null }) {
+  const { t, locale } = useLanguage();
+  const styles = useFitStyles();
+  const { report, error, retry } = week;
+  if (error) return <><Notice text={error} alert /><Button title={t.retry} variant="secondary" onPress={retry} /></>;
+  if (!report) return <Text style={styles.muted}>{t.loading}</Text>;
+  const number = new Intl.NumberFormat(locale);
+  const done = report.current.totals.completed_workouts;
+  const message = goal == null ? `${t.journal.workouts}: ${number.format(done)}` : t.dashboard.weekProgress
+    .replace("{done}", number.format(done)).replace("{planned}", number.format(goal));
+  return <>
+    <Text style={styles.body}>{message}</Text>
+    {goal != null && <WeekDots done={done} goal={goal} />}
+  </>;
 }
 
 // nnkienn: đọc số tổng và chi tiết các ngày của báo cáo tuần đã tải
