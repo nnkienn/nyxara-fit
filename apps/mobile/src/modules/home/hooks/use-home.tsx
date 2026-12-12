@@ -2,10 +2,8 @@ import { LanguageSwitch,useLanguage } from "@/components/localization/language";
 import { randomUUID } from "expo-crypto";
 import { impactAsync,ImpactFeedbackStyle } from "expo-haptics";
 import { router,useFocusEffect,useLocalSearchParams,useNavigation } from "expo-router";
-import { useCallback,useEffect,useLayoutEffect,useRef,useState,type ComponentRef } from "react";
-import { ScrollView,useWindowDimensions } from "react-native";
+import { useCallback,useEffect,useLayoutEffect,useRef,useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useReduceMotion } from "@/components/a11y/system";
 import { Text } from "@/components/ui/typography";
 import { apiData,FitApiError,waterProgressData,type components } from "@nyxara-fit/shared";
 import { useFitAppearance,useThemeStyle } from "@/components/ui/appearance";
@@ -43,8 +41,6 @@ export function useHome() {
   const { theme, dark } = useFitAppearance();
   const { t, easy, locale, changeLanguage } = useLanguage();
   const { top } = useSafeAreaInsets();
-  const { fontScale } = useWindowDimensions();
-  const reduce = useReduceMotion();
   const lock = useLocalLock();
   const navigation = useNavigation();
   const settingsShortcut = parseStringParam(useLocalSearchParams().view, ["settings"]);
@@ -55,7 +51,6 @@ export function useHome() {
   const [status, setStatus] = useState<Status>();
   const [plan, setPlan] = useState<Plan | null>(null);
   const [planReadFailed, setPlanReadFailed] = useState(false);
-  const [weekChangeError, setWeekChangeError] = useState("");
   const [creating, setCreating] = useState(false);
   const [planReady, setPlanReady] = useState(false);
   const [verify, setVerify] = useState(false);
@@ -70,8 +65,6 @@ export function useHome() {
   const [waterError, setWaterError] = useState("");
   const pendingGlass = useRef<{ id: string; day: string; profile: string }>(undefined);
   const writingGlass = useRef(false);
-  const page = useRef<ComponentRef<typeof ScrollView>>(null);
-  const weekOffset = useRef(0);
   const { online } = useNutritionQueue();
   const [offlineHome, setOfflineHome] = useState(false);
   // nnkienn: vườn nhỏ — tải lại cây mỗi lần Tổng quan tải lại hoặc ghi nước
@@ -85,7 +78,6 @@ export function useHome() {
   // nnkienn: đọc phiên và bước hiện tại của hồ sơ từ backend
   const load = useCallback(async (afterSave?: "saved") => {
     setError("");
-    setWeekChangeError("");
     setBusy(true);
     setOfflineHome(false);
     try {
@@ -315,19 +307,14 @@ export function useHome() {
     if (result === "confirmed") await signOut();
   }
 
-  // nnkienn: giữ lỗi chỉnh lịch ngay cả khi lộ trình cũ bị thay thế
-  function updateWeekPlan(next: Plan | null, conflict = "") {
-    setPlan(next);
-    setWeekChangeError(conflict);
-  }
 
 
   return {
     offlineHome,
     t, id, status, busy, error, load, mode, view, styles, week, plan, edit, verify, finishSetup, setVerify, setEdit,
-    planReadFailed, creating, planReady, setPlanReady, weekChangeError, generate, easy, dialog, settingsStyles,
+    planReadFailed, creating, planReady, setPlanReady, generate, easy, dialog, settingsStyles,
     changeMode, setView, confirmSignOut, lock, setError, managed, locale, askConfirmation, changeLanguage,
-    overviewStyles, overview, habit, refreshOverview, refreshing, top, theme, page, fontScale, weekOffset, reduce,
-    waterError, waterSaving, logGlass, updateWeekPlan,
+    overviewStyles, overview, habit, refreshOverview, refreshing, top, theme,
+    waterError, waterSaving, logGlass,
   };
 }

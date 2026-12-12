@@ -19,7 +19,7 @@ export default function Home() {
   const model = useHome();
   const {
     t, id, status, busy, error, load, mode, view, styles, week, plan, edit, verify, finishSetup, setVerify, setEdit,
-    planReadFailed, creating, planReady, setPlanReady, weekChangeError, generate,
+    planReadFailed, creating, planReady, setPlanReady, generate,
   } = model;
 
   if (model.offlineHome) return <Screen>
@@ -76,9 +76,9 @@ export default function Home() {
   if (creating || (planReady && plan)) {
     return <PlanBuildStatus simple={simple} onOpen={plan ? () => setPlanReady(false) : undefined} />;
   }
-  if (!plan) return <PlanReview status={status} simple={simple} error={error || weekChangeError} busy={busy}
+  if (!plan) return <PlanReview status={status} simple={simple} error={error} busy={busy}
     onCreate={() => generate(id)} onEdit={() => setEdit("profile")} />;
 
 
-  return <HomeOverview model={{ ...model, id, status, plan }} />;
+  return <HomeOverview model={{ ...model, id, status }} />;
 }

@@ -24,7 +24,7 @@ export default function FitPage({ settings = false }: { settings?: boolean }) {
   const model = useFitPage({ settings });
   const {
     profile, status, easy, t, error, load, edit, stage, verify, locale, setVerify, profileSaved, simple, setEdit,
-    snapshot, busy, creating, plan, planReady, setPlanReady, generate, setProfileEdit, setSnapshot, setError,
+    snapshot, busy, creating, plan, planReady, setPlanReady, generate, setProfileEdit, setError,
     simpleAccount, setSimpleAccount, content, modeDialog, changeMode,
   } = model;
 
@@ -87,9 +87,7 @@ export default function FitPage({ settings = false }: { settings?: boolean }) {
     body = <SimpleHome profileId={profile.id} health={status} plan={plan} />;
   } else {
     body = <Dashboard key={`${profile.id}:${plan.id}`} plan={plan} profileId={profile.id} goal={status.health?.sessions_per_week}
-      caution={status.screening?.result === "caution" ? status.screening.advice : undefined} error={error}
-      onPlanChange={updated => setSnapshot(current => current?.profile.id === profile.id
-        ? { ...current, plan: updated } : current)} />;
+      caution={status.screening?.result === "caution" ? status.screening.advice : undefined} error={error} />;
   }
 
   return <Shell simple={simple} appChrome screen={!settings && !simple && !edit && plan && stage === "ready" ? "today" : undefined} navigation={profile && !edit && (settings || plan) ? (settings ? "settings" : "today") : undefined} actions={profile && (

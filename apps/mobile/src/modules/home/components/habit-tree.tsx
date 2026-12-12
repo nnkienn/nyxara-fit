@@ -1,7 +1,8 @@
 import { notificationAsync, NotificationFeedbackType } from "expo-haptics";
 import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from "react-native";
+import { AccessibilityInfo, Animated, Easing, StyleSheet, View, useWindowDimensions } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, G, Path } from "react-native-svg";
 import { apiData, habitTreeStripLine, habitTreeView, treeApple, treeArt, treeCan, treeDone, treeDrops, treeTears, treeViewBox,
   type components, type FitTheme, type TreeShape } from "@nyxara-fit/shared";
@@ -100,7 +101,7 @@ function TreeArt({ tree, label, watering = false, height }: { tree: HabitTree; l
 }
 
 // nnkienn: vườn nhỏ — Fit chào một lần rồi đứng yên (dưới 5 giây), trang trí vì bong bóng đã nói thay
-function BouncingFit() {
+function BouncingFit({ inline = false }: { inline?: boolean }) {
   const reduce = useReduceMotion();
   const [beat] = useState(() => new Animated.Value(0));
   useEffect(() => {
@@ -112,11 +113,12 @@ function BouncingFit() {
   const lift = beat.interpolate({ inputRange: [0, .25, .5, .75, 1], outputRange: [0, -6, 0, -6, 0] });
   const tilt = beat.interpolate({ inputRange: [0, .25, .5, .75, 1], outputRange: ["0deg", "-4deg", "0deg", "4deg", "0deg"] });
   return <Animated.Image source={fitMascot} accessible={false} importantForAccessibility="no"
-    style={[look.fit, { transform: [{ translateY: lift }, { rotate: tilt }] }]} />;
+    style={[inline ? look.fitInline : look.fit, { transform: [{ translateY: lift }, { rotate: tilt }] }]} />;
 }
 
 const look = StyleSheet.create({
   fit: { position: "absolute", right: 14, bottom: 14, width: 88, height: 80, resizeMode: "contain" },
+  fitInline: { alignSelf: "flex-end", width: 56, height: 51, resizeMode: "contain" },
 });
 
 // nnkienn: vườn nhỏ — vòng tiến độ của một việc; xong thì vòng kín màu lá và hiện dấu tích
@@ -134,7 +136,7 @@ function TaskRing({ progress, done, color, icon }: { progress: number; done: boo
   </View>;
 }
 
-// nnkienn: vườn nhỏ — cảnh cây ở trên, hành trình 6 mốc và ba việc làm ngay tại chỗ; Đơn giản chỉ giữ cây, một câu và một nút
+// nnkienn: vườn nhỏ — cảnh cây, ba việc làm ngay tại chỗ, hành trình 6 mốc gấp lại; Đơn giản chỉ giữ cây, một câu và một nút
 export function HabitTreeCard({ state, simple = false, quickWater }: {
   state: ReturnType<typeof useHabitTree>; simple?: boolean; quickWater?: QuickWater;
 }) {
@@ -144,11 +146,16 @@ export function HabitTreeCard({ state, simple = false, quickWater }: {
   const ui = useThemeStyle(createStyles);
   const { theme } = useFitAppearance();
   const reduce = useReduceMotion();
+  const { width, fontScale } = useWindowDimensions();
+  const { left, right } = useSafeAreaInsets();
+  const narrow = width - left - right < 360;
+  const largeText = fontScale > 1.3;
   const { tree, setTree, error, retry } = state;
   const [saving, setSaving] = useState(false);
   const [watering, setWatering] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [grew, setGrew] = useState("");
+  const [showPath, setShowPath] = useState(false);
   const busy = saving || watering;
   const number = new Intl.NumberFormat(locale);
 
@@ -189,47 +196,60 @@ export function HabitTreeCard({ state, simple = false, quickWater }: {
   const action = (key: "water" | "meals" | "workout") => key === "water"
     ? quickWater && <ButtonSurface style={ui.quick} disabled={quickWater.busy} accessibilityState={{ busy: quickWater.busy }}
       accessibilityLabel={t.dashboard.waterQuickAdd.replace("{amount}", number.format(quickWater.amount))} onPress={quickWater.onAdd}>
-      <Text style={ui.quickText}>+{number.format(quickWater.amount)} ml</Text>
+      <Icon name="plus" size={14} color={theme.accentText} />
+      <Text style={ui.quickText}>{t.dashboard.waterQuickAmount.replace("{amount}", number.format(quickWater.amount))}</Text>
     </ButtonSurface>
     : <ButtonSurface style={ui.quick} accessibilityRole="link" onPress={() => router.navigate(key === "meals" ? "/journal" : "/workout")}>
       <Text style={ui.quickText}>{key === "meals" ? copy.logMeal : copy.train}</Text>
     </ButtonSurface>;
 
+  const bubble = <Text style={[ui.bubble, fitBubble && ui.fitBubble, tree.mood === "crying" && ui.sadBubble, simple && styles.simpleBody,
+    !simple && ui.compactBubble]}>{grew || view.speech}</Text>;
+  // nnkienn: mỗi hàng có ba mốc khi bề rộng hoặc cỡ chữ đòi hỏi thêm chỗ
+  const wrapPath = narrow || largeText;
+  const path = <View style={[ui.path, wrapPath && ui.pathWrap]} accessibilityRole="list" accessibilityLabel={copy.pathLabel}>
+    {!wrapPath && <View style={ui.pathLine} />}
+    {view.path.map(step => <View key={step.key} style={[ui.step, wrapPath && ui.stepWrapped]} accessible
+      accessibilityLabel={step.state === "past" ? `${step.label}, ${copy.done}` : step.label}
+      accessibilityState={{ selected: step.state === "now" }}>
+      <View style={[ui.dot, step.state === "past" && ui.dotPast, step.state === "now" && ui.dotNow]}>
+        {step.state === "past" ? <Icon name="check" size={16} color={theme.onBrand} />
+          : step.key === "fruit" && <Svg width={20} height={20} viewBox="0 0 24 24">{shapes(treeApple)}</Svg>}
+      </View>
+      <Text style={[ui.stepLabel, step.state === "now" && ui.stepNow]}>{step.label}</Text>
+    </View>)}
+  </View>;
+
   return <View style={ui.card}>
-    <View style={[ui.scene, tree.mood === "crying" && ui.sadScene]}>
+    <View style={[ui.scene, tree.mood === "crying" && ui.sadScene, !simple && ui.compactScene, !simple && largeText && ui.stackedScene]}>
       <View style={ui.sun} />
       <View style={ui.hill} />
-      <Text accessibilityRole="header" style={[ui.title, simple && ui.simpleChip]}>{copy.title}</Text>
-      {/* nnkienn: vừa lên mốc thì chính cây báo tin trong bong bóng */}
-      <Text style={[ui.bubble, fitBubble && ui.fitBubble, tree.mood === "crying" && ui.sadBubble, simple && styles.simpleBody]}>
-        {grew || view.speech}
-      </Text>
-      <TreeArt tree={tree} watering={watering} label={view.artLabel} height={simple ? 200 : 180} />
-      {view.fitShown && <BouncingFit />}
+      {/* nnkienn: dành chỗ cho bong bóng bằng cây nhỏ trên màn hẹp và xếp cột khi chữ lớn */}
+      {simple ? <>
+        <Text accessibilityRole="header" style={[ui.title, ui.simpleChip]}>{copy.title}</Text>
+        {bubble}
+        <TreeArt tree={tree} watering={watering} label={view.artLabel} height={200} />
+        {view.fitShown && <BouncingFit />}
+      </> : <>
+        <TreeArt tree={tree} watering={watering} label={view.artLabel} height={narrow || largeText ? 82 : 130} />
+        <View style={[ui.sceneText, largeText && ui.fullSceneText]}>
+          <Text accessibilityRole="header" style={ui.title}>{copy.title}</Text>
+          {bubble}
+          {view.fitShown && <BouncingFit inline />}
+        </View>
+      </>}
     </View>
     <View style={ui.body}>
       <View style={{ gap: 4 }}>
         <Text style={[ui.stage, simple && styles.simpleBody]}>{view.stageLabel}</Text>
         <Text style={[ui.headline, simple && ui.simpleHeadline]}>{view.headline}</Text>
-        {!simple && !view.fruit && <Text style={styles.muted}>{copy.howTo}</Text>}
       </View>
       {!simple && <>
-        <View style={ui.path} accessibilityRole="list" accessibilityLabel={copy.pathLabel}>
-          <View style={ui.pathLine} />
-          {view.path.map(step => <View key={step.key} style={ui.step} accessible
-            accessibilityLabel={step.state === "past" ? `${step.label}, ${copy.done}` : step.label}
-            accessibilityState={{ selected: step.state === "now" }}>
-            <View style={[ui.dot, step.state === "past" && ui.dotPast, step.state === "now" && ui.dotNow]}>
-              {step.state === "past" ? <Icon name="check" size={16} color={theme.onBrand} />
-                : step.key === "fruit" && <Svg width={20} height={20} viewBox="0 0 24 24">{shapes(treeApple)}</Svg>}
-            </View>
-            <Text style={[ui.stepLabel, step.state === "now" && ui.stepNow]}>{step.label}</Text>
-          </View>)}
-        </View>
         <Text accessibilityRole="header" style={ui.tasksTitle}>{copy.goalsTitle} <Text style={styles.muted}>· {view.tasksLeft}</Text></Text>
         <View style={{ gap: 8 }}>
-          {view.items.map(item => <View key={item.key} style={[ui.task, item.done && ui.taskDone]}>
-            <View style={ui.taskInfo} accessible accessibilityLabel={`${item.label}. ${item.value}. ${item.done ? copy.done : copy.notDone}`}>
+          {/* nnkienn: dành một hàng riêng cho nút khi cỡ chữ hệ thống lớn */}
+          {view.items.map(item => <View key={item.key} style={[ui.task, item.done && ui.taskDone, largeText && ui.taskStacked]}>
+            <View style={[ui.taskInfo, largeText && ui.taskInfoStacked]} accessible accessibilityLabel={`${item.label}. ${item.value}. ${item.done ? copy.done : copy.notDone}`}>
               <TaskRing progress={item.progress} done={item.done} color={colors[item.key]} icon={icons[item.key]} />
               <View style={{ flex: 1 }}>
                 <Text style={ui.taskLabel}>{item.label}</Text>
@@ -248,6 +268,16 @@ export function HabitTreeCard({ state, simple = false, quickWater }: {
           {simple && view.nextTask ? view.nextTask : view.status}
         </Text>}
       {view.fruit && !simple && <Button title={copy.talkToFit} variant="secondary" onPress={openFitCoach} />}
+      {/* nnkienn: Hôm nay gọn — hành trình 6 mốc và câu hướng dẫn gấp lại, nhiệm vụ hôm nay đứng trước */}
+      {!simple && <>
+        <ButtonSurface style={ui.moreToggle} accessibilityState={{ expanded: showPath }} onPress={() => setShowPath(open => !open)}>
+          <Text style={ui.quickText}>{showPath ? copy.hidePath : copy.pathLabel}</Text>
+        </ButtonSurface>
+        {showPath && <>
+          {!view.fruit && <Text style={styles.muted}>{copy.howTo}</Text>}
+          {path}
+        </>}
+      </>}
       {!!saveError && <Notice text={saveError} alert large={simple} />}
     </View>
   </View>;
@@ -302,13 +332,24 @@ const createStyles = (theme: FitTheme) => StyleSheet.create({
     backgroundColor: theme.surface, color: theme.text, fontSize: 16, lineHeight: 22, fontWeight: "600" },
   fitBubble: { alignSelf: "flex-end", borderBottomLeftRadius: 18, borderBottomRightRadius: 6 },
   sadBubble: { backgroundColor: theme.waterSurface, color: theme.waterStrong },
+  compactScene: { flexDirection: "row", alignItems: "flex-end", gap: 12, padding: 14 },
+  // nnkienn: văn bản trong cảnh dùng toàn chiều ngang khi xếp cột
+  stackedScene: { flexDirection: "column" },
+  sceneText: { flex: 1, minWidth: 0, gap: 8, alignItems: "flex-start", alignSelf: "stretch" },
+  fullSceneText: { flex: 0 },
+  compactBubble: { maxWidth: "100%", fontSize: 15, lineHeight: 21 },
+  moreToggle: { minHeight: 44, alignItems: "flex-start", justifyContent: "center", backgroundColor: "transparent" },
   body: { padding: 20, gap: 16 },
   stage: { color: theme.streak, fontWeight: "700", fontSize: 14 },
   headline: { color: theme.text, fontSize: 22, lineHeight: 28, fontWeight: "700" },
   simpleHeadline: { fontSize: 24, lineHeight: 32 },
   path: { flexDirection: "row" },
+  // nnkienn: mốc hành trình có đủ chỗ xuống dòng trên màn hẹp
+  pathWrap: { flexWrap: "wrap", rowGap: 10 },
   pathLine: { position: "absolute", left: "8%", right: "8%", top: 14, height: 4, borderRadius: 2, backgroundColor: theme.track },
   step: { flex: 1, alignItems: "center", gap: 6 },
+  // nnkienn: mỗi mốc chiếm một phần ba hàng khi hành trình được xếp lại
+  stepWrapped: { flex: 0, width: "33.33%" },
   dot: { width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: theme.muted, backgroundColor: theme.surface,
     alignItems: "center", justifyContent: "center" },
   dotPast: { borderColor: treeDone, backgroundColor: treeDone },
@@ -320,13 +361,17 @@ const createStyles = (theme: FitTheme) => StyleSheet.create({
     borderRadius: Math.max(10, theme.radius - 20), backgroundColor: theme.soft },
   taskDone: { backgroundColor: `${treeDone}17` },
   taskInfo: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
+  // nnkienn: nút và nhãn việc giữ đủ chiều rộng khi chữ lớn
+  taskStacked: { flexDirection: "column", alignItems: "stretch" },
+  taskInfoStacked: { flex: 0 },
   taskLabel: { color: theme.text, fontSize: 16, fontWeight: "700" },
+  // nnkienn: giữ biểu tượng ghi nước cạnh lượng nước trong nút
   quick: { minHeight: 44, paddingHorizontal: 16, borderRadius: theme.buttonRadius, borderWidth: 1.5, borderColor: theme.accentOutline,
-    backgroundColor: theme.surface, alignItems: "center", justifyContent: "center" },
+    backgroundColor: theme.surface, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 },
   quickText: { color: theme.accentText, fontWeight: "600", fontSize: 15, fontVariant: ["tabular-nums"] },
   status: { color: theme.muted, fontSize: 15, textAlign: "center" },
   statusDone: { color: theme.text, fontWeight: "600" },
-  skeleton: { minHeight: 300, borderRadius: 16, backgroundColor: theme.raised },
+  skeleton: { minHeight: 240, borderRadius: 16, backgroundColor: theme.raised },
   strip: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 20,
     borderWidth: StyleSheet.hairlineWidth, borderColor: theme.surfaceBorder, backgroundColor: theme.dawnMid,
     backgroundImage: `linear-gradient(135deg, ${theme.dawnTo}, ${theme.dawnMid} 55%, ${theme.dawnFrom})` },

@@ -1007,12 +1007,17 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
   .plan-review-actions > * { flex: 1 1 auto; }
 }
 
-/* nnkienn: Hôm nay dùng một dải Bình minh và đặt buổi tập trước các số liệu */
-.fit-dashboard { display: grid; gap: 16px; min-width: 0; }
+/* nnkienn: bố cục Hôm nay theo bề rộng nội dung */
+.fit-dashboard { container: today / inline-size; overflow-wrap: anywhere; }
+/* nnkienn: dải Bình minh dùng cùng nhịp với các thẻ số liệu */
 .dashboard-band {
-  display: grid; gap: 16px; padding: 16px 20px 24px;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--fit-gap); padding: 16px 20px 20px;
   border-radius: var(--radius-hero); background: var(--gradient-dawn);
 }
+/* nnkienn: các thẻ số liệu tự co khi chữ lớn hoặc thiếu chỗ */
+.dashboard-metrics { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--fit-gap); }
+/* nnkienn: cảnh Vườn nhỏ phản hồi theo chiều rộng thực của cột */
+.dashboard-garden { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--fit-gap); container: garden-card / inline-size; }
 .dashboard-heading { display: flex; justify-content: space-between; align-items: end; gap: 8px; }
 .dashboard-date { font-size: .875rem; font-weight: 500; }
 .fit-tag {
@@ -1021,18 +1026,10 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
   background: var(--fit-accent); font-size: .8125rem; font-weight: 600;
 }
 .fit-tag svg { width: 16px; height: 16px; flex: none; }
-/* nnkienn: lời chào, chuỗi tuần và căn cứ cá nhân hoá trong dải Bình minh */
+/* nnkienn: lời chào và chuỗi tuần trong dải Bình minh */
 .dashboard-heading h1 { text-wrap: balance; }
 .dashboard-streak { margin-block-start: 8px; background: var(--fit-surface); color: var(--fit-primaryStrong); }
 .dashboard-streak svg { color: var(--fit-primaryBright); }
-.dashboard-basis { display: grid; gap: 6px; }
-.dashboard-basis p { font-size: .8125rem; font-weight: 500; color: var(--fit-muted); }
-.dashboard-basis ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.dashboard-basis li {
-  padding: 4px 12px; border: 1px solid var(--panel-edge); border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--fit-surface) 80%, transparent); color: var(--fit-text);
-  font-size: .8125rem; font-weight: 600;
-}
 .dashboard-next {
   display: inline-flex; align-items: center; gap: 6px; width: fit-content;
   padding: 4px 12px; border-radius: var(--radius-pill);
@@ -1043,9 +1040,9 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
 .dashboard-today h2 { font-size: 1.5rem; }
 .dashboard-session-tags { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
 .dashboard-link { width: 100%; min-height: 52px; }
-.dashboard-exercises {
-  display: grid; gap: 8px; max-height: 6.5rem; padding: 2px; overflow-y: auto;
-}
+/* nnkienn: danh sách xem trước co theo chiều ngang của thẻ */
+.dashboard-exercises { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 2px; }
+.dashboard-exercises-more { padding-inline-start: 38px; color: var(--fit-muted); font-size: .875rem; }
 .dashboard-exercises li { display: flex; align-items: center; gap: 8px; min-height: 30px; font-weight: 500; }
 .dashboard-exercises .fit-number {
   display: grid; place-items: center; flex: none; width: 30px; height: 30px;
@@ -1057,28 +1054,15 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
 .fit-loading { display: grid; gap: 8px; }
 .fit-loading .fit-skeleton { min-height: 32px; }
 .fit-loading .fit-skeleton:last-child { width: 72%; }
-.dashboard-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.dashboard-columns .panel { padding: 16px; }
-.dashboard-columns h2 { font: 500 .875rem/1.4 var(--font-body); letter-spacing: normal; }
-.dashboard-label { font-size: .875rem; color: var(--fit-muted); }
-.dashboard-water, .dashboard-progress { display: grid; align-content: start; gap: 8px; min-width: 0; }
-.dashboard-water { background: var(--fit-waterSurface); box-shadow: none; }
-.dashboard-water .dashboard-label { color: var(--fit-waterStrong); }
-.dashboard-water .dashboard-water-total,
-.dashboard-progress .dashboard-progress-total { font-size: 1.75rem; overflow-wrap: anywhere; }
-.dashboard-water-total { color: var(--fit-waterStrong); }
-.dashboard-water-total small { font: 500 .875rem/1.3 var(--font-body); }
+/* nnkienn: chỉ số tuần nằm giữa thẻ khi đứng cạnh Dinh dưỡng */
+.dashboard-progress { display: grid; align-content: center; gap: 8px; min-inline-size: 0; min-block-size: 44px; padding: 16px; }
+.dashboard-progress h2 { font: 500 .875rem/1.4 var(--font-body); letter-spacing: normal; }
 .dashboard-progress-link { color: var(--fit-text); }
-.dashboard-progress-total { color: var(--fit-primaryStrong); }
+.dashboard-progress-total { color: var(--fit-primaryStrong); font-size: 1.75rem; overflow-wrap: anywhere; }
+.dashboard-progress-total small { font: 500 .875rem/1.3 var(--font-body); color: var(--fit-muted); }
 .fit-workout-week-dots { display: flex; gap: 4px; margin-block-start: 8px; }
 .fit-workout-week-dots span { flex: 1; height: 8px; border-radius: var(--radius-pill); background: var(--fit-accent); }
 .fit-workout-week-dots [data-done] { background: var(--gradient-energy); }
-.dashboard-water-add {
-  --button-fill: var(--fit-water); --button-text: var(--water-button-text); --button-hover: var(--fit-waterStrong);
-  --button-shadow: none; gap: 4px; padding-inline: 12px; font-size: .875rem;
-}
-.dashboard-water-add svg { width: 18px; height: 18px; flex: none; }
-.dashboard-water-history { display: inline-flex; align-items: center; min-height: 44px; color: var(--fit-waterStrong); font-size: .8125rem; text-decoration: underline; text-underline-offset: 3px; }
 
 /* nnkienn: vòng và thanh biểu diễn số liệu do nhật ký trả về */
 .fit-energy-card {
@@ -1149,15 +1133,20 @@ span.fit-metric-meter::after {
 .simple-home-week h2 { font: 500 1em/1.4 var(--font-body); }
 .simple-home-week .fit-number { color: var(--fit-waterStrong); font-size: 2.5rem; margin-block-start: 8px; }
 
-@media (min-width: 60rem) {
-  .fit-dashboard { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-  /* nnkienn: vườn nhỏ — dải đầu trang chứa thẻ cây nên trải hết chiều ngang */
-  .fit-dashboard .dashboard-band { grid-column: 1 / -1; }
-  .fit-dashboard > :is(.dashboard-week, .fit-nutrition-weight) { grid-column: 1 / -1; }
+/* nnkienn: Dinh dưỡng cần nhiều chỗ hơn chỉ số tuần */
+@container today (44rem <= inline-size < 52rem) {
+  .dashboard-metrics { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+}
+/* nnkienn: dùng cùng vùng cuộn cho cột buổi tập và số liệu bên cạnh Vườn nhỏ */
+@container today (inline-size >= 52rem) {
+  .dashboard-band { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .dashboard-band > :is(.dashboard-heading, .dashboard-notices) { grid-column: 1 / -1; }
+  .dashboard-band > :is(.dashboard-today, .dashboard-metrics) { grid-column: 1; }
+  .dashboard-garden { grid-column: 2; grid-row: span 2; }
 }
 @media (max-width: 25rem) {
-  .dashboard-band { padding-inline: 16px; }
-  .dashboard-columns .panel { padding: 12px; }
+  /* nnkienn: thu gọn đệm thẻ số liệu trên màn hẹp */
+  .dashboard-progress { padding: 12px; }
   .fit-energy-row { gap: 8px; }
   .fit-energy-main[data-goal="true"] { width: 116px; }
   .simple-home-card { padding: 20px; }
@@ -1424,9 +1413,10 @@ span.fit-metric-meter::after {
   .fit-quick-sheet svg { width: 18px; height: 18px; }
 }
 @media (max-width: 700px) {
+  /* nnkienn: giữ đủ chỗ cho thẻ Vườn nhỏ và tôn trọng vùng an toàn */
   .app-shell-nav[data-screen="today"] .dashboard-band {
     margin-inline: calc(-1 * max(16px, env(safe-area-inset-left))) calc(-1 * max(16px, env(safe-area-inset-right)));
-    padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right));
+    padding-inline: max(clamp(12px, 4vw, 20px), env(safe-area-inset-left)) max(clamp(12px, 4vw, 20px), env(safe-area-inset-right));
   }
   .app-shell-nav .bar, .app-shell-nav .content, .app-shell-nav .footer {
     width: auto; margin-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));

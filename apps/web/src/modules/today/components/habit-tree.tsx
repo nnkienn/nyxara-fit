@@ -82,6 +82,7 @@ export function HabitTreeCard({ state, simple = false, quickWater }: {
   const [grew, setGrew] = useState("");
   const [announcement, setAnnouncement] = useState("");
   const [focusStatus, setFocusStatus] = useState(false);
+  const [showPath, setShowPath] = useState(false);
   const status = useRef<HTMLParagraphElement>(null);
   const busy = saving || watering;
   const number = new Intl.NumberFormat(locale);
@@ -130,7 +131,9 @@ export function HabitTreeCard({ state, simple = false, quickWater }: {
   const action = (key: string) => key === "water" ? quickWater && <button type="button" className="habit-tree-quick"
       aria-disabled={quickWater.busy || undefined} aria-busy={quickWater.busy || undefined}
       aria-label={t.dashboard.waterQuickAdd.replace("{amount}", number.format(quickWater.amount))}
-      onClick={() => { if (!quickWater.busy) quickWater.onAdd(); }}>+{number.format(quickWater.amount)} ml</button>
+      onClick={() => { if (!quickWater.busy) quickWater.onAdd(); }}>
+      <NavIcon name="plus" />{t.dashboard.waterQuickAmount.replace("{amount}", number.format(quickWater.amount))}
+    </button>
     : <Link className="habit-tree-quick" href={key === "meals" ? "/app/journal" : "/app/workout"}>
       {key === "meals" ? copy.logMeal : copy.train}</Link>;
 
@@ -147,17 +150,8 @@ export function HabitTreeCard({ state, simple = false, quickWater }: {
       <div className="habit-tree-head">
         <p className="habit-tree-stage">{view.stageLabel}</p>
         <p className="habit-tree-headline">{view.headline}</p>
-        {!simple && !view.fruit && <p className="habit-tree-how">{copy.howTo}</p>}
       </div>
       {!simple && <>
-        <ol className="habit-tree-path" aria-label={copy.pathLabel}>
-          {view.path.map(step => <li key={step.key} data-state={step.state} aria-current={step.state === "now" ? "step" : undefined}>
-            <span className="habit-tree-dot" aria-hidden="true">{step.state === "past" ? <NavIcon name="check" />
-              : step.key === "fruit" ? <svg viewBox="0 0 24 24">{shapes(treeApple)}</svg> : null}</span>
-            <span>{step.label}</span>
-            {step.state === "past" && <span className="sr-only">{copy.done}</span>}
-          </li>)}
-        </ol>
         <div className="habit-tree-tasks-wrap">
           <h3 className="habit-tree-tasks-title">{copy.goalsTitle} <span>· {view.tasksLeft}</span></h3>
           <ul className="habit-tree-tasks">
@@ -177,6 +171,19 @@ export function HabitTreeCard({ state, simple = false, quickWater }: {
         : (simple || tree.watered_today || view.fruit) && <p ref={status} tabIndex={-1} className="habit-tree-status" data-watered={tree.watered_today || undefined}>
           {tree.watered_today && <NavIcon name="check" />}{simple && view.nextTask ? view.nextTask : view.status}</p>}
       {view.fruit && !simple && <button type="button" className="secondary" aria-haspopup="dialog" onClick={openFitCoach}>{copy.talkToFit}</button>}
+      {/* nnkienn: báo trạng thái mở hành trình theo hành vi gốc của details */}
+      {!simple && <details className="habit-tree-more" onToggle={event => setShowPath(event.currentTarget.open)}>
+        <summary aria-expanded={showPath}>{copy.pathLabel}<NavIcon name="chevronDown" /></summary>
+        {!view.fruit && <p className="habit-tree-how">{copy.howTo}</p>}
+        <ol className="habit-tree-path" aria-label={copy.pathLabel}>
+          {view.path.map(step => <li key={step.key} data-state={step.state} aria-current={step.state === "now" ? "step" : undefined}>
+            <span className="habit-tree-dot" aria-hidden="true">{step.state === "past" ? <NavIcon name="check" />
+              : step.key === "fruit" ? <svg viewBox="0 0 24 24">{shapes(treeApple)}</svg> : null}</span>
+            <span>{step.label}</span>
+            {step.state === "past" && <span className="sr-only">{copy.done}</span>}
+          </li>)}
+        </ol>
+      </details>}
       {saveError && <Notice status="alert">{saveError}</Notice>}
       <p className="sr-only" role="status">{announcement}</p>
     </div>

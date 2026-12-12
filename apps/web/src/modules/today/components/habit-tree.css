@@ -1,5 +1,4 @@
-/* nnkienn: vườn nhỏ — cảnh cây to ở trên (desktop: bên trái), tiêu đề, hành trình 6 mốc và ba việc bên dưới (desktop: bên phải);
-   thứ tự nhìn khớp thứ tự DOM */
+/* nnkienn: thẻ Vườn nhỏ chứa cảnh cây, việc hôm nay và hành trình gấp ở cuối */
 .habit-tree {
   --tree-pad: 20px;
   --tree-tile: max(10px, calc(var(--radius-card) - var(--tree-pad)));
@@ -7,9 +6,11 @@
   background: var(--fit-surface); border: 1px solid transparent; border-radius: var(--radius-card);
   box-shadow: 0 0 0 1px var(--panel-edge), var(--shadow-card);
 }
+/* nnkienn: đo bề rộng thực của thẻ Tiêu chuẩn */
+.habit-tree:not([data-simple]) { container: garden / inline-size; }
 .habit-tree-loading { gap: 12px; padding: var(--tree-pad); }
 .habit-tree-loading .habit-tree-title { justify-self: start; }
-.habit-tree-skeleton { height: 340px; border-radius: var(--tree-tile); }
+.habit-tree-skeleton { height: 260px; border-radius: var(--tree-tile); }
 
 /* Cảnh: trời bình minh, mặt trời, đồi hồng; chip → bong bóng → chậu cây xếp theo dòng nên không bao giờ đè nhau */
 .habit-tree-scene {
@@ -45,8 +46,24 @@
 .habit-tree-bubble[data-speaker="fit"] { align-self: flex-end; border-radius: 18px 18px 6px 18px; }
 .habit-tree[data-mood="crying"] .habit-tree-bubble { background: var(--fit-waterSurface); color: var(--fit-waterStrong); }
 
+/* nnkienn: giữ phần lớn chiều ngang cho bong bóng, kể cả khi chữ phóng to */
+.habit-tree:not([data-simple]) .habit-tree-scene {
+  display: grid; grid-template-columns: clamp(3.5rem, 24%, 9rem) minmax(0, 1fr);
+  grid-template-areas: "art title" "art bubble" "art fit";
+  align-content: center; align-items: start; column-gap: 10px; min-block-size: 0; padding: 14px 16px;
+}
+.habit-tree:not([data-simple]) .habit-tree-title { grid-area: title; justify-self: start; }
+/* nnkienn: chỉ thêm khoảng cách khi có bong bóng hoặc linh vật */
+.habit-tree:not([data-simple]) .habit-tree-bubble { grid-area: bubble; max-inline-size: none; margin-block-start: 8px; font-size: .9375rem; }
+/* nnkienn: cây co theo cột của cảnh */
+.habit-tree:not([data-simple]) .habit-tree-art { grid-area: art; align-self: center; inline-size: 100%; block-size: auto; margin: 0; }
+/* nnkienn: linh vật nằm sát bong bóng khi xuất hiện */
+.habit-tree:not([data-simple]) .habit-tree-fit { grid-area: fit; position: static; justify-self: end; inline-size: 48px; }
+
 /* Thân thẻ */
 .habit-tree-body { display: grid; gap: 16px; align-content: start; min-width: 0; padding: var(--tree-pad); }
+/* nnkienn: thu gọn khoảng cách theo chiều dọc trong thân thẻ Tiêu chuẩn */
+.habit-tree:not([data-simple]) .habit-tree-body { --tree-pad: 16px; gap: 10px; }
 .habit-tree-head { display: grid; gap: 4px; }
 .habit-tree-stage { margin: 0; color: var(--fit-streak); font-weight: 700; font-size: .875rem; }
 .habit-tree-headline { margin: 0; font: 700 1.375rem/1.25 var(--font-display); letter-spacing: -.01em; color: var(--fit-text); text-wrap: balance; }
@@ -68,6 +85,15 @@
 .habit-tree-path [data-state="next"] .habit-tree-dot svg { width: 22px; height: 22px; }
 
 .habit-tree-tasks-wrap { display: grid; gap: 10px; }
+/* nnkienn: chỉ tạo khoảng cách cho hành trình đang mở */
+.habit-tree-more[open] > :not(summary) { margin-block-start: 10px; }
+.habit-tree-more > summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px;
+  color: var(--fit-accentText); font-weight: 600; cursor: pointer; list-style: none;
+}
+.habit-tree-more > summary::-webkit-details-marker { display: none; }
+.habit-tree-more > summary svg { width: 18px; height: 18px; flex: none; }
+.habit-tree-more[open] > summary svg { rotate: 180deg; }
 .habit-tree .habit-tree-tasks-title { margin: 0; font: 700 1rem/1.3 var(--font-body); letter-spacing: 0; }
 .habit-tree-tasks-title span { color: var(--fit-muted); font-weight: 600; }
 .habit-tree-tasks { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -89,12 +115,15 @@
 .habit-tree-ring .habit-tree-arc { stroke: var(--ring); }
 .habit-tree-ring > svg:last-child { width: 20px; height: 20px; }
 
+/* nnkienn: giữ biểu tượng ghi nước và lượng nước trong vùng bấm */
 .habit-tree-quick {
   display: inline-flex; align-items: center; justify-content: center; flex: none; min-height: 44px; padding: 0 16px;
   border: 1.5px solid var(--fit-accentOutline); border-radius: var(--radius-pill); background: var(--fit-surface);
   color: var(--fit-accentText); font-weight: 600; font-size: .9375rem; text-decoration: none; font-variant-numeric: tabular-nums;
-  --button-hover: var(--fit-accent);
+  --button-hover: var(--fit-accent); gap: 4px;
 }
+/* nnkienn: biểu tượng nút ghi nước co vừa với lượng nước */
+.habit-tree-quick > svg { inline-size: 14px; block-size: 14px; flex: none; }
 @media (hover: hover) { a.habit-tree-quick:hover { background: var(--fit-accent); } }
 
 .habit-tree-water {
@@ -106,22 +135,21 @@
 .habit-tree-status[data-watered] { color: var(--fit-text); font-weight: 600; }
 .habit-tree-status svg { width: 20px; height: 20px; color: var(--tree-done); flex: none; }
 
-/* Desktop: cảnh bên trái, thông tin bên phải */
-@media (min-width: 60rem) {
-  .habit-tree:not([data-simple], .habit-tree-loading) { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
-  .habit-tree:not([data-simple]) .habit-tree-scene { min-height: 540px; padding: 24px 28px 22px; }
-  .habit-tree:not([data-simple]) .habit-tree-art { height: 360px; }
-  .habit-tree:not([data-simple]) .habit-tree-body { --tree-pad: 32px; gap: 20px; }
-  .habit-tree:not([data-simple]) .habit-tree-headline { font-size: 1.75rem; }
-  .habit-tree:not([data-simple]) .habit-tree-bubble { font-size: 1.125rem; }
-  .habit-tree:not([data-simple]) .habit-tree-fit { width: 140px; inset-inline-end: 28px; }
+/* nnkienn: cảnh và danh sách việc đứng cạnh nhau khi cả hai đủ rộng */
+@container garden-card (inline-size >= 40rem) {
+  .habit-tree:not([data-simple], .habit-tree-loading) { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  .habit-tree:not([data-simple]) .habit-tree-scene { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+}
+/* nnkienn: hành trình chia hai hàng để nhãn mốc có chỗ xuống dòng */
+@container garden (inline-size < 22rem) {
+  .habit-tree-path { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 6px; }
+  .habit-tree-path::before { display: none; }
 }
 @media (max-width: 30rem) {
   .habit-tree-path li { font-size: .75rem; line-height: 1.2; }
   /* nnkienn: vườn nhỏ — trên điện thoại cảnh co theo nội dung để thẻ buổi tập không bị đẩy quá xa */
   .habit-tree-scene { min-height: 0; }
   .habit-tree-art { height: 180px; }
-  .habit-tree:not([data-simple]) .habit-tree-fit { width: 76px; }
 }
 @media (max-width: 25rem) {
   .habit-tree { --tree-pad: 16px; }

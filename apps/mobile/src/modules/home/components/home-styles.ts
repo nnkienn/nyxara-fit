@@ -3,7 +3,7 @@ import { type FitTheme } from "@nyxara-fit/shared";
 import { dawnGradient } from "@/components/ui/primitives";
 
 
-// nnkienn: dải Bình minh, thẻ buổi tập và các ô nước, tiến độ
+// nnkienn: dải Bình minh, thẻ buổi tập và thẻ tiến độ tuần
 export const createOverviewStyles = (theme: FitTheme) => StyleSheet.create({
   band: { ...dawnGradient(theme), marginHorizontal: -12, marginTop: -12,
     borderBottomLeftRadius: 34, borderBottomRightRadius: 34, padding: 12, paddingBottom: 16, gap: 10 },
@@ -14,25 +14,21 @@ export const createOverviewStyles = (theme: FitTheme) => StyleSheet.create({
   tag: { alignSelf: "flex-start", paddingHorizontal: 10, paddingVertical: 4, borderRadius: theme.buttonRadius,
     overflow: "hidden", color: theme.accentText, backgroundColor: theme.accent, fontWeight: "600", fontSize: 13 },
   streak: { backgroundColor: theme.surface, color: theme.primaryStrong },
-  // nnkienn: căn cứ cá nhân hoá và buổi kế tiếp của tóm tắt Hôm nay
-  basis: { gap: 6 },
-  basisLabel: { color: theme.muted, fontSize: 13, fontWeight: "500" },
-  basisChip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: theme.buttonRadius, overflow: "hidden",
-    borderWidth: 1, borderColor: theme.surfaceBorder, backgroundColor: theme.surface, color: theme.text,
-    fontSize: 13, fontWeight: "600" },
+  // nnkienn: buổi kế tiếp của tóm tắt Hôm nay
   next: { alignSelf: "flex-start", alignItems: "center", paddingHorizontal: 10, paddingVertical: 4,
     borderRadius: theme.buttonRadius, backgroundColor: theme.waterSurface },
-  nextText: { color: theme.waterStrong, fontSize: 14, fontWeight: "600" },
+  // nnkienn: tên buổi kế tiếp xuống dòng khi chữ lớn
+  nextText: { flexShrink: 1, color: theme.waterStrong, fontSize: 14, fontWeight: "600" },
   exerciseRow: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 28 },
   exerciseNumber: { minWidth: 26, textAlign: "center", paddingHorizontal: 4 },
   exerciseName: { flex: 1, fontSize: 14, fontWeight: "600" },
   skeleton: { minHeight: 64, borderRadius: 16, backgroundColor: theme.raised },
-  tiles: { flexDirection: "row", gap: 8 },
-  tile: { flex: 1, padding: 12, gap: 6, borderRadius: 20 },
-  water: { backgroundColor: theme.waterSurface },
-  waterNumber: { color: theme.waterStrong, fontWeight: "700", fontSize: 24, fontVariant: ["tabular-nums"] },
-  waterLabel: { color: theme.waterStrong, fontSize: 13 },
-  waterButton: { paddingHorizontal: 8, alignSelf: "flex-start" },
+  // nnkienn: giữ một vùng cuộn và thêm cột số liệu khi đủ rộng
+  metrics: { gap: theme.gap },
+  metricsRow: { flexDirection: "row" },
+  nutritionColumn: { flex: 7 },
+  weekColumn: { flex: 5, justifyContent: "center" },
+  tile: { minHeight: 44, padding: 12, gap: 6, borderRadius: 20 },
   weekNumber: { color: theme.primary, fontWeight: "700", fontSize: 24, fontVariant: ["tabular-nums"] },
   simpleHero: { ...dawnGradient(theme), padding: 16, borderRadius: theme.radius, gap: 12 },
   simpleTitle: { fontSize: 40, lineHeight: 45, letterSpacing: -.8, fontWeight: "700" },

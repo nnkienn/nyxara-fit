@@ -16,21 +16,17 @@ if (previousLoader) require.extensions[".ts"] = previousLoader;
 else delete require.extensions[".ts"];
 
 const brief = {
-  day: "2026-12-11", part_of_day: "evening", goal: "lose_fat", setting: "gym", painful_joints: ["knee"],
+  day: "2026-12-11", part_of_day: "evening",
   sessions_per_week: 3, week_completed: 1, week_planned: 3, streak_weeks: 4, next_day: "2026-12-14",
-  weight: { latest: { day: "2026-12-11", weight_kg: 77.4 }, day_change_kg: null, trend_kg: -0.62, fluctuation: false },
 };
 
 // nnkienn: chữ của tóm tắt Hôm nay lấy đúng số backend, ẩn phần chưa có dữ liệu
-test("builds greeting, basis, streak, next session and signed weight trend", () => {
+test("builds greeting, streak and next session", () => {
   const text = todayBriefText(standard, brief, "vi");
   assert.equal(text.greeting, "Chào buổi tối");
-  assert.deepEqual(text.basis, ["Giảm mỡ", "Phòng tập", "Nhẹ cho gối"]);
   assert.equal(text.streak, "4 tuần liên tiếp");
   assert.match(text.next, /^Buổi kế tiếp: .*14\/12$/);
-  assert.equal(text.trend, "-0,6 kg so với 2 tuần trước");
 
-  const empty = todayBriefText(standard, { ...brief, streak_weeks: 0, next_day: null,
-    weight: { ...brief.weight, trend_kg: null } }, "vi");
-  assert.deepEqual([empty.streak, empty.next, empty.trend], [undefined, undefined, undefined]);
+  const empty = todayBriefText(standard, { ...brief, streak_weeks: 0, next_day: null }, "vi");
+  assert.deepEqual([empty.streak, empty.next], [undefined, undefined]);
 });
