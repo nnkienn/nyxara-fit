@@ -218,7 +218,7 @@ async def test_photo_meal_log(auth_case):
 
     model = FakeLLM(
         '{"items":[{"dish_id":"trung-chien","other_name":null,"size":"medium","quantity":1,'
-        '"alternatives":["xoi","tom-luoc"]},{"dish_id":"other","other_name":"Món lạ",'
+        '"alternatives":["xoi","tom-luoc"]},{"dish_id":"other","other_name":"Chuối tươi",'
         '"size":null,"quantity":1,"alternatives":[]}]}',
         '{"weight_kg":77.4}',
         '{"items":[{"dish_id":"ngoai-kho","other_name":null,"size":"medium","quantity":1,'
@@ -232,7 +232,8 @@ async def test_photo_meal_log(auth_case):
     assert review["status"] == "review" and review["meal_type"] == "snack"
     assert egg["amount_g"] == 55 and egg["calories"] == 116
     assert [dish["id"] for dish in egg["alternatives"]] == ["xoi", "tom-luoc"]
-    assert unknown["dish_id"] is None and unknown["name"] == "Món lạ"
+    assert unknown["dish_id"] is None and unknown["name"] == "Chuối tươi"
+    assert unknown["food_id"] is None and unknown["candidates"][0]["id"] == "chuoi"
     assert (await client.get("/meals/today", headers=headers)).json()["total"] == 0
     json_headers = {key: value for key, value in headers.items() if key != "Content-Type"}
     saved = await client.post("/meals/log/selection", headers=json_headers, json={
@@ -246,6 +247,11 @@ async def test_photo_meal_log(auth_case):
     assert repeated.status_code == 201
     assert repeated.json()["items"] == meal["items"]
     assert repeated.json()["confirmed_at"] is None
+    recent = (await client.get("/meals/recent", headers=json_headers)).json()
+    assert [entry["id"] for entry in recent] == [meal["id"]]
+    await client.put(f"/meals/{repeated.json()['id']}/confirmation", headers=json_headers)
+    recent = (await client.get("/meals/recent", headers=json_headers)).json()
+    assert [entry["id"] for entry in recent] == [repeated.json()["id"]]
     weight = await client.post(weight_url, headers=headers, content=data.getvalue())
     assert weight.json() == {"weight_kg": 77.4}
     assert (await client.get("/weight-logs", headers=headers)).json() == []
@@ -256,7 +262,7 @@ async def test_photo_meal_log(auth_case):
     Image.new("RGB", (120, 120), "white").save(changed, format="JPEG")
     malformed = await client.post(meal_url, headers=headers, content=changed.getvalue())
     assert malformed.status_code == 503
-    assert (await client.get("/meals/today", headers=headers)).json()["total"] == 1
+    assert (await client.get("/meals/today", headers=headers)).json()["total"] == 2
     for call in model.calls:
         assert call.image is not None
         with Image.open(BytesIO(call.image)) as cleaned:

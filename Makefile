@@ -53,7 +53,7 @@ web-build:
 
 # nnkienn: chạy kiểm tra hồi quy service worker của web
 web-test:
-	pnpm --filter @nyxara-fit/web exec node --test tests/service-worker.test.mjs
+	pnpm --filter @nyxara-fit/web exec node --test tests/service-worker.test.mjs tests/meal-recognition.test.mjs
 
 mobile-dev:
 	pnpm --filter @nyxara-fit/mobile dev $(ARGS)

@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { apiData, dishItem, servingText, type Dish, type DraftItem, type MealItemDisplay, type DishServing } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 
 import { DishEstimate } from "./dish-estimate";
+import { ManualMeal } from "./manual-meal";
 
 export type DishSeed = { id: string; serving?: DishServing };
 
@@ -16,6 +17,7 @@ export function DishPicker({ seed, busy, onPick, onManual }: {
 }) {
   const { t, locale } = useFitCopy();
   const copy = t.nutrition;
+  const servingGroup = useId();
   const [search, setSearch] = useState<{ q: string }>();
   const [matches, setMatches] = useState<Dish[]>();
   const [selected, setSelected] = useState(seed?.id);
@@ -97,7 +99,7 @@ export function DishPicker({ seed, busy, onPick, onManual }: {
         <legend>{copy.size}</legend>
         <p className="muted">{copy.estimate}</p>
         {dish.portions.map(part => <label key={part.unit + part.size} className="check">
-          <input type="radio" name="dish-serving" checked={portion === part} onChange={() => setPortion(part)} />
+          <input type="radio" name={servingGroup} checked={portion === part} onChange={() => setPortion(part)} />
           {servingText(part, t, locale)}
         </label>)}
       </fieldset>
@@ -109,4 +111,18 @@ export function DishPicker({ seed, busy, onPick, onManual }: {
         onClick={() => { if (portion) onPick(dishItem(dish.id, portion, Number(quantity), options), { name: dish.name_vi, amount: Number(quantity), unit: portion.unit }); }}>{copy.logDish}</button>
     </div>}
   </section>;
+}
+
+// nnkienn: giữ kết quả ước tính, nhập nhãn hoặc chọn lại từ kho trong đúng dòng của bữa
+export function OtherDish({ name, busy, onStart, onPick }: {
+  name: string; busy: boolean; onStart: () => void; onPick: (item: DraftItem, display: MealItemDisplay) => void;
+}) {
+  const [manual, setManual] = useState<string>();
+  const [catalog, setCatalog] = useState<string>();
+  if (catalog) return <DishPicker seed={{ id: catalog }} busy={busy} onPick={onPick} onManual={setManual} />;
+  return <>
+    <DishEstimate onStart={onStart} name={name} busy={busy} onPick={onPick} onManual={setManual} onCatalog={setCatalog} />
+    {manual && <ManualMeal inMeal busy={busy} suggestedName={manual}
+      onPreview={([item], [display]) => onPick(item, display)} />}
+  </>;
 }

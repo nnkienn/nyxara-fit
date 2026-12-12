@@ -7,8 +7,8 @@ import { Button, Notice, useFitStyles } from "@/components/ui/primitives";
 import { Text, TextInput } from "@/components/ui/typography";
 
 // nnkienn: đọc số ước tính từ backend, cho điều chỉnh lượng hoặc chuyển sang nhập tay
-export function DishEstimate({ name, offline, busy, onPick, onManual, onCatalog }: {
-  name: string; offline: boolean; busy: boolean;
+export function DishEstimate({ name, offline, busy, onPick, onManual, onCatalog, onStart }: {
+  name: string; onStart?: () => void; offline: boolean; busy: boolean;
   onPick: (items: DraftItem[], names: MealItemDisplay[]) => void; onManual: (name: string) => void; onCatalog: (id: string) => void;
 }) {
   const { t, locale } = useLanguage();
@@ -27,6 +27,7 @@ export function DishEstimate({ name, offline, busy, onPick, onManual, onCatalog 
   // nnkienn: giữ lượng người dùng nhập và chỉ gửi lúc có mạng
   async function estimate() {
     if (busy || loading || offline || (amount !== "" && !valid)) return;
+    onStart?.();
     setLoading(true);
     setError("");
     try {
@@ -52,10 +53,10 @@ export function DishEstimate({ name, offline, busy, onPick, onManual, onCatalog 
       <Text style={styles.muted}>{t.nutrition.estimateBasis.replace("{amount}", new Intl.NumberFormat(locale).format(item.amount)).replace("{unit}", unit)}</Text>
     </>}
     {quote?.status !== "manual" && <>
-      <Text style={styles.body}>{t.journal.amount} ({unit})</Text>
+      {(!onStart || item) && <><Text style={styles.body}>{t.journal.amount} ({unit})</Text>
       <TextInput accessibilityLabel={`${t.journal.amount} (${unit})`} keyboardType="decimal-pad" maxLength={8}
-        value={amount} onChangeText={setAmount} editable={!busy && !loading} style={styles.input} />
-      {item ? <Button title={t.journal.preview} disabled={busy || loading || !selection}
+        value={amount} onChangeText={setAmount} editable={!busy && !loading} style={styles.input} /></>}
+      {item ? <Button title={onStart ? t.nutrition.addToMeal : t.journal.preview} disabled={busy || loading || !selection}
         onPress={() => { if (selection) onPick([selection], [{ name: item.food.name, amount: value, unit }]); }} />
         : <Button title={t.nutrition.estimateDish} busy={loading} disabled={busy || (amount !== "" && !valid)} onPress={estimate} />}
     </>}

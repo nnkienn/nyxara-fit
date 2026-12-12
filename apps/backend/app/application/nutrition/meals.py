@@ -574,7 +574,7 @@ class MealService:
                     if mentions is not None else text_mentions(text))
         return await self.log_mentions(actor, mentions, day, meal_type or stated_meal_type(text))
 
-    # nnkienn: ảnh chỉ sinh bản xem trước và giữ món ngoài kho để nhập tay
+    # nnkienn: ảnh chỉ sinh bản xem trước, món ngoài kho kèm thực phẩm gần nghĩa để chọn
     async def recognize_photo(
         self, actor: Actor, image: bytes, local: VisionClient | None, backup: AIBackup | None,
     ) -> MealLog:
@@ -600,7 +600,7 @@ class MealService:
             suggestions.append(replace(
                 suggestion, alternatives=tuple(self.dishes[key] for key in entry.alternatives),
             ))
-        return MealLog("review", tuple(suggestions))
+        return MealLog("review", await self._with_candidates(actor, suggestions))
 
     # nnkienn: trả số cho phần đang chọn và các cỡ có thể đổi ở bản xem trước
     def _dish_suggestion(
@@ -668,17 +668,24 @@ class MealService:
                 else mention_suggestion(mention, self.foods, self.search, personal)
             )
             suggestions.append(suggestion)
-        if any(item.food_id is None for item in suggestions):
-            await self.limit_search(str(actor.profile_id))
-            found = await asyncio.gather(*(
-                self.search.search(item.name, 3) for item in suggestions if item.food_id is None
-            ))
-            keys = iter(found)
-            suggestions = [
-                replace(item, candidates=tuple(self.foods[key] for key in next(keys)))
-                if item.food_id is None else item for item in suggestions
-            ]
-        return MealLog("review", tuple(suggestions), day=day, meal_type=meal_type)
+        return MealLog("review", await self._with_candidates(actor, suggestions),
+                       day=day, meal_type=meal_type)
+
+    # nnkienn: món chưa khớp kho (chữ hoặc ảnh) được gợi ý thực phẩm gần nghĩa để chọn
+    async def _with_candidates(
+        self, actor: Actor, suggestions: Sequence[MealSuggestion],
+    ) -> tuple[MealSuggestion, ...]:
+        if all(item.food_id is not None for item in suggestions):
+            return tuple(suggestions)
+        await self.limit_search(str(actor.profile_id))
+        found = await asyncio.gather(*(
+            self.search.search(item.name, 3) for item in suggestions if item.food_id is None
+        ))
+        keys = iter(found)
+        return tuple(
+            replace(item, candidates=tuple(self.foods[key] for key in next(keys)))
+            if item.food_id is None else item for item in suggestions
+        )
 
     # nnkienn: ngày, loại bữa và thông tin khẩu phần được chốt tại thời điểm tạo bản nháp
     async def draft(
@@ -1005,6 +1012,19 @@ class MealService:
                        else replace(state, enabled=enabled))
             await self.meals.save_rescue(profile_id, updated)
             return RescuePreference(updated.enabled, updated.hidden_on == day)
+
+    # nnkienn: bữa quen gần đây để «Ăn lại» ngay ở chỗ ghi bữa, bỏ bữa trùng món và lượng
+    async def recent(self, actor: Actor, limit: int) -> tuple[Meal, ...]:
+        profile_id = actor.profile_id
+        authorize(actor, "read", profile_id)
+        async with self.meals.transaction():
+            await require_health(self.health, profile_id)
+            # Quét 30 bữa gần nhất rồi bỏ bữa trùng, đủ để còn vài bữa khác nhau.
+            meals = await self.meals.recent_confirmed(profile_id, 30)
+        distinct: dict[tuple[tuple[str, float], ...], Meal] = {}
+        for meal in meals:
+            distinct.setdefault(tuple((item.food.name, item.amount) for item in meal.items), meal)
+        return tuple(distinct.values())[:limit]
 
     # nnkienn: trả lịch sử bữa đã xác nhận theo ngày địa phương và phân trang
     async def history(self, actor: Actor, day: date, limit: int, offset: int) -> MealHistoryDay:

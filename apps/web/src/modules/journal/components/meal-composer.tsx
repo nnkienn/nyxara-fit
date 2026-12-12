@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { mealItemNutrition } from "@nyxara-fit/shared";
+import { useEffect, useState } from "react";
+import { apiData, mealItemNutrition, type components } from "@nyxara-fit/shared";
+import { browserApi, errorText } from "@/client/api";
 import { NavIcon,Notice } from "@/components/layout/shell";
 import { mealTypes } from "../use-meal-actions";
 
@@ -47,6 +48,7 @@ export function MealComposer({ model }: { model: ReturnType<typeof useMealJourna
       <label>{copy.mealInput}<textarea name="meal" placeholder={copy.mealExample} maxLength={800} rows={2} required disabled={busy} /></label>
       <button className="button" disabled={busy}>{copy.analyze}</button>
     </form>}
+    {!!composerVersion && !busy && !draft && !dishSeed && !suggestions?.length && <RecentMeals key={composerVersion} model={model} />}
     <div className={draft ? undefined : "flow"} hidden={!!draft}>
       {suggestions && <MealRecognition key={`recognition-${model.recognitionVersion}`} suggestions={suggestions} busy={busy} onPreview={(items, names) => preview(items, names, photoReviewId)} />}
       <DishPicker key={`catalog-${composerVersion}`} seed={dishSeed} busy={busy} onPick={(item, name) => preview([item], [name])}
@@ -74,4 +76,31 @@ export function MealComposer({ model }: { model: ReturnType<typeof useMealJourna
       {error && <Notice status="alert">{error}</Notice>}
       </div>
     </dialog>;
+}
+
+// nnkienn: đọc bữa gần đây khi mở ô ghi và dùng lại bước xác nhận ăn lại
+function RecentMeals({ model }: { model: ReturnType<typeof useMealJournal> }) {
+  const { t, composer, number, repeat } = model;
+  const [meals, setMeals] = useState<components["schemas"]["Meal"][]>([]);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!composer.current?.open) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void browserApi.GET("/meals/recent", { params: { query: { limit: 5 } }, signal }).then(apiData).then(result => {
+      if (!signal.aborted) setMeals(result);
+    }).catch(failure => {
+      if (!signal.aborted) setError(errorText(failure, t.error, t.offline));
+    });
+    return () => controller.abort();
+  }, [composer, t.error, t.offline]);
+
+  if (error) return <Notice status="alert">{error}</Notice>;
+  if (!meals.length) return null;
+  return <section className="flow">
+    <h3>{t.nutrition.recentMeals}</h3>
+    {meals.map(meal => <button className="secondary" key={meal.id} type="button" onClick={() => repeat(meal)}>
+      {t.nutrition.repeat} · {meal.items.map(item => item.food.name).join(", ")} · {number.format(meal.calories)} {t.plan.calorieUnit}
+    </button>)}
+  </section>;
 }

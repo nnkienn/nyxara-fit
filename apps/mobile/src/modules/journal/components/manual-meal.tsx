@@ -6,8 +6,8 @@ import { Button, useFitStyles } from "@/components/ui/primitives";
 import { Text, TextInput } from "@/components/ui/typography";
 
 // nnkienn: nhập tay số trên nhãn khi ảnh không nhận diện được hoặc không tìm thấy món
-export function ManualMeal({ busy, onPreview, suggestedName }: {
-  busy: boolean; onPreview: (items: DraftItem[], names: MealItemDisplay[]) => void; suggestedName?: string;
+export function ManualMeal({ busy, onPreview, suggestedName, inMeal }: {
+  busy: boolean; onPreview: (items: DraftItem[], names: MealItemDisplay[]) => void; suggestedName?: string; inMeal?: boolean;
 }) {
   const { t } = useLanguage();
   const styles = useFitStyles();
@@ -36,7 +36,7 @@ export function ManualMeal({ busy, onPreview, suggestedName }: {
       <Text style={styles.body}>{t.journal.amount} ({t.journal.units.serving})</Text>
       <TextInput accessibilityLabel={t.journal.amount} value={quantity} onChangeText={setQuantity}
         keyboardType="decimal-pad" maxLength={8} style={styles.input} editable={!busy} />
-      <Button title={t.journal.preview} disabled={busy || !valid} onPress={() => onPreview([{
+      <Button title={inMeal ? t.nutrition.addToMeal : t.journal.preview} disabled={busy || !valid} onPress={() => onPreview([{
         source: "manual", unit: "serving", name: name.trim(), reference_kcal, amount,
       }], [{ name: name.trim(), amount, unit: t.journal.units.serving }])} />
     </>}

@@ -1,5 +1,6 @@
 import type { components } from "./api/generated";
 import type { InterfaceCopy, Locale } from "./copy/english";
+import type { MealItemDisplay } from "./meal-confirmation";
 import { formatPlanDate } from "./plan-edits";
 
 export type Dish = components["schemas"]["Dish"];
@@ -13,12 +14,28 @@ export function dishItem(dish_id: string, part: DishServing, quantity: number, o
   return { source: "dish", dish_id, size: part.size, unit: part.unit, quantity, options };
 }
 
-// nnkienn: tách phần ghi món Việt và ghi nguyên liệu theo hợp đồng API
-export function recognizedItem(suggestion: MealSuggestion, foodId: string, amount: number): DraftItem {
-  if (suggestion.dish_id) {
-    return { source: "dish", dish_id: suggestion.dish_id, size: suggestion.size ?? "medium", unit: "g", quantity: amount };
+type Selection = { item: DraftItem; display: MealItemDisplay };
+type FoodChoice = {
+  suggestion: MealSuggestion; id: string; amount: string; dish?: Dish; portion?: DishServing;
+  picked?: Selection; skipped?: boolean;
+};
+
+// nnkienn: giữ món và nhãn cảnh báo cùng nhau khi ghép các lựa chọn vào một bữa
+export function recognizedItem(choice: FoodChoice, gram: string): Selection | undefined {
+  const { suggestion, dish, portion, id, picked } = choice;
+  if (picked) return picked;
+  const amount = Number(choice.amount.replace(",", "."));
+  const dishId = dish?.id ?? suggestion.dish_id;
+  if (!(amount > 0 && amount <= (dishId ? 100 : 3000))) return;
+  if (dishId) {
+    if (!portion) return;
+    return { item: dishItem(dishId, portion, amount),
+      display: { name: dish?.name_vi ?? suggestion.name, amount, unit: portion.unit } };
   }
-  return { source: "catalog", food_id: foodId, amount, quantity: suggestion.quantity, unit: suggestion.unit };
+  if (!id) return;
+  const name = suggestion.candidates?.find(candidate => candidate.id === id)?.label.name ?? suggestion.name;
+  return { item: { source: "catalog", food_id: id, amount, quantity: suggestion.quantity, unit: suggestion.unit },
+    display: { name, amount, unit: gram } };
 }
 
 // nnkienn: hiển thị dinh dưỡng ước tính của từng khẩu phần do kho trả

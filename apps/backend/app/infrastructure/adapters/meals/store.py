@@ -161,6 +161,15 @@ class SQLMealStore:
         )
 
 
+    # nnkienn: bữa đã xác nhận mới nhất trên mọi ngày, để ghi lại nhanh
+    async def recent_confirmed(self, profile_id: UUID, limit: int) -> tuple[Meal, ...]:
+        rows = (await self.db.execute(
+            select(meal_logs).where(
+                meal_logs.c.profile_id == profile_id, meal_logs.c.confirmed_at.is_not(None),
+            ).order_by(meal_logs.c.confirmed_at.desc(), meal_logs.c.id.desc()).limit(limit)
+        )).mappings()
+        return tuple(meal_schema.validate_python(dict(row)) for row in rows)
+
     # nnkienn: dùng chế độ thật của hồ sơ, mặc định bật khi chưa có lựa chọn gợi ý
     async def rescue_state(self, profile_id: UUID) -> tuple[RescueState, UIMode]:
         row = (await self.db.execute(
