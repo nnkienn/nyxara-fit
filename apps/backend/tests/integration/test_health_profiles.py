@@ -8,6 +8,8 @@ from zoneinfo import ZoneInfo
 import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from test_meals import MANUAL, prepare_health
+from test_meals import sign_in as verified_sign_in
 
 from app.application.training.training_plan import TrainingPlanService
 from app.config import FIXTURE_DIRECTORY
@@ -143,13 +145,57 @@ async def test_unverified_account_cannot_write_health(auth_case):
         },
     )
     assert verified.status_code == 204
+    assert (await client.get(f"{base}/health", headers=headers)).json()["stage"] == "consent"
     assert (
         await client.put(f"{base}/health-consent", headers=headers, json=consent)
     ).status_code == 204
+    assert (await client.get(f"{base}/health", headers=headers)).json()["stage"] == "profile"
     assert (await client.put(f"{base}/health", headers=headers, json=PROFILE)).status_code == 204
-    assert (
-        await client.post(f"{base}/screening", headers=headers, json=asdict(ANSWERS))
-    ).status_code == 200
+    status = (await client.get(f"{base}/health", headers=headers)).json()
+    assert (status["stage"], status["plan_status"]) == ("ready", "needs_screening")
+    blocked = await client.post(f"/plans/{profile_id}", headers=headers)
+    assert blocked.status_code == 409 and "sàng lọc" in blocked.json()["detail"]
+    assert (await client.get("/meals/today", headers=headers)).status_code == 200
+
+
+# nnkienn: dừng lộ trình vẫn ghi nhật ký được và có thể sàng lọc lại
+@pytest.mark.anyio
+async def test_screening_stop_allows_tracking_and_retest(auth_case):
+    client, mail, _ = auth_case
+    profile_id, headers = await verified_sign_in(client, mail)
+    await prepare_health(client, profile_id, headers)
+    base = f"/profiles/{profile_id}"
+    stopped = await client.post(
+        f"{base}/screening", headers=headers, json=asdict(replace(ANSWERS, chest_pain=True))
+    )
+    assert "115" in stopped.json()["advice"]
+    status = (await client.get(f"{base}/health", headers=headers)).json()
+    assert (status["stage"], status["plan_status"]) == ("ready", "stopped")
+    blocked = await client.post(f"/plans/{profile_id}", headers=headers)
+    assert blocked.status_code == 409 and blocked.json()["detail"] == stopped.json()["advice"]
+    draft = await client.post("/meals/drafts", headers=headers, json={"items": [MANUAL]})
+    assert draft.status_code == 201
+    confirmed = await client.put(f"/meals/{draft.json()['id']}/confirmation", headers=headers)
+    assert confirmed.status_code == 200
+    today = (await client.get("/meals/today", headers=headers)).json()
+    assert today["consumed_calories"] == confirmed.json()["calories"] > 0
+
+    water = await client.put(
+        f"/water-logs/{uuid4()}", headers=headers, json={"day": today["day"], "amount_ml": 250},
+    )
+    assert water.status_code == 201
+    weight = await client.put(
+        f"/weight-logs/{today['day']}", headers=headers, json={"weight_kg": 78},
+    )
+    assert weight.status_code == 201
+    assert (await client.get(f"{base}/reports?period=week", headers=headers)).status_code == 200
+
+    repeated = await client.post(
+        f"{base}/screening", headers=headers, json=asdict(replace(ANSWERS, takes_medication=True))
+    )
+    assert repeated.json()["result"] == "caution"
+    status = (await client.get(f"{base}/health", headers=headers)).json()
+    assert (status["stage"], status["plan_status"]) == ("ready", "ready")
 
 
 # nnkienn: tạo lộ trình từ hàm thật và kho bài thật, kiểm tra mục tiêu và sàng lọc

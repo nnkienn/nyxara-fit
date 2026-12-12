@@ -8,7 +8,7 @@
 
 - **Trong git chỉ có dữ liệu GIẢ.** Nhân vật dùng chung: anh Nam, bác Hoa, chị Lan (docs/product/00 §2). Không commit tên, ảnh, số đo,
   nhật ký ăn hay số điện thoại của người thật.
-- Dữ liệu sức khoẻ là dữ liệu cá nhân nhạy cảm (NĐ 13/2023/NĐ-CP). Không log nội dung chat, món ăn hay cân nặng ở mức INFO;
+- Dữ liệu sức khoẻ là dữ liệu cá nhân nhạy cảm (Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 và NĐ 356/2025/NĐ-CP, hiệu lực 01/01/2026). Không log nội dung chat, món ăn hay cân nặng ở mức INFO;
   log chỉ ghi id và loại sự kiện.
 - `.gitignore` chặn `data/private/`, `.env*`, ảnh upload. **Không sửa các dòng đó.** Không đọc gì trong `data/private/`.
 - Ảnh, video và dữ liệu bên ngoài: chỉ nhập khi giấy phép cho phép, ghi nguồn vào `docs/licenses.md`. Video chỉ lưu link.
@@ -110,8 +110,8 @@
 - **Nguồn:** kết luận chung Claude + Codex ở [docs/product/02-thi-truong.md](docs/product/02-thi-truong.md) (§10 các quyết định đã
   chốt, §11 đo vận động và kho món). Báo cáo gốc của từng vòng rà soát ở [docs/research/](docs/research/). Khi báo cáo gốc và
   02 lệch nhau thì 02 thắng.
-- **Chưa đổi luật:** §1–§2 vẫn áp dụng nguyên văn cho tới khi docs/product/00, 01 được sửa theo định hướng mới. Rút gọn sàng lọc
-  cần đặc tả trước khi sửa logic. Căn cứ pháp lý ở §1 sẽ cập nhật sang Luật 91/2025/QH15 và NĐ 356/2025 (hiệu lực 01/01/2026).
+- **Luật vẫn giữ:** §1–§2 vẫn áp dụng nguyên văn. Sàng lọc đã chuyển sang lúc xin lộ trình theo docs/product/01 US2 và §3.1.
+  Căn cứ pháp lý ở §1 đã cập nhật sang Luật 91/2025/QH15 và NĐ 356/2025.
 - **Thứ tự việc đã thống nhất (đợt A):**
   1. Ảnh nhận ra món ngoài kho (`other`): không khoá cả bữa, cho người dùng bấm ước tính qua `POST /meals/estimate`, nhập nhãn hoặc
      bỏ riêng món đó.

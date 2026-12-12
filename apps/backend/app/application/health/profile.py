@@ -11,6 +11,7 @@ from app.domain.health.profile import (
     HealthProfile,
     HealthStatus,
     OnboardingStage,
+    PlanStatus,
     Screening,
     ScreeningAnswers,
     body_profile,
@@ -98,13 +99,14 @@ class HealthProfileService:
                 stage = "consent"
             elif health is None:
                 stage = "profile"
-            elif screening is None:
-                stage = "screening"
+            plan_status: PlanStatus = "ready"
+            if screening is None:
+                plan_status = "needs_screening"
             elif screening.result == "stop":
-                stage = "stopped"
+                plan_status = "stopped"
             profile = health[0] if health else None
             return HealthStatus(
-                stage, HEALTH_CONSENT_VERSION, profile, screening,
+                stage, plan_status, HEALTH_CONSENT_VERSION, profile, screening,
                 self._recommended_ui_mode(profile) if profile else None,
             )
 

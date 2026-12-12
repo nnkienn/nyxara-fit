@@ -6,6 +6,7 @@ import {
   apiData, invalidProfileFields, planReviewDetails, profileChoices, profileDraft, profileFieldError, profileFieldLabels, profileFieldVisible,
   profileRequest, profileWizardSteps, type FitTheme, type components, type ProfileDraft, type ProfileField,
 } from "@nyxara-fit/shared";
+import { useConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useFitAppearance, useThemeStyle } from "@/components/ui/appearance";
 import { nativeApi, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
@@ -263,43 +264,30 @@ function CoachField({ field, draft, invalid, simple, busy, onChange }: {
   </View>;
 }
 
-// nnkienn: sàng lọc từng câu trên app, chỉ gửi đáp án đã hoàn thành
-export function CoachScreening({ id, simple, onSaved }: SaveProps) {
+// nnkienn: một danh sách chọn nhiều, có xác nhận khi đổi kết quả ở chế độ Đơn giản
+export function CoachScreening({ id, simple, onSaved, confirmChange }: SaveProps & { confirmChange: boolean }) {
   const coach = useThemeStyle(createCoach);
   const styles = useFitStyles();
   const { t } = useLanguage();
-  const { announce } = useAnnounce();
-  const [step, setStep] = useState(0);
-  const [answers, setAnswers] = useState<Partial<Screening>>({});
+  const [askConfirmation, dialog] = useConfirmDialog();
+  const [selected, setSelected] = useState<Partial<Screening>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const entries = Object.entries(t.screening.questions) as [keyof Screening, string][];
-  const [key, label] = entries[step];
-  const last = step === entries.length - 1;
-  const progress = t.setup.question.replace("{current}", String(step + 1)).replace("{total}", String(entries.length));
-  const lastStep = useRef(0);
+  const action = Object.values(selected).some(Boolean) ? t.screening.action : t.screening.none;
 
-  useEffect(() => {
-    if (lastStep.current !== step) announce(progress + ". " + label);
-    lastStep.current = step;
-  }, [announce, step, progress, label]);
-
-  // nnkienn: xác nhận câu hiện tại và để backend quyết định kết quả sàng lọc
-  async function advance() {
+  // nnkienn: gửi đủ chín giá trị khi xác nhận, không phân loại trên máy
+  async function submit() {
     if (busy) return;
-    if (typeof answers[key] !== "boolean") {
-      setError(t.coach.chooseAnswer);
-      return;
-    }
-    if (!last) {
-      setStep(step + 1);
-      return;
-    }
+    if (confirmChange && await askConfirmation({
+      title: t.screening.confirm, cancelLabel: t.security.cancel, actionLabel: action, large: simple,
+    }) !== "confirmed") return;
     setBusy(true);
     setError("");
     try {
+      const body = Object.fromEntries(entries.map(([key]) => [key, !!selected[key]])) as Screening;
       apiData(await nativeApi.POST("/profiles/{profile_id}/screening", {
-        params: { path: { profile_id: id } }, body: answers as Screening,
+        params: { path: { profile_id: id } }, body,
       }));
       await onSaved();
     } catch (failure) {
@@ -309,23 +297,17 @@ export function CoachScreening({ id, simple, onSaved }: SaveProps) {
     }
   }
 
-  return <CoachWizard key={key}>
-    <WizardProgress step={step} total={entries.length} title={t.screening.title} label={progress} simple={simple} />
-    <View style={coach.header}>
-      <Text accessibilityRole="header" style={coach.title}>{label}</Text>
-      {step === 0 && <Text style={simple ? styles.simpleBody : styles.muted}>{t.coach.safety}</Text>}
+  return <CoachWizard compact>
+    {dialog}
+    <Text accessibilityRole="header" style={coach.title}>{t.screening.title}</Text>
+    <Text style={simple ? styles.simpleBody : styles.body}>{t.screening.hint}</Text>
+    <View style={coach.options}>
+      {entries.map(([key, label]) => <CoachOption key={key} multiple simple={simple} busy={busy}
+        label={label} selected={!!selected[key]}
+        onPress={() => setSelected(current => ({ ...current, [key]: !current[key] }))} />)}
     </View>
-    <View style={coach.actions}>
-      <View style={coach.options} accessibilityRole="radiogroup" accessibilityLabel={label}>
-        {[true, false].map(answer => <CoachOption key={String(answer)} simple={simple} busy={busy}
-          label={answer ? t.screening.yes : t.screening.no} selected={answers[key] === answer}
-          onPress={() => { setAnswers(current => ({ ...current, [key]: answer })); setError(""); }} />)}
-      </View>
-      {error ? <Notice text={error} alert large={simple} /> : null}
-      <Button title={busy ? t.loading : last ? t.screening.action : t.coach.continue} onPress={advance} disabled={busy} large={simple} />
-      {step > 0 && <Button title={t.coach.back} variant="secondary" disabled={busy} large={simple}
-        onPress={() => { setError(""); setStep(step - 1); }} />}
-    </View>
+    {error ? <Notice text={error} alert large={simple} /> : null}
+    <Button title={busy ? t.loading : action} onPress={submit} disabled={busy} large={simple} />
   </CoachWizard>;
 }
 
@@ -346,13 +328,13 @@ export function PlanReview({ status, simple, error, busy, onCreate, onEdit }: {
           <Text style={[body, coach.reviewValue]}>{value}</Text>
         </View>)}
     </View>}
-    {status.screening?.result === "caution" && <Notice text={status.screening.advice} large={simple} />}
+    {status.screening && <Notice text={status.screening.advice} large={simple} />}
     {error ? <Notice text={error} alert large={simple} /> : null}
     <View style={[coach.reviewActions, !simple && coach.reviewInline]}>
       <View style={!simple && coach.reviewButton}><Button title={simple ? easy.makePlan : t.plan.create}
         large={simple} onPress={onCreate} disabled={busy} /></View>
-      <View style={!simple && coach.reviewButton}><Button title={t.profileForm.edit}
-        large={simple} variant="secondary" disabled={busy} onPress={onEdit} /></View>
+      {!simple && <View style={coach.reviewButton}><Button title={t.profileForm.edit}
+        variant="secondary" disabled={busy} onPress={onEdit} /></View>}
     </View>
   </CoachWizard>;
 }

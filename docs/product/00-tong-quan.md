@@ -197,7 +197,7 @@ App iPhone + Android (Expo)               Web (Next.js, máy tính + điện tho
 
 ## 9. Dữ liệu và riêng tư
 
-- Dữ liệu sức khoẻ là **dữ liệu cá nhân nhạy cảm** (NĐ 13/2023/NĐ-CP). Người dùng phải đồng ý rõ ràng trước khi app xử lý.
+- Dữ liệu sức khoẻ là **dữ liệu cá nhân nhạy cảm** (Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 và NĐ 356/2025/NĐ-CP, hiệu lực 01/01/2026). Người dùng phải đồng ý rõ ràng trước khi app xử lý.
   Dữ liệu lưu ở server của mình, LLM chạy local.
 - API dự phòng là bên thứ ba: **chỉ dùng khi người dùng đã đồng ý**, không gửi tên hay thông tin liên lạc, chỉ gửi nội dung
   cần xử lý (chi tiết [01 §12](01-p0-mvp.md#12-chuẩn-bị-lên-store)).

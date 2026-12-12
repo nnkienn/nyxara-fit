@@ -47,11 +47,14 @@ export function HomeSettings({ model }: { model: ReturnType<typeof useHome> & { 
       </View>
       {!!error && <Notice text={error} alert />}
       {view === "settings" ? <>
-        {(status.stage === "ready" || status.stage === "stopped") && <View style={settingsStyles.group}>
+        {status.stage === "ready" && <View style={settingsStyles.group}>
           <Text accessibilityRole="header" style={styles.header}>{t.profile}</Text>
           <View style={[styles.panel, settingsStyles.list]}>
             <SettingRow title={t.profileForm.edit} detail={t.settings.profileHint} onPress={() => setEdit("profile")} />
-            <SettingRow divided title={t.settings.screening} detail={t.settings.screeningHint} onPress={() => setEdit("screening")} />
+            {status.plan_status !== "needs_screening" && <>
+              <SettingRow divided title={t.settings.screening} detail={t.settings.screeningHint} onPress={() => setEdit("screening")} />
+              {status.screening && <Notice text={status.screening.advice} alert={status.plan_status === "stopped"} />}
+            </>}
           </View>
         </View>}
         <View style={settingsStyles.group}>

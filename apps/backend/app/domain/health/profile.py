@@ -11,7 +11,8 @@ from app.domain.training.progression import Prescription
 Setting = Literal["gym", "home", "park", "other"]
 TechComfort = Literal["comfortable", "limited"]
 ScreeningResult = Literal["ok", "caution", "stop"]
-OnboardingStage = Literal["verify_email", "consent", "profile", "screening", "ready", "stopped"]
+OnboardingStage = Literal["verify_email", "consent", "profile", "ready"]
+PlanStatus = Literal["needs_screening", "stopped", "ready"]
 
 
 # nnkienn: dữ liệu sức khỏe chỉ có sau khi người dùng đồng ý
@@ -67,6 +68,7 @@ class Screening:
 @dataclass(frozen=True)
 class HealthStatus:
     stage: OnboardingStage
+    plan_status: PlanStatus
     consent_version: str
     health: HealthProfile | None
     screening: Screening | None

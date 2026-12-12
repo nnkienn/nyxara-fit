@@ -60,6 +60,12 @@ FORBIDDEN_WORDS = ("chẩn đoán", "điều trị", "chữa", "bác sĩ ai", "t
 CLAIMED_ACTION = re.compile(r"\b(?:đã ghi|ghi rồi|ghi nhận|ghi lại|ghi vào|ghi báo|đã lưu)\b",
                             re.IGNORECASE)
 REPLY_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+# Số nhỏ chỉ được miễn khi là số đếm («bước 1», «2 hiệp»); đi với đơn vị đo thì phải có trong nguồn.
+MEASURED_UNIT = re.compile(
+    r"\s*(?:%|kcal\b|calo\b|cal\b|kg\b|g\b|gam\b|gram\b|ml\b|l\b|lít\b|phút\b|giờ\b|tiếng\b"
+    r"|lần\s*/\s*tuần|buổi\s*/\s*tuần|lần mỗi tuần|buổi mỗi tuần)",
+    re.IGNORECASE,
+)
 WEIGHT_NUMBER = re.compile(r"(?<![\d.,])\d{2,3}(?:[.,]\d{1,2})?(?![\d.,])")
 CLAUSE_SEPARATOR = re.compile(
     r"([;!?\n]+|\.\s+|,\s+|\s+(?:và|rồi|sau đó|and|then)\s+)", re.IGNORECASE,
@@ -231,16 +237,18 @@ def reported_pain(message: str) -> Pain | None:
 
 
 # nnkienn: lỗi của lời model: số không có trong nguồn (kết quả công cụ, bối cảnh, lời người dùng;
-# số nhỏ ≤ 12 như bước 1, 2 hiệp được phép), từ cấm §12.3 hoặc tên công cụ nội bộ
+# số đếm nhỏ ≤ 12 như bước 1, 2 hiệp được phép, trừ khi đi với đơn vị đo như kcal, kg, phút, %),
+# từ cấm §12.3 hoặc tên công cụ nội bộ
 def reply_problems(reply: str, sources: str, acted: bool = True) -> list[str]:
     text = reply.casefold()
     problems = [f"có từ không được dùng «{word}»" for word in FORBIDDEN_WORDS if word in text]
     if not acted and CLAIMED_ACTION.search(text):
         problems.append("nói đã ghi nhưng chưa gọi công cụ nào; cần ghi thì gọi công cụ")
     allowed = {re.sub(r"[.,]", "", value) for value in REPLY_NUMBER.findall(sources)}
-    invented = [value for value in REPLY_NUMBER.findall(reply)
-                if re.sub(r"[.,]", "", value) not in allowed
-                and not (value.isdigit() and int(value) <= 12)]
+    invented = [match.group() for match in REPLY_NUMBER.finditer(reply)
+                if re.sub(r"[.,]", "", match.group()) not in allowed
+                and not (match.group().isdigit() and int(match.group()) <= 12
+                         and not MEASURED_UNIT.match(reply, match.end()))]
     if invented:
         problems.append(f"có số không có trong dữ liệu: {', '.join(dict.fromkeys(invented))}")
     return problems

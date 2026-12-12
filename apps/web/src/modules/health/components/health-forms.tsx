@@ -8,6 +8,7 @@ import {
   type components, type ProfileDraft, type ProfileField,
 } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
+import { useConfirmation } from "@/components/layout/confirm-dialog";
 import { NavIcon, Notice } from "@/components/layout/shell";
 import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
 
@@ -252,32 +253,27 @@ function ProfileControl({ field, draft, invalid, onChange }: {
   </div>;
 }
 
-// nnkienn: bắt người dùng trả lời từng câu, hiển thị kết quả của backend
-export function ScreeningForm({ id, onSaved }: { id: string; onSaved: Update }) {
+// nnkienn: xác nhận cả danh sách trước khi gửi đủ chín câu trả lời
+export function ScreeningForm({ id, onSaved, confirmChange = false }: {
+  id: string; onSaved: Update; confirmChange?: boolean;
+}) {
   const { t } = useFitCopy();
+  const { confirmation, requestConfirmation } = useConfirmation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [step, setStep] = useState(0);
-  const [answers, setAnswers] = useState<Partial<ScreeningInput>>({});
-  const question = useRef<HTMLHeadingElement>(null);
+  const [selected, setSelected] = useState<Partial<ScreeningInput>>({});
   const entries = Object.entries(t.screening.questions) as [keyof ScreeningInput, string][];
-  const [key, label] = entries[step];
-  const last = step === entries.length - 1;
+  const action = Object.values(selected).some(Boolean) ? t.screening.action : t.screening.none;
 
-  useEffect(() => { question.current?.focus(); }, [step]);
-  // nnkienn: gửi đáp án có không mà không phân loại sức khỏe ở trình duyệt
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy || typeof answers[key] !== "boolean") return;
-    if (!last) {
-      setStep(step + 1);
-      return;
-    }
+  // nnkienn: chỉ ghi tất cả là Không khi người dùng bấm Không có điều nào
+  async function submit() {
+    if (busy || (confirmChange && !await requestConfirmation(t.screening.confirm, action))) return;
     setBusy(true);
     setError("");
     try {
+      const body = Object.fromEntries(entries.map(([key]) => [key, !!selected[key]])) as ScreeningInput;
       apiData(await browserApi.POST("/profiles/{profile_id}/screening", {
-        params: { path: { profile_id: id } }, body: answers as ScreeningInput,
+        params: { path: { profile_id: id } }, body,
       }));
       await onSaved();
     } catch (failure) {
@@ -286,32 +282,26 @@ export function ScreeningForm({ id, onSaved }: { id: string; onSaved: Update }) 
       setBusy(false);
     }
   }
-  const progress = t.setup.question.replace("{current}", String(step + 1)).replace("{total}", String(entries.length));
+
   return <section className="panel setup-card setup-wizard flow">
-    <WizardProgress label={t.screening.title} spoken={progress} current={step + 1} total={entries.length} />
-    <header className="setup-heading wizard-step" key={key}>
-      <h1 ref={question} tabIndex={-1}>{label}</h1>
-      {step === 0 && <p>{t.coach.safety}</p>}
+    {confirmation}
+    <header className="setup-heading">
+      <h1 tabIndex={-1} id="screening-title">{t.screening.title}</h1>
+      <p id="screening-hint">{t.screening.hint}</p>
     </header>
-    <form method="post" className="flow" onSubmit={submit} aria-busy={busy}>
-      <fieldset className="setup-question" disabled={busy}>
-        <legend className="sr-only">{label}</legend>
-        <div className="setup-answers wizard-step" key={key}>
-          {[true, false].map((answer) => <label className="check coach-choice" key={String(answer)}>
-            <input className="sr-only" type="radio" name={key} checked={answers[key] === answer}
-              onChange={() => setAnswers({ ...answers, [key]: answer })} required />
-            <span className="wizard-option-label">{answer ? t.screening.yes : t.screening.no}</span>
+    <form className="flow" onSubmit={event => { event.preventDefault(); void submit(); }} aria-busy={busy}>
+      <fieldset className="coach-choice-group" aria-labelledby="screening-title" aria-describedby="screening-hint" disabled={busy}>
+        <div className="coach-choices" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
+          {entries.map(([key, label]) => <label className="check coach-choice" key={key}>
+            <input className="sr-only" type="checkbox" name={key} checked={!!selected[key]}
+              onChange={({ target }) => setSelected({ ...selected, [key]: target.checked })} />
+            <span>{label}</span>
             <span className="wizard-choice-indicator" aria-hidden="true"><NavIcon name="check" /></span>
           </label>)}
         </div>
       </fieldset>
       {error && <Notice status="alert">{error}</Notice>}
-      <div className="actions setup-actions">
-        {step > 0 && <button type="button" className="secondary" disabled={busy} onClick={() => {
-          setError(""); setStep(step - 1);
-        }}>{t.setup.previous}</button>}
-        <button className="button" disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined}>{last ? t.screening.action : t.coach.continue}</button>
-      </div>
+      <button className="button" disabled={busy}>{busy ? t.loading : action}</button>
     </form>
   </section>;
 }

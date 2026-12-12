@@ -34,7 +34,7 @@ type Overview = {
 };
 
 // nnkienn: mở phiên native rồi hiển thị tuần và bài tập từ API chung
-export function useHome() {
+export function useHome(training: boolean) {
   const overviewStyles = useThemeStyle(createOverviewStyles);
   const settingsStyles = useThemeStyle(createSettingsStyles);
   const styles = useFitStyles();
@@ -69,7 +69,8 @@ export function useHome() {
   const [offlineHome, setOfflineHome] = useState(false);
   // nnkienn: vườn nhỏ — tải lại cây mỗi lần Tổng quan tải lại hoặc ghi nước
   const habit = useHabitTree(overview);
-  const week = useWorkoutWeek(id && plan ? id : undefined, plan?.revision);
+  const overviewReady = !training && status?.stage === "ready";
+  const week = useWorkoutWeek(overviewReady ? id : undefined, plan?.revision);
   useEffect(() => {
     if (!settingsShortcut || !id || !status) return;
     setView("settings");
@@ -100,7 +101,7 @@ export function useHome() {
       const health = apiData(await nativeApi.GET("/profiles/{profile_id}/health", { params }));
       let current = null;
       let failed = false;
-      if (health.stage === "ready") {
+      if (health.stage === "ready" && health.plan_status === "ready") {
         try {
           current = apiData(await nativeApi.GET("/plans/{profile_id}", { params }));
         } catch (failure) {
@@ -174,7 +175,7 @@ export function useHome() {
 
   // nnkienn: dùng cùng luồng tải khi quay lại màn hình và kéo để làm mới
   const loadOverview = useCallback((signal?: AbortSignal) => {
-    if (!id || !plan || view !== "home") return;
+    if (!id || !overviewReady || view !== "home") return;
     const standard = mode === "standard";
     return Promise.allSettled([
       nativeApi.GET("/workouts/today", { params: { query: { preview: standard } }, signal }).then(apiData),
@@ -199,7 +200,7 @@ export function useHome() {
         brief: brief.status === "fulfilled" ? brief.value : undefined,
       });
     });
-  }, [id, mode, plan?.id, plan?.revision, t, view]);
+  }, [id, mode, overviewReady, plan?.id, plan?.revision, t, view]);
 
   useFocusEffect(useCallback(() => {
     const controller = new AbortController();
@@ -215,20 +216,23 @@ export function useHome() {
     try { await loadOverview(); } finally { setRefreshing(false); }
   }
 
-  const dashboard = view === "home" && status?.stage === "ready" && !!plan && !creating && !planReady && !edit && !verify;
+  const dashboard = view === "home" && overviewReady && !edit && !verify;
+  const inSession = training && !!plan && !creating && !planReady && !edit;
   useLayoutEffect(() => {
+    if (inSession) return;
     const parent = view === "device" && mode === "simple" ? "account" : view === "account" || view === "device" ? "settings" : "home";
     navigation.setOptions({
-      title: view === "report" ? t.journal.reports : view === "home" ? t.brand : easy.settings,
+      title: training ? t.workout.title : view === "report" ? t.journal.reports : view === "home" ? t.brand : easy.settings,
       headerShown: !dashboard,
       headerStyle: { backgroundColor: theme.surface },
       headerTintColor: theme.text,
       statusBarStyle: dark ? "light" : "dark",
       headerRight: id && mode === "simple" ? () => null : LanguageSwitch,
-      headerLeft: view !== "home" || edit || verify
+      headerLeft: training || view !== "home" || edit || verify
         ? () => <ButtonSurface accessibilityLabel={easy.back} onPress={() => {
             if (edit) setEdit(undefined);
             else if (verify) setVerify(false);
+            else if (training) router.dismissTo("/");
             else setView(parent);
             setError("");
           }}
@@ -237,7 +241,7 @@ export function useHome() {
           </ButtonSurface>
         : undefined,
     });
-  }, [navigation, view, mode, edit, verify, dashboard, id, easy, t, styles, theme, dark]);
+  }, [navigation, view, mode, edit, verify, dashboard, training, inSession, id, easy, t, styles, theme, dark]);
 
   // nnkienn: thoát phiên và dọn dữ liệu đang hiển thị
   async function signOut() {

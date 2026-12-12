@@ -1,13 +1,15 @@
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
 import pytest
 
 from app.application.health.profile import HEALTH_CONSENT_VERSION
+from app.application.push import pending_reminders
 from app.application.training import training_plan
 from app.domain.health.profile import Plan, PlanSession
+from app.domain.ports.health import HealthStore
 
 
 # nnkienn: phân biệt buổi bỏ lỡ với buổi đã tập hôm nay hoặc trước đó
@@ -41,3 +43,22 @@ async def test_session_status_local_day(monkeypatch, zone, expected):
     store.workout_days.return_value = {}
     _, _, _, plan = await training_plan.active_plan_locked(store, uuid4())
     assert plan.sessions[0].status == expected
+
+
+# nnkienn: đến đúng giờ vẫn không tìm lịch hay gửi nhắc nếu thiếu sàng lọc hoặc cần dừng
+@pytest.mark.anyio
+@pytest.mark.parametrize("screening", [None, SimpleNamespace(result="stop")])
+async def test_reminders_require_screening(screening):
+    health = Mock(spec=HealthStore)
+    health.transaction.return_value = AsyncMock()
+    health.consent_version.return_value = HEALTH_CONSENT_VERSION
+    health.health_profile.return_value = (
+        SimpleNamespace(timezone="Asia/Ho_Chi_Minh", preferred_time=time(7)), uuid4(),
+    )
+    health.latest_screening.return_value = screening
+    push = AsyncMock()
+    now = datetime(2026, 12, 7, tzinfo=UTC)
+    assert await pending_reminders(health, push, uuid4(), now) is None
+    health.latest_screening.assert_awaited_once()
+    health.plan.assert_not_awaited()
+    push.pending.assert_not_awaited()

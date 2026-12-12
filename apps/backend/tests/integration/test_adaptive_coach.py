@@ -11,7 +11,7 @@ from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from test_health_profiles import PROFILE
 from test_meals import prepare_health, sign_in
-from test_plan_edits import MONDAY, WORKOUT, make_plan, step
+from test_plan_edits import WORKOUT, make_plan, step
 
 from app.application.coach import reply_problems
 from app.application.health import profile as health_profile
@@ -28,6 +28,8 @@ from app.infrastructure.adapters.push.push import public_push_key, send_reminder
 from app.infrastructure.adapters.tracking.models import weigh_ins
 from app.infrastructure.adapters.tracking.store import SQLTrackingStore
 from app.presentation import worker
+
+MONDAY = datetime(2026, 12, 7, 3, tzinfo=UTC)
 
 
 # nnkienn: hiệp đã ghi đủ đi từ API buổi tập qua Postgres đến kê mức của tuần sau
@@ -415,4 +417,8 @@ def test_coach_reply_guard():
     assert reply_problems("Bạn dùng exercise_guide để hỏi nhé.", "") == [
         "có từ không được dùng «exercise_guide»"]
     assert reply_problems("Gà kho chỉ 180 kcal.", "") == ["có số không có trong dữ liệu: 180"]
+    assert reply_problems("Đi bộ thêm 10 phút, giảm 5% calo.", "") == [
+        "có số không có trong dữ liệu: 10, 5"]
+    assert reply_problems("Tập 3 buổi/tuần là đủ.", "") == ["có số không có trong dữ liệu: 3"]
+    assert reply_problems("Làm bước 1 rồi 2 hiệp nữa.", "") == []
     assert reply_problems("Còn 1880 kcal.", '{"con_lai": 1880}') == []

@@ -2500,7 +2500,12 @@ export interface components {
              * Stage
              * @enum {string}
              */
-            stage: "verify_email" | "consent" | "profile" | "screening" | "ready" | "stopped";
+            stage: "verify_email" | "consent" | "profile" | "ready";
+            /**
+             * Plan Status
+             * @enum {string}
+             */
+            plan_status: "needs_screening" | "stopped" | "ready";
             /** Consent Version */
             consent_version: string;
             health: components["schemas"]["HealthProfile"] | null;

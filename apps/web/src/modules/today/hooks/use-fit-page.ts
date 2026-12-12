@@ -68,7 +68,7 @@ export function useFitPage({ settings = false }: { settings?: boolean }) {
         }
       }
       setSnapshot(next);
-      const editingProfile = (health.stage === "ready" || health.stage === "stopped") &&
+      const editingProfile = health.stage === "ready" &&
         new URLSearchParams(window.location.search).get("edit") === "profile";
       setEdit(editingProfile ? "profile" : undefined);
       setVerify(health.stage === "verify_email" && !!sessionStorage.getItem(appRegistrationKey));

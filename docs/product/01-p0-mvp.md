@@ -7,7 +7,7 @@
 
 Hết ngày 22/12 phải có:
 
-1. **Anh Nam** (chế độ Tiêu chuẩn) nhập hồ sơ, nhận lộ trình tập kèm hướng dẫn, tập và đánh dấu set, ghi bữa ăn bằng chữ hoặc ảnh,
+1. **Anh Nam** (chế độ Tiêu chuẩn) nhập hồ sơ, xin lộ trình và sàng lọc trước khi nhận hướng dẫn, tập và đánh dấu set, ghi bữa ăn bằng chữ hoặc ảnh,
    cân hằng tuần, và calo tự chỉnh.
 2. **Bác Hoa** (chế độ Đơn giản), do chị Lan cài bằng QR trên iPhone, tự làm được 3 việc ở [00 §5](00-tong-quan.md#5-giao-diện-theo-người-dùng).
 3. AI chạy local trên Mac M4 qua tunnel. Mac tắt thì chuyển sang API dự phòng, app vẫn ra lộ trình.
@@ -44,7 +44,7 @@ thêm luồng "tập theo buổi" ở mức tối thiểu.
 | # | Story | Chấp nhận khi |
 |---|---|---|
 | US1 | Là người quản lý, tôi tạo hồ sơ cho mẹ trên web và đăng nhập máy mẹ bằng QR | Quét QR bằng app (hoặc camera iPhone khi chưa có app thì mở web) → đã đăng nhập; mã QR dùng 1 lần, hết hạn sau 15 phút; phiên trên máy mẹ kéo dài 180 ngày |
-| US2 | Là người dùng, tôi trả lời sàng lọc và nhận kết quả `ok/caution/stop` | Luật trong code, có test cho từng câu hỏi; `stop` thì không tạo lộ trình và hiện lời khuyên đi khám |
+| US2 | Là người dùng, tôi chỉ trả lời sàng lọc khi xin lộ trình tập | **Thời điểm hỏi** theo §3.1. Sau khi lưu hồ sơ, tôi có thể ghi bữa và xem calo ngay. Khi xin lộ trình, tôi chọn trên một màn và nhận kết quả `ok/caution/stop` do code tính, có test cho từng câu. Tôi có thể trả lời lại. |
 | US3 | Là người dùng, tôi xem chỉ số của mình | Số khớp `calc_targets`; chế độ Đơn giản không hiện chữ "calo" và "macro", chỉ nói "ăn đủ no, thêm đạm" |
 | US4 | Là người dùng, tôi nhận lộ trình tuần có hướng dẫn từng bài | Mỗi bài có: các bước, 1 lỗi hay gặp, ảnh, video (nếu đã duyệt), lời giải thích vì sao chọn; **0 bài vi phạm chống chỉ định** |
 | US5 | Là người dùng, tôi tập theo buổi hôm nay | Đánh dấu set, đồng hồ nghỉ, chấm mức mệt cuối buổi; nút "Bị đau" ở mọi bài |
@@ -63,6 +63,23 @@ thêm luồng "tập theo buổi" ở mức tối thiểu.
 | US18 | Là người dùng app, tôi vẫn ghi được bữa khi mất mạng | Tìm và chọn món trong kho đã tải về máy, hoặc chụp ảnh để nhận diện khi có mạng; bản ghi chờ đồng bộ, có mạng thì backend tính lại và thay số tạm tính. Luật ở §3.4 |
 
 ### 3.1 Sàng lọc trước khi tạo lộ trình
+
+**Thời điểm hỏi**
+
+- Khi bắt đầu, ứng dụng đi theo `verify_email → consent → profile → ready`. Người dùng xác minh email,
+  đồng ý xử lý dữ liệu rồi mới nhập hồ sơ. Ghi bữa, nước, cân, xem calo, báo cáo và ghi vận động tự do
+  vẫn dùng được khi chưa sàng lọc hoặc có kết quả `stop`.
+- Khi người dùng mở Tập luyện hoặc chọn «Tạo lộ trình», ứng dụng đọc `plan_status` từ backend.
+  Với `needs_screening`, cả web và app ở hai chế độ hỏi «Có điều nào dưới đây đúng với bạn không?»
+  trên một màn. Chọn tất cả các điều đúng trong 9 điều rồi xác nhận, hoặc bấm «Không có điều nào».
+  Không gửi câu trả lời nếu người dùng rời màn hình mà chưa xác nhận.
+- Khi chưa có kết quả hoặc `plan_status` là `stopped`, backend từ chối tạo hay làm mới lộ trình,
+  kể cả tự động, và không gửi nhắc tập. Với `stopped`, hiện lời khuyên và cho trả lời lại.
+  Khi nhận `ok` hoặc `caution`, `plan_status` là `ready`. Dùng kết quả mới nhất để lọc bài.
+- Giữ nút báo đau và nhận diện câu khẩn cấp trước khi gọi AI. Câu hỏi khi báo đau cũng nhắc tới
+  tê hoặc yếu nửa người, méo miệng và nói ngọng đột ngột.
+
+**Kết quả sàng lọc**
 
 - `stop` khi có đau ngực, khó thở bất thường, chóng mặt mất thăng bằng hoặc ngất, bệnh tim,
   bệnh chưa kiểm soát, thai kỳ hoặc chấn thương gần đây còn hạn chế vận động. Nếu đang đau ngực,
@@ -645,7 +662,7 @@ Luật 14 ngày áp cho tài khoản cá nhân mới tạo. Trước khi nộp, 
 | Chính sách quyền riêng tư | Trang công khai `/privacy` (Việt + Anh): thu thập gì, để làm gì, lưu ở đâu, lưu bao lâu, chia sẻ với ai (API dự phòng), quyền xoá, liên hệ | Cả hai |
 | Điều khoản sử dụng | Trang `/terms`, nói rõ "không thay thế tư vấn y tế", chỉ cho người từ 18 tuổi | Cả hai |
 | Xoá tài khoản | Trong app (§11.2) **và** trang web `/delete-account` dùng được khi đã gỡ app | Cả hai (Google đòi link web) |
-| Đồng ý xử lý dữ liệu sức khoẻ | Màn hình riêng lúc đăng ký, trước khi hỏi sàng lọc; không đồng ý thì không tạo hồ sơ. Lưu phiên bản + thời điểm | NĐ 13/2023 + cả hai |
+| Đồng ý xử lý dữ liệu sức khoẻ | Màn hình riêng sau xác minh email, trước khi nhập hồ sơ; không đồng ý thì không tạo hồ sơ. Lưu phiên bản + thời điểm | Luật 91/2025/QH15, NĐ 356/2025/NĐ-CP + cả hai |
 | **Đồng ý dùng AI bên thứ ba** | Trước lần đầu dùng AI, giải thích: AI chạy trên server của dự án; khi server bận có thể gửi nội dung (không kèm tên, email) tới nhà cung cấp *[tên]*. Có 2 lựa chọn: **Đồng ý** / **Chỉ dùng AI của dự án**. Chọn cái sau mà server AI tắt thì tính năng AI tạm nghỉ, app vẫn chạy luồng không LLM. Đổi được trong Cài đặt | Apple (dữ liệu cá nhân gửi AI bên thứ ba) |
 | Câu giải thích quyền | Camera, thông báo, Face ID: câu tiếng Việt + tiếng Anh nói rõ để làm gì | Apple bắt buộc; Android nên có |
 | Tài khoản demo cho người duyệt | Script tạo tài khoản có sẵn dữ liệu anh Nam, không bật 2FA. Mật khẩu để trong secret, **không commit** | Cả hai |

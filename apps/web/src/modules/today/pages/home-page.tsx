@@ -16,7 +16,7 @@ import { PlanSetup } from "../components/plan-setup";
 import { SimpleHome } from "../components/simple-home";
 import { SettingsOverview } from "@/modules/settings/components/settings-overview";
 
-const setupStep = { consent: 0, profile: 1, screening: 2 } as const;
+const setupStep = { consent: 0, profile: 1 } as const;
 
 
 // nnkienn: ghép các bước thiết lập và tổng quan Hôm nay
@@ -45,17 +45,17 @@ export default function FitPage({ settings = false }: { settings?: boolean }) {
         <CoachIntro title={t.verify} hint={t.coach.checkEmail} /><p>{t.verificationRequired}</p>
         <button className="button" onClick={() => setVerify(true)}>{t.sendVerification}</button>
       </section>;
-  } else if (edit || stage === "consent" || stage === "profile" || stage === "screening") {
+  } else if (edit || stage === "consent" || stage === "profile") {
     const form = <>{error && <Notice status="alert">{error}</Notice>}
       {edit === "profile" || stage === "profile"
         ? <ProfileForm id={profile.id} previous={status.health} onSaved={profileSaved} simple={simple} />
-        : edit === "screening" || stage === "screening"
+        : edit === "screening"
           ? <ScreeningForm id={profile.id} onSaved={load} />
           : <ConsentForm id={profile.id} version={status.consent_version} onSaved={load} />}
     </>;
-    body = !edit && (stage === "consent" || stage === "profile" || stage === "screening")
+    body = !edit && (stage === "consent" || stage === "profile")
       ? <PlanSetup step={setupStep[stage]}>{form}</PlanSetup> : form;
-  } else if (stage === "stopped") {
+  } else if (!plan && status.plan_status === "stopped") {
     body = <section className="panel setup-card flow">
       <h1 tabIndex={-1}>{t.plan.stopped}</h1>
       {status.screening && <Notice status="alert">{status.screening.advice}</Notice>}
@@ -79,7 +79,11 @@ export default function FitPage({ settings = false }: { settings?: boolean }) {
       {status.screening?.result === "caution" && <Notice>{status.screening.advice}</Notice>}
       {error && <Notice status="alert">{error}</Notice>}
       <div className="plan-review-actions">
-        <button className="button" disabled={busy} onClick={generate}>{simple ? easy.makePlan : t.plan.create}</button>
+        {/* nnkienn: chưa sàng lọc thì nút tạo lộ trình mở màn sàng lọc trước */}
+        <button className="button" disabled={busy}
+          onClick={status.plan_status === "needs_screening" ? () => setEdit("screening") : generate}>
+          {simple ? easy.makePlan : t.plan.create}
+        </button>
         {!simple && <button className="secondary" disabled={busy} onClick={() => setProfileEdit(true)}>{t.profileForm.edit}</button>}
       </div>
     </section>;
@@ -90,7 +94,7 @@ export default function FitPage({ settings = false }: { settings?: boolean }) {
       caution={status.screening?.result === "caution" ? status.screening.advice : undefined} error={error} />;
   }
 
-  return <Shell simple={simple} appChrome screen={!settings && !simple && !edit && plan && stage === "ready" ? "today" : undefined} navigation={profile && !edit && (settings || plan) ? (settings ? "settings" : "today") : undefined} actions={profile && (
+  return <Shell simple={simple} appChrome screen={!settings && !simple && !edit && plan && stage === "ready" ? "today" : undefined} navigation={profile && !edit && (settings || plan || stage === "ready") ? (settings ? "settings" : "today") : undefined} actions={profile && (
     edit ? <button className="secondary" disabled={busy} onClick={() => {
       if (edit === "profile") {
         sessionStorage.removeItem(profileWizardKey(profile.id, simple, !!status?.health));

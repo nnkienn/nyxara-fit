@@ -32,7 +32,7 @@ export function SettingsOverview({ model }: { model: ReturnType<typeof useFitPag
     </>}
   </section> : <SettingsLayout section="overview" title={easy.settings} description={t.settings.description} family={family}>
     {error && <Notice status="alert">{error}</Notice>}
-    {(stage === "ready" || stage === "stopped") && <section className="fit-setting-group" aria-labelledby="fit-settings-health">
+    {stage === "ready" && <section className="fit-setting-group" aria-labelledby="fit-settings-health">
       <h2 id="fit-settings-health">{t.profile}</h2>
       <div className="fit-setting-list">
         <button className="fit-setting-row" type="button" onClick={() => setProfileEdit(true)}>

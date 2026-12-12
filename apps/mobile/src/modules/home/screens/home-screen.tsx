@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { router } from "expo-router";
 import { View } from "react-native";
 import { Text } from "@/components/ui/typography";
@@ -14,9 +15,8 @@ import { HomeSettings } from "../components/home-settings";
 import { HomeOverview } from "../components/home-overview";
 
 // nnkienn: mở phiên native rồi hiển thị tuần và bài tập từ API chung
-export default function Home() {
-
-  const model = useHome();
+export default function Home({ workout }: { workout?: ReactNode }) {
+  const model = useHome(!!workout);
   const {
     t, id, status, busy, error, load, mode, view, styles, week, plan, edit, verify, finishSetup, setVerify, setEdit,
     planReadFailed, creating, planReady, setPlanReady, generate,
@@ -54,14 +54,17 @@ export default function Home() {
       </View>}
   </Screen>;
 
-  if (edit === "profile" || status.stage === "profile")
-    return <CoachProfile id={id} previous={status.health} simple={simple} onSaved={finishSetup} />;
-  if (edit === "screening" || status.stage === "screening")
-    return <CoachScreening id={id} simple={simple} onSaved={finishSetup} />;
   if (status.stage === "consent")
     return <CoachConsent id={id} version={status.consent_version} simple={simple} onSaved={finishSetup} />;
+  if (edit === "profile" || status.stage === "profile")
+    return <CoachProfile id={id} previous={status.health} simple={simple} onSaved={finishSetup} />;
+  if (edit === "screening" || (workout && status.plan_status === "needs_screening"))
+    return <CoachScreening id={id} simple={simple} onSaved={finishSetup}
+      confirmChange={simple && status.plan_status !== "needs_screening"} />;
 
-  if (status.stage === "stopped") return <Screen><View style={styles.panel}>
+  if (!workout) return <HomeOverview model={{ ...model, id, status }} />;
+
+  if (status.plan_status === "stopped") return <Screen><View style={styles.panel}>
     <Text accessibilityRole="header" style={styles.title}>{t.plan.stopped}</Text>
     {status.screening && <Notice text={status.screening.advice} alert large={simple} />}
     <Button title={t.screening.repeat} large={simple} onPress={() => setEdit("screening")} />
@@ -78,7 +81,5 @@ export default function Home() {
   }
   if (!plan) return <PlanReview status={status} simple={simple} error={error} busy={busy}
     onCreate={() => generate(id)} onEdit={() => setEdit("profile")} />;
-
-
-  return <HomeOverview model={{ ...model, id, status }} />;
+  return workout;
 }
