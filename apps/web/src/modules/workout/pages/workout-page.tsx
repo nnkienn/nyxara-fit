@@ -5,9 +5,10 @@ import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { Link, useRouter } from "@/i18n/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { apiData, FitApiError, formatPlanDate, formatRestTime, previewWorkoutSwap, workoutDose, type components } from "@nyxara-fit/shared";
+import { apiData, FitApiError, formatPlanDate, formatRestTime, previewWorkoutSwap, shiftCalendarDay, workoutDose, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { ConfirmDialog } from "@/components/layout/confirm-dialog";
+import { WorkoutStreak } from "@/modules/journal/components/weekly-nutrition";
 import { useActivityReport, useWorkoutGoal, weekProgressText } from "@/modules/journal/use-activity-report";
 import { Loading, NavIcon, Notice, Shell } from "@/components/layout/shell";
 import { ChangeOptions } from "../components/change-options";
@@ -66,8 +67,8 @@ function WorkoutContent() {
   const untrained = useRef<number>(undefined);
   const status = workout?.status;
   const idle = status === "rest_day" || status === "no_exercises" || status === "no_plan";
-  const progressProfile = !simple && !week && (idle || status === "complete") ? profileId : undefined;
-  const progress = useActivityReport(progressProfile, "week", workout?.day, workout?.revision);
+  const progressProfile = !simple && (week || idle || status === "complete") ? profileId : undefined;
+  const progress = useActivityReport(progressProfile, week ? "weekly-summary" : "week", workout?.day, workout?.revision);
   const goal = useWorkoutGoal(progressProfile);
   const weekText = weekProgressText(t.dashboard.weekProgress, locale, progress.report, goal.goal);
 
@@ -216,6 +217,7 @@ function WorkoutContent() {
       <p>{weekText ?? `${t.journal.workouts}: ${number.format(progress.report.current.totals.completed_workouts)}`}</p>
       {goal.goal != null && <WorkoutWeekDots completed={progress.report.current.totals.completed_workouts} goal={goal.goal} />}
     </div>}
+    {progress.summary && <WorkoutStreak weeks={progress.summary.workout_streak_weeks} />}
     {(progress.error || goal.error) && <>
       <Notice status="alert">{progress.error || goal.error}</Notice>
       <button className="text-button" onClick={() => { progress.retry(); goal.retry(); }}>{t.retry}</button>
@@ -449,13 +451,14 @@ function WorkoutContent() {
   return <Shell appChrome navigation="workout" screen={restView ? "rest" : "workout"}>
     <section className="fit-workout" data-view={overview ? "overview" : "session"} aria-busy={busy}>
       {overview ? <>
-        {status !== "complete" && <header className="fit-workout-hero" data-photo={heroPhoto ? true : undefined}>
+        {(week || status !== "complete") && <header className="fit-workout-hero" data-photo={heroPhoto ? true : undefined}>
           {heroPhoto && <Image className="fit-workout-photo" src={heroPhoto} alt="" fill sizes="(max-width: 700px) 700px, 520px" preload />}
           <Link className="fit-workout-history" href="/app/reports" aria-label={t.journal.reports}><NavIcon name="history" /></Link>
           <div className="fit-workout-hero-copy">
-            <p>{formatPlanDate(workout.day, locale)}</p>
+            {!week && <p>{formatPlanDate(workout.day, locale)}</p>}
             <h1 ref={heading} tabIndex={-1}>{week ? copy.wholeWeek : idle ? copy.overviewTitles[status] : title}</h1>
-            {preview && <ul><li>{t.workout.sessionPosition.replace("{number}", number.format(preview.session_number))
+            {week && plan && <p>{formatPlanDate(plan.week_start, locale)} – {formatPlanDate(shiftCalendarDay(plan.week_start, 6), locale)}</p>}
+            {!week && preview && <ul><li>{t.workout.sessionPosition.replace("{number}", number.format(preview.session_number))
               .replace("{total}", number.format(preview.session_count))}</li>
               <li><NavIcon name="workout" />{t.dashboard.exerciseCount.replace("{count}", number.format(preview.exercises.length))}</li>
               <li>{t.profileForm.settings[preview.setting]}</li></ul>}
@@ -471,11 +474,17 @@ function WorkoutContent() {
         </div>
         {error && <Notice status="alert">{error}</Notice>}
         {notice && <Notice>{notice}</Notice>}
-        {week ? (weekError ? <div className="flow"><Notice status="alert">{weekError}</Notice><button className="secondary" onClick={() => void loadWeek()}>{t.retry}</button></div>
+        {week ? <>
+          <section className="panel fit-week-progress" aria-label={copy.weekProgressTitle}>
+            {!progress.report && !progress.error ? <Loading /> : weekProgress}
+          </section>
+          {weekError ? <div className="flow"><Notice status="alert">{weekError}</Notice><button className="secondary" onClick={() => void loadWeek()}>{t.retry}</button></div>
           : plan && profileId ? <WeekPlan key={plan.id} fromWorkout plan={plan} profileId={profileId} today={workout.day}
             initialDay={idle ? upcoming?.day ?? workout.day : workout.day}
             onChange={next => { setPlan(next); void load(); }} />
-          : <Notice>{plan === null ? t.plan.empty : t.loading}</Notice>) : status === "ready" && preview ? <>
+          : <Notice>{plan === null ? t.plan.empty : t.loading}</Notice>}
+          <Link className="secondary fit-week-report" href="/app/reports?period=week">{copy.weekReport}</Link>
+        </> : status === "ready" && preview ? <>
           <ol className="fit-workout-exercises" aria-label={copy.title}>
             {preview.exercises.map((item, index) => <li key={`${item.exercise_id}-${index}`}>
               <Link href={`/exercises/${encodeURIComponent(item.exercise_id)}?from=workout`} className="fit-workout-exercise">

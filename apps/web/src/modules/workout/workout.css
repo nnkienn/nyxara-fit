@@ -1,5 +1,5 @@
 /* nnkienn: buổi tập, danh sách bài và các bước theo trạng thái máy chủ */
-.fit-workout { width: min(100%, 760px); margin-inline: auto; display: grid; gap: 1rem; }
+.fit-workout { width: min(100%, 760px); margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 
 /* nnkienn: bố cục bình minh theo nội dung, chỉ ảnh buổi tập mới có lớp phủ */
 .fit-workout-hero {
@@ -247,3 +247,14 @@ html:has(.fit-workout-dock) { scroll-padding-block-end: calc(94px + env(safe-are
 }
 @keyframes fit-fill { from { scale: 0 1; } }
 @keyframes fit-workout-celebrate { 50% { transform: translateY(-10px); } }
+
+/* nnkienn: tiến độ và chuỗi tuần ngay dưới thanh chọn lịch */
+.fit-week-progress {
+  display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; justify-content: space-between; overflow-wrap: anywhere;
+  background: linear-gradient(120deg, var(--fit-surface), var(--fit-waterSurface));
+  font: 600 1.15rem/1.4 var(--font-display); font-variant-numeric: tabular-nums;
+}
+.fit-week-progress .fit-loading { flex: 1; }
+.fit-week-progress .fit-workout-done-progress { flex: 1 1 16rem; }
+.fit-week-progress .fit-workout-week-dots span:not([data-done]) { background: var(--fit-waterSoft); }
+.fit-workout .fit-week-report { justify-self: center; }

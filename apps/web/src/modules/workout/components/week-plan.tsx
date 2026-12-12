@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { apiData, FitApiError, formatPlanDate, previewPlanChange, savePlanChange, shiftCalendarDay,
   type components, type PlanChange } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
@@ -12,6 +12,15 @@ type Session = components["schemas"]["PlanSession"];
 type Item = components["schemas"]["PlanItem"];
 // nnkienn: bảng đang mở trong buổi đang xem: dời ngày, thêm bài, hoặc đổi/sửa/bỏ một bài
 type Panel = { kind: "move" | "add" | "replace" | "load" | "remove"; position?: number };
+
+const statusIcons = { done: "check", missed: "history", today: "calendar", upcoming: "forward", rest: "moon" } as const;
+
+// nnkienn: hiển thị cùng trạng thái bằng chữ và biểu tượng ở lịch và đầu buổi
+function DayStatus({ status = "rest" }: { status?: Session["status"] | "rest" }) {
+  const { t: { planEdit: copy } } = useFitCopy();
+  const label = status === "rest" ? copy.restLabel : status === "missed" ? copy.missedDay : copy.sessionStatus[status];
+  return <small className="fit-plan-status" data-status={status}><NavIcon name={statusIcons[status]} />{label}</small>;
+}
 
 // nnkienn: dải 7 ngày, xem gọn buổi của ngày đang chọn, bấm «Sửa buổi» mới hiện thao tác chỉnh
 export function WeekPlan({ plan, profileId, today, initialDay, onChange, fromWorkout = false }: {
@@ -36,6 +45,13 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange, fromWor
   const defaultDay = initialDay ?? (plan.sessions.find(item => item.editable) ?? plan.sessions[0])?.day;
   const selected = picked && days.includes(picked) ? picked : defaultDay && days.includes(defaultDay) ? defaultDay : plan.week_start;
   const session = plan.sessions.find(item => item.day === selected);
+  // nnkienn: giữ ô được chọn trong khung cuộn kể cả khi mở lịch cuối tuần
+  useEffect(() => {
+    const active = section.current?.querySelector<HTMLButtonElement>(".fit-plan-day[aria-pressed=true]");
+    const strip = active?.parentElement;
+    if (active && strip) strip.scrollLeft = active.offsetLeft - (strip.clientWidth - active.offsetWidth) / 2;
+  }, [selected]);
+
   const count = (item: Session) => item.items.filter(entry => entry.exercise_id).length;
 
   // nnkienn: trả tiêu điểm về nút đã bấm, nút bên cạnh nếu nó vừa bị khoá, hoặc đầu mục khi bài đã đổi
@@ -170,31 +186,39 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange, fromWor
 
   // nnkienn: đổi ngày đang xem thì đóng chế độ sửa và bảng đang mở
   function pick(day: string) {
+    trigger.current = null;
     setSelected(day);
     setEditing(false);
     setPanel(undefined);
     setNotice("");
   }
 
+  // nnkienn: dùng phím mũi tên để chọn ngày và di chuyển tiêu điểm cùng lúc
+  function navigateDay(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    const next = (index + (event.key === "ArrowLeft" ? -1 : 1) + days.length) % days.length;
+    pick(days[next]);
+    event.currentTarget.parentElement?.querySelectorAll("button")[next].focus();
+  }
+
   return <section ref={section} className="panel dashboard-week fit-plan" id="fit-week" tabIndex={-1}
     aria-labelledby="fit-week-title" aria-busy={busy}>
-    <header className="fit-plan-header">
+    <header className={fromWorkout ? "sr-only" : "fit-plan-header"}>
       <h2 id="fit-week-title">{t.plan.title}</h2>
       <p>{t.plan.from} <time dateTime={plan.week_start}>{formatPlanDate(plan.week_start, locale)}</time></p>
     </header>
     <div className="fit-plan-days" role="group" aria-label={t.dashboard.weekDays}>
-      {days.map(day => {
+      {days.map((day, index) => {
         const item = plan.sessions.find(entry => entry.day === day);
-        // nnkienn: giữ mốc hôm nay trên ngày nghỉ hoặc buổi đã hoàn tất
-        const dayStatus = item ? copy.sessionStatus[item.status] : copy.restDay;
-        const labels = day === today && item?.status !== "today" ? [t.dashboard.today, dayStatus] : [dayStatus];
         return <button key={day} type="button" className="fit-plan-day" aria-pressed={day === selected}
-          data-today={day === today} aria-current={day === today ? "date" : undefined}
-          aria-label={`${formatPlanDate(day, locale)}, ${labels.join(", ")}`}
-          onClick={() => pick(day)}>
-          <span>{weekday.format(new Date(`${day}T00:00:00Z`))}</span>
-          <strong>{number.format(Number(day.slice(8)))}</strong>
-          {labels.map(label => <small key={label}>{label}</small>)}
+          tabIndex={day === selected ? 0 : -1} aria-current={day === today ? "date" : undefined}
+          onKeyDown={event => navigateDay(event, index)} onClick={() => pick(day)}>
+          <span className="sr-only">{formatPlanDate(day, locale)}</span>
+          <span aria-hidden="true">{weekday.format(new Date(`${day}T00:00:00Z`))}</span>
+          <strong aria-hidden="true">{number.format(Number(day.slice(8)))}</strong>
+          <DayStatus status={item?.status} />
+          {day === today && item?.status !== "today" && <span>{t.dashboard.today}</span>}
         </button>;
       })}
     </div>
@@ -205,15 +229,21 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange, fromWor
       <div className="fit-plan-day-head">
         <div>
           <h3><time dateTime={selected}>{formatPlanDate(selected, locale)}</time></h3>
-          <p>{session
-            ? t.dashboard.exerciseCount.replace("{count}", number.format(count(session))) : copy.restDay}</p>
+          <p><DayStatus status={session?.status} />
+            {session && t.dashboard.exerciseCount.replace("{count}", number.format(count(session)))}</p>
         </div>
         {session?.editable && <button type="button" className={editing ? "button" : "secondary"} disabled={busy}
           aria-pressed={editing} onClick={() => { setEditing(!editing); setPanel(undefined); }}>
           {editing ? copy.finish : copy.editSession}</button>}
       </div>
-      {!session ? <p className="fit-plan-empty">{copy.restHint}</p> : <>
-        {!session.editable && <p className="fit-plan-hint">{copy.locked}</p>}
+      {!session ? <p className="fit-plan-empty"><NavIcon name="moon" />{copy.restHint}</p> : <>
+        {fromWorkout && selected === today && session.status === "today" && !editing &&
+          <Link className="button fit-plan-start" href="/app/workout"><NavIcon name="play" />{t.workout.startTraining}</Link>}
+        {session.status === "missed" ? <>
+          <p className="fit-plan-hint">{copy.missedHint}</p>
+          {session.editable && !editing && <button type="button" className="secondary" disabled={busy}
+            onClick={event => open(event.currentTarget, session, "move")}>{copy.moveDay}</button>}
+        </> : !session.editable && <p className="fit-plan-hint">{copy.locked}</p>}
         <ol className="fit-plan-items" data-editing={editing || undefined}>{session.items.map((item, index) => {
           const mine = panel?.position === item.position ? panel : undefined;
           const text = <span className="fit-plan-text">
@@ -288,9 +318,9 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange, fromWor
             </div>}
           </li>;
         })}</ol>
+        {panel?.kind === "move" && choices(copy.chooseDay, copy.noDays)}
         {editing && <>
           {panel?.kind === "add" && choices(copy.chooseAddition, copy.noAdditions)}
-          {panel?.kind === "move" && choices(copy.chooseDay, copy.noDays)}
           <div className="fit-plan-session-actions">
             <button type="button" className="secondary" disabled={busy}
               onClick={event => open(event.currentTarget, session, "add")}>+ {copy.add}</button>
