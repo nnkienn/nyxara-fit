@@ -242,7 +242,7 @@ async def test_managed_report_hides_private_nutrition(auth_case):
     assert (await client.get(url, headers=stranger)).status_code == 404
 
 
-# nnkienn: tóm tắt Hôm nay lấy hồ sơ, chuỗi tuần và lần cân của chính người đăng nhập
+# nnkienn: tóm tắt Hôm nay trả đúng các trường lịch tập của hồ sơ đăng nhập
 @pytest.mark.anyio
 async def test_today_brief(auth_case, monkeypatch):
     monkeypatch.setattr(training_plan, "datetime", tracking.datetime)
@@ -271,12 +271,10 @@ async def test_today_brief(auth_case, monkeypatch):
 
     res = await client.get("/profiles/me/today", headers=headers)
     assert res.status_code == 200 and res.headers["cache-control"] == "no-store"
-    brief = res.json()
-    assert brief["day"] == "2026-03-02" and brief["part_of_day"] == "evening"
-    assert (brief["goal"], brief["setting"], brief["painful_joints"]) == ("maintain", "home", [])
-    assert (brief["streak_weeks"], brief["next_day"]) == (1, None)
-    assert (brief["week_completed"], brief["week_planned"]) == (0, 0)
-    assert brief["weight"]["latest"] == {"day": "2026-03-02", "weight_kg": 79.9}
+    assert res.json() == {
+        "day": "2026-03-02", "part_of_day": "evening", "sessions_per_week": 3,
+        "streak_weeks": 1, "next_day": None, "week_completed": 0, "week_planned": 0,
+    }
 
 
 # nnkienn: cây thói quen — chỉ tưới khi đủ nước và bữa đã xác nhận, tưới lại không cộng thêm

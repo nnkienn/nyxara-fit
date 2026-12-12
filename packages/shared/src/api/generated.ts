@@ -3521,18 +3521,6 @@ export interface components {
              * @enum {string}
              */
             part_of_day: "morning" | "afternoon" | "evening";
-            /**
-             * Goal
-             * @enum {string}
-             */
-            goal: "lose_fat" | "gain_muscle" | "maintain" | "stay_healthy";
-            /**
-             * Setting
-             * @enum {string}
-             */
-            setting: "gym" | "home" | "park" | "other";
-            /** Painful Joints */
-            painful_joints: ("knee" | "back" | "shoulder")[];
             /** Sessions Per Week */
             sessions_per_week: number;
             /** Week Completed */
@@ -3543,7 +3531,6 @@ export interface components {
             streak_weeks: number;
             /** Next Day */
             next_day: string | null;
-            weight: components["schemas"]["WeightTrend"];
         };
         /** TodayWorkout */
         TodayWorkout: {

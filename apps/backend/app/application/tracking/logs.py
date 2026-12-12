@@ -214,7 +214,7 @@ class TrackingService:
                 profile_id, revision, tracking_day(through, today),
             )
 
-    # nnkienn: đọc hồ sơ, lộ trình tuần, nhật ký tập và cân trong cùng giao dịch cho màn Hôm nay
+    # nnkienn: đọc hồ sơ, lộ trình tuần và nhật ký tập trong cùng giao dịch cho màn Hôm nay
     async def today_brief(self, actor: Actor) -> TodayBrief:
         profile_id = actor.profile_id
         authorize(actor, "read_report", profile_id)
@@ -222,9 +222,8 @@ class TrackingService:
             health, _ = await require_health(self.health, profile_id)
             _, _, today, plan = await active_plan_locked(self.health, profile_id)
             completed = await self.store.completed_workout_days(profile_id, today)
-            weigh_ins = await self.store.weights(profile_id, today, 14, 0)
         now = datetime.now(ZoneInfo(health.timezone))
-        return today_brief(health, plan, now, completed, weigh_ins)
+        return today_brief(health, plan, now, completed)
 
     # nnkienn: dùng cùng tóm tắt và quyền truy cập cho chat, hồ sơ và gia đình
     async def weekly_summary(
