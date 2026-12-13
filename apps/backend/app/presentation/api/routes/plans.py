@@ -1,5 +1,4 @@
 from datetime import date
-from time import perf_counter
 from typing import Annotated
 from uuid import UUID
 
@@ -10,7 +9,6 @@ from app.application.training.training_plan import Plan
 from app.domain.health.profile import SessionSchedule
 from app.domain.training.progression import Prescription
 from app.domain.training.workout import ExerciseAlternatives
-from app.infrastructure.adapters.llm.metrics import observe
 from app.presentation.api.auth_dependencies import CurrentActor
 from app.presentation.api.dependencies import TrainingPlans
 from app.presentation.api.routes.workouts import InitialLoadInput
@@ -62,10 +60,7 @@ async def current_plan(
 # nnkienn: sinh lộ trình từ hồ sơ và kết quả sàng lọc hiện hành
 @router.post("/plans/{profile_id}", operation_id="createPlan")
 async def create_plan(profile_id: UUID, actor: CurrentActor, service: TrainingPlans) -> Plan:
-    started = perf_counter()
-    plan = await service.create_plan(actor, profile_id)
-    observe("create_plan", "served", perf_counter() - started)
-    return plan
+    return await service.create_plan(actor, profile_id)
 
 
 # nnkienn: lựa chọn nghỉ hoặc hoàn tác trên lịch đã xem

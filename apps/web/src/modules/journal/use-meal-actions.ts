@@ -67,5 +67,5 @@ export function useMealActions(simple = false) {
     return apiData(await browserApi.DELETE("/meals/{meal_id}", { params: { path: { meal_id } } }));
   }
 
-  return { busy, error, setError, run, write, confirmation, log, createDraft, confirm, remove };
+  return { busy, error, setError, run, write, confirmation, requestConfirmation, log, createDraft, confirm, remove };
 }

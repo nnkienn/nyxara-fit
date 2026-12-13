@@ -52,6 +52,10 @@ async def test_trial_and_quotas(auth_case):
         response = await client.post("/meals/estimate", headers=headers, json={"name": "Món mẫu"})
         assert response.status_code == status
     assert response.json()["code"] == "ai_quota_exceeded"
+    export = (await client.get(f"/profiles/{profile}/data", headers=headers)).json()
+    assert {r["flow"] for r in export["ai_calls"] if r["outcome"] == "quota"} == {
+        "coach", "estimate",
+    }
     assert (await client.post("/meals/log", headers=headers,
                               json={"text": "1 chén cơm"})).status_code == 200
     saved = await client.post("/meals/log/selection", headers=headers, json={"items": [MANUAL]})

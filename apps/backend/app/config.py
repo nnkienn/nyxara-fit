@@ -1,7 +1,8 @@
+from decimal import Decimal
 from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 
 from cryptography.hazmat.primitives.asymmetric import ec
 from pydantic import AnyHttpUrl, Field, SecretStr, field_validator, model_validator
@@ -9,6 +10,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.domain.push import decode_push_key
 
+TokenPrice = Annotated[Decimal, Field(ge=0, le=1000000, decimal_places=4)]
 FOOD_CATALOG_URL = "https://world.openfoodfacts.org"
 FIXTURE_DIRECTORY = Path(__file__).resolve().parents[3] / "data" / "fixtures"
 
@@ -63,6 +65,9 @@ class Settings(ServiceSettings):
     smtp_username: str = ""
     smtp_password: SecretStr = SecretStr("")
     smtp_from: str = ""
+    ai_prices_per_million: dict[str, tuple[TokenPrice, TokenPrice]] = {}
+    ai_daily_budget_usd: Decimal = Field(default=Decimal("5"), gt=0)
+    ai_error_threshold_pct: float = Field(default=10, ge=0, le=100)
     llm_local_base_url: AnyHttpUrl | Literal[""] = ""
     llm_chat_model: str = ""
     llm_vision_model: str = ""

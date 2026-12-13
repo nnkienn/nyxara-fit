@@ -147,7 +147,10 @@ export function SimpleMealJournal() {
         };
         return { name: recognized.name };
       });
+      const share = !!photoReviewId && await meal.requestConfirmation(easy.shareEdits.ask, easy.shareEdits.yes, false,
+        { cancelLabel: easy.shareEdits.no });
       const pending = await meal.write(confirm_unusual => meal.createDraft({
+        share_corrections: share, photo_item_ids: share ? kept.map(({ position }) => suggestions[position].photo!.item_id) : undefined,
         items: kept.map(({ item }) => item), meal_type: type, confirm_unusual, photo_review_id: photoReviewId,
       }),
         names, accepted.current);

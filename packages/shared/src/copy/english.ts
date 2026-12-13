@@ -6,6 +6,21 @@ type Translated<T> = { [Key in keyof T]: T[Key] extends string ? string : Transl
 export type InterfaceCopy = Translated<typeof standard>;
 
 const english: InterfaceCopy = {
+  feedback: {
+    up: "Helpful", down: "Not helpful", thanks: "Thanks for your feedback!",
+    share: "Include my question to improve future answers",
+    corrections: "Share my dish and portion changes to improve recognition. No photo is shared.",
+  },
+  aiUsage: {
+    title: "AI usage · Last 7 days", date: "Day", flow: "Flow", model: "Model", total: "Events",
+    daily: "Daily total", local: "No model", cost: "Known cost (USD)", latency: "p50 / p95 (ms)",
+    down: "👎 of ratings", outcomes: "Outcomes", errors: "Errors", empty: "No AI usage yet.",
+    budget: "Daily budget exceeded", alert: "Error rate above threshold", unpriced: "Missing price or token data",
+    flows: { coach: "Coach", photo: "Meal photo", weight_photo: "Scale photo", estimate: "Dish estimate",
+      text_meal: "Text entry", guide: "Exercise guide", plan: "Plan", weekly: "Weekly report",
+      guide_index: "Guide index", food_index: "Food index", food_search: "Food search" },
+    labels: { ok: "Success", fallback_template: "Template", timeout: "Timeout", invalid_json: "Invalid output", quota: "Quota", error: "Error" },
+  },
   weightPhoto: {
     choose: "Take or choose a scale photo",
     hint: "I’ll read the display so you can check the number before saving.",
@@ -692,6 +707,7 @@ const english: InterfaceCopy = {
         { title: "Profile and journal", body: "Your date of birth, sex, height, weight, goals and activity level inform your targets. When you request a plan, I also use your experience, equipment, painful areas and screening answers. Meals, portions, water, weigh-ins, training plans, workouts and other activities help me show your reports and habits." },
         { title: "Meal and scale photos", body: "The server strips metadata and processes images in memory during the request. It caches a hash of the cleaned image and recognition results for 10 minutes. The first suggested dish name is kept for 24 hours to compare with your choice. Your saved meal may record whether you changed the suggestion. During cleanup, the mobile app keeps up to 20 of the newest photos awaiting sync per profile, each less than 7 days old." },
         { title: "Coach conversations", body: "For context, the app sends your message and up to 8 previous turns. The app keeps conversation history on your side. The server stores journal entries you make through chat. Please leave identifying details out of messages and photos." },
+        { title: "AI feedback", body: "We record model usage, response times, estimated costs and your ratings. We only keep a question with a negative rating or your dish and portion changes for improvement if you choose to share them. These records are separate from usage statistics and contain no photos. You can download them or withdraw consent in Settings." },
         { title: "Optional third-party AI", body: "Only after you separately consent to the provider notice can the service send data needed for a request to backup AI. This may include a meal photo or description, food search terms, messages and nutrition or workout context. If the provider processes data abroad, it may be transferred outside Vietnam and subject to the provider’s retention policy. You can turn this off in web Settings for future requests." },
         { title: "Family profiles", body: "A manager can create a profile, issue sign-in codes, view reports, help update profile details and plans, or delete a managed profile. The person using the profile gives their own consent on their device. Only share a sign-in code with its intended recipient." },
         { title: "Usage and sharing", body: "Nyxara Fit measures usage using sign-up and active dates, event types and times, such as sharing or downloading a weekly card or sending an invitation. The measurement tables use profile IDs and exclude IP addresses, card contents, meals, weight and chats. Administrators see totals. I don’t send these metrics to third parties. You choose what goes on your card and where to share it." },
@@ -851,6 +867,7 @@ const english: InterfaceCopy = {
 };
 
 const englishSimple: Translated<typeof simple> = {
+  shareEdits: { ask: "Can I use your dish and portion changes to improve recognition? Your photo stays private.", yes: "Share changes", no: "Keep private" },
   mealPhoto: { choose: "Write or use a photo", review: "Is this your portion?", estimate: "Estimate this dish", skip: "Skip this dish", edit: "Change the amount", use: "Use this portion" },
   weightPhoto: {
     choose: "Take or choose a scale photo",

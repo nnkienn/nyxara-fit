@@ -7,6 +7,11 @@ class LLMUnavailable(Exception):
     pass
 
 
+# nnkienn: phân biệt hết lượt nhà cung cấp với lỗi kết nối
+class LLMQuotaExceeded(LLMUnavailable):
+    pass
+
+
 # nnkienn: gọi model qua hợp đồng JSON độc lập với giao thức HTTP
 class LLMClient(Protocol):
     async def complete_json(

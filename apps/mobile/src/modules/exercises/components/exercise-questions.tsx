@@ -4,7 +4,7 @@ import { quotaExceeded } from "@/modules/journal/services/quota";
 import { router } from "expo-router";
 import { useRef, useState, type ComponentRef } from "react";
 import { Image, ScrollView, StyleSheet, View } from "react-native";
-import { sendCoachMessage, type components, type FitTheme } from "@nyxara-fit/shared";
+import { sendCoachFeedback, sendCoachMessage, type components, type FitTheme } from "@nyxara-fit/shared";
 import { nativeApi, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
 import { useFitAppearance, useThemeStyle } from "@/components/ui/appearance";
@@ -86,6 +86,48 @@ function ExerciseSources({ sources, exerciseId }: { sources: Answer["sources"]; 
   </View>);
 }
 
+// nnkienn: lưu đánh giá theo mã câu trả lời, chỉ đính kèm câu hỏi khi chủ động chọn
+function AnswerFeedback({ callId, question }: { callId: string; question: string }) {
+  const { t } = useLanguage();
+  const copy = t.feedback;
+  const [vote, setVote] = useState<components["schemas"]["CoachFeedback"]>();
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const shared = !!vote?.share_question;
+
+  // nnkienn: bỏ chọn sẽ xoá câu hỏi đã gửi cùng phản hồi
+  async function rate(feedback: components["schemas"]["CoachFeedback"]["feedback"], share = false) {
+    if (sending) return;
+    setSending(true);
+    setError("");
+    try {
+      setVote(await sendCoachFeedback(nativeApi, callId, feedback, share ? question : undefined));
+    } catch (failure) {
+      setError(nativeError(failure, t));
+    } finally {
+      setSending(false);
+    }
+  }
+
+  const styles = useFitStyles();
+  return <View>
+    <View style={{ flexDirection: "row", gap: 8 }}>
+      {(["up", "down"] as const).map(value => <ButtonSurface key={value} accessibilityLabel={copy[value]}
+        accessibilityState={{ selected: vote?.feedback === value }} disabled={sending}
+        style={[styles.iconButton, vote?.feedback === value && styles.controlSelected]}
+        onPress={() => rate(value, value === "down" && shared)}>
+        <Text style={styles.body}>{value === "up" ? "👍" : "👎"}</Text>
+      </ButtonSurface>)}
+    </View>
+    {vote?.feedback === "down" && <ButtonSurface accessibilityRole="checkbox"
+      accessibilityState={{ checked: shared }} disabled={sending} style={{ minHeight: 44, justifyContent: "center" }}
+      onPress={() => rate("down", !shared)}>
+      <Text style={styles.body}>{shared ? "☑ " : "☐ "}{copy.share}</Text>
+    </ButtonSurface>}
+    {error ? <Notice text={error} alert /> : vote && <Text accessibilityLiveRegion="polite" style={styles.muted}>{copy.thanks}</Text>}
+  </View>;
+}
+
 // nnkienn: xác nhận đề xuất và hoàn tác cân theo mã phiên do backend cấp
 function AnswerActions({ answer, decide, busy }: {
   answer: Answer; decide: (label: string, decision: Decision) => void; busy: boolean;
@@ -127,6 +169,7 @@ export function ExerciseQuestions({ exerciseId }: { exerciseId?: string }) {
     {latest?.answer && <>
       <Notice text={latest.answer.message} alert={latest.answer.status === "urgent"} />
       <ExerciseSources exerciseId={exerciseId} sources={latest.answer.sources} />
+      {latest.answer.call_id && <AnswerFeedback key={latest.answer.call_id} callId={latest.answer.call_id} question={latest.question} />}
       <AnswerActions answer={latest.answer} busy={busy} decide={(label, decision) => ask(label, undefined, decision)} />
     </>}
   </View>;
@@ -167,6 +210,7 @@ export function ExerciseChat({ thread }: { thread: ReturnType<typeof useExercise
               accessibilityLiveRegion={turn.answer.status === "urgent" ? "assertive" : "polite"}
               style={styles.body}>{turn.answer.message}</Text>
             <ExerciseSources sources={turn.answer.sources} />
+            {turn.answer.call_id && <AnswerFeedback callId={turn.answer.call_id} question={turn.question} />}
             {!turns.some(item => item.answer && item.decision?.id &&
               (item.decision.id === turn.answer?.confirmation_id || item.decision.id === turn.answer?.undo_id)) &&
               <AnswerActions answer={turn.answer} busy={busy} decide={(label, decision) => ask(label, undefined, decision)} /> }

@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter, model_validator
 
+from app.application.ai_calls import attempt
 from app.application.nutrition.food_search import FoodSearch
 from app.application.prompts.dish_estimates import DISH_ANALYSIS_V1, DISH_USDA_MATCH_V2
 from app.domain.nutrition.dishes import Dish, Ingredient
@@ -74,11 +75,13 @@ class DishEstimator:
     async def _trial(
         self, name: str, examples: list[dict], model: LLMClient, *, allow_backup: bool,
     ) -> RecipeTrial:
-        raw = await model.complete_json(
-            DISH_ANALYSIS_V1, json.dumps({"dish": name, "examples": examples}, ensure_ascii=False),
-            schema=Analysis.model_json_schema(),
-        )
-        analysis = Analysis.model_validate_json(raw)
+        with attempt("estimate", "dish_analysis_v1", model):
+            raw = await model.complete_json(
+                DISH_ANALYSIS_V1,
+                json.dumps({"dish": name, "examples": examples}, ensure_ascii=False),
+                schema=Analysis.model_json_schema(),
+            )
+            analysis = Analysis.model_validate_json(raw)
         ingredients, labels = await self._resolve_ingredients(
             analysis.ingredients, model, allow_backup=allow_backup,
         )
@@ -104,19 +107,20 @@ class DishEstimator:
                 for key, items in candidates.items()
             },
         }
-        raw = await model.complete_json(
-            DISH_USDA_MATCH_V2, json.dumps({
-                str(i): {"ingredient": part.name, "options": {
-                    fdc_id: label.name for fdc_id, label in candidates[str(i)].items()
-                }}
-                for i, part in enumerate(parts)
-            }, ensure_ascii=False), schema=schema,
-        )
-        choices = TypeAdapter(dict[str, int | None]).validate_json(raw, strict=True)
-        if choices.keys() != candidates.keys() or any(
-            value not in candidates[key] for key, value in choices.items()
-        ):
-            raise ValueError("Mã USDA nằm ngoài ứng viên.")
+        with attempt("estimate", "dish_usda_match_v2", model):
+            raw = await model.complete_json(
+                DISH_USDA_MATCH_V2, json.dumps({
+                    str(i): {"ingredient": part.name, "options": {
+                        fdc_id: label.name for fdc_id, label in candidates[str(i)].items()
+                    }}
+                    for i, part in enumerate(parts)
+                }, ensure_ascii=False), schema=schema,
+            )
+            choices = TypeAdapter(dict[str, int | None]).validate_json(raw, strict=True)
+            if choices.keys() != candidates.keys() or any(
+                value not in candidates[key] for key, value in choices.items()
+            ):
+                raise ValueError("Mã USDA nằm ngoài ứng viên.")
         ingredients = tuple(Ingredient(
             f"usda-{choices[str(i)]}", part.grams, candidates[str(i)][choices[str(i)]].name,
         ) for i, part in enumerate(parts))

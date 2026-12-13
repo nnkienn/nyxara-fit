@@ -2,7 +2,7 @@ import asyncio
 import json
 import re
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal
@@ -10,6 +10,7 @@ from uuid import UUID, uuid4, uuid5
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
+from app.application.ai_calls import attempt, local_result, request_calls
 from app.application.auth.authorization import authorize
 from app.application.health.ai_preferences import AIBackup
 from app.application.nutrition.meals import (
@@ -274,6 +275,7 @@ class CoachAnswer:
     results: tuple[CoachToolResult, ...] = ()
     confirmation_id: UUID | None = None
     undo_id: UUID | None = None
+    call_id: UUID | None = None
 
 
 # nnkienn: các service theo phiên mà công cụ của agent được phép dùng
@@ -461,7 +463,8 @@ def tool_payload(answer: CoachAnswer) -> str:
 # nnkienn: một lượt hội thoại chia được nhiều ý, mỗi công cụ chỉ thực hiện một lần thành công
 async def run_agent(model: ToolLLM, messages: list[dict], tools: CoachTools) -> str | None:
     for _ in range(MAX_COACH_TOOLS):
-        reply = await model.complete_tools(messages, COACH_TOOLS_V2)
+        with attempt("coach", "coach_agent_v3", model) as measured:
+            reply = await model.complete_tools(messages, COACH_TOOLS_V2)
         if not reply.tool_calls:
             return reply.text.strip() or None if reply.text else None
         messages.append(
@@ -489,8 +492,10 @@ async def run_agent(model: ToolLLM, messages: list[dict], tools: CoachTools) -> 
                 else:
                     tool, answer = await run_tool_request(call, tools)
                     tools.completed[tool] = answer
+                    measured.tools += (tool,)
                 content = tool_payload(answer)
-            except (ValidationError, ValueError, DomainError):
+            except (ValidationError, ValueError, DomainError) as error:
+                measured.outcome = "error" if isinstance(error, DomainError) else "invalid_json"
                 content = '{"status":"error"}'
             messages.append({"role": "tool", "tool_call_id": call.id, "content": content})
         if "guide" not in tools.completed:
@@ -686,10 +691,10 @@ async def coach_answer(
         return CoachAnswer("urgent", URGENT_ADVICE)
     intent = " ".join(terms(message))
     if tools.decision_id or intent in ("dong y", "xac nhan", "huy", "thoi bo qua", "hoan tac can"):
-        return await decide_action(tools, intent)
+        return measured_answer(await decide_action(tools, intent))
     calls, unresolved = explicit_calls(message)
     if len(calls) == 1 and calls[0].tool == "quota" and not unresolved:
-        return await run_coach_call(calls[0], tools)
+        return measured_answer(await run_coach_call(calls[0], tools))
     await limit()
     turns = [
         {"role": turn.role, "content": turn.content}
@@ -713,12 +718,16 @@ async def coach_answer(
                     p.text for result in tools.completed.values() for p in result.sources
                 )
                 if reply and (problems := reply_problems(reply, sources)):
-                    reply = (
-                        await llm.complete_tools(retry_messages(messages, reply, problems), [])
-                    ).text
+                    if batch := request_calls.get():
+                        batch[-1].outcome = "error"
+                    retry = retry_messages(messages, reply, problems)
+                    reply = None
+                    with attempt("coach", "coach_retry_v2", llm) as measured:
+                        reply = (await llm.complete_tools(retry, [])).text
                     if reply:
                         reply = reply.strip() or None
                     if reply and reply_problems(reply, sources):
+                        measured.outcome = "error"
                         reply = None
             if "guide" not in tools.completed and any(
                 tool != "pain" and item.status in ("answered", "review")
@@ -739,7 +748,20 @@ async def coach_answer(
         pass
     answer = combine(tools.completed, reply)
     remember_turn(memory, message, answer)
-    return answer
+    return measured_answer(answer, bool(reply))
+
+
+# nnkienn: một mã phản hồi cho câu cuối, kể cả khi dùng câu mẫu
+def measured_answer(answer: CoachAnswer, written: bool = False) -> CoachAnswer:
+    batch = request_calls.get()
+    if batch is None:
+        return answer
+    last = next((c for c in reversed(batch) if c.flow == "coach"), None)
+    if not written or last is None:
+        last = local_result("coach", "coach_template_v3")
+    last.is_answer = True
+    last.tools = tuple(result.tool for result in answer.results) or last.tools
+    return replace(answer, call_id=last.id)
 
 
 # nnkienn: cả tin mới, lịch sử và câu đã kiểm dùng cùng bộ nhận tín hiệu khẩn cấp
@@ -764,12 +786,14 @@ async def coach_opening(
         if model is None:
             continue
         try:
-            reply = (await model.complete_tools(messages, [])).text
+            with attempt("coach", "coach_opening_v1", model) as measured:
+                reply = (await model.complete_tools(messages, [])).text
         except LLMUnavailable:
             continue
         if reply and len(reply) <= 140 and not re.search(r"\d|\n", reply):
             if not reply_problems(reply, ""):
                 return reply.strip()
+        measured.outcome = "error"
     return None
 
 

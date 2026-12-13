@@ -20,6 +20,7 @@ export function MealEntrySheet({ model }: { model: ReturnType<typeof useJournal>
     closeComposer, camera, setCamera, openCamera, recognizePhoto, mealText, setMealText, analyze,
     foods, selectedFoods, changeFood, preview, finishMeal, offline, dishSeed, previewDish, savePending, setPending, review,
   } = model;
+  const [sharedReview, setSharedReview] = useState<string>();
   const [manualName, setManualName] = useState<string>();
   const local = pending?.data;
   const localCalories = local?.kind === "meal" ? local.calories : local?.meal.calories;
@@ -115,8 +116,14 @@ export function MealEntrySheet({ model }: { model: ReturnType<typeof useJournal>
         </View>;
       })}
       {selectedFoods?.length === 0 && <Text style={styles.muted}>{foods?.length ? t.nutrition.allSkipped : copy.noSuggestions}</Text>}
+      {!!selectedFoods?.length && model.photoReviewId && <ButtonSurface accessibilityRole="checkbox"
+        disabled={busy || offline} accessibilityState={{ checked: model.photoReviewId === sharedReview }}
+        style={{ minHeight: 44, justifyContent: "center" }}
+        onPress={() => setSharedReview(model.photoReviewId === sharedReview ? undefined : model.photoReviewId)}>
+        <Text style={styles.body}>{model.photoReviewId === sharedReview ? "☑ " : "☐ "}{t.feedback.corrections}</Text>
+      </ButtonSurface>}
       {!!selectedFoods?.length && <Button title={copy.preview} disabled={busy || offline || selectedFoods.includes(undefined)}
-        onPress={() => preview()} variant="secondary" />}
+        onPress={() => preview(undefined, undefined, undefined, sharedReview)} variant="secondary" />}
     </View>
     {draft && <View style={ui.form}>
       <Text accessibilityRole="header" style={styles.header}>{copy.preview}</Text>

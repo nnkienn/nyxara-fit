@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { sendCoachMessage, type components } from "@nyxara-fit/shared";
+import { sendCoachFeedback, sendCoachMessage, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { NavIcon, Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
@@ -24,6 +24,45 @@ function QuestionSources({ sources }: { sources: Answer["sources"] }) {
     <Link href={`/exercises/${encodeURIComponent(source.exercise_id)}`}>{source.title}</Link>
     <p>{source.text}</p>
   </div>);
+}
+
+// nnkienn: lưu đánh giá theo mã câu trả lời, chỉ đính kèm câu hỏi khi chủ động chọn
+function AnswerFeedback({ callId, question }: { callId: string; question: string }) {
+  const { t } = useFitCopy();
+  const copy = t.feedback;
+  const [vote, setVote] = useState<components["schemas"]["CoachFeedback"]>();
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const shared = !!vote?.share_question;
+
+  // nnkienn: bỏ chọn sẽ xoá câu hỏi đã gửi cùng phản hồi
+  async function rate(feedback: components["schemas"]["CoachFeedback"]["feedback"], share = false) {
+    if (sending) return;
+    setSending(true);
+    setError("");
+    try {
+      setVote(await sendCoachFeedback(browserApi, callId, feedback, share ? question : undefined));
+    } catch (failure) {
+      setError(errorText(failure, t.error));
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return <div>
+    <div className="actions">
+      {(["up", "down"] as const).map(value => <button type="button" key={value} className="secondary"
+        aria-label={copy[value]} title={copy[value]} aria-pressed={vote?.feedback === value}
+        disabled={sending} onClick={() => rate(value, value === "down" && shared)}>
+        {value === "up" ? "👍" : "👎"}
+      </button>)}
+    </div>
+    {vote?.feedback === "down" && <label className="check">
+      <input type="checkbox" checked={shared} disabled={sending} onChange={event => rate("down", event.target.checked)} />
+      {copy.share}
+    </label>}
+    {error ? <Notice status="alert">{error}</Notice> : vote && <small role="status">{copy.thanks}</small>}
+  </div>;
 }
 
 // nnkienn: xác nhận đề xuất và hoàn tác cân theo mã phiên do backend cấp
@@ -103,6 +142,7 @@ export function ExerciseQuestions({ exerciseId, embedded = false, suggestions }:
     {latest?.answer && <>
       <Notice status={latest.answer.status === "urgent" ? "alert" : "status"}>{latest.answer.message}</Notice>
       <QuestionSources sources={latest.answer.sources} />
+      {latest.answer.call_id && <AnswerFeedback key={latest.answer.call_id} callId={latest.answer.call_id} question={latest.question} />}
       <AnswerActions answer={latest.answer} busy={busy} decide={(label, decision) => ask(label, undefined, decision)} />
     </>}
   </section>;
@@ -126,6 +166,7 @@ export function ExerciseQuestions({ exerciseId, embedded = false, suggestions }:
           {turn.answer ? <div className="fit-coach-message" role={turn.answer.status === "urgent" ? "alert" : undefined}>
             <p><span className="sr-only">{t.coach.name}. </span>{turn.answer.message}</p>
             <QuestionSources sources={turn.answer.sources} />
+            {turn.answer.call_id && <AnswerFeedback callId={turn.answer.call_id} question={turn.question} />}
             {!turns.some(item => item.answer && item.decision?.id &&
               (item.decision.id === turn.answer?.confirmation_id || item.decision.id === turn.answer?.undo_id)) &&
               <AnswerActions answer={turn.answer} busy={busy} decide={(label, decision) => ask(label, undefined, decision)} /> }

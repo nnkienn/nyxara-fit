@@ -329,3 +329,12 @@ health check gọi /api/health vào docs/deploy.md.
 - **Còn lại.** Chưa đo độ bao phủ khoảng kcal, sai số và độ trễ với model thật qua E6. Chưa thử camera và xác nhận trên Safari iOS,
   Chrome Android và Expo Go máy thật. Luồng ảnh dùng model nội bộ vì thông tin nhận dạng vẫn có thể nằm trong pixel.
 - **Chủ sản phẩm quyết.** Chọn cấu hình model nội bộ cho beta sau E6. Duyệt riêng nếu muốn thay chính sách gửi ảnh sang API ngoài.
+
+### Đợt N · 13/12/2026 · PASS kiểm tra kỹ thuật
+
+- **Commit.** Làm trực tiếp trên `main` từ `d3795af`. Runner nhận `feat(ai): track model usage and collect consented feedback` qua `.worktrees/main-N.msg`.
+- **Đã làm.** Thay bộ đếm RAM bằng `ai_calls` và bỏ khoá Redis chỉ lưu món đầu. Thêm báo cáo quản trị, đánh giá coach trên web và Expo, đồng ý riêng cho câu hỏi và lần sửa món. Đã kiểm tra xuất, xoá CASCADE và rút đồng ý trong lúc model đang trả lời.
+- **Backend.** `pytest -q` trong `tests/integration/` với các tệp `test_ai_calls.py`, `test_profile_data.py`, `test_food_tracking.py`, `test_dish_estimates.py`, `test_billing.py`, `test_adaptive_coach.py`, `test_admin_video.py` và `-k "ai_usage or export_and_withdraw or photo or text_meal_log or trial_and_quotas or test_coach or ai_backup or admin_video_review or test_plan_carries or food_search or estimate_cache_and_admin_review or model_meal_log or backup_daily_limit" --tb=short` đạt 26/26, bỏ chọn 14 ca. `ruff check --no-cache app tests` và `ruff check --no-cache alembic/env.py alembic/versions/0030_ai_calls.py` PASS. Đã chạy `alembic upgrade head`, `alembic downgrade 0029_timed_sets` rồi nâng lại. `alembic heads` và `alembic current` cùng một head `0030_ai_calls`. Compose thiếu socket nên dùng pod `fit-main-n` với Postgres, Redis và image `main-n` riêng.
+- **Giao diện.** Sinh lại OpenAPI và `generated.ts`. `pnpm --filter @nyxara-fit/web typecheck`, `cd apps/mobile && npx tsc --noEmit`, `make web-test` (4/4 tệp) và `git diff --check` PASS.
+- **Còn lại.** Chưa đo với model thật, chưa thử Safari iOS, Chrome Android và Expo Go trên thiết bị thật. Chi phí chưa gồm lượt thiếu giá hoặc số token.
+- **Chủ sản phẩm quyết.** Chốt giá theo model và ngưỡng cảnh báo cho beta. Mặc định bảng giá trống, ngân sách 5 USD/ngày và ngưỡng lỗi 10%.

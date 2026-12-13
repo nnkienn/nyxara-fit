@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.application.ai_calls import attempt
 from app.application.prompts.exercise_selection import EXERCISE_SELECTION_V2
 from app.domain.health.profile import HealthProfile, Setting
 from app.domain.ports.llm import LLMClient, LLMUnavailable
@@ -145,13 +146,14 @@ async def ask_for_plan(
 ) -> dict[int, Recommendation]:
     prompt = json.dumps(payload, separators=(",", ":"))
     async with asyncio.timeout(timeout):
-        for attempt in range(2):
+        for index in range(2):
             system = EXERCISE_SELECTION_V2
-            if attempt:
+            if index:
                 system += " Kết quả trước chưa hợp lệ. Kiểm tra từng ID và mã lý do."
-            raw = await llm.complete_json(system, prompt)
             try:
-                return validate_choices(raw, options)
+                with attempt("plan", "exercise_selection_v2", llm):
+                    raw = await llm.complete_json(system, prompt)
+                    return validate_choices(raw, options)
             except ValueError:
                 continue
     raise LLMUnavailable

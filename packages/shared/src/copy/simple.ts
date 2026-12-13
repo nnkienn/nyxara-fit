@@ -1,4 +1,5 @@
 export const simple = {
+  shareEdits: { ask: "Bạn cho mình dùng phần sửa món và lượng ăn để nhận ra món tốt hơn nhé? Mình không lấy ảnh.", yes: "Gửi phần sửa", no: "Không gửi" },
   mealPhoto: { choose: "Viết hoặc dùng ảnh", review: "Đây có phải phần bạn đã ăn?", estimate: "Ước tính món này", skip: "Bỏ qua món này", edit: "Đổi lượng ăn", use: "Dùng phần này" },
   weightPhoto: {
     choose: "Chụp hoặc chọn ảnh cân",

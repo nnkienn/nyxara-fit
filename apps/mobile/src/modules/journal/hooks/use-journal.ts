@@ -396,7 +396,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
   const selectedFoods = foods?.filter(food => !food.skipped).map(selectionForFood);
 
   // nnkienn: gửi món đã chọn lên backend để xem trước dinh dưỡng
-  function preview(items?: DraftItem[], names?: readonly MealItemDisplay[], skipIndex?: number) {
+  function preview(items?: DraftItem[], names?: readonly MealItemDisplay[], skipIndex?: number, sharedReview?: string) {
     if (offline) { setError(t.offline); return; }
     const fromRecognition = !items;
     if (!items) {
@@ -408,8 +408,14 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
     }
     if (!items.length || (!day && !simple)) return;
     const logDay = fromRecognition && review?.data.kind === "review" ? review.data.result.day ?? day : day;
-    const body = { day: logDay, meal_type: mealType, items, photo_review_id: fromRecognition ? photoReviewId : undefined };
+    const photo_review_id = fromRecognition ? photoReviewId : undefined;
     void run(async () => {
+      const share = !!photo_review_id && (simple ? await askConfirmation({
+        title: easy.shareEdits.ask, cancelLabel: easy.shareEdits.no, actionLabel: easy.shareEdits.yes, large: true,
+      }) === "confirmed" : photo_review_id === sharedReview);
+      const body = { day: logDay, meal_type: mealType, items, photo_review_id, share_corrections: share,
+        photo_item_ids: share ? foods?.filter((food, index) => !food.skipped && index !== skipIndex)
+          .map(food => food.suggestion.photo!.item_id) : undefined };
       accepted.current = new Set();
       pendingDraft.current = undefined;
       const created = await writeMeal(async confirm_unusual => apiData(await nativeApi.POST("/meals/drafts", {

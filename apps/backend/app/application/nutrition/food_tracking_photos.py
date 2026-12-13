@@ -3,6 +3,7 @@ from typing import Annotated, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from app.application.ai_calls import attempt
 from app.domain.errors import PhotoUnavailable
 from app.domain.ports.llm import LLMUnavailable, VisionClient
 
@@ -22,8 +23,9 @@ async def read_photo(
     *, prompt: str = "Đọc ảnh đính kèm.",
 ) -> Model:
     try:
-        async with asyncio.timeout(45):
-            raw = await vision.complete_json(system, prompt, image=image)
-        return schema.model_validate_json(raw)
+        with attempt("weight_photo", "scale_photo_v1", vision):
+            async with asyncio.timeout(45):
+                raw = await vision.complete_json(system, prompt, image=image)
+            return schema.model_validate_json(raw)
     except (LLMUnavailable, TimeoutError, ValidationError) as error:
         raise PhotoUnavailable("Chưa đọc được ảnh. Bạn có thể nhập tay.") from error

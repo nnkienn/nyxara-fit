@@ -3,6 +3,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from math import log, sqrt
 
+from app.application.ai_calls import attempt
 from app.domain.ports.llm import Embedder, LLMUnavailable, Reranker
 from app.domain.text import terms
 from app.domain.training.catalog import CatalogExercise
@@ -88,9 +89,10 @@ class ExerciseRetriever:
             if passages != self.indexed:
                 vectors = []
                 for start in range(0, len(passages), 32):
-                    vectors.extend(await embedder.embed([
-                        f"{p.title}: {p.text}" for p in passages[start:start + 32]
-                    ]))
+                    with attempt("guide_index", "embedding", embedder):
+                        vectors.extend(await embedder.embed([
+                            f"{p.title}: {p.text}" for p in passages[start:start + 32]
+                        ]))
                 self.vectors = {
                     p.id: unit_vector(vector) for p, vector in zip(passages, vectors, strict=True)
                 }
@@ -111,7 +113,8 @@ class ExerciseRetriever:
             try:
                 async with asyncio.timeout(14):
                     index = await self._index(passages, self.embedder)
-                    query = unit_vector((await self.embedder.embed([question]))[0])
+                    with attempt("guide", "embedding", self.embedder):
+                        query = unit_vector((await self.embedder.embed([question]))[0])
                     scores = {
                         key: sum(a * b for a, b in zip(query, index[key], strict=True))
                         for key in allowed
@@ -123,9 +126,10 @@ class ExerciseRetriever:
         candidates = [allowed[key] for key in reciprocal_rank_fusion(lexical[:14], dense[:14])[:14]]
         if self.reranker is not None and len(candidates) > 1:
             try:
-                scores = await self.reranker.score(
-                    question, [f"{p.title}: {p.text}" for p in candidates]
-                )
+                with attempt("guide", "rerank", self.reranker):
+                    scores = await self.reranker.score(
+                        question, [f"{p.title}: {p.text}" for p in candidates]
+                    )
             except LLMUnavailable:
                 if strict_models:
                     raise

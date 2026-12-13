@@ -6,6 +6,7 @@ from typing import Literal, get_args
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
+from app.application.ai_calls import local_result
 from app.application.auth.authorization import authorize
 from app.application.health.ai_preferences import AIBackup
 from app.application.health.profile import HEALTH_CONSENT_VERSION, require_health
@@ -218,6 +219,8 @@ class TrainingPlanService:
             )
             if self.llm or self.ai_backup else {}
         )
+        if not choices:
+            local_result("plan", "exercise_selection_v2")
         default_explanation = (
             "Bài nhẹ phù hợp với kết quả sàng lọc và dụng cụ bạn có."
             if screening.result == "caution"

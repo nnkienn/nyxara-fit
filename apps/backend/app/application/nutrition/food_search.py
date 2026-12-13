@@ -2,6 +2,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from contextlib import suppress
 
+from app.application.ai_calls import attempt
 from app.application.training.exercise_retrieval import unit_vector
 from app.domain.health.safety import has_urgent_signal
 from app.domain.ports.llm import Embedder, LLMUnavailable
@@ -31,9 +32,10 @@ class FoodSearch:
         try:
             async with asyncio.timeout(180):
                 for start in range(0, len(entries), 32):
-                    vectors.extend(await embedder.embed([
-                        label for _, label in entries[start:start + 32]
-                    ]))
+                    with attempt("food_index", "embedding", embedder):
+                        vectors.extend(await embedder.embed([
+                            label for _, label in entries[start:start + 32]
+                        ]))
             indexed: dict[str, list[list[float]]] = {}
             for (key, _), vector in zip(entries, vectors, strict=True):
                 indexed.setdefault(key, []).append(unit_vector(vector))
@@ -95,14 +97,15 @@ class FoodSearch:
     async def embed_query(self, query: str, *, allow_backup: bool = False) -> list[float]:
         if self.embedder is None or has_urgent_signal(query):
             raise LLMUnavailable
-        if self.reserve_backup_query is not None:
-            if not allow_backup:
-                raise LLMUnavailable
-            await self.reserve_backup_query()
-        vectors = await self.embedder.embed([query])
-        if len(vectors) != 1:
+        if self.reserve_backup_query is not None and not allow_backup:
             raise LLMUnavailable
-        return unit_vector(vectors[0])
+        with attempt("food_search", "embedding", self.embedder):
+            if self.reserve_backup_query is not None:
+                await self.reserve_backup_query()
+            vectors = await self.embedder.embed([query])
+            if len(vectors) != 1:
+                raise LLMUnavailable
+            return unit_vector(vectors[0])
 
     # nnkienn: chọn ba tên món đã duyệt gần nhất, lọc mã đang đo trước khi xếp hạng
     async def nearby_examples(

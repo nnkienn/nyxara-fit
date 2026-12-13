@@ -25,7 +25,7 @@ class RedisPhotoCache:
 
     # nnkienn: chỉ xoá kết quả và lựa chọn của hồ sơ này, không xoá khoá đang giữ
     async def clear_profile(self, profile_id: UUID) -> None:
-        for prefix in ("photo", "meal-photo-first", "meal-photo-review", "meal-photo-estimate"):
+        for prefix in ("coach-session", "photo", "meal-photo-review", "meal-photo-estimate"):
             async for key in self.redis.scan_iter(match=f"fit:{prefix}:{profile_id}:*"):
                 if not key.endswith(b":lock"):
                     await self.redis.delete(key)
@@ -52,29 +52,23 @@ class RedisPhotoCache:
         except LockError as error:
             raise PhotoUnavailable("Tạm chưa đọc được ảnh, bạn nhập tay giúp nhé.") from error
 
-    # nnkienn: mã xem trước chỉ đọc được bởi đúng hồ sơ đã gửi ảnh
-    async def first_photo_choice(self, profile_id: UUID, key: UUID) -> str | None:
-        value = await self.redis.get(f"fit:meal-photo-first:{profile_id}:{key}")
-        return value.decode("utf-8") if value is not None else None
+    # nnkienn: dùng chung bản nhận diện để tra món và đối chiếu các lần sửa
+    async def photo_review(self, profile_id: UUID, key: UUID) -> tuple[PhotoDish, ...]:
+        value = await self.redis.get(f"fit:meal-photo-review:{profile_id}:{key}")
+        return recognition_schema.validate_json(value).items if value else ()
 
-    # nnkienn: giữ quan sát theo bản xem trước, không giữ ảnh hoặc khóa tra theo tên
+    # nnkienn: giữ một bản xem trước theo hồ sơ trong thời gian chờ xác nhận
     async def remember_photo(
-        self, profile_id: UUID, key: UUID, result: PhotoRecognition, first: str,
+        self, profile_id: UUID, key: UUID, result: PhotoRecognition,
     ) -> None:
-        async with self.redis.pipeline(transaction=True) as writes:
-            writes.set(f"fit:meal-photo-review:{profile_id}:{key}",
-                       recognition_schema.dump_json(result), ex=86_400)
-            writes.set(f"fit:meal-photo-first:{profile_id}:{key}", first, ex=86_400)
-            await writes.execute()
+        await self.redis.set(f"fit:meal-photo-review:{profile_id}:{key}",
+                             recognition_schema.dump_json(result), ex=86_400)
 
     # nnkienn: mã món chỉ hợp lệ trong bản xem trước của chính hồ sơ
     async def photo_dish(self, profile_id: UUID, review_id: UUID, item_id: UUID) -> PhotoDish:
-        value = await self.redis.get(f"fit:meal-photo-review:{profile_id}:{review_id}")
-        if value is not None:
-            part = next((item for item in recognition_schema.validate_json(value).items
-                         if item.id == item_id), None)
-            if part is not None:
-                return part
+        for item in await self.photo_review(profile_id, review_id):
+            if item.id == item_id:
+                return item
         raise NotFound("Không tìm thấy món trong ảnh. Bạn xem lại ảnh hoặc nhập tay nhé.")
 
     # nnkienn: đọc nhãn ảnh theo hồ sơ để lập nháp mà không tạo phiếu duyệt kho

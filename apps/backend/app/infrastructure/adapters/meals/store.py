@@ -21,7 +21,9 @@ from app.domain.nutrition.meals import (
     MealType,
     MissingDish,
 )
+from app.domain.ports.meals import PhotoCorrection
 from app.infrastructure.adapters.auth.models import profiles
+from app.infrastructure.adapters.llm.models import ai_photo_corrections
 from app.infrastructure.adapters.meals.models import (
     meal_favorites,
     meal_logs,
@@ -67,12 +69,21 @@ class SQLMealStore:
         return self.db.begin()
 
     # nnkienn: lưu giá trị đã tính để không tra lại nguồn khi xác nhận
-    async def add(self, profile_id: UUID, meal: Meal, client_id: UUID | None = None) -> None:
+    async def add(
+        self, profile_id: UUID, meal: Meal, client_id: UUID | None = None,
+        corrections: tuple[PhotoCorrection, ...] = (),
+    ) -> None:
         values = meal_schema.dump_python(meal, exclude={"is_favorite"})
         values.update(meal_schema.dump_python(meal, mode="json", include={"items", "macros"}))
         await self.db.execute(insert(meal_logs).values(
             profile_id=profile_id, client_id=client_id, **values,
         ))
+
+        if corrections:
+            await self.db.execute(insert(ai_photo_corrections), [
+                dict(asdict(change), meal_id=meal.id, consented_at=meal.created_at)
+                for change in corrections
+            ])
 
     # nnkienn: lấy lại bản ghi cũ của đúng hồ sơ khi thiết bị gửi lại
     async def by_client_id(self, profile_id: UUID, client_id: UUID) -> Meal | None:

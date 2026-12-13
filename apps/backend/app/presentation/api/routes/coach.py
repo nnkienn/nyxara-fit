@@ -1,15 +1,24 @@
 import asyncio
 import json
 from collections.abc import AsyncIterator
+from dataclasses import replace
+from datetime import UTC, datetime
 from functools import partial
 from hashlib import sha256
-from time import perf_counter
-from typing import Annotated
+from typing import Annotated, Literal, Self
 from uuid import UUID, uuid4, uuid5
 
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StringConstraints,
+    TypeAdapter,
+    model_validator,
+)
 from redis.exceptions import LockError
 
 from app.application.auth.authorization import authorize
@@ -20,11 +29,12 @@ from app.application.coach import (
     CoachTools,
     CoachTurn,
     coach_answer,
+    measured_answer,
     urgent,
 )
 from app.domain.errors import HealthConflict
 from app.domain.health.safety import URGENT_ADVICE
-from app.infrastructure.adapters.llm.metrics import observe
+from app.infrastructure.adapters.llm.metrics import consent_held, save_feedback
 from app.presentation.api.auth_dependencies import Auth, CurrentActor
 from app.presentation.api.dependencies import (
     BackupAI,
@@ -88,10 +98,14 @@ async def send_message(
 ) -> CoachAnswer | StreamingResponse:
     authorize(actor, "chat", actor.profile_id)
     response.headers["Cache-Control"] = "no-store"
-    if urgent(payload.message):
-        return CoachAnswer("urgent", URGENT_ADVICE)
     state = request.app.state
-    started = perf_counter()
+    started = datetime.now(UTC)
+    if urgent(payload.message):
+        answer = CoachAnswer("urgent", URGENT_ADVICE)
+        async with state.session_factory.begin() as db:
+            if await consent_held(db, actor.profile_id, started):
+                return measured_answer(answer)
+        return answer
     operation = payload.operation_id or uuid4()
     key = f"fit:coach-session:{actor.profile_id}:{actor.session_id}"
     response_key = f"{key}:reply:{operation}"
@@ -136,15 +150,18 @@ async def send_message(
                     backup,
                     partial(reserve_ai, auth.store, auth.limiter, actor, "coach"),
                 )
-                async with redis.pipeline() as updates:
-                    updates.set(key, memory_codec.dump_json(memory), ex=MEMORY_TTL)
-                    updates.set(
-                        response_key,
-                        fingerprint.encode() + b"\n" + answer_codec.dump_json(answer),
-                        ex=MEMORY_TTL,
-                    )
-                    await updates.execute()
-                observe("coach_message", answer.status, perf_counter() - started)
+                async with state.session_factory.begin() as db:
+                    if not await consent_held(db, actor.profile_id, started):
+                        answer = replace(answer, call_id=None)
+                    else:
+                        async with redis.pipeline() as updates:
+                            updates.set(key, memory_codec.dump_json(memory), ex=MEMORY_TTL)
+                            updates.set(
+                                response_key,
+                                fingerprint.encode() + b"\n" + answer_codec.dump_json(answer),
+                                ex=MEMORY_TTL,
+                            )
+                            await updates.execute()
     except LockError as error:
         raise HealthConflict("Mình đang xử lý tin trước. Bạn thử lại sau giây lát nhé.") from error
     if "application/x-ndjson" in request.headers.get("accept", ""):
@@ -154,3 +171,32 @@ async def send_message(
             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
         )
     return answer
+
+
+# nnkienn: không nhận câu hỏi nếu chưa chọn đồng ý riêng cho đánh giá chưa hữu ích
+class CoachFeedback(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    feedback: Literal["up", "down"]
+    share_question: StrictBool = False
+    question: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)
+    ] | None = None
+
+    # nnkienn: chỉ gửi đúng câu hỏi khi có đồng ý, không đính kèm lịch sử
+    @model_validator(mode="after")
+    def check_attachment(self) -> Self:
+        if self.share_question != (self.question is not None) or (
+            self.share_question and self.feedback != "down"
+        ):
+            raise ValueError("Bạn kiểm tra lại lựa chọn gửi kèm câu hỏi nhé.")
+        return self
+
+
+# nnkienn: chỉ cho đánh giá câu trả lời do phiên của chính hồ sơ nhận
+@router.post("/messages/{call_id}/feedback", operation_id="rateCoachAnswer", status_code=204)
+async def rate_answer(
+    call_id: UUID, payload: CoachFeedback, actor: CurrentActor, request: Request,
+) -> None:
+    authorize(actor, "chat", actor.profile_id)
+    async with request.app.state.session_factory.begin() as db:
+        await save_feedback(db, actor.profile_id, call_id, payload.feedback, payload.question)

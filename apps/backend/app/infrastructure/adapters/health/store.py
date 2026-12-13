@@ -34,6 +34,7 @@ from app.infrastructure.adapters.health.models import (
     third_party_ai_consents,
     workout_logs,
 )
+from app.infrastructure.adapters.llm.models import ai_calls, ai_photo_corrections, ai_questions
 from app.infrastructure.adapters.meals.models import (
     dish_candidate_votes,
     meal_favorites,
@@ -101,13 +102,19 @@ class SQLHealthStore:
         queries = {
             table.name: select(table).where(table.c.profile_id == profile_id)
             for table in (
-                active_days, product_events, personal_recipes,
+                active_days, product_events, personal_recipes, ai_calls,
                 health_profiles, health_consents, third_party_ai_consents, screenings,
                 calorie_adjustments, meal_logs, meal_portions, meal_rescue_preferences,
                 dish_candidate_votes, water_logs, weigh_ins, habit_waterings, plans, activity_logs,
             )
         }
         queries.update(
+            ai_questions=select(ai_questions).where(ai_questions.c.call_id.in_(
+                select(ai_calls.c.id).where(ai_calls.c.profile_id == profile_id),
+            )),
+            ai_photo_corrections=select(ai_photo_corrections).where(
+                ai_photo_corrections.c.meal_id.in_(meals),
+            ),
             personal_recipe_items=select(personal_recipe_items).where(
                 personal_recipe_items.c.recipe_id.in_(recipes),
             ),

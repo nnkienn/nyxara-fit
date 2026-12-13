@@ -8,7 +8,7 @@ from redis.exceptions import RedisError
 from app.application.auth.accounts import token_digest
 from app.domain.billing import Feature
 from app.domain.errors import AIQuotaExceeded, RateLimited
-from app.domain.ports.llm import LLMUnavailable
+from app.domain.ports.llm import LLMQuotaExceeded, LLMUnavailable
 
 logger = logging.getLogger(__name__)
 AI_WINDOWS: dict[Feature, tuple[str, int]] = {
@@ -181,4 +181,4 @@ class RedisAuthLimiter:
             raise LLMUnavailable from error
         if wait:
             logger.warning("llm_backup_daily_limit_reached")
-            raise LLMUnavailable
+            raise LLMQuotaExceeded

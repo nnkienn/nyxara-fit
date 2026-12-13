@@ -287,6 +287,9 @@ async def test_photo_meal_log(auth_case):
         "items": [{"source": "dish", **selection}],
     })
     assert draft.status_code == 201, draft.text
+    assert draft.json()["photo_first_changed"] is None
+    url = f"/profiles/{profile}/data"
+    assert (await client.get(url, headers=json_headers)).json()["ai_photo_corrections"] == []
     assert draft.json()["calories"] == revised.json()["calories"]
     assert draft.json()["items"][0]["amount"] == revised.json()["amount_g"]
     invalid = await client.post("/meals/log/photo/portion", headers=json_headers, json={
@@ -295,7 +298,14 @@ async def test_photo_meal_log(auth_case):
         },
     })
     assert invalid.status_code == 422
+    share = {"share_corrections": True, "photo_item_ids": [egg["photo"]["item_id"]]}
+    invalid_id = await client.post("/meals/drafts", headers=json_headers, json={
+        **share, "photo_review_id": review["photo_review_id"], "photo_item_ids": [str(uuid4())],
+        "items": [{"source": "dish", **selection}],
+    })
+    assert invalid_id.status_code == 422
     saved = await client.post("/meals/log/selection", headers=json_headers, json={
+        **share,
         "items": [{"dish_id": "trung-chien", "size": "small", "quantity": 1}], "meal_type": "snack",
         "photo_review_id": review["photo_review_id"],
     })
@@ -331,10 +341,19 @@ async def test_photo_meal_log(auth_case):
                 assert cleaned.size == (576, 768)
 
     switched = await client.post("/meals/log/selection", headers=json_headers, json={
+        **share,
         "items": [{"dish_id": "tom-luoc", "size": "medium", "quantity": 1}],
         "photo_review_id": duplicate.json()["photo_review_id"],
     })
     assert switched.json()["meal"]["photo_first_changed"] is True
+    exported = (await client.get(url, headers=json_headers)).json()
+    edits = {row["selected_dish"]: row for row in exported["ai_photo_corrections"]}
+    assert len(edits) == 2 and edits["tom-luoc"]["predicted_dish"] == "trung-chien"
+    assert edits["trung-chien"]["predicted_factor"] == 1
+    assert edits["trung-chien"]["selected_factor"] == 0.75
+    assert [row["outcome"] for row in exported["ai_calls"] if row["flow"] == "photo"].count(
+        "invalid_json"
+    ) == 3
     endpoint = "/admin/dish-photo-quality"
     assert (await client.get(endpoint, headers=json_headers)).status_code == 403
 

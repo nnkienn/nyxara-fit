@@ -10,11 +10,12 @@ type Choice = Parameters<typeof recognizedItem>[0];
 
 // nnkienn: cho đổi món từ ảnh bằng một lần bấm rồi chọn khẩu phần trước khi lập nháp
 export function MealRecognition({ suggestions, busy, onPreview, photoReviewId }: {
-  suggestions: MealSuggestion[]; busy: boolean; onPreview: (items: DraftItem[], names: MealItemDisplay[]) => void;
+  suggestions: MealSuggestion[]; busy: boolean; onPreview: (items: DraftItem[], names: MealItemDisplay[], sharedItems?: string[]) => void;
   photoReviewId?: string;
 }) {
   const { t, locale } = useFitCopy();
   const copy = t.journal;
+  const [share, setShare] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
   const [error, setError] = useState("");
   const [choices, setChoices] = useState<Choice[]>(() => suggestions.map(item => ({
@@ -47,7 +48,8 @@ export function MealRecognition({ suggestions, busy, onPreview, photoReviewId }:
     }
   }
 
-  const selected = choices.filter(choice => !choice.skipped).map(choice => {
+  const kept = choices.filter(choice => !choice.skipped);
+  const selected = kept.map(choice => {
     const { recipe_id, name } = choice.suggestion;
     if (!recipe_id) return recognizedItem(choice, t.plan.gram);
     const quantity = Number(choice.amount);
@@ -117,8 +119,15 @@ export function MealRecognition({ suggestions, busy, onPreview, photoReviewId }:
           onClick={() => choose(index, { skipped: true })}>{t.nutrition.skipDish}</button>}
       </fieldset>;
     })}
+    {photoReviewId && <label className="check">
+      <input type="checkbox" checked={share} disabled={busy || adjusting} onChange={event => setShare(event.target.checked)} />
+      {t.feedback.corrections}
+    </label>}
     <button type="button" className="secondary" disabled={busy || adjusting || selected.includes(undefined)} onClick={() => {
-      if (selected.every(entry => entry !== undefined)) onPreview(selected.map(entry => entry.item), selected.map(entry => entry.display));
+      if (selected.every(entry => entry !== undefined)) onPreview(
+        selected.map(entry => entry.item), selected.map(entry => entry.display),
+        share ? kept.map(choice => choice.suggestion.photo!.item_id) : undefined,
+      );
     }}>{copy.preview}</button>
   </div>;
 }

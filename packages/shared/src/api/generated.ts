@@ -1237,6 +1237,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/coach/messages/{call_id}/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rate Answer */
+        post: operations["rateCoachAnswer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/foods": {
         parameters: {
             query?: never;
@@ -1942,6 +1959,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/ai-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ai Usage */
+        get: operations["getAIUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/videos": {
         parameters: {
             query?: never;
@@ -2065,6 +2099,40 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AIMetric */
+        AIMetric: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Flow */
+            flow: ("coach" | "photo" | "weight_photo" | "estimate" | "text_meal" | "guide" | "plan" | "weekly" | "guide_index" | "food_index" | "food_search") | null;
+            /** Model */
+            model: string | null;
+            /** Total */
+            total: number;
+            /** Cost Usd */
+            cost_usd: number;
+            /** Unpriced */
+            unpriced: number;
+            /** P50 Ms */
+            p50_ms: number;
+            /** P95 Ms */
+            p95_ms: number;
+            /** Outcome Pct */
+            outcome_pct: {
+                [key: string]: number;
+            };
+            /** Down Pct */
+            down_pct: number | null;
+            /** Error Pct */
+            error_pct: number;
+            /** Cost Alert */
+            cost_alert: boolean;
+            /** Error Alert */
+            error_alert: boolean;
+        };
         /** AIPreference */
         AIPreference: {
             /** Provider */
@@ -2364,6 +2432,23 @@ export interface components {
             confirmation_id?: string | null;
             /** Undo Id */
             undo_id?: string | null;
+            /** Call Id */
+            call_id?: string | null;
+        };
+        /** CoachFeedback */
+        CoachFeedback: {
+            /**
+             * Feedback
+             * @enum {string}
+             */
+            feedback: "up" | "down";
+            /**
+             * Share Question
+             * @default false
+             */
+            share_question?: boolean;
+            /** Question */
+            question?: string | null;
         };
         /** CoachMessageInput */
         CoachMessageInput: {
@@ -2634,6 +2719,16 @@ export interface components {
             items: (components["schemas"]["ManualItemInput"] | components["schemas"]["BarcodeItemInput"] | components["schemas"]["CatalogItemInput"] | components["schemas"]["DishItemInput"] | components["schemas"]["EstimateItemInput"] | components["schemas"]["PhotoEstimateItemInput"] | components["schemas"]["RecipeSelection"])[];
             /** Photo Review Id */
             photo_review_id?: string | null;
+            /**
+             * Share Corrections
+             * @default false
+             */
+            share_corrections?: boolean;
+            /**
+             * Photo Item Ids
+             * @default []
+             */
+            photo_item_ids?: string[];
             /** Client Id */
             client_id?: string | null;
             /**
@@ -3340,6 +3435,16 @@ export interface components {
             meal_type?: ("breakfast" | "lunch" | "dinner" | "snack") | null;
             /** Photo Review Id */
             photo_review_id?: string | null;
+            /**
+             * Share Corrections
+             * @default false
+             */
+            share_corrections?: boolean;
+            /**
+             * Photo Item Ids
+             * @default []
+             */
+            photo_item_ids?: string[];
             /** Items */
             items: (components["schemas"]["DishSelection"] | (components["schemas"]["ManualItemInput"] | components["schemas"]["BarcodeItemInput"] | components["schemas"]["CatalogItemInput"] | components["schemas"]["DishItemInput"] | components["schemas"]["EstimateItemInput"] | components["schemas"]["PhotoEstimateItemInput"] | components["schemas"]["RecipeSelection"]))[];
         };
@@ -7317,6 +7422,39 @@ export interface operations {
             };
         };
     };
+    rateCoachAnswer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoachFeedback"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     searchFoods: {
         parameters: {
             query: {
@@ -8807,6 +8945,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HabitTree"];
+                };
+            };
+        };
+    };
+    getAIUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIMetric"][];
                 };
             };
         };

@@ -207,10 +207,11 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
   }, [photo, busy, draft, setPhoto]);
 
   // nnkienn: tạo bản nháp từ món và gram đã được người dùng kiểm tra
-  function preview(items: DraftItem[], names: readonly MealItemDisplay[], photo_review_id?: string) {
+  function preview(items: DraftItem[], names: readonly MealItemDisplay[], photo_review_id?: string, shared?: string[]) {
     void run(async () => {
       accepted.current = new Set();
-      const body = { day, items, meal_type: mealType, photo_review_id };
+      const body = { day, items, meal_type: mealType, photo_review_id,
+        share_corrections: !!shared, photo_item_ids: shared };
       const created = await meal.write(confirm_unusual => meal.createDraft({ ...body, confirm_unusual }), names, accepted.current);
       if (created) setDraft(created);
     });

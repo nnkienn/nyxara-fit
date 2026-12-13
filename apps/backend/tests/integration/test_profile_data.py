@@ -1,14 +1,22 @@
-from uuid import uuid4
+import json
+from io import BytesIO
+from uuid import UUID, uuid4
 
 import pytest
+from PIL import Image
+from sqlalchemy import select
 from test_auth import PASSWORD, bearer, fake_email, login, sign_up, verify
-from test_meals import MANUAL, prepare_health, sign_in
+from test_food_tracking import photo_decision, photo_observation
+from test_meals import prepare_health, sign_in
+
+from app.infrastructure.adapters.llm.fake import FakeLLM
+from app.infrastructure.adapters.llm.models import ai_calls, ai_photo_corrections, ai_questions
 
 
 # nnkienn: tải dữ liệu và rút đồng ý không xoá tài khoản hay dữ liệu người khác
 @pytest.mark.anyio
 async def test_export_and_withdraw(auth_case):
-    client, mail, _ = auth_case
+    client, mail, db = auth_case
     email = fake_email()
     registration = await sign_up(client, email)
     assert (await verify(client, registration, mail.code())).status_code == 204
@@ -19,7 +27,23 @@ async def test_export_and_withdraw(auth_case):
     other_id, other = await sign_in(client, mail)
     await prepare_health(client, other_id, other)
     base = f"/profiles/{profile}"
-    meal = (await client.post("/meals/drafts", headers=owner, json={"items": [MANUAL]})).json()
+    photo = BytesIO()
+    Image.new("RGB", (16, 16)).save(photo, format="PNG")
+    client._transport.app.state.food_tracking_vision = FakeLLM(
+        photo_observation("Món mẫu", "Trứng chiên"),
+        json.dumps({"items": [photo_decision("other"), photo_decision("trung-chien", factor=1)]}),
+    )
+    review = (await client.post(
+        "/meals/log/photo", headers={**owner, "Content-Type": "image/png"},
+        content=photo.getvalue(),
+    )).json()
+    item = review["suggestions"][1]["photo"]
+    selection = {**item["selection"], "source": "dish", "portion_factor": 1.25, "quantity": 2}
+    payload = {"items": [selection], "photo_review_id": review["photo_review_id"],
+               "share_corrections": True, "photo_item_ids": [item["item_id"]]}
+    assert (await client.post("/meals/drafts", headers=other, json=payload)).status_code == 422
+    meal = (await client.post("/meals/drafts", headers=owner, json=payload)).json()
+    assert meal["photo_first_changed"] is None
     url = f"/meals/{meal['id']}"
     assert (await client.put(url + "/confirmation", headers=owner)).status_code == 200
     assert (await client.put(url + "/favorite", headers=owner)).status_code == 204
@@ -37,8 +61,15 @@ async def test_export_and_withdraw(auth_case):
     assert (await client.post(base + "/events", headers=owner, json={
         "kind": "card_shared",
     })).status_code == 204
+    question = "Bạn xem lịch giúp mình nhé"
+    reply = await client.post("/coach/messages", headers=owner, json={"message": question})
+    call_id = reply.json()["call_id"]
+    feedback = f"/coach/messages/{call_id}/feedback"
+    vote = {"feedback": "down", "share_question": True, "question": question}
+    assert (await client.post(feedback, headers=other, json=vote)).status_code == 404
+    assert (await client.post(feedback, headers=owner, json=vote)).status_code == 204
     redis = client._transport.app.state.photo_cache.redis
-    keys = [f"fit:photo:{profile}:weight-v1:test", f"fit:meal-photo-first:{profile}:{uuid4()}"]
+    keys = [f"fit:photo:{profile}:weight-v1:test", f"fit:meal-photo-review:{profile}:{uuid4()}"]
     other_key = f"fit:photo:{other_id}:weight-v1:test"
     await redis.set(other_key, "test", ex=60)
     for key in keys:
@@ -50,6 +81,11 @@ async def test_export_and_withdraw(auth_case):
     assert file.headers["cache-control"] == "no-store"
     assert file.headers["content-disposition"].startswith("attachment;")
     data = file.json()
+    assert any(row["id"] == call_id and row["feedback"] == "down" for row in data["ai_calls"])
+    edit, = data["ai_photo_corrections"]
+    assert edit["item_id"] == item["item_id"] and edit["predicted_dish"] == "trung-chien"
+    assert edit["selected_factor"] == 1.25 and edit["selected_quantity"] == 2
+    assert data["ai_questions"][0]["question"] == question
     consent, = data["health_consents"]
     assert consent["version"] and consent["accepted_at"] and data["health_profiles"]
     assert data["meal_logs"][0]["id"] == data["meal_favorites"][0]["meal_id"] == meal["id"]
@@ -60,7 +96,18 @@ async def test_export_and_withdraw(auth_case):
     assert set(event) == {"id", "profile_id", "kind", "day", "created_at"}
     result = await client.post(withdraw, headers=owner, json={"password": PASSWORD})
     assert result.status_code == 204
+    assert await db.scalar(select(ai_calls.c.id).where(
+        ai_calls.c.profile_id == UUID(profile),
+    )) is None
+    assert await db.scalar(select(ai_questions.c.call_id).where(
+        ai_questions.c.call_id == UUID(call_id),
+    )) is None
+    assert await db.scalar(select(ai_photo_corrections.c.item_id).where(
+        ai_photo_corrections.c.meal_id == UUID(meal["id"]),
+    )) is None
     assert not await redis.exists(*keys)
+    assert not await redis.keys(f"fit:coach-session:{profile}:*")
+    assert (await client.post(feedback, headers=owner, json=vote)).status_code == 404
     assert await redis.exists(other_key)
     untouched = await client.get(f"/profiles/{other_id}/health", headers=other)
     assert untouched.json()["stage"] == "ready"

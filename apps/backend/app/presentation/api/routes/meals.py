@@ -49,7 +49,6 @@ from app.domain.nutrition.meals import (
     meal_item,
     normalize_barcode,
 )
-from app.domain.text import terms
 from app.presentation.api.auth_dependencies import Auth, CurrentActor
 from app.presentation.api.dependencies import BackupAI, Meals
 from app.presentation.api.photo_upload import PHOTO_REQUEST, local_vision, read_photo_upload
@@ -183,6 +182,8 @@ class DraftInput(BaseModel):
 
     items: Annotated[list[ItemInput], Field(min_length=1, max_length=12)]
     photo_review_id: UUID | None = None
+    share_corrections: StrictBool = False
+    photo_item_ids: Annotated[list[UUID], Field(max_length=5)] = []
     client_id: UUID | None = None
     confirm_unusual: StrictBool = False
     day: date | None = None
@@ -340,11 +341,8 @@ async def log_meal_photo(
     review_id = None
     if preview.suggestions:
         review_id = uuid4()
-        first = preview.suggestions[0]
-        choice = ("dish:" + first.dish_id if first.dish_id
-                  else "name:" + " ".join(terms(first.name)))
         async with photo_write(service.health, actor.profile_id):
-            await state.photo_cache.remember_photo(actor.profile_id, review_id, result, choice)
+            await state.photo_cache.remember_photo(actor.profile_id, review_id, result)
     return replace(preview, day=day, meal_type=meal_type, photo_review_id=review_id)
 
 
@@ -384,6 +382,8 @@ class RepeatMealInput(BaseModel):
 # nnkienn: gửi lựa chọn món/cỡ qua luồng ghi bữa hiện có
 class MealSelectionInput(RepeatMealInput):
     photo_review_id: UUID | None = None
+    share_corrections: StrictBool = False
+    photo_item_ids: Annotated[list[UUID], Field(max_length=5)] = []
     items: Annotated[list[DishSelection | ItemInput], Field(min_length=1, max_length=12)]
 
 
@@ -401,6 +401,7 @@ async def log_meal_selection(
         actor, day=payload.day, meal_type=payload.meal_type,
         client_id=payload.client_id, selected=portions, confirm_unusual=payload.confirm_unusual,
         photo_review_id=payload.photo_review_id,
+        shared_items=payload.photo_item_ids if payload.share_corrections else None,
     )
 
 
@@ -438,6 +439,7 @@ async def draft_meal(
                 for item in payload.items], payload.day, payload.meal_type,
         client_id=payload.client_id, confirm_unusual=payload.confirm_unusual,
         photo_review_id=payload.photo_review_id,
+        shared_items=payload.photo_item_ids if payload.share_corrections else None,
     )
 
 

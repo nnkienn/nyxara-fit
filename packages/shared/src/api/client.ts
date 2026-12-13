@@ -100,3 +100,16 @@ export async function sendCoachMessage(
   if (!answer || typeof answer !== "object") throw new FitApiError(502);
   return answer;
 }
+
+// nnkienn: web và Expo chỉ gửi câu hỏi với đánh giá chưa hữu ích có chọn chia sẻ
+export async function sendCoachFeedback(
+  api: ReturnType<typeof createFitApi>, callId: string,
+  feedback: components["schemas"]["CoachFeedback"]["feedback"], question?: string,
+) {
+  const share = feedback === "down" && question !== undefined;
+  apiData(await api.POST("/coach/messages/{call_id}/feedback", {
+    params: { path: { call_id: callId } },
+    body: { feedback, share_question: share, question: share ? question : undefined },
+  }));
+  return { feedback, share_question: share };
+}

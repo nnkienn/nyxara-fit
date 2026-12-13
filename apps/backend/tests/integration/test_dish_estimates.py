@@ -73,6 +73,12 @@ async def test_estimate_cache_and_admin_review(auth_case):
     assert len(model.calls) == 6 and len(json.loads(model.calls[0].prompt)["examples"]) == 3
     cached = await client.post("/meals/estimate", json={"name": "cha mau"}, headers=people[1][1])
     assert cached.json() == data and len(model.calls) == 6
+    export = await client.get(f"/profiles/{people[0][0]}/data", headers=headers)
+    calls = [row for row in export.json()["ai_calls"] if row["flow"] == "estimate"]
+    assert len(calls) == 6 and len({row["request_id"] for row in calls}) == 1
+    assert all(row["outcome"] == "ok" and row["cost_usd"] is None for row in calls)
+    assert sum(row["prompt_version"] == "dish_usda_match_v2" for row in calls) == 3
+
     # nnkienn: mã ngoài enum luôn dẫn đến nhập tay, kể cả khi các lần đo chạy song song
     def invalid_response(call):
         if call.system == DISH_ANALYSIS_V1:
@@ -265,7 +271,7 @@ async def test_photo_estimate_uses_observed_grams(auth_case):
     saved = await state.photo_cache.photo_estimate(UUID(person), UUID(data["photo_estimate_id"]))
     assert saved is None
     other_review = UUID(separate["photo_review_id"])
-    assert await state.photo_cache.first_photo_choice(UUID(other), other_review)
+    assert await state.photo_cache.photo_review(UUID(other), other_review)
 
 
 # nnkienn: kiểm checksum trước khi đọc bản phát hành mẫu, giữ bản ghi thiếu chất

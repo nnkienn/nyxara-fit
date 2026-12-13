@@ -1,4 +1,5 @@
 from contextlib import AbstractAsyncContextManager
+from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Protocol
 from uuid import UUID
@@ -14,11 +15,29 @@ class FoodCatalog(Protocol):
     async def by_barcode(self, barcode: str) -> FoodLabel: ...
 
 
+# nnkienn: dữ liệu sửa của từng món, không lưu ảnh hay các món không đổi
+@dataclass(frozen=True)
+class PhotoCorrection:
+    item_id: UUID
+    predicted_dish: str
+    selected_dish: str
+    predicted_factor: float | None
+    selected_factor: float | None
+    predicted_quantity: float | None
+    selected_quantity: float | None
+    predicted_options: tuple[str, ...]
+    selected_options: tuple[str, ...]
+    selected_grams: float | None
+
+
 # nnkienn: giao dịch và truy vấn nhật ký không phụ thuộc SQLAlchemy
 class MealStore(Protocol):
     def transaction(self) -> AbstractAsyncContextManager: ...
     # nnkienn: hỗ trợ ghi từ hàng đợi theo mã của thiết bị
-    async def add(self, profile_id: UUID, meal: Meal, client_id: UUID | None = None) -> None: ...
+    async def add(
+        self, profile_id: UUID, meal: Meal, client_id: UUID | None = None,
+        corrections: tuple[PhotoCorrection, ...] = (),
+    ) -> None: ...
     # nnkienn: tìm lần ghi trước theo mã do thiết bị sinh trong cùng hồ sơ
     async def by_client_id(self, profile_id: UUID, client_id: UUID) -> Meal | None: ...
     async def get(self, profile_id: UUID, meal_id: UUID) -> Meal: ...
@@ -62,8 +81,6 @@ class EstimateStore(Protocol):
 class PhotoReviewStore(Protocol):
     # nnkienn: xoá mọi bản xem trước khi chủ hồ sơ rút đồng ý
     async def clear_profile(self, profile_id: UUID) -> None: ...
-
-    async def first_photo_choice(self, profile_id: UUID, key: UUID) -> str | None: ...
 
     # nnkienn: chỉ hồ sơ tạo ước tính được dùng nhãn ảnh để ghi bữa
     async def photo_estimate(self, profile_id: UUID, key: UUID) -> FoodLabel | None: ...

@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from app.application.ai_calls import Flow, local_result
 from app.application.nutrition.food_search import FoodSearch
 from app.application.nutrition.meals import CatalogFood, FoodPortion
 from app.application.training.exercise_retrieval import ExerciseRetriever
@@ -48,6 +49,7 @@ from app.infrastructure.adapters.auth.passkeys import WebAuthnPasskeys
 from app.infrastructure.adapters.auth.rate_limiter import RedisAuthLimiter
 from app.infrastructure.adapters.auth.totp import EncryptedTotp
 from app.infrastructure.adapters.exercises.catalog import load_catalog
+from app.infrastructure.adapters.llm.metrics import collect_calls
 from app.infrastructure.adapters.llm.openai_compatible import (
     LocalReranker,
     OpenAICompatibleEmbedder,
@@ -58,7 +60,7 @@ from app.infrastructure.adapters.llm.photo_cache import RedisPhotoCache
 from app.infrastructure.adapters.meals.catalog import load_dishes, load_foods
 from app.infrastructure.adapters.meals.open_food_facts import OpenFoodFacts
 from app.infrastructure.database import create_database_engine
-from app.presentation.api.auth_dependencies import enforce_csrf
+from app.presentation.api.auth_dependencies import CurrentActor, enforce_csrf
 from app.presentation.api.routes.admin import router as admin_router
 from app.presentation.api.routes.ai_preferences import router as ai_preferences_router
 from app.presentation.api.routes.auth import router as auth_router
@@ -170,7 +172,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if embedding_http:
             embedder = OpenAICompatibleEmbedder(
                 embedding_http, settings.food_embedding_model,
-                settings.llm_backup_embedding_dimensions,
+                settings.llm_backup_embedding_dimensions, provider="backup",
             )
         food_search = FoodSearch(
             {key: (food.label.name, *food.aliases) for key, food in app.state.foods.items()},
@@ -179,11 +181,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.food_search = food_search
         if embedder is not None:
             # nnkienn: dựng chỉ mục món nền ngay khi khởi động để request đầu không chờ embed cả kho
-            food_search.index_task = asyncio.create_task(food_search.build_index(embedder))
+            async def build_food_index():
+                async with collect_calls(app.state.session_factory, settings, None):
+                    return await food_search.build_index(embedder)
+
+            food_search.index_task = asyncio.create_task(build_food_index())
         app.state.settings = settings
         app.state.vapid_key = settings.vapid_private_key()
         app.state.llm_backup = (
-            OpenAICompatibleLLM(backup_http, settings.llm_backup_model) if backup_http else None
+            OpenAICompatibleLLM(backup_http, settings.llm_backup_model, provider="backup")
+            if backup_http else None
         )
         app.state.passwords = passwords
         app.state.totp = totp
@@ -258,6 +265,25 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+# nnkienn: giữ ngữ cảnh riêng cho từng request, chỉ lấy hồ sơ đích đã được use case kiểm
+async def measure_ai(request: Request, actor: CurrentActor) -> AsyncIterator[None]:
+    state = request.app.state
+    operation = request.scope["route"].operation_id
+    profile = actor.profile_id
+    if operation == "createPlan":
+        profile = request.path_params["profile_id"]
+    async with collect_calls(state.session_factory, state.settings, profile):
+        try:
+            yield
+        except AIQuotaExceeded:
+            flows: dict[str, Flow] = {
+                "sendCoachMessage": "coach", "estimateMeal": "estimate",
+                "recognizeWeightPhoto": "weight_photo", "logMealPhoto": "photo",
+            }
+            local_result(flows[operation], "quota", "quota")
+            raise
+
+
 # nnkienn: đăng ký endpoint, lớp kiểm tra CSRF và các bộ xử lý lỗi dùng chung
 def create_app() -> FastAPI:
     api = FastAPI(
@@ -274,12 +300,13 @@ def create_app() -> FastAPI:
     api.include_router(ai_preferences_router)
     api.include_router(push_router)
     api.include_router(health_router)
-    api.include_router(plans_router)
+    measured = [Depends(measure_ai, scope="function")]
+    api.include_router(plans_router, dependencies=measured)
     api.include_router(workouts_router)
     api.include_router(exercise_guides_router)
-    api.include_router(coach_router)
-    api.include_router(meals_router)
-    api.include_router(tracking_router)
+    api.include_router(coach_router, dependencies=measured)
+    api.include_router(meals_router, dependencies=measured)
+    api.include_router(tracking_router, dependencies=measured)
     api.include_router(admin_router)
     mimetypes.add_type("image/webp", ".webp")
     api.mount(

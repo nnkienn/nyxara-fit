@@ -59,7 +59,7 @@ export function MealComposer({ model }: { model: ReturnType<typeof useMealJourna
     </div>}
     <div className={draft ? undefined : "flow"} hidden={!!draft}>
       {suggestions && <MealRecognition key={`recognition-${model.recognitionVersion}`} suggestions={suggestions}
-        busy={busy} photoReviewId={photoReviewId} onPreview={(items, names) => preview(items, names, photoReviewId)} />}
+        busy={busy} photoReviewId={photoReviewId} onPreview={(items, names, shared) => preview(items, names, photoReviewId, shared)} />}
       <DishPicker key={`catalog-${composerVersion}`} seed={dishSeed} busy={busy} onPick={(item, name) => preview([item], [name])}
         onManual={name => setManual({ version: composerVersion, name })} />
       {!dishSeed && <LabelEntry key={`manual-${composerVersion}-${manual?.name ?? ""}`} busy={busy} onPreview={preview}

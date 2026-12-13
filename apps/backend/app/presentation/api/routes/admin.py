@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, Field, StrictBool
 
 from app.application.auth.authorization import authorize
@@ -9,7 +9,7 @@ from app.domain.nutrition.estimates import DishCandidate, PhotoQuality
 from app.domain.nutrition.meals import MissingDish
 from app.domain.tracking import ProductMetrics
 from app.domain.training.catalog import CatalogExercise
-from app.infrastructure.adapters.llm.metrics import prometheus_text
+from app.infrastructure.adapters.llm.metrics import AIMetric, dashboard, prometheus_text
 from app.presentation.api.auth_dependencies import CurrentActor
 from app.presentation.api.dependencies import Meals, Tracking, VideoReviews
 
@@ -18,13 +18,24 @@ router = APIRouter(prefix="/admin", tags=["Quản trị"])
 
 # nnkienn: cho phép admin đã xác thực hai bước xem thống kê AI tổng hợp
 @router.get("/ai-metrics", include_in_schema=False)
-async def ai_metrics(actor: CurrentActor) -> Response:
+async def ai_metrics(actor: CurrentActor, request: Request) -> Response:
     authorize(actor, "admin", actor.profile_id)
+    async with request.app.state.session_factory() as db:
+        content = await prometheus_text(db)
     return Response(
-        prometheus_text(),
+        content,
         media_type="text/plain; version=0.0.4",
         headers={"Cache-Control": "no-store"},
     )
+
+
+# nnkienn: báo cáo chi phí AI bảy ngày chỉ dành cho quản trị đã qua hai bước
+@router.get("/ai-usage", operation_id="getAIUsage")
+async def ai_usage(actor: CurrentActor, request: Request, response: Response) -> list[AIMetric]:
+    authorize(actor, "admin", actor.profile_id)
+    response.headers["Cache-Control"] = "no-store"
+    async with request.app.state.session_factory() as db:
+        return await dashboard(db, request.app.state.settings)
 
 
 # nnkienn: chỉ trả danh mục biên tập, không đưa dữ liệu sức khỏe vào trang quản trị

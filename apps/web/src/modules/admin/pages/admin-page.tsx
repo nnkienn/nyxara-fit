@@ -21,6 +21,7 @@ export default function AdminPage() {
   const { t } = useFitCopy();
   const copy = t.admin;
   const router = useRouter();
+  const [usage, setUsage] = useState<components["schemas"]["AIMetric"][]>();
   const [metrics, setMetrics] = useState<components["schemas"]["ProductMetrics"]>();
   const [videos, setVideos] = useState<Video[]>();
   const [selected, setSelected] = useState<Video>();
@@ -45,6 +46,7 @@ export default function AdminPage() {
       }
       setVideos(apiData(await browserApi.GET("/admin/videos")));
       setMetrics(apiData(await browserApi.GET("/admin/metrics")));
+      setUsage(apiData(await browserApi.GET("/admin/ai-usage")));
     } catch (failure) {
       if (failure instanceof FitApiError && failure.status === 401) router.replace("/login");
       else setError(errorText(failure, t.error));
@@ -106,8 +108,9 @@ export default function AdminPage() {
       {error && <Notice status="alert">{error}</Notice>}
       {notice && <Notice>{notice}</Notice>}
       {!videos && (error ? <button className="secondary" onClick={load}>{t.retry}</button> : <Loading />)}
+      {usage && <AIUsage data={usage} />}
       {metrics && <MetricsTable data={metrics} />}
-      {videos && !metrics && error && <button className="secondary" onClick={load}>{t.retry}</button>}
+      {videos && !usage && error && <button className="secondary" onClick={load}>{t.retry}</button>}
       {videos && <div className="admin-grid">
         <section className="panel flow">
           <h2>{copy.all}</h2>
@@ -179,5 +182,38 @@ function MetricsTable({ data }: { data: components["schemas"]["ProductMetrics"] 
         </table>
       </div>
     </div>
+  </section>;
+}
+
+// nnkienn: hiện số liệu và cảnh báo theo ngày do máy chủ tính, phân biệt thiếu giá với miễn phí
+function AIUsage({ data }: { data: components["schemas"]["AIMetric"][] }) {
+  const { t: { aiUsage: copy }, locale } = useFitCopy();
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const usd = new Intl.NumberFormat(locale, { maximumFractionDigits: 10 });
+  return <section className="panel flow">
+    <h2>{copy.title}</h2>
+    {data.map(row => (row.cost_alert || row.error_alert) && <Notice key={row.day} status="alert">
+      {row.day} · {[row.cost_alert && copy.budget, row.error_alert && copy.alert].filter(Boolean).join(" · ")}
+    </Notice>)}
+    {!data.length ? <p>{copy.empty}</p> : <div className="max-h-96 overflow-auto">
+      <table className="w-full text-right tabular-nums whitespace-nowrap">
+        <thead><tr>{[copy.date, copy.flow, copy.model, copy.total, copy.cost, copy.latency, copy.errors,
+          copy.down, copy.outcomes].map(label => <th className="p-2" scope="col" key={label}>{label}</th>)}</tr></thead>
+        <tbody>{data.map(row => <tr key={JSON.stringify([row.day, row.flow, row.model])}
+          className={row.flow === null ? "font-bold" : undefined}>
+          <th className="p-2" scope="row">{row.day}</th>
+          <td className="p-2">{row.flow ? copy.flows[row.flow] : copy.daily}</td>
+          <td className="p-2">{row.flow === null ? "—" : row.model ?? copy.local}</td>
+          <td className="p-2">{number.format(row.total)}</td>
+          <td className="p-2">{usd.format(row.cost_usd)}
+            {row.unpriced > 0 && <div className="muted">{copy.unpriced} · {row.unpriced}</div>}</td>
+          <td className="p-2">{number.format(row.p50_ms)} / {number.format(row.p95_ms)}</td>
+          <td className="p-2">{number.format(row.error_pct)}%</td>
+          <td className="p-2">{row.down_pct === null ? "—" : number.format(row.down_pct) + "%"}</td>
+          <td className="p-2 text-left">{Object.entries(copy.labels).map(([key, label]) =>
+            row.outcome_pct[key] > 0 && <div key={key}>{label} · {number.format(row.outcome_pct[key])}%</div>)}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>}
   </section>;
 }

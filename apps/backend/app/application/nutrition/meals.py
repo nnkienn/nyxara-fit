@@ -21,6 +21,7 @@ from pydantic import (
     model_validator,
 )
 
+from app.application.ai_calls import attempt, local_result
 from app.application.auth.authorization import authorize
 from app.application.health.ai_preferences import AIBackup
 from app.application.health.profile import effective_nutrition, require_health, tracking_day
@@ -98,7 +99,7 @@ from app.domain.nutrition.meals import (
 )
 from app.domain.ports.health import HealthStore
 from app.domain.ports.llm import LLMClient, LLMUnavailable, VisionClient
-from app.domain.ports.meals import FoodCatalog, MealStore, PhotoReviewStore
+from app.domain.ports.meals import FoodCatalog, MealStore, PhotoCorrection, PhotoReviewStore
 from app.domain.ports.tracking import TrackingStore
 from app.domain.text import terms
 
@@ -300,6 +301,12 @@ class PhotoDecisions(BaseModel):
     items: Annotated[list[PhotoDecision], Field(max_length=5)]
 
 
+# nnkienn: truy xuất bản xem trước theo hồ sơ, kể cả khi người dùng đã bỏ bớt món
+class MealPhotoStore(PhotoReviewStore, Protocol):
+    # nnkienn: đối chiếu mã với dữ liệu trong cache
+    async def photo_review(self, profile_id: UUID, key: UUID) -> tuple[PhotoDish, ...]: ...
+
+
 # nnkienn: kết quả nhận diện giữ nguyên trước khi áp khẩu phần của hồ sơ
 @dataclass(frozen=True)
 class PhotoDish:
@@ -307,6 +314,44 @@ class PhotoDish:
     observation: PhotoObservation
     choice: PhotoDecision
     candidates: tuple[str, ...]
+
+    # nnkienn: giữ đúng lượng ước tính ban đầu để đối chiếu sau khi sửa gram
+    def estimated_grams(self, label: FoodLabel) -> float:
+        value = Decimal(str(label.reference_amount)) * Decimal(str(self.observation.quantity or 1))
+        return float(round_half_up(value, 2))
+
+    # nnkienn: phân biệt đổi món, số phần và cỡ mỗi phần, giữ gram nếu nhập trực tiếp
+    def compare(
+        self, portion: ManualPortion | BarcodePortion | CatalogPortion | DishSelection
+        | EstimatePortion | RecipeSelection, item: MealItem,
+    ) -> tuple[bool, PhotoCorrection | None]:
+        guess = self.choice
+        predicted = guess.dish_id if guess.dish_id != "other" else self.observation.name
+        picked = item.food.name
+        quantity = factor = None
+        options = ()
+        if isinstance(portion, DishSelection):
+            picked = portion.dish_id
+            options = portion.options
+            if portion.grams is None:
+                factor = portion.portion_factor or float(SIZE_FACTORS[portion.size])
+                quantity = portion.quantity
+        elif isinstance(portion, CatalogPortion):
+            picked = portion.food_id
+        elif isinstance(portion, EstimatePortion) and portion.from_photo:
+            if portion.estimate_id != self.id:
+                raise InvalidMeal("Ước tính không khớp với món trong ảnh.")
+            if item.amount == self.estimated_grams(item.food):
+                return False, None
+        different = terms(predicted) != terms(picked)
+        if (not different and factor is not None and factor == guess.factor
+                and quantity == (self.observation.quantity or 1)
+                and set(options) == set(guess.options)):
+            return False, None
+        return different, PhotoCorrection(
+            self.id, predicted, picked, guess.factor, factor, self.observation.quantity,
+            quantity, tuple(guess.options), options, item.amount if item.food.unit == "g" else None,
+        )
 
 
 # nnkienn: lưu cảnh và món có mã để lần ước tính lấy đúng quan sát
@@ -503,11 +548,11 @@ async def model_mentions(model: LLMClient, text: str) -> list[MealMention] | Non
     for _ in range(2):
         try:
             async with asyncio.timeout(10):
-                raw = await model.complete_json(MEAL_LOG_V1, text, schema=MEAL_MENTIONS_SCHEMA)
+                with attempt("text_meal", "meal_log_v1", model):
+                    raw = await model.complete_json(MEAL_LOG_V1, text, schema=MEAL_MENTIONS_SCHEMA)
+                    return MealMentions.model_validate_json(raw).items
         except (LLMUnavailable, TimeoutError):
             return None
-        try:
-            return MealMentions.model_validate_json(raw).items
         except ValidationError:
             continue
     return None
@@ -532,7 +577,7 @@ class MealService:
         limit_lookup: Callable[[str], Awaitable[None]], foods: dict[str, CatalogFood],
         search: FoodSearch, limit_search: Callable[[str], Awaitable[None]],
         *, dishes: dict[str, Dish], tracking: TrackingStore, exercise_met: dict[str, float],
-        dish_catalog: DishCatalogExport, estimator: DishEstimator, photos: PhotoReviewStore,
+        dish_catalog: DishCatalogExport, estimator: DishEstimator, photos: MealPhotoStore,
         search_backup: AIBackup | None = None,
     ) -> None:
         self.meals = meals
@@ -755,6 +800,7 @@ class MealService:
             else:
                 await self.limit_search(str(actor.profile_id))
         if estimate is None:
+            local_result("estimate", "dish_analysis_v1")
             return NutritionQuote(
                 "manual", message="Chưa đủ dữ liệu cho món này. Bạn nhập tay nhé.",
             )
@@ -810,6 +856,7 @@ class MealService:
             model = await backup.backup_for(actor, actor.profile_id)
             mentions = await model_mentions(model, text) if model else None
         if mentions is None:
+            local_result("text_meal", "meal_log_v1")
             return replace(preview, suggestions=await self._with_candidates(
                 actor, preview.suggestions,
             ))
@@ -830,10 +877,11 @@ class MealService:
     async def _recognize_photo(self, image: bytes, vision: VisionClient) -> PhotoRecognition:
         for _ in range(2):
             try:
-                observations = PhotoObservations.model_validate_json(await vision.complete_json(
-                    MEAL_PHOTO_OBSERVE_V3, "Quan sát món trong ảnh.", image=image,
-                    schema=PhotoObservations.model_json_schema(),
-                ))
+                with attempt("photo", "meal_photo_observe_v3", vision):
+                    observations = PhotoObservations.model_validate_json(await vision.complete_json(
+                        MEAL_PHOTO_OBSERVE_V3, "Quan sát món trong ảnh.", image=image,
+                        schema=PhotoObservations.model_json_schema(),
+                    ))
                 break
             except ValidationError:
                 continue
@@ -862,13 +910,14 @@ class MealService:
         ], ensure_ascii=False)
         for _ in range(2):
             try:
-                decisions = PhotoDecisions.model_validate_json(await vision.complete_json(
-                    MEAL_PHOTO_SELECT_V3, prompt, image=image,
-                    schema=PhotoDecisions.model_json_schema(),
-                ))
-                items = tuple(zip(observations.items, decisions.items, candidates, strict=True))
-                for _, decision, keys in items:
-                    self._validate_photo_choice(decision, keys)
+                with attempt("photo", "meal_photo_select_v3", vision):
+                    decisions = PhotoDecisions.model_validate_json(await vision.complete_json(
+                        MEAL_PHOTO_SELECT_V3, prompt, image=image,
+                        schema=PhotoDecisions.model_json_schema(),
+                    ))
+                    items = tuple(zip(observations.items, decisions.items, candidates, strict=True))
+                    for _, decision, keys in items:
+                        self._validate_photo_choice(decision, keys)
                 return PhotoRecognition("food", tuple(
                     PhotoDish(uuid4(), part, decision, keys) for part, decision, keys in items
                 ))
@@ -999,10 +1048,10 @@ class MealService:
     ) -> float:
         if amount is not None:
             return amount
-        value = Decimal(str(label.reference_amount)) * Decimal(str(part.observation.quantity or 1))
+        value = part.estimated_grams(label)
         if value > 3000:
             raise InvalidMeal("Ảnh cho thấy nhiều phần. Bạn nhập lại lượng đã ăn nhé.")
-        return float(round_half_up(value, 2))
+        return value
 
     # nnkienn: trả số cho phần đang chọn và các cỡ có thể đổi ở bản xem trước
     def _dish_suggestion(
@@ -1045,11 +1094,13 @@ class MealService:
         ] = (),
         client_id: UUID | None = None, confirm_unusual: bool = False,
         photo_review_id: UUID | None = None,
+        shared_items: list[UUID] | None = None,
     ) -> MealLog:
         if selected:
             meal = await self.draft(
                 actor, selected, day, meal_type, client_id=client_id, confirm=True,
                 confirm_unusual=confirm_unusual, photo_review_id=photo_review_id,
+                shared_items=shared_items,
             )
             daily = await self.today(actor, 1, 0)
             return MealLog("saved", (), meal, daily.remaining_calories)
@@ -1133,6 +1184,7 @@ class MealService:
         day: date | None = None, meal_type: MealType | None = None, *,
         client_id: UUID | None = None, confirm: bool = False, confirm_unusual: bool = False,
         photo_review_id: UUID | None = None,
+        shared_items: list[UUID] | None = None,
     ) -> Meal:
         profile_id = actor.profile_id
         authorize(actor, "write_meal", profile_id)
@@ -1227,26 +1279,34 @@ class MealService:
             items.append(meal_item(label, portion.amount))
 
         changed = None
-        if photo_review_id is not None:
-            first = await self.photos.first_photo_choice(profile_id, photo_review_id)
-            if first is None:
-                raise InvalidMeal("Bản xem trước đã hết hạn. Bạn đọc lại ảnh để xác nhận nhé.")
-            selected = portions[0]
-            dish_id = (selected.dish_id if isinstance(selected, DishSelection)
-                       else selected.food_id if isinstance(selected, CatalogPortion) else None)
-            picked = ("dish:" + dish_id if first.startswith("dish:") and dish_id
-                      else "name:" + " ".join(terms(items[0].food.name)))
-            changed = picked != first
+        corrections = []
+        review = (await self.photos.photo_review(profile_id, photo_review_id)
+                  if photo_review_id else ())
+        if photo_review_id and not review:
+            raise InvalidMeal("Bản xem trước đã hết hạn. Bạn đọc lại ảnh để xác nhận nhé.")
+        if shared_items is not None:
+            originals = {part.id: part for part in review}
+            if (len(shared_items) != len(items) or len(set(shared_items)) != len(items)
+                    or not originals.keys() >= set(shared_items)):
+                raise InvalidMeal("Mã món không khớp với ảnh. Bạn xem lại nhé.")
+            for key, portion, item in zip(shared_items, portions, items, strict=True):
+                different, correction = originals[key].compare(portion, item)
+                if key == review[0].id:
+                    changed = different
+                if correction:
+                    corrections.append(correction)
         return await self._save_draft(
             actor, tuple(items), day, meal_type, client_id, confirm,
             confirm_unusual=confirm_unusual, photo_first_changed=changed,
+            corrections=tuple(corrections),
         )
 
     # nnkienn: lưu bản nháp cùng ngày và loại bữa cho món mới hoặc bữa ăn lại
     async def _save_draft(self, actor: Actor, items: tuple[MealItem, ...], day: date | None,
                           meal_type: MealType | None, client_id: UUID | None = None,
                           confirm: bool = False, *, confirm_unusual: bool = False,
-                          photo_first_changed: bool | None = None) -> Meal:
+                          photo_first_changed: bool | None = None,
+                          corrections: tuple[PhotoCorrection, ...] = ()) -> Meal:
         profile_id = actor.profile_id
         async with self.meals.transaction():
             await self.health.lock_profile(profile_id)
@@ -1268,7 +1328,7 @@ class MealService:
                 macros=sum_macros(item.macros for item in items), meal_type=meal_type,
                 photo_first_changed=photo_first_changed,
             )
-            await self.meals.add(profile_id, meal, client_id)
+            await self.meals.add(profile_id, meal, client_id, corrections)
             return (
                 await self._confirm_locked(profile_id, meal.id, now, confirm_unusual)
                 if confirm else meal

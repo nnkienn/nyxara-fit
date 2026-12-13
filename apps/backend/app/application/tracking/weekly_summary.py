@@ -7,6 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from app.application.ai_calls import attempt, local_result
 from app.domain.nutrition.calories import CalorieReview
 from app.domain.nutrition.energy import WeeklyNutrition
 from app.domain.ports.llm import LLMClient, LLMUnavailable
@@ -63,16 +64,20 @@ async def weekly_message(
         "Chọn lời động viên tiếng Việt phù hợp cho tuần này. "
         "Trả JSON {\"message\": <một khóa có trong choices>}."
     )
-    for attempt in range(2):
-        model = local if attempt == 0 else (await backup() if backup else None)
+    for index in range(2):
+        model = local if index == 0 else (await backup() if backup else None)
         if model is None:
             continue
         try:
-            async with asyncio.timeout(5):
-                raw = await model.complete_json(system, prompt)
-                choice = SummaryChoice.model_validate_json(raw)
-            if choice.message in choices:
-                return WEEK_MESSAGES[choice.message]
+            with attempt("weekly", "weekly_v1", model):
+                async with asyncio.timeout(5):
+                    raw = await model.complete_json(system, prompt)
+                    choice = SummaryChoice.model_validate_json(raw)
+                if choice.message in choices:
+                    return WEEK_MESSAGES[choice.message]
+                raise ValueError
         except (LLMUnavailable, TimeoutError, ValueError):
             continue
+    if local or backup:
+        local_result("weekly", "weekly_v1")
     return WEEK_MESSAGES[choices[0]]

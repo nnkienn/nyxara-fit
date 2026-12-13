@@ -1,4 +1,19 @@
 export const standard = {
+  feedback: {
+    up: "Hữu ích", down: "Chưa hữu ích", thanks: "Cảm ơn bạn đã góp ý!",
+    share: "Gửi kèm câu hỏi để mình cải thiện câu trả lời",
+    corrections: "Gửi phần sửa món và khẩu phần để mình nhận diện tốt hơn. Ảnh không được gửi kèm.",
+  },
+  aiUsage: {
+    title: "Hoạt động AI trong 7 ngày qua", date: "Ngày", flow: "Luồng", model: "Mô hình", total: "Lượt",
+    daily: "Tổng ngày", local: "Không gọi mô hình", cost: "Chi phí đã biết (USD)", latency: "p50 / p95 (ms)",
+    down: "👎 trong đánh giá", outcomes: "Kết quả", errors: "Tỷ lệ lỗi", empty: "Chưa có lượt AI nào.",
+    budget: "Chi phí ngày vượt ngân sách", alert: "Tỷ lệ lỗi vượt ngưỡng", unpriced: "Lượt thiếu giá hoặc số token",
+    flows: { coach: "Trò chuyện", photo: "Ảnh món", weight_photo: "Ảnh cân", estimate: "Ước tính món",
+      text_meal: "Ghi bữa bằng chữ", guide: "Hướng dẫn bài tập", plan: "Lộ trình", weekly: "Báo cáo tuần",
+      guide_index: "Lập chỉ mục hướng dẫn", food_index: "Lập chỉ mục món", food_search: "Tìm món" },
+    labels: { ok: "Thành công", fallback_template: "Dùng mẫu", timeout: "Quá giờ", invalid_json: "Sai định dạng", quota: "Hết lượt", error: "Lỗi" },
+  },
   weightPhoto: {
     choose: "Chụp hoặc chọn ảnh mặt cân",
     hint: "Mình sẽ đọc số trên mặt cân để bạn kiểm tra trước khi lưu.",
@@ -822,6 +837,7 @@ export const standard = {
         { title: "Hồ sơ và nhật ký", body: "Ngày sinh, giới tính, chiều cao, cân nặng, mục tiêu và mức vận động giúp tính chỉ số. Khi bạn xin lịch tập, mình dùng thêm kinh nghiệm, dụng cụ, vùng đau và câu trả lời sàng lọc. Mình lưu bữa ăn, khẩu phần, nước uống, các lần cân, lịch và buổi tập, vận động tự do để lập báo cáo và theo dõi thói quen." },
         { title: "Ảnh món ăn và ảnh cân", body: "Máy chủ xóa thông tin đính kèm ảnh và xử lý ảnh trong bộ nhớ khi nhận yêu cầu. Bộ nhớ đệm giữ mã băm của ảnh đã làm sạch và kết quả nhận diện trong 10 phút. Với ảnh món ăn, tên món đề xuất đầu tiên được giữ trong 24 giờ để đối chiếu lựa chọn. Bữa đã ghi có thể lưu việc bạn đổi món đề xuất. Trên điện thoại, khi dọn ảnh chờ đồng bộ, app chỉ giữ tối đa 20 ảnh mới nhất chưa đủ 7 ngày cho mỗi hồ sơ." },
         { title: "Trò chuyện với người đồng hành", body: "Để trả lời đúng ngữ cảnh, ứng dụng gửi tin nhắn và tối đa 8 lượt trò chuyện trước đó. Ứng dụng giữ lịch sử hội thoại ở phía bạn. Máy chủ lưu các mục nhật ký bạn ghi qua trò chuyện. Đừng đưa thông tin nhận dạng vào tin nhắn hoặc ảnh nhé." },
+        { title: "Góp ý cho AI", body: "Mình ghi lại lượt dùng mô hình, thời gian trả lời, chi phí ước tính và đánh giá của bạn. Chỉ khi bạn chọn chia sẻ để cải thiện AI, mình mới lưu riêng câu hỏi kèm đánh giá chưa hữu ích hoặc phần bạn sửa món và lượng ăn. Phần góp ý không kèm ảnh. Bạn có thể tải dữ liệu hoặc rút lại đồng ý trong Cài đặt." },
         { title: "Lựa chọn AI bên thứ ba", body: "Chỉ khi bạn đồng ý riêng với thông báo về nhà cung cấp, hệ thống mới gửi dữ liệu cần cho yêu cầu tới AI dự phòng. Dữ liệu có thể gồm ảnh hoặc mô tả món ăn, từ khóa tìm món, tin nhắn, ngữ cảnh ăn uống và tập luyện. Nếu nhà cung cấp xử lý ở nước ngoài, dữ liệu có thể được chuyển ra ngoài Việt Nam và chịu chính sách lưu trữ của họ. Bạn có thể tắt lựa chọn này trong Cài đặt trên web. Việc tắt áp dụng cho các yêu cầu tiếp theo." },
         { title: "Hồ sơ người thân", body: "Người quản lý có thể tạo hồ sơ, cấp mã đăng nhập, xem báo cáo, hỗ trợ cập nhật hồ sơ và lịch tập hoặc xóa hồ sơ được quản lý. Người dùng hồ sơ tự đồng ý trên máy của mình. Chỉ đưa mã đăng nhập cho đúng người nhé." },
         { title: "Đo mức sử dụng và chia sẻ", body: "Nyxara Fit dùng ngày đăng ký, ngày hoạt động, loại và thời điểm sự kiện như chia sẻ hoặc tải thẻ tuần, gửi lời mời để đo mức sử dụng. Các bảng đo gắn với mã hồ sơ, không chứa địa chỉ IP hay nội dung thẻ, bữa ăn, cân nặng hoặc trò chuyện. Quản trị viên xem số tổng hợp. Mình không gửi các chỉ số này cho bên thứ ba. Bạn chọn thông tin trên thẻ và nơi chia sẻ." },
