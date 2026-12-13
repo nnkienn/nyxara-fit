@@ -781,7 +781,7 @@ export const standard = {
       title: "Chính sách quyền riêng tư",
       sections: [
         { title: "Bạn quyết định điều mình được biết", body: "Nyxara Fit dùng dữ liệu để duy trì tài khoản, ghi nhật ký, tính chỉ số, gợi ý lịch tập và cho bạn xem tiến bộ. Theo Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 và Nghị định 356/2025/NĐ-CP, tình trạng sức khỏe là dữ liệu cá nhân nhạy cảm. Mình xin bạn đồng ý trước khi xử lý thông tin sức khỏe. Bạn có thể rút lại đồng ý bất cứ lúc nào." },
-        { title: "Tài khoản và bảo mật", body: "Để đăng nhập và bảo vệ tài khoản, hệ thống lưu email nếu có, mật khẩu đã băm hoặc mã định danh tài khoản liên kết, phương thức xác thực và phiên đăng nhập. Nhật ký bảo mật có thể ghi thời điểm, tên thiết bị và một phần địa chỉ IP." },
+        { title: "Tài khoản và bảo mật", body: "Để đăng nhập và bảo vệ tài khoản, hệ thống lưu email nếu có, mật khẩu đã băm hoặc mã định danh tài khoản liên kết, phương thức xác thực và phiên đăng nhập. Mình lưu gói, thời hạn Pro, lần dùng thử, mã mời và quan hệ giữa hai tài khoản để cộng thưởng. Nhật ký bảo mật có thể ghi thời điểm, tên thiết bị và một phần địa chỉ IP." },
         { title: "Hồ sơ và nhật ký", body: "Ngày sinh, giới tính, chiều cao, cân nặng, mục tiêu và mức vận động giúp tính chỉ số. Khi bạn xin lịch tập, mình dùng thêm kinh nghiệm, dụng cụ, vùng đau và câu trả lời sàng lọc. Mình lưu bữa ăn, khẩu phần, nước uống, các lần cân, lịch và buổi tập, vận động tự do để lập báo cáo và theo dõi thói quen." },
         { title: "Ảnh món ăn và ảnh cân", body: "Máy chủ xóa thông tin đính kèm ảnh và xử lý ảnh trong bộ nhớ khi nhận yêu cầu. Bộ nhớ đệm giữ mã băm của ảnh đã làm sạch và kết quả nhận diện trong 10 phút. Với ảnh món ăn, tên món đề xuất đầu tiên được giữ trong 24 giờ để đối chiếu lựa chọn. Bữa đã ghi có thể lưu việc bạn đổi món đề xuất. Trên điện thoại, khi dọn ảnh chờ đồng bộ, app chỉ giữ tối đa 20 ảnh mới nhất chưa đủ 7 ngày cho mỗi hồ sơ." },
         { title: "Trò chuyện với người đồng hành", body: "Để trả lời đúng ngữ cảnh, ứng dụng gửi tin nhắn và tối đa 8 lượt trò chuyện trước đó. Ứng dụng giữ lịch sử hội thoại ở phía bạn. Máy chủ lưu các mục nhật ký bạn ghi qua trò chuyện. Đừng đưa thông tin nhận dạng vào tin nhắn hoặc ảnh nhé." },
@@ -813,7 +813,7 @@ export const standard = {
     hint: "Hai tỷ lệ tính trên hồ sơ hoạt động trong 7 ngày gồm hôm nay. D1, D7 và D30 tính đúng ngày sau đăng ký. Dấu — nghĩa là chưa đến mốc hoặc chưa có người hoạt động.",
   },
   freeActivity: {
-    startTimer: "Bắt đầu đồng hồ", stopTimer: "Dừng", timerError: "Mình chưa lưu được đồng hồ trên máy. Bạn nhập số phút giúp mình nhé.",
+    startTimer: "Bắt đầu đồng hồ", stopTimer: "Dừng", timerError: "Mình chưa cập nhật được đồng hồ trên máy. Bạn thử lại nhé.",
     checkTime: "Bạn kiểm tra số phút rồi lưu nhé. Mình làm tròn đến phút gần nhất, ít nhất 1 phút.",
     saved: "Đã ghi vận động.",
     days: "Số ngày vận động",

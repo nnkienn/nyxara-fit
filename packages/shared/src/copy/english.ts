@@ -651,7 +651,7 @@ const english: InterfaceCopy = {
       title: "Privacy Policy",
       sections: [
         { title: "You decide what to share", body: "Nyxara Fit uses data to run your account, keep your journal, calculate targets, suggest workouts and show your progress. Vietnam’s Law on Personal Data Protection 91/2025/QH15 and Decree 356/2025/NĐ-CP classify health status as sensitive personal data. I ask for your consent before processing health information. You can withdraw it at any time." },
-        { title: "Account and security", body: "To sign you in and protect your account, the service stores your email if available, a password hash or linked account identifier, authentication methods and sessions. Security logs may include the time, device name and part of your IP address." },
+        { title: "Account and security", body: "To sign you in and protect your account, the service stores your email if available, a password hash or linked account identifier, authentication methods and sessions. I store your plan, Pro expiry, trial, invite code and the link between referring and invited accounts to award Pro days. Security logs may include the time, device name and part of your IP address." },
         { title: "Profile and journal", body: "Your date of birth, sex, height, weight, goals and activity level inform your targets. When you request a plan, I also use your experience, equipment, painful areas and screening answers. Meals, portions, water, weigh-ins, training plans, workouts and other activities help me show your reports and habits." },
         { title: "Meal and scale photos", body: "The server strips metadata and processes images in memory during the request. It caches a hash of the cleaned image and recognition results for 10 minutes. The first suggested dish name is kept for 24 hours to compare with your choice. Your saved meal may record whether you changed the suggestion. During cleanup, the mobile app keeps up to 20 of the newest photos awaiting sync per profile, each less than 7 days old." },
         { title: "Coach conversations", body: "For context, the app sends your message and up to 8 previous turns. The app keeps conversation history on your side. The server stores journal entries you make through chat. Please leave identifying details out of messages and photos." },
@@ -683,7 +683,7 @@ const english: InterfaceCopy = {
     hint: "Both rates use active profiles over 7 days including today. D1, D7 and D30 mean a return on that exact day after sign-up. A dash means the day hasn’t arrived or there are no active profiles.",
   },
   freeActivity: {
-    startTimer: "Start timer", stopTimer: "Stop", timerError: "I couldn’t save the timer on this device. Please enter your minutes manually.",
+    startTimer: "Start timer", stopTimer: "Stop", timerError: "I couldn’t update the timer on this device. Please try again.",
     checkTime: "Check your minutes before saving. I round to the nearest minute, with a minimum of 1.",
     saved: "Activity logged.",
     days: "Active days",

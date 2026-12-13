@@ -57,7 +57,7 @@ export function FreeActivity({ onChange, simple = false, back }: {
       }
     }
     void restore();
-    return () => { active = false; setTimerKey(""); };
+    return () => { active = false; setTimerKey(""); setStarted(0); };
   }, [open, copy.timerError]);
 
   useEffect(() => {
@@ -85,7 +85,6 @@ export function FreeActivity({ onChange, simple = false, back }: {
         setTimed(false);
       }
     } catch {
-      setStarted(0);
       setError(copy.timerError);
     } finally {
       setBusy(false);

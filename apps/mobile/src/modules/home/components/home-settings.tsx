@@ -12,7 +12,7 @@ import { AppearanceSettings } from "@/components/ui/appearance-settings";
 
 import type { useHome } from "../hooks/use-home";
 import { createSettingsStyles } from "./home-styles";
-import { nativeApi, nativeError } from "@/client/api";
+import { nativeApi, nativeApiForProfile, nativeError } from "@/client/api";
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";
 import { authorize, availableProviders, type Provider } from "@/modules/auth/services/provider-login";
 import { useNutritionQueue } from "@/modules/journal/hooks/use-nutrition-queue";
@@ -320,7 +320,12 @@ export function BillingPlan({ simple = false }: { simple?: boolean }) {
     setError("");
     setNotice("");
     try {
-      await Share.share({ message: data.invite_url });
+      const result = await Share.share({ message: data.invite_url });
+      if (result.action === Share.sharedAction && queue.profile) {
+        void nativeApiForProfile(queue.profile).POST("/profiles/{profile_id}/events", {
+          params: { path: { profile_id: queue.profile } }, body: { kind: "invite_sent" },
+        }).catch(() => undefined);
+      }
     } catch (failure) {
       setError(nativeError(failure, t));
     }
