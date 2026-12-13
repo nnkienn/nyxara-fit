@@ -3,8 +3,8 @@
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0024_meal_favorites"
-down_revision = "0023_habit_waterings"
+revision = "0025_meal_favorites"
+down_revision = "0024_activity_logs"
 
 
 # nnkienn: mỗi dấu yêu thích đi cùng vòng đời của một bữa

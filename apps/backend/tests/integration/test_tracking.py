@@ -269,9 +269,12 @@ async def test_managed_report_hides_private_nutrition(auth_case):
     for headers in (manager, stranger):
         direct = await client.get(f"/profiles/{profile_id}/weekly-card", headers=headers)
         assert direct.status_code == 404
-        # Cả hai chưa có hồ sơ sức khỏe riêng, không được dùng hồ sơ đã chỉ định.
-        result = await client.get(card, headers=headers, params={"profile_id": profile_id})
-        assert result.status_code == 409
+    # Bỏ qua profile_id: người quản lý nhận thẻ của mình, người lạ chưa có hồ sơ thì 409.
+    mine = await client.get(card, headers=manager)
+    tried = await client.get(card, headers=manager, params={"profile_id": profile_id})
+    assert tried.status_code == 200 and tried.json() == mine.json()
+    result = await client.get(card, headers=stranger, params={"profile_id": profile_id})
+    assert result.status_code == 409
 
 
 # nnkienn: tóm tắt Hôm nay trả đúng các trường lịch tập của hồ sơ đăng nhập
