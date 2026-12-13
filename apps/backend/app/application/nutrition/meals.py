@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from functools import partial
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal, Protocol, Self
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
@@ -65,8 +65,10 @@ from app.domain.nutrition.meals import (
     MealPortion,
     MealType,
     MealUnit,
+    MissingDish,
     meal_item,
     meal_warnings,
+    normalize_barcode,
     remaining_macro,
     sum_macros,
 )
@@ -75,6 +77,20 @@ from app.domain.ports.llm import LLMClient, LLMUnavailable, VisionClient
 from app.domain.ports.meals import FoodCatalog, MealStore, PhotoReviewStore
 from app.domain.ports.tracking import TrackingStore
 from app.domain.text import terms
+
+
+# nnkienn: bổ sung món hay ăn và thống kê món thiếu cho kho nhật ký
+class MealJournalStore(MealStore, Protocol):
+    # nnkienn: thống kê món thiếu không đưa mã hồ sơ ra khỏi cơ sở dữ liệu
+    async def missing_dishes(
+        self, known: set[str], now: datetime, limit: int,
+    ) -> tuple[MissingDish, ...]: ...
+
+    # nnkienn: đọc các bữa đã đánh dấu theo hồ sơ
+    async def favorites(self, profile_id: UUID) -> tuple[Meal, ...]: ...
+
+    # nnkienn: cập nhật dấu yêu thích
+    async def set_favorite(self, meal_id: UUID, enabled: bool) -> None: ...
 
 
 # nnkienn: khẩu phần nhập tay mang theo thông tin nhãn do người dùng nhập
@@ -408,7 +424,7 @@ def spoken_portions(meal: Meal) -> dict[MealPortion, float]:
 class MealService:
     # nnkienn: kết nối nguồn nhãn mã vạch và kho món đã kiểm chứng
     def __init__(
-        self, meals: MealStore, health: HealthStore, catalog: FoodCatalog,
+        self, meals: MealJournalStore, health: HealthStore, catalog: FoodCatalog,
         limit_lookup: Callable[[str], Awaitable[None]], foods: dict[str, CatalogFood],
         search: FoodSearch, limit_search: Callable[[str], Awaitable[None]],
         *, dishes: dict[str, Dish], tracking: TrackingStore, exercise_met: dict[str, float],
@@ -429,8 +445,12 @@ class MealService:
         self.photos = photos
 
     # nnkienn: tra sản phẩm trước khi người dùng xác nhận khẩu phần
-    async def product(self, actor: Actor, barcode: str) -> FoodLabel:
+    async def product(self, actor: Actor, barcode: str, *, upc_e: bool = False) -> FoodLabel:
         authorize(actor, "read", actor.profile_id)
+        try:
+            barcode = normalize_barcode(barcode, upc_e=upc_e)
+        except ValueError as error:
+            raise InvalidMeal(str(error)) from error
         await self.limit_lookup(str(actor.profile_id))
         return await self.catalog.by_barcode(barcode)
 
@@ -534,6 +554,13 @@ class MealService:
             label, amount or serving or label.reference_amount, estimate_id=estimate.id,
         )
         return NutritionQuote("review", item, estimate=estimate)
+
+    # nnkienn: loại cả tên và biệt danh trong kho hiện tại, kể cả món vừa được duyệt
+    async def missing_dishes(self, actor: Actor, limit: int) -> tuple[MissingDish, ...]:
+        authorize(actor, "admin", actor.profile_id)
+        known = {name for names in self.search.normalized.values() for name in names}
+        async with self.meals.transaction():
+            return await self.meals.missing_dishes(known, datetime.now(UTC), limit)
 
     # nnkienn: kiểm quyền quản trị trước khi đọc món chờ duyệt
     async def dish_candidates(self, actor: Actor) -> tuple[DishCandidate, ...]:
@@ -1015,6 +1042,25 @@ class MealService:
                        else replace(state, enabled=enabled))
             await self.meals.save_rescue(profile_id, updated)
             return RescuePreference(updated.enabled, updated.hidden_on == day)
+
+    # nnkienn: chỉ đánh dấu bữa đã xác nhận của chính hồ sơ
+    async def set_favorite(self, actor: Actor, meal_id: UUID, enabled: bool) -> None:
+        profile_id = actor.profile_id
+        authorize(actor, "write_meal", profile_id)
+        async with self.meals.transaction():
+            await self.health.lock_profile(profile_id)
+            await require_health(self.health, profile_id)
+            meal = await self.meals.get(profile_id, meal_id)
+            if meal.confirmed_at is None:
+                raise HealthConflict("Chỉ đánh dấu bữa đã xác nhận.")
+            await self.meals.set_favorite(meal.id, enabled)
+
+    # nnkienn: danh sách món hay ăn của hồ sơ đang dùng
+    async def favorites(self, actor: Actor) -> tuple[Meal, ...]:
+        authorize(actor, "read", actor.profile_id)
+        async with self.meals.transaction():
+            await require_health(self.health, actor.profile_id)
+            return await self.meals.favorites(actor.profile_id)
 
     # nnkienn: bữa quen gần đây để «Ăn lại» ngay ở chỗ ghi bữa, bỏ bữa trùng món và lượng
     async def recent(self, actor: Actor, limit: int) -> tuple[Meal, ...]:

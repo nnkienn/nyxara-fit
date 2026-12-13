@@ -95,6 +95,8 @@ export function StandardJournal({ model }: { model: ReturnType<typeof useJournal
             <Text style={ui.calories}>{nutrition.energy}</Text>
           </View>;
         })}
+        {!offline && <Button variant="secondary" disabled={busy || refreshing} onPress={() => model.toggleFavorite(meal)}
+          title={meal.is_favorite ? t.nutrition.removeFavorite : t.nutrition.addFavorite} />}
         <View style={ui.row}>
           <Button title={t.nutrition.repeat} disabled={busy || !!draft || !!pending} variant="secondary" onPress={() => repeat(meal, today)} />
           <Button title={copy.edit} onPress={() => setEditingMeal({ id: meal.id, amounts: meal.items.map(item => String(item.amount)) })}

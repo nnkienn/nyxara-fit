@@ -62,11 +62,20 @@ class ManualItemInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     source: Literal["manual"]
+    barcode: str | None = None
+    upc_e: StrictBool = False
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
     reference_kcal: Annotated[float, Field(ge=0, le=10000, allow_inf_nan=False, strict=True)]
     unit: MealUnit
     amount: Amount
     reference_macros: ReferenceMacrosInput | None = None
+
+    # nnkienn: giữ mã hợp lệ khi nhập nhãn sản phẩm chưa có trên Open Food Facts
+    @model_validator(mode="after")
+    def validate_barcode(self) -> Self:
+        if self.barcode is not None:
+            self.barcode = normalize_barcode(self.barcode, upc_e=self.upc_e)
+        return self
 
     # nnkienn: giới hạn số gam dinh dưỡng theo nhãn tham chiếu 100 g
     @model_validator(mode="after")
@@ -84,7 +93,7 @@ class ManualItemInput(BaseModel):
         values = self.reference_macros.model_dump() if self.reference_macros is not None else {}
         label = FoodLabel(
             self.name, self.reference_kcal, reference_amount, self.unit,
-            macros=MealMacros(**values), nutrition_source="manual",
+            barcode=self.barcode, macros=MealMacros(**values), nutrition_source="manual",
         )
         return ManualPortion(label, self.amount)
 
@@ -319,11 +328,11 @@ async def repeat_meal(
 # nnkienn: trả nhãn, đơn vị và nguồn để kiểm lại trước khi lập biên nhận khẩu phần
 @router.get("/foods/barcodes/{barcode}", operation_id="getFoodByBarcode")
 async def barcode_product(
-    barcode: Annotated[Barcode, Path(min_length=8, max_length=14)],
-    actor: CurrentActor, service: Meals, response: Response,
+    barcode: Annotated[str, Path(min_length=8, max_length=14)],
+    actor: CurrentActor, service: Meals, response: Response, upc_e: bool = False,
 ) -> FoodLabel:
     response.headers["Cache-Control"] = "no-store"
-    return await service.product(actor, barcode)
+    return await service.product(actor, barcode, upc_e=upc_e)
 
 
 # nnkienn: hiện thành phần và kcal đợi xác nhận
@@ -402,6 +411,27 @@ async def list_meals(
 ) -> MealHistoryDay:
     response.headers["Cache-Control"] = "no-store"
     return await service.history(actor, day, limit, offset)
+
+
+# nnkienn: danh sách bữa yêu thích để ăn lại
+@router.get("/meals/favorites", operation_id="listFavoriteMeals")
+async def list_favorite_meals(
+    actor: CurrentActor, service: Meals, response: Response,
+) -> list[Meal]:
+    response.headers["Cache-Control"] = "no-store"
+    return list(await service.favorites(actor))
+
+
+# nnkienn: thêm bữa vào món hay ăn
+@router.put("/meals/{meal_id}/favorite", status_code=204, operation_id="addFavoriteMeal")
+async def add_favorite_meal(meal_id: UUID, actor: CurrentActor, service: Meals) -> None:
+    await service.set_favorite(actor, meal_id, True)
+
+
+# nnkienn: bỏ đánh dấu bữa
+@router.delete("/meals/{meal_id}/favorite", status_code=204, operation_id="removeFavoriteMeal")
+async def remove_favorite_meal(meal_id: UUID, actor: CurrentActor, service: Meals) -> None:
+    await service.set_favorite(actor, meal_id, False)
 
 
 # nnkienn: bữa quen gần đây, khác nhau về món hoặc lượng, để ghi lại bằng một lần bấm

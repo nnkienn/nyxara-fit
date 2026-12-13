@@ -44,6 +44,13 @@ meal_logs = Table(
     Index("ix_meal_logs_profile_day", "profile_id", "day"),
 )
 
+# nnkienn: lấy chủ sở hữu trực tiếp từ bữa đã đánh dấu
+meal_favorites = Table(
+    "meal_favorites", Base.metadata,
+    Column("meal_id", Uuid, ForeignKey(meal_logs.c.id, ondelete="CASCADE"), primary_key=True),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
+)
+
 # nnkienn: số gram một đơn vị (chén, quả…) theo lần xác nhận gần nhất của hồ sơ
 meal_portions = Table(
     "meal_portions",

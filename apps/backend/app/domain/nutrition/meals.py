@@ -78,6 +78,16 @@ class Meal:
     macros: MealMacros = MealMacros()
     meal_type: MealType | None = None
     photo_first_changed: bool | None = None
+    is_favorite: bool = False
+
+
+# nnkienn: chỉ công bố tên món chuẩn hóa và số đếm cho quản trị
+@dataclass(frozen=True)
+class MissingDish:
+    name: str
+    profile_count: int
+    count_7d: int
+    count_30d: int
 
 
 # nnkienn: tổng calo theo loại bữa trên cả ngày, None là bản ghi cũ chưa phân loại
@@ -192,9 +202,22 @@ def meal_warnings(items: tuple[MealItem, ...], prior_calories: int) -> tuple[Mea
 
 
 # nnkienn: giữ mã dưới dạng chuỗi và xác thực chữ số kiểm tra GS1
-def normalize_barcode(code: str) -> str:
+def normalize_barcode(code: str, *, upc_e: bool = False) -> str:
     if len(code) not in (8, 12, 13, 14) or not code.isascii() or not code.isdigit():
         raise ValueError("Mã vạch phải là GTIN gồm 8, 12, 13 hoặc 14 chữ số.")
+    # UPC-E dùng số kiểm tra của UPC-A sau khi khôi phục các số 0.
+    if upc_e:
+        if len(code) != 8 or code[0] not in "01":
+            raise ValueError("Mã UPC-E cần 8 chữ số và bắt đầu bằng 0 hoặc 1.")
+        last = code[6]
+        if last in "012":
+            code = code[:3] + last + "0000" + code[3:6] + code[7]
+        elif last == "3":
+            code = code[:4] + "00000" + code[4:6] + code[7]
+        elif last == "4":
+            code = code[:5] + "00000" + code[5] + code[7]
+        else:
+            code = code[:6] + "0000" + code[6:]
     checksum = sum(int(digit) * (3 if index % 2 == 0 else 1)
                    for index, digit in enumerate(reversed(code[:-1])))
     if (checksum + int(code[-1])) % 10:

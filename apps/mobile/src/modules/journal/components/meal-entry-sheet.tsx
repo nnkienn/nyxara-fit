@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { CameraView, type BarcodeScanningResult } from "expo-camera";
+import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
-import { apiData, mealItemNutrition, servingText } from "@nyxara-fit/shared";
+import { apiData, mealItemNutrition, servingText, type components } from "@nyxara-fit/shared";
 import { nativeApiForProfile, nativeError } from "@/client/api";
 import { Button, ButtonSurface, Notice } from "@/components/ui/primitives";
 import { Text, TextInput } from "@/components/ui/typography";
@@ -31,20 +32,24 @@ export function MealEntrySheet({ model }: { model: ReturnType<typeof useJournal>
           <Text style={ui.sectionText}>{copy.mealTypes[type]}</Text>
         </ButtonSurface>)}
       </View>
-      {!dishSeed && (camera === "meal" ? <JournalCamera onCapture={photo => recognizePhoto("meal", photo)}
+      {!dishSeed && camera !== "barcode" && (camera === "meal" ? <JournalCamera onCapture={photo => recognizePhoto("meal", photo)}
         onClose={() => setCamera(undefined)} disabled={busy || model.syncing} />
         : <><Text style={styles.muted}>{copy.mealPhotoHint}</Text>
           <Button title={copy.mealPhoto} onPress={() => openCamera("meal")} disabled={busy} variant="secondary" /></>)}
-      {!offline && !dishSeed && <>
+      {!offline && !dishSeed && !camera && <>
         <Text style={styles.body}>{copy.mealInput}</Text>
         <TextInput accessibilityLabel={copy.mealInput} placeholder={copy.mealExample} placeholderTextColor={theme.muted} multiline maxLength={800}
           value={mealText} onChangeText={setMealText} editable={!busy} style={[styles.input, ui.mealText]} />
         <Button title={copy.analyze} disabled={busy || !mealText.trim()} onPress={analyze} />
       </>}
       {!offline && !camera && !dishSeed && !busy && !draft && !pending && !review && !foods?.length && model.profileId &&
-        <RecentMeals key={model.profileId} profile={model.profileId} model={model} />}
+        <View key={model.profileId} style={ui.form}>
+          <QuickMeals profile={model.profileId} model={model} favorites />
+          <QuickMeals profile={model.profileId} model={model} />
+        </View>}
       {!camera && <DishPicker key={dishSeed?.id ?? "search"} seed={dishSeed} busy={busy} offline={offline} onPick={previewDish} onEstimate={preview} onManual={setManualName} />}
-      {!offline && !camera && !dishSeed && <ManualMeal busy={busy} onPreview={preview} suggestedName={manualName} />}
+      {!offline && !dishSeed && camera !== "meal" && model.profileId &&
+        <BarcodeEntry key={`barcode-${model.profileId}-${manualName ?? ""}`} model={model} profile={model.profileId} suggestedName={manualName} />}
       {foods?.map(({ suggestion, id, amount, dish, portion, picked, skipped }, index) => {
         if (skipped) return null;
         const usesDish = !!suggestion.dish_id || !!dish;
@@ -109,6 +114,7 @@ export function MealEntrySheet({ model }: { model: ReturnType<typeof useJournal>
           <Text style={ui.label}>{nutrition.source}</Text>
           <Text style={ui.label}>{number.format(item.amount)} {copy.units[item.food.unit]}</Text>
           <Text style={ui.calories}>{nutrition.energy}</Text>
+          {!!nutrition.macros && <Text style={ui.label}>{nutrition.macros}</Text>}
         </View>;
       })}
       <Text style={ui.calories}>{number.format(draft.calories)} {t.plan.calorieUnit}</Text>
@@ -130,29 +136,107 @@ export function MealEntrySheet({ model }: { model: ReturnType<typeof useJournal>
 }
 
 // nnkienn: tải bữa đã xác nhận của đúng hồ sơ và chuyển cho luồng ăn lại hiện có
-function RecentMeals({ profile, model }: { profile: string; model: ReturnType<typeof useJournal> }) {
+function QuickMeals({ profile, model, favorites }: { favorites?: boolean; profile: string; model: ReturnType<typeof useJournal> }) {
   const { t, styles, ui, today, number, repeat } = model;
   const [meals, setMeals] = useState<Meal[]>([]);
   const [error, setError] = useState("");
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    void nativeApiForProfile(profile).GET("/meals/recent", { params: { query: { limit: 5 } }, signal }).then(apiData).then(result => {
+    const nativeApi = nativeApiForProfile(profile);
+    const request = favorites ? nativeApi.GET("/meals/favorites", { signal })
+      : nativeApi.GET("/meals/recent", { params: { query: { limit: 5 } }, signal });
+    void request.then(apiData).then(result => {
       if (!signal.aborted) setMeals(result);
     }).catch(failure => {
       if (!signal.aborted) setError(nativeError(failure, t));
     });
     return () => controller.abort();
-  }, [profile, t]);
+  }, [favorites, profile, t]);
 
   if (error) return <Notice text={error} alert />;
   if (!meals.length) return null;
   return <View style={ui.record}>
-    <Text accessibilityRole="header" style={styles.header}>{t.nutrition.recentMeals}</Text>
+    <Text accessibilityRole="header" style={styles.header}>{favorites ? t.nutrition.favoriteMeals : t.nutrition.recentMeals}</Text>
     {meals.map(meal => <ButtonSurface key={meal.id} onPress={() => repeat(meal, today)} style={ui.mealRow}>
       <Text style={[styles.body, { flex: 1 }]}>{meal.items.map(item => item.food.name).join(", ")}</Text>
       <Text style={ui.calories}>{number.format(meal.calories)} {t.plan.calorieUnit}</Text>
       <Text style={ui.sectionText}>{t.nutrition.repeat}</Text>
     </ButtonSurface>)}
+  </View>;
+}
+
+// nnkienn: quét một lần, chọn lượng từ nhãn hoặc nhập tay khi mã chưa có dữ liệu
+function BarcodeEntry({ model, profile, suggestedName }: {
+  model: ReturnType<typeof useJournal>; profile: string; suggestedName?: string;
+}) {
+  const { t, styles, ui, camera, setCamera, openCamera, busy, preview } = model;
+  const copy = t.nutrition;
+  const scanned = useRef(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [missing, setMissing] = useState<Pick<BarcodeScanningResult, "data" | "type">>();
+  const [product, setProduct] = useState<components["schemas"]["FoodLabel"]>();
+  const [quantity, setQuantity] = useState("");
+  const amount = Number(quantity.replace(",", "."));
+
+  // nnkienn: khóa callback đồng bộ để nhiều khung hình chỉ gửi một lượt tra
+  async function lookup(scan: BarcodeScanningResult) {
+    if (scanned.current || busy) return;
+    scanned.current = true;
+    setCamera(undefined);
+    setLoading(true);
+    try {
+      const result = await nativeApiForProfile(profile).GET("/foods/barcodes/{barcode}", {
+        params: { path: { barcode: scan.data }, query: { upc_e: scan.type === "upc_e" } },
+      });
+      if (result.response.status === 404) {
+        setMissing({ data: scan.data, type: scan.type });
+        return;
+      }
+      const label = apiData(result);
+      if (!label.barcode) { setError(copy.barcodeError); return; }
+      setQuantity(String(label.reference_amount));
+      setProduct(label);
+    } catch (failure) {
+      setError(nativeError(failure, t));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return <View style={ui.form}>
+    <Text style={styles.muted}>{copy.barcodeHint}</Text>
+    {camera === "barcode" ? <>
+      <CameraView facing="back" style={{ height: 230, borderRadius: 12, overflow: "hidden" }}
+        barcodeScannerSettings={{ barcodeTypes: ["ean13", "ean8", "upc_a", "upc_e"] }}
+        onBarcodeScanned={lookup} onMountError={() => { setCamera(undefined); setError(copy.barcodeError); }} />
+      <Button title={t.journal.cancel} variant="secondary" onPress={() => { scanned.current = true; setCamera(undefined); }} />
+    </> : <Button title={loading ? t.loading : copy.scanBarcode} disabled={busy || loading} variant="secondary"
+      onPress={() => {
+        scanned.current = false;
+        setMissing(undefined);
+        setProduct(undefined);
+        setError("");
+        void openCamera("barcode");
+      }} />}
+    {!!error && <Notice text={error} alert />}
+    {product && <>
+      <Text style={styles.header}>{product.name}</Text>
+      <Text style={styles.body}>{product.kcal} {t.plan.calorieUnit} / {product.reference_amount} {t.journal.units[product.unit]}
+        {product.unit === "serving" && product.serving_description && ` (${product.serving_description})`}</Text>
+      <Text style={styles.body}>{copy.consumedAmount} ({t.journal.units[product.unit]})</Text>
+      <TextInput accessibilityLabel={copy.consumedAmount} value={quantity} onChangeText={setQuantity}
+        keyboardType="decimal-pad" maxLength={8} style={styles.input} editable={!busy} />
+      <Button title={t.journal.preview} disabled={busy || !(amount > 0 && amount <= 3000)} onPress={() => {
+        if (product.barcode) preview([{ source: "barcode", barcode: product.barcode, unit: product.unit, amount }],
+          [{ name: product.name, amount, unit: t.journal.units[product.unit] }]);
+      }} />
+    </>}
+    {missing && <Notice text={copy.barcodeMissing} />}
+    <View style={camera ? { display: "none" } : undefined}>
+      <ManualMeal key={missing?.data} busy={busy || loading} onPreview={preview} suggestedName={missing ? undefined : suggestedName}
+        barcode={missing?.data} upc_e={missing?.type === "upc_e"} />
+    </View>
   </View>;
 }
