@@ -12,21 +12,47 @@ export function workoutDose(t: InterfaceCopy, number: Intl.NumberFormat, rx: com
 }
 
 // nnkienn: hành động tập hôm nay độc lập với nhật ký bữa ăn
-export function todayAction(t: InterfaceCopy, status: components["schemas"]["TodayWorkout"]["status"]) {
-  const continueWorkout = { label: t.dashboard.continueWorkout, destination: "workout" } as const;
-  const viewWorkout = { label: t.dashboard.viewWorkout, destination: "workout" } as const;
-  const viewWeek = { label: t.dashboard.viewWeek, destination: "week" } as const;
+export function todayAction(t: InterfaceCopy, status: components["schemas"]["TodayWorkout"]["status"], simple = false) {
+  const continueWorkout = { active: true, label: t.dashboard.continueWorkout, destination: "workout" } as const;
+  const viewWorkout = { active: false, label: t.dashboard.viewWorkout, destination: "workout" } as const;
+  const viewWeek = { active: false, label: t.dashboard.viewWeek, destination: "week" } as const;
   return {
-    no_plan: { hint: t.workout.noPlan, ...viewWeek },
+    no_plan: { active: false, hint: t.workout.noPlan, label: t.plan.create, destination: "workout" as const },
     no_exercises: { hint: t.workout.noExercises, ...viewWeek },
     skipped: { hint: t.workout.overviewTitles.skipped, ...viewWeek },
     rest_day: { hint: t.workout.restDay, ...viewWeek },
-    ready: { hint: t.dashboard.todayHint, label: t.workout.open, destination: "workout" as const },
+    ready: { active: false, hint: simple ? t.coach.simpleDashboard : t.dashboard.todayHint, label: t.dashboard.viewToday, destination: "workout" as const },
     exercise: { hint: t.dashboard.workoutInProgress, ...continueWorkout },
     rest: { hint: t.workout.rest, ...continueWorkout },
     effort: { hint: t.workout.effortTitle, ...continueWorkout },
-    ended: { hint: t.workout.overviewTitles.ended, ...viewWorkout },
+    ended: { hint: simple ? t.workout.noSets : t.workout.overviewTitles.ended, ...viewWorkout },
     complete: { hint: t.workout.done, ...viewWorkout },
     stopped: { hint: t.workout.stopped, ...viewWorkout },
   }[status];
+}
+
+type Activity = components["schemas"]["ActivityInput"];
+
+// nnkienn: các lựa chọn luôn hiện trên Hôm nay ở chế độ Đơn giản
+export function simpleTodayChoices(t: InterfaceCopy, settings: string, workout?: string) {
+  return {
+    workout: workout ?? t.retry,
+    water: t.dashboard.waterAdd,
+    activity: t.freeActivity.open,
+    meal: t.journal.logMeal,
+    settings,
+  };
+}
+
+// nnkienn: kiểm tra đầu vào một lần cho biểu mẫu hai nút trên cả hai nền tảng
+export function simpleActivity(t: InterfaceCopy, kind: Activity["kind"], minutes: string, intensity: Activity["intensity"], name: string) {
+  const optional = kind === "other" || kind === "pickleball";
+  const levels = Object.keys(t.freeActivity.levels) as NonNullable<Activity["intensity"]>[];
+  const valid = /^\d{1,3}$/.test(minutes) && Number(minutes) >= 1 && Number(minutes) <= 600
+    && (optional || !!intensity) && (kind !== "other" || !!name.trim() && name.trim().length <= 60);
+  return {
+    kinds: Object.keys(t.freeActivity.kinds) as Activity["kind"][],
+    levels: optional ? [...levels, null] : levels,
+    body: valid ? { kind, minutes: Number(minutes), intensity, name: kind === "other" ? name.trim() : null } : undefined,
+  };
 }

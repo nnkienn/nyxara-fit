@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { apiData, habitTreeStripLine, habitTreeView, treeApple, treeArt, treeBurst, treeCan, treeDone, treeDrops, treeTears, treeViewBox,
+import { apiData, habitTreeStripLine, habitTreeView, treeApple, treeArt, treeBurst, treeCan, treeDone, treeDrops, treeViewBox,
   type components, type TreeShape } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { useFitCopy } from "@/i18n/copy";
@@ -23,15 +23,15 @@ function Shape({ shape }: { shape: TreeShape }) {
 const shapes = (list: TreeShape[]) => list.map((shape, i) => <Shape key={i} shape={shape} />);
 
 // nnkienn: vườn nhỏ — chậu có mặt; bình tưới khi đang tưới, lá bung khi vừa lên mốc; không có nhãn thì chỉ để trang trí
-function TreeArt({ tree, label, watering = false, grew = false, className = "habit-tree-art" }: {
-  tree: HabitTree; label?: string; watering?: boolean; grew?: boolean; className?: string;
+function TreeArt({ tree, label, quiet, watering = false, grew = false, className = "habit-tree-art" }: {
+  tree: HabitTree; label?: string; quiet: boolean; watering?: boolean; grew?: boolean; className?: string;
 }) {
-  const { plant, pot } = treeArt(tree.stage_index, tree.mood);
+  const { background, plant, pot } = treeArt(tree.stage_index, tree.mood, tree.mature_tree_count, tree.story_key, quiet ? { scene: tree.scene } : tree);
   return <svg className={className} viewBox={`0 0 ${treeViewBox.width} ${treeViewBox.height}`}
     role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+    <g>{shapes(background)}</g>
     <g key={tree.stage} className="habit-tree-plant">{shapes(plant)}</g>
     <g>{shapes(pot)}</g>
-    {tree.mood === "crying" && <g className="habit-tree-tears">{shapes(treeTears)}</g>}
     {watering && <g className="habit-tree-can">{shapes(treeCan)}<g className="habit-tree-drops">{shapes(treeDrops)}</g></g>}
     {grew && <g className="habit-tree-burst">{treeBurst.map(({ angle, shapes: leaf }) =>
       <g key={angle} style={{ "--dx": `${Math.cos(angle * Math.PI / 180) * 46}px`, "--dy": `${Math.sin(angle * Math.PI / 180) * 46}px` } as CSSProperties}>
@@ -69,9 +69,9 @@ export function useHabitTree(version: unknown) {
   return { tree, setTree, error, retry };
 }
 
-// nnkienn: vườn nhỏ — cảnh cây ở trên, hành trình 6 mốc và ba việc làm ngay tại chỗ; Đơn giản chỉ giữ cây, một câu và một nút
-export function HabitTreeCard({ state, simple = false, quickWater }: {
-  state: ReturnType<typeof useHabitTree>; simple?: boolean; quickWater?: QuickWater;
+// nnkienn: vườn nhỏ — cảnh cây ở trên, hành trình 6 mốc và ba việc làm ngay tại chỗ; Đơn giản chỉ giữ truyện và một nút
+export function HabitTreeCard({ state, simple = false, active = false, caution = false, quickWater }: {
+  state: ReturnType<typeof useHabitTree>; simple?: boolean; active?: boolean; caution?: boolean; quickWater?: QuickWater;
 }) {
   const { t, locale } = useFitCopy();
   const copy = t.habitTree;
@@ -94,15 +94,19 @@ export function HabitTreeCard({ state, simple = false, quickWater }: {
     setFocusStatus(false);
   }, [focusStatus, tree]);
 
+  const view = tree && habitTreeView(t, locale, tree);
+  const quiet = caution || !!view?.quiet;
+
+  // nnkienn: cập nhật chương ngay khi tưới, bỏ chuyển động khi có cảnh báo
   async function water() {
-    if (!tree || busy) return;
+    if (!view || busy) return;
     setSaving(true);
     setSaveError("");
     setAnnouncement("");
     try {
       const next = apiData(await browserApi.POST("/habit-tree/water"));
-      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const grown = habitTreeView(t, locale, tree).grew(next);
+      const still = quiet || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const grown = view.grew(next);
       setWatering(!still);
       window.setTimeout(() => {
         setWatering(false);
@@ -119,15 +123,8 @@ export function HabitTreeCard({ state, simple = false, quickWater }: {
     }
   }
 
-  if (!tree) return <section id="habit-tree" className="habit-tree habit-tree-loading" aria-labelledby="habit-tree-title">
-    <h2 id="habit-tree-title" className="habit-tree-title">{copy.title}</h2>
-    {error ? <><Notice status="alert">{error}</Notice><button className="secondary" onClick={retry}>{t.retry}</button></>
-      : <div className="fit-skeleton habit-tree-skeleton" role="status"><span className="sr-only">{t.loading}</span></div>}
-  </section>;
-
-  const view = habitTreeView(t, locale, tree);
   const icons = { water: "water", meals: "bowl", workout: "workout" } as const;
-  // nnkienn: mỗi việc chưa xong có lối làm ngay: ghi một ly nước tại chỗ, mở Nhật ký hoặc buổi tập
+  // nnkienn: giữ nút ghi nước cả khi đủ mốc hoặc vườn chưa tải được
   const action = (key: string) => key === "water" ? quickWater && <button type="button" className="habit-tree-quick"
       aria-disabled={quickWater.busy || undefined} aria-busy={quickWater.busy || undefined}
       aria-label={t.dashboard.waterQuickAdd.replace("{amount}", number.format(quickWater.amount))}
@@ -137,14 +134,24 @@ export function HabitTreeCard({ state, simple = false, quickWater }: {
     : <Link className="habit-tree-quick" href={key === "meals" ? "/app/journal" : "/app/workout"}>
       {key === "meals" ? copy.logMeal : copy.train}</Link>;
 
-  return <section id="habit-tree" className="habit-tree" data-mood={tree.mood} data-simple={simple || undefined}
+  if (!tree || !view) return <section id="habit-tree" className="habit-tree habit-tree-loading" data-simple={simple || undefined} aria-labelledby="habit-tree-title">
+    <h2 id="habit-tree-title" className="habit-tree-title">{copy.title}</h2>
+    {action("water")}
+    {quickWater?.error && <Notice status="alert">{quickWater.error}</Notice>}
+    {error ? <><Notice status="alert">{error}</Notice><button className="secondary" onClick={retry}>{t.retry}</button></>
+      : <div className="fit-skeleton habit-tree-skeleton" role="status"><span className="sr-only">{t.loading}</span></div>}
+  </section>;
+
+  return <section id="habit-tree" className="habit-tree" data-quiet={quiet || undefined} data-simple={simple || undefined}
     aria-labelledby="habit-tree-title" style={{ "--tree-done": treeDone } as CSSProperties}>
-    <div className="habit-tree-scene" data-grew={grew ? true : undefined}>
+    <div className="habit-tree-scene" data-grew={!!grew && !quiet || undefined}>
       <h2 id="habit-tree-title" className="habit-tree-title">{copy.title}</h2>
-      {/* nnkienn: vừa lên mốc thì chính cây báo tin trong bong bóng */}
-      <p key={grew} className="habit-tree-bubble" data-speaker={view.fitSpeaks && !grew ? "fit" : "tree"}>{grew || view.speech}</p>
-      <TreeArt tree={tree} watering={watering} grew={!!grew} label={view.artLabel} />
-      {view.fitShown && <Image className="habit-tree-fit" src={fitMascot} alt="" sizes="140px" />}
+      <div className="habit-tree-bubble" key={tree.story_key}>
+        <strong>{view.chapter}</strong>
+        {view.lines.map(line => <p key={line.text}><b>{line.speaker}</b> · {line.text}</p>)}
+      </div>
+      <TreeArt tree={tree} quiet={quiet} watering={watering && !quiet} grew={!!grew && !quiet} label={view.artLabel} />
+      <Image data-active={active || undefined} className="habit-tree-fit" src={fitMascot} alt="" sizes="60px" />
     </div>
     <div className="habit-tree-body">
       <div className="habit-tree-head">
@@ -159,7 +166,7 @@ export function HabitTreeCard({ state, simple = false, quickWater }: {
               <TaskRing progress={item.done ? 1 : item.progress} done={item.done} icon={icons[item.key]} />
               <span className="habit-tree-task-text"><strong>{item.label}</strong><small>{item.value}</small>
                 <span className="sr-only">{item.done ? copy.done : copy.notDone}</span></span>
-              {!item.done && action(item.key)}
+              {(!item.done || item.key === "water") && action(item.key)}
             </li>)}
           </ul>
           {quickWater?.error && <Notice status="alert">{quickWater.error}</Notice>}
@@ -174,7 +181,8 @@ export function HabitTreeCard({ state, simple = false, quickWater }: {
       {/* nnkienn: báo trạng thái mở hành trình theo hành vi gốc của details */}
       {!simple && <details className="habit-tree-more" onToggle={event => setShowPath(event.currentTarget.open)}>
         <summary aria-expanded={showPath}>{copy.pathLabel}<NavIcon name="chevronDown" /></summary>
-        {!view.fruit && <p className="habit-tree-how">{copy.howTo}</p>}
+        <p className="habit-tree-how">{view.history}</p>
+        <p className="habit-tree-how">{copy.howTo}</p>
         <ol className="habit-tree-path" aria-label={copy.pathLabel}>
           {view.path.map(step => <li key={step.key} data-state={step.state} aria-current={step.state === "now" ? "step" : undefined}>
             <span className="habit-tree-dot" aria-hidden="true">{step.state === "past" ? <NavIcon name="check" />
@@ -203,7 +211,7 @@ export function HabitTreeStrip({ version }: { version: unknown }) {
   const line = habitTreeStripLine(t, locale, tree, seen.before);
   return <section className="habit-strip" data-ready={tree.can_water || undefined} aria-labelledby="habit-strip-title"
     style={{ "--tree-done": treeDone } as CSSProperties}>
-    <TreeArt tree={tree} className="habit-strip-art" />
+    <TreeArt tree={tree} quiet={view.quiet} className="habit-strip-art" />
     <div className="habit-strip-text">
       <h2 id="habit-strip-title">{copy.title} <span>· {view.tasksLeft}</span></h2>
       <p key={line}>{line}</p>

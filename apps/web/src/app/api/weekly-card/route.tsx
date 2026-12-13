@@ -4,7 +4,6 @@ import { createFitApi, interfaceCopy, theme, treeArt, treeViewBox } from "@nyxar
 
 const api = createFitApi(process.env.FIT_API_URL ?? "http://127.0.0.1:8000");
 const headers = { "Cache-Control": "private, no-store", "Cross-Origin-Resource-Policy": "same-origin" };
-const tree = treeArt(4, "happy");
 
 // nnkienn: chỉ nhận lựa chọn hiển thị qua thân yêu cầu, đọc số liệu bằng cookie chính chủ
 export async function POST(request: NextRequest) {
@@ -24,6 +23,7 @@ export async function POST(request: NextRequest) {
   });
   if (!card) return new Response(null, { status: response.status, headers });
 
+  const tree = treeArt(card.tree_stage_index, "happy", card.mature_tree_count, card.story_key);
   const locale = options.get("locale") === "en" ? "en" : "vi";
   const { t } = interfaceCopy(locale);
   const copy = t.shareWeek;
@@ -51,11 +51,11 @@ export async function POST(request: NextRequest) {
       </div>
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 18 }}>
         <svg width={story ? 520 : 250} height={story ? 560 : 268} viewBox={`0 0 ${treeViewBox.width} ${treeViewBox.height}`}>
-          {[...tree.plant, ...tree.pot].map((shape, index) => shape.kind === "circle"
+          {[...tree.background, ...tree.plant, ...tree.pot].map((shape, index) => shape.kind === "circle"
             ? <circle key={index} cx={shape.cx} cy={shape.cy} r={shape.r} fill={shape.fill} />
             : <path key={index} d={shape.d} fill={shape.fill} stroke={shape.stroke} strokeWidth={shape.width} strokeLinecap="round" />)}
         </svg>
-        <div style={{ color: theme.waterStrong, fontSize: story ? 50 : 38 }}>{copy.caption}</div>
+        <div style={{ color: theme.waterStrong, fontSize: story ? 50 : 38 }}>{t.habitTree.stories[card.story_key].title}</div>
       </div>
       {rows.length > 0 && <div style={{ display: "flex", width: "100%", flexDirection: "column", gap: 14 }}>
         {rows.map(row => <div key={row.key} style={{

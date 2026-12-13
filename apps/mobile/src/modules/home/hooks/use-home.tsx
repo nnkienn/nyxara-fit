@@ -197,8 +197,8 @@ export function useHome(training: boolean) {
     return Promise.allSettled([
       nativeApi.GET("/workouts/today", { params: { query: { preview: standard } }, signal }).then(apiData),
       standard ? nativeApi.GET("/meals/today", { params: { query: { limit: 1 } }, signal }).then(apiData) : undefined,
-      standard ? nativeApi.GET("/water-logs", { params: { query: { limit: 1 } }, signal })
-        .then(result => waterProgressData(result, t.dashboard.waterProgressError)) : undefined,
+      nativeApi.GET("/water-logs", { params: { query: { limit: 1 } }, signal })
+        .then(result => waterProgressData(result, t.dashboard.waterProgressError)),
       standard ? nativeApi.GET("/profiles/me/today", { signal }).then(apiData) : undefined,
     ]).then(([workout, meals, water, brief]) => {
       if (signal?.aborted) return;

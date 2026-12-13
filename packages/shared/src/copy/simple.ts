@@ -1,5 +1,5 @@
 export const simple = {
-  home: "Hôm nay tập gì?",
+  home: "Hôm nay bạn muốn làm gì?",
   start: "Bắt đầu",
   back: "Quay lại",
   rest: "Hôm nay không có buổi tập trong lịch.",
