@@ -44,11 +44,12 @@ async def test_seed_demo_account_is_idempotent_and_can_login(auth_case):
     profile = health["health"]
     assert (profile["sex"], profile["height_cm"], profile["weight_kg"]) == ("male", 170, 78)
     assert profile["setting"] == "gym" and profile["painful_joints"] == ["knee"]
+    today = datetime.now(ZoneInfo(profile["timezone"])).date()
     plan = (await client.get(f"/plans/{profile_id}", headers=headers)).json()
-    assert len(plan["sessions"]) == 3
+    # Lộ trình tạo giữa tuần chỉ xếp buổi vào những ngày còn lại của tuần.
+    assert len(plan["sessions"]) == min(3, 7 - today.weekday())
     assert any(item["exercise_id"] for session in plan["sessions"] for item in session["items"])
 
-    today = datetime.now(ZoneInfo(profile["timezone"])).date()
     for days_ago in range(3):
         day = today - timedelta(days=days_ago)
         history = (await client.get("/meals", headers=headers, params={"day": str(day)})).json()
