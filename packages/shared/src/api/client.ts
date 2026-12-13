@@ -50,3 +50,53 @@ export function waterProgressData(result: { data?: WaterDay; error?: unknown; re
   }
   return day;
 }
+
+// nnkienn: nhận từng phần lời đã kiểm và giữ cùng mã thao tác nếu stream bị ngắt
+export async function sendCoachMessage(
+  api: ReturnType<typeof createFitApi>,
+  body: components["schemas"]["CoachMessageInput"],
+  onText: (text: string) => void,
+): Promise<components["schemas"]["CoachAnswer"]> {
+  type Answer = components["schemas"]["CoachAnswer"];
+  const result = await api.POST("/coach/messages", {
+    body, headers: { Accept: "application/x-ndjson" }, parseAs: "stream",
+  });
+  const stream = apiData(result);
+  if (!result.response.headers.get("content-type")?.includes("application/x-ndjson")) {
+    return await result.response.json() as Answer;
+  }
+  const reader = stream?.getReader();
+  if (reader) {
+    let buffer = "";
+    let message = "";
+    const decoder = new TextDecoder();
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        for (const line of lines) {
+          if (!line) continue;
+          const event = JSON.parse(line) as
+            { type: "progress" } | { type: "text"; text: string } | { type: "answer"; answer: Answer };
+          if (event.type === "text") {
+            message += event.text;
+            onText(message);
+          } else if (event.type === "answer") {
+            return event.answer;
+          }
+        }
+      }
+    } catch {
+      // Đọc lại kết quả cùng mã nếu kết nối đóng giữa câu.
+    } finally {
+      void reader.cancel().catch(() => {});
+      reader.releaseLock();
+    }
+  }
+  const answer = apiData(await api.POST("/coach/messages", { body }));
+  if (!answer || typeof answer !== "object") throw new FitApiError(502);
+  return answer;
+}

@@ -293,3 +293,22 @@ health check gọi /api/health vào docs/deploy.md.
 - **Kiểm tra.** `git diff --check` và kiểm bằng `python3` đều PASS. Bài rà gốc khớp 142.019 byte, liên kết nội bộ và bảng Markdown hợp lệ, trình tự K–P và hai mã migration khớp §3. Kiểm nguồn CRAG, Nutrition5k, USDA, Ragas và nghiên cứu ước tính từ ảnh. Đợt J chỉ sửa và kiểm tra tài liệu.
 - **Còn lại.** K xử lý lỗi coach ghi sai/trùng, hoàn tác cân và lọt lịch sử khẩn cấp. L giữ quan sát của ảnh cho món ngoài kho và thay nhãn `±X%`. O còn phải đo E6/benchmark model, số đo chưa công bố.
 - **Chủ sản phẩm quyết.** Chọn cấu hình model sau phép đo, chuẩn bị ảnh tự cân cho E6 và duyệt riêng nếu thay cách gửi sang API ngoài hoặc dùng ảnh/câu hỏi/bản chỉnh để cải thiện AI.
+
+### Đợt K · 13/12/2026 · PASS kiểm tra kỹ thuật
+
+- **Commit.** Làm trực tiếp trên `main`, bắt đầu ở `67220cd` (đợt J, `docs(ai): define the beta AI rollout and quality gates`).
+  Commit đợt K giao runner với tiêu đề `feat(coach): add safer conversations and journal actions` qua `.worktrees/main-K.msg`.
+- **Đã làm.** Sửa lỗi nhận đồ uống có calo thành nước, ghi trùng khi gửi lại, xoá nhầm mốc cân khi hoàn tác và lọt nội dung
+  khẩn cấp qua lịch sử. Bỏ cách xoá cân theo ngày ở client và cách khớp số đo chỉ theo chữ số. Coach V3 có câu mẫu theo tình
+  huống, công cụ nhật ký, lịch, vườn, lượt AI, xem trước và xác nhận, trí nhớ ngắn hạn và phát dần câu đã kiểm trên web, Expo.
+  Backend giữ một đề xuất chờ xác nhận trong mỗi phiên. Bữa thiếu thông tin khẩu phần đi qua Nhật ký để bổ sung.
+- **Kiểm tra.** `pytest -q -p no:cacheprovider` chọn đúng ca coach và hồi quy hạn mức, bữa chữ, cân, vận động, dời buổi trong
+  `test_adaptive_coach.py`, `test_billing.py`, `test_food_tracking.py`, `test_tracking.py`, `test_plan_edits.py` đạt 12/12.
+  `ruff check --no-cache app tests` PASS. `python -m app.presentation.cli.eval_coach --routing-only` đạt 50/50.
+  Container Podman riêng dùng mã nguồn gắn chỉ đọc vì Compose không kết nối được socket. `alembic upgrade head` PASS,
+  `alembic heads` chỉ có `0029_timed_sets`. Sinh OpenAPI bằng `export_openapi` và `openapi-typescript`.
+  `pnpm --filter @nyxara-fit/web typecheck`, `cd apps/mobile && npx tsc --noEmit`, `make web-test` (4/4) và
+  `git diff --check` đều PASS.
+- **Còn lại.** Chưa đo chất lượng chọn công cụ, tham số và giọng trên model chạy thật. Chưa thử hiển thị stream trên Safari iOS,
+  Chrome Android và Expo Go máy thật. Bộ đo có rubric để chạy cùng đợt O.
+- **Chủ sản phẩm quyết.** Chọn cấu hình model để đo beta và duyệt giọng với người dùng thử sau khi có kết quả trên model đó.

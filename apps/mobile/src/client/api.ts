@@ -1,3 +1,4 @@
+import { fetch as expoFetch } from "expo/fetch";
 import * as SecureStore from "expo-secure-store";
 import { apiData, createFitApi, FitApiError, standard as t, type components, type InterfaceCopy } from "@nyxara-fit/shared";
 
@@ -89,13 +90,23 @@ async function transport(request: Request, profileId?: string): Promise<Response
   headers.set("X-Client", "mobile");
   if (session) headers.set("Authorization", `Bearer ${session.access_token}`);
   const retry = session ? request.clone() : undefined;
-  const response = await fetch(new Request(request, { headers }));
+  const response = await fetchAuthenticated(new Request(request, { headers }));
   if (!retry || !session || response.status !== 401) return response;
   const latest = await storedSession();
   const renewed = latest?.access_token !== session.access_token ? latest : await rotate(session);
   if (!renewed || (profileId && renewed.profile_id !== profileId)) return response;
   headers.set("Authorization", `Bearer ${renewed.access_token}`);
-  return fetch(new Request(retry, { headers }));
+  return fetchAuthenticated(new Request(retry, { headers }));
+}
+
+// nnkienn: Expo Go dùng fetch có ReadableStream cho chat, giữ cùng đường xác thực
+async function fetchAuthenticated(request: Request): Promise<Response> {
+  if (request.headers.get("Accept") === "application/x-ndjson") {
+    return expoFetch(request.url, {
+      method: request.method, headers: request.headers, body: await request.text(), signal: request.signal,
+    });
+  }
+  return fetch(request);
 }
 
 export const nativeApi = createFitApi(apiUrl ?? "", transport);

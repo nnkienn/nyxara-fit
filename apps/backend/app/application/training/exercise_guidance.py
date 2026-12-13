@@ -29,12 +29,13 @@ class ExerciseGuidanceService:
         plan = await self.plans.current_plan(actor, actor.profile_id)
         session = plan.today_session if plan else None
         if session and session.status == "skipped":
-            return "Hôm nay bạn đã chọn nghỉ."
+            return "Hôm nay mình đã để lịch nghỉ cho bạn rồi. Hẹn bạn ở buổi kế tiếp nha."
         names = ", ".join(item.name_vi for item in session.items if item.name_vi) \
             if session else ""
         if not names:
-            return "Hôm nay bạn chưa có bài tập trong lộ trình."
-        return f"Buổi tập hôm nay gồm {names}."
+            return ("Hôm nay tới lượt mình nghỉ theo lịch rồi nha." if plan
+                    else "Mình chưa thấy buổi nào hôm nay. Bạn mở Tập luyện để xem thêm nhé.")
+        return f"Mình xem lịch rồi nè. Hôm nay có {names}. Bạn mở buổi tập khi sẵn sàng nhé."
 
     # nnkienn: tìm lai BM25 + vector (RRF, rerank nếu có) trong kho hướng dẫn; khi so sánh thì
     # thêm đoạn của bài cùng nhóm chuyển động/dụng cụ (đồ thị bài liên quan)

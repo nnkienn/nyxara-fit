@@ -481,6 +481,7 @@ export const standard = {
     waterError: "Chưa tưới được cây. Kiểm tra kết nối rồi bấm tưới lần nữa.",
   },
   coach: {
+    confirmAction: "Đồng ý", cancelAction: "Bỏ qua", undoWeight: "Hoàn tác số cân",
     name: "Trợ lý Nyxara Fit",
     profileProgress: "Hồ sơ {current}/{total}",
     you: "Bạn",

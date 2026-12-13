@@ -1,12 +1,29 @@
+import asyncio
+import json
+from collections.abc import AsyncIterator
 from functools import partial
+from hashlib import sha256
 from time import perf_counter
 from typing import Annotated
+from uuid import UUID, uuid4, uuid5
 
 from fastapi import APIRouter, Request, Response
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter
+from redis.exceptions import LockError
 
-from app.application.billing import reserve_ai
-from app.application.coach import CoachAnswer, CoachTools, CoachTurn, coach_answer
+from app.application.auth.authorization import authorize
+from app.application.billing import billing_plan, reserve_ai
+from app.application.coach import (
+    CoachAnswer,
+    CoachMemory,
+    CoachTools,
+    CoachTurn,
+    coach_answer,
+    urgent,
+)
+from app.domain.errors import HealthConflict
+from app.domain.health.safety import URGENT_ADVICE
 from app.infrastructure.adapters.llm.metrics import observe
 from app.presentation.api.auth_dependencies import Auth, CurrentActor
 from app.presentation.api.dependencies import (
@@ -18,33 +35,122 @@ from app.presentation.api.dependencies import (
 )
 
 router = APIRouter(prefix="/coach", tags=["AI coach"])
+MEMORY_TTL = 1800
+memory_codec = TypeAdapter(CoachMemory)
+answer_codec = TypeAdapter(CoachAnswer)
 
 
-# nnkienn: tin nhắn mới, bài đang xem và tối đa 8 lượt trước do client giữ
+# nnkienn: mã lần gửi và quyết định được ràng buộc vào phiên xác thực
 class CoachMessageInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
-    exercise_id: Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$",
-                                                  max_length=80)] | None = None
+    exercise_id: (
+        Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$", max_length=80)]
+        | None
+    ) = None
     history: Annotated[list[CoachTurn], Field(max_length=8)] = []
+    operation_id: UUID | None = None
+    decision_id: UUID | None = None
+    accept: bool = True
 
 
-# nnkienn: agent gọi công cụ theo phiên; bữa/cân tự lưu, client hoàn tác bằng API sẵn có
-@router.post("/messages", operation_id="sendCoachMessage")
+# nnkienn: chuyển dần phần lời đã được kiểm, kèm phản hồi có cấu trúc khi hoàn tất
+async def answer_stream(answer: CoachAnswer) -> AsyncIterator[bytes]:
+    yield b'{"type":"progress"}\n'
+    words = answer.message.split(" ")
+    width = max(1, (len(words) + 15) // 16)
+    for start in range(0, len(words), width):
+        chunk = (" " if start else "") + " ".join(words[start : start + width])
+        yield (json.dumps({"type": "text", "text": chunk}, ensure_ascii=False) + "\n").encode()
+        await asyncio.sleep(0.035)
+    yield b'{"type":"answer","answer":' + answer_codec.dump_json(answer) + b"}\n"
+
+
+# nnkienn: kiểm khẩn cấp trước cache và quota, ghi kết quả trước khi bắt đầu truyền chữ
+@router.post(
+    "/messages",
+    operation_id="sendCoachMessage",
+    response_model=CoachAnswer,
+    responses={200: {"content": {"application/x-ndjson": {"schema": {"type": "string"}}}}},
+)
 async def send_message(
-    payload: CoachMessageInput, auth: Auth, actor: CurrentActor, guidance: ExerciseGuidance,
-    workouts: TodayWorkouts, meals: Meals, tracking: Tracking, backup: BackupAI,
-    request: Request, response: Response,
-) -> CoachAnswer:
-    state = request.app.state
+    payload: CoachMessageInput,
+    auth: Auth,
+    actor: CurrentActor,
+    guidance: ExerciseGuidance,
+    workouts: TodayWorkouts,
+    meals: Meals,
+    tracking: Tracking,
+    backup: BackupAI,
+    request: Request,
+    response: Response,
+) -> CoachAnswer | StreamingResponse:
+    authorize(actor, "chat", actor.profile_id)
     response.headers["Cache-Control"] = "no-store"
+    if urgent(payload.message):
+        return CoachAnswer("urgent", URGENT_ADVICE)
+    state = request.app.state
     started = perf_counter()
-    tools = CoachTools(actor, payload.message, payload.exercise_id, guidance, workouts, meals,
-                       tracking, state.exercise_retriever)
-    answer = await coach_answer(
-        tools, payload.history, state.llm, backup,
-        partial(reserve_ai, auth.store, auth.limiter, actor, "coach"),
-    )
-    observe("coach_message", answer.status, perf_counter() - started)
+    operation = payload.operation_id or uuid4()
+    key = f"fit:coach-session:{actor.profile_id}:{actor.session_id}"
+    response_key = f"{key}:reply:{operation}"
+    fingerprint = sha256(payload.model_dump_json(exclude={"history"}).encode()).hexdigest()
+    redis = state.coach_redis
+
+    # nnkienn: chỉ trả hạn mức, lời mời và thông tin tài khoản không vào chat
+    async def remaining_quota() -> int:
+        plan = await billing_plan(auth.store, auth.limiter, actor, auth.public_web_url)
+        return plan.quota.coach.remaining
+
+    try:
+        async with redis.lock(f"{key}:lock", timeout=60, blocking_timeout=5):
+            cached = await redis.get(response_key)
+            if cached:
+                original, body = cached.split(b"\n", 1)
+                if original.decode() != fingerprint:
+                    raise HealthConflict("Mã tin nhắn đã dùng. Bạn gửi lại bằng một lượt mới nhé.")
+                answer = answer_codec.validate_json(body)
+            else:
+                saved = await redis.get(key)
+                memory = memory_codec.validate_json(saved) if saved else CoachMemory()
+                tools = CoachTools(
+                    actor,
+                    payload.message,
+                    payload.exercise_id,
+                    guidance,
+                    workouts,
+                    meals,
+                    tracking,
+                    state.exercise_retriever,
+                    memory=memory,
+                    operation_id=uuid5(actor.session_id, str(operation)),
+                    remaining_quota=remaining_quota,
+                    decision_id=payload.decision_id,
+                    accept=payload.accept,
+                )
+                answer = await coach_answer(
+                    tools,
+                    payload.history,
+                    state.llm,
+                    backup,
+                    partial(reserve_ai, auth.store, auth.limiter, actor, "coach"),
+                )
+                async with redis.pipeline() as updates:
+                    updates.set(key, memory_codec.dump_json(memory), ex=MEMORY_TTL)
+                    updates.set(
+                        response_key,
+                        fingerprint.encode() + b"\n" + answer_codec.dump_json(answer),
+                        ex=MEMORY_TTL,
+                    )
+                    await updates.execute()
+                observe("coach_message", answer.status, perf_counter() - started)
+    except LockError as error:
+        raise HealthConflict("Mình đang xử lý tin trước. Bạn thử lại sau giây lát nhé.") from error
+    if "application/x-ndjson" in request.headers.get("accept", ""):
+        return StreamingResponse(
+            answer_stream(answer),
+            media_type="application/x-ndjson",
+            headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+        )
     return answer

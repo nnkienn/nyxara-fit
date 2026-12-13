@@ -190,6 +190,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.tokens = JWTAuthTokens(settings.auth_signing_key.get_secret_value())
         app.state.auth_limiter = limiter
         app.state.photo_cache = RedisPhotoCache(redis)
+        app.state.coach_redis = redis
         app.state.oauth = OAuthProviders(settings, redis)
         app.state.passkeys = WebAuthnPasskeys(str(settings.auth_public_web_url), redis)
         app.state.email_sender = create_email_sender(settings)

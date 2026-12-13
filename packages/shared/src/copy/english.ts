@@ -218,6 +218,7 @@ const english: InterfaceCopy = {
     waterError: "The tree could not be watered. Check your connection and try watering again.",
   },
   coach: {
+    confirmAction: "Confirm", cancelAction: "Cancel", undoWeight: "Undo weight entry",
     name: "Nyxara Fit guide",
     profileProgress: "Profile {current}/{total}",
     you: "You",

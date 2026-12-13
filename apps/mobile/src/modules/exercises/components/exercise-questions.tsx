@@ -1,9 +1,10 @@
+import { randomUUID } from "expo-crypto";
 import { QuotaNotice } from "@/modules/home/components/home-settings";
 import { quotaExceeded } from "@/modules/journal/services/quota";
 import { router } from "expo-router";
 import { useRef, useState, type ComponentRef } from "react";
 import { Image, ScrollView, StyleSheet, View } from "react-native";
-import { apiData, type components, type FitTheme } from "@nyxara-fit/shared";
+import { sendCoachMessage, type components, type FitTheme } from "@nyxara-fit/shared";
 import { nativeApi, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
 import { useFitAppearance, useThemeStyle } from "@/components/ui/appearance";
@@ -12,38 +13,34 @@ import { Text, TextInput } from "@/components/ui/typography";
 import { fitMascot, FitMascotActivity } from "@/modules/health/components/fit-mascot-activity";
 
 type Answer = components["schemas"]["CoachAnswer"];
-type Turn = { id: number; question: string; answer?: Answer; error?: string; limited?: boolean; undone?: boolean; undoError?: string };
-type History = components["schemas"]["CoachTurn"][];
-
-// nnkienn: 4 cặp hỏi–đáp gần nhất gửi kèm để coach hiểu ngữ cảnh (backend giới hạn 8 lượt)
-function chatHistory(turns: Turn[]): History {
-  return turns.filter(turn => turn.answer).slice(-4).flatMap(turn => [
-    { role: "user" as const, content: turn.question },
-    { role: "assistant" as const, content: turn.answer!.message.slice(0, 1000) },
-  ]);
-}
+type Decision = { id: string; accept: boolean };
+type Turn = {
+  id: string; question: string; decision?: Decision; partial?: string; answer?: Answer;
+  error?: string; limited?: boolean;
+};
 
 // nnkienn: giữ từng lượt chat coach, thử lại đúng tin nhắn và hoàn tác bữa/cân vừa tự ghi
 export function useExerciseThread(exerciseId?: string, keepHistory = false) {
   const { t } = useLanguage();
   const [turns, setTurns] = useState<Turn[]>([]);
-  const nextId = useRef(0);
   const writing = useRef(false);
-  const busy = turns.some(turn => !turn.answer && !turn.error);
+  const busy = turns.some(turn => !turn.answer && !turn.error && !turn.limited);
 
   // nnkienn: khóa lượt gửi và gắn phản hồi vào đúng lượt hỏi
-  async function ask(question: string, retryId?: number) {
+  async function ask(question: string, retry?: Turn, decision?: Decision) {
     const message = question.trim();
     if (!message || writing.current) return;
     writing.current = true;
-    const turn = { id: retryId ?? ++nextId.current, question: message };
-    setTurns(current => retryId !== undefined
-      ? current.map(item => item.id === retryId ? turn : item)
+    const turn: Turn = { id: retry?.id ?? randomUUID(),
+      question: message, decision: retry?.decision ?? decision };
+    setTurns(current => retry !== undefined
+      ? current.map(item => item.id === retry.id ? turn : item)
       : keepHistory ? [...current, turn] : [turn]);
     try {
-      const answer = apiData(await nativeApi.POST("/coach/messages", {
-        body: { message, exercise_id: exerciseId, history: chatHistory(turns.filter(item => item.id !== retryId)) },
-      }));
+      const answer = await sendCoachMessage(nativeApi, {
+        message, exercise_id: exerciseId, operation_id: turn.id,
+        decision_id: turn.decision?.id, accept: turn.decision?.accept,
+      }, partial => setTurns(current => current.map(item => item.id === turn.id ? { ...turn, partial } : item)));
       setTurns(current => current.map(item => item.id === turn.id ? { ...turn, answer } : item));
     } catch (failure) {
       const error = nativeError(failure, t);
@@ -53,21 +50,7 @@ export function useExerciseThread(exerciseId?: string, keepHistory = false) {
     }
   }
 
-  // nnkienn: xóa bữa, số cân hoặc lần uống nước của lượt này bằng API Nhật ký sẵn có
-  async function undo(turn: Turn) {
-    const answer = turn.answer!;
-    try {
-      if (answer.meal) apiData(await nativeApi.DELETE("/meals/{meal_id}", { params: { path: { meal_id: answer.meal.id } } }));
-      if (answer.saved_weight) apiData(await nativeApi.DELETE("/weight-logs/{day}", { params: { path: { day: answer.saved_weight.day } } }));
-      if (answer.saved_water) apiData(await nativeApi.DELETE("/water-logs/{entry_id}", { params: { path: { entry_id: answer.saved_water.id } } }));
-      setTurns(current => current.map(item => item.id === turn.id ? { ...item, undone: true } : item));
-    } catch (failure) {
-      const undoError = nativeError(failure, t);
-      setTurns(current => current.map(item => item.id === turn.id ? { ...item, undoError } : item));
-    }
-  }
-
-  return { turns, busy, ask, undo };
+  return { turns, busy, ask };
 }
 
 // nnkienn: áp dụng token Fit cho hội thoại và giữ ô soạn tin ngoài vùng cuộn
@@ -103,33 +86,38 @@ function ExerciseSources({ sources, exerciseId }: { sources: Answer["sources"]; 
   </View>);
 }
 
-// nnkienn: nút Hoàn tác cho bữa/cân đã tự ghi; việc cần xác nhận thì mở đúng màn
-function AnswerActions({ turn, undo }: { turn: Turn; undo: (turn: Turn) => void }) {
-  const styles = useFitStyles();
+// nnkienn: xác nhận đề xuất và hoàn tác cân theo mã phiên do backend cấp
+function AnswerActions({ answer, decide, busy }: {
+  answer: Answer; decide: (label: string, decision: Decision) => void; busy: boolean;
+}) {
   const { t } = useLanguage();
-  const answer = turn.answer!;
-  if (turn.undone) return <Text style={styles.muted}>{t.coach.undone}</Text>;
-  return <>
-    {turn.undoError && <Text accessibilityRole="alert" style={styles.dangerText}>{turn.undoError}</Text>}
-    {(answer.meal || answer.saved_weight || answer.saved_water) && <Button title={t.journal.undo} variant="secondary" onPress={() => undo(turn)} />}
-    {answer.status === "review" && <Button variant="secondary"
-      title={answer.pain ? t.coach.openWorkout : t.coach.openJournal}
-      onPress={() => router.push(answer.pain ? "/workout" : "/journal")} />}
+  const id = answer.confirmation_id;
+  if (id) return <>
+    <Button title={t.coach.confirmAction} disabled={busy}
+      onPress={() => decide(t.coach.confirmAction, { id, accept: true })} />
+    <Button title={t.coach.cancelAction} variant="secondary" disabled={busy}
+      onPress={() => decide(t.coach.cancelAction, { id, accept: false })} />
   </>;
+  const undo = answer.undo_id;
+  if (undo) return <Button title={t.coach.undoWeight} variant="secondary" disabled={busy}
+    onPress={() => decide(t.coach.undoWeight, { id: undo, accept: true })} />;
+  return answer.status === "review" && <Button variant="secondary"
+    title={answer.pain ? t.coach.openWorkout : t.coach.openJournal}
+    onPress={() => router.push(answer.pain ? "/workout" : "/journal")} />;
 }
 
 // nnkienn: chat coach gắn với bài đang xem trên trang hướng dẫn
 export function ExerciseQuestions({ exerciseId }: { exerciseId?: string }) {
   const styles = useFitStyles();
   const { t } = useLanguage();
-  const { turns, busy, ask, undo } = useExerciseThread(exerciseId);
+  const { turns, busy, ask } = useExerciseThread(exerciseId);
   const [question, setQuestion] = useState("");
   const latest = turns.at(-1);
 
   return <View style={styles.panel}>
     <Text accessibilityRole="header" style={styles.header}>{exerciseId ? t.guide.askThis : t.guide.ask}</Text>
     {busy && <View style={styles.row} accessibilityLiveRegion="polite">
-      <FitMascotActivity compact /><Text style={styles.muted}>{t.coach.thinking}</Text>
+      <FitMascotActivity compact /><Text style={styles.muted}>{latest?.partial ?? t.coach.thinking}</Text>
     </View>}
     <Text style={styles.body}>{t.guide.question}</Text>
     <TextInput accessibilityLabel={t.guide.question} style={styles.input} value={question}
@@ -139,7 +127,7 @@ export function ExerciseQuestions({ exerciseId }: { exerciseId?: string }) {
     {latest?.answer && <>
       <Notice text={latest.answer.message} alert={latest.answer.status === "urgent"} />
       <ExerciseSources exerciseId={exerciseId} sources={latest.answer.sources} />
-      <AnswerActions turn={latest} undo={undo} />
+      <AnswerActions answer={latest.answer} busy={busy} decide={(label, decision) => ask(label, undefined, decision)} />
     </>}
   </View>;
 }
@@ -150,7 +138,7 @@ export function ExerciseChat({ thread }: { thread: ReturnType<typeof useExercise
   const ui = useThemeStyle(createChatStyles);
   const { theme } = useFitAppearance();
   const { t } = useLanguage();
-  const { turns, busy, ask, undo } = thread;
+  const { turns, busy, ask } = thread;
   const [draft, setDraft] = useState("");
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
 
@@ -179,15 +167,17 @@ export function ExerciseChat({ thread }: { thread: ReturnType<typeof useExercise
               accessibilityLiveRegion={turn.answer.status === "urgent" ? "assertive" : "polite"}
               style={styles.body}>{turn.answer.message}</Text>
             <ExerciseSources sources={turn.answer.sources} />
-            <AnswerActions turn={turn} undo={undo} />
+            {!turns.some(item => item.answer && item.decision?.id &&
+              (item.decision.id === turn.answer?.confirmation_id || item.decision.id === turn.answer?.undo_id)) &&
+              <AnswerActions answer={turn.answer} busy={busy} decide={(label, decision) => ask(label, undefined, decision)} /> }
           </View> : turn.limited ? <View style={ui.message}><QuotaNotice /></View> : turn.error ? <View style={[ui.message, ui.error]}>
             <Text accessibilityRole="alert" accessibilityLiveRegion="assertive"
               style={[styles.body, styles.dangerText]}>{turn.error}</Text>
-            <ButtonSurface style={ui.retry} disabled={busy} onPress={() => ask(turn.question, turn.id)}>
+            <ButtonSurface style={ui.retry} disabled={busy} onPress={() => ask(turn.question, turn)}>
               <Text style={styles.dangerText}>{t.retry}</Text>
             </ButtonSurface>
           </View> : <View style={ui.message}>
-            <Text accessibilityLiveRegion="polite" style={styles.muted}>{t.coach.thinking}</Text>
+            <Text style={styles.muted}>{turn.partial ?? t.coach.thinking}</Text>
           </View>}
         </View>
       </View>)}

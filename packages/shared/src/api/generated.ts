@@ -2336,6 +2336,10 @@ export interface components {
              * @default []
              */
             results?: components["schemas"]["CoachToolResult"][];
+            /** Confirmation Id */
+            confirmation_id?: string | null;
+            /** Undo Id */
+            undo_id?: string | null;
         };
         /** CoachMessageInput */
         CoachMessageInput: {
@@ -2348,6 +2352,15 @@ export interface components {
              * @default []
              */
             history?: components["schemas"]["CoachTurn"][];
+            /** Operation Id */
+            operation_id?: string | null;
+            /** Decision Id */
+            decision_id?: string | null;
+            /**
+             * Accept
+             * @default true
+             */
+            accept?: boolean;
         };
         /** CoachPainDraft */
         CoachPainDraft: {
@@ -2377,7 +2390,7 @@ export interface components {
              * Tool
              * @enum {string}
              */
-            tool: "today" | "guide" | "pain" | "meal" | "weight" | "water" | "week" | "nutrition" | "abstain";
+            tool: "today" | "guide" | "pain" | "meal" | "weight" | "water" | "week" | "nutrition" | "activity" | "food" | "food_day" | "change_meal" | "change_water" | "schedule" | "next_workout" | "garden" | "quota" | "recent_weight";
             /**
              * Status
              * @enum {string}
@@ -7170,6 +7183,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CoachAnswer"];
+                    "application/x-ndjson": string;
                 };
             };
             /** @description Validation Error */

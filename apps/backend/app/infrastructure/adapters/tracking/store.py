@@ -3,7 +3,7 @@ from dataclasses import asdict, replace
 from datetime import date, datetime, timedelta
 from uuid import UUID, uuid4
 
-from sqlalchemy import delete, func, select, text, update
+from sqlalchemy import delete, func, literal_column, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -154,6 +154,13 @@ class SQLTrackingStore:
             .order_by(weigh_ins.c.day.desc()).limit(limit).offset(offset)
         )
         return tuple(WeighIn(day, float(kg)) for day, kg in rows)
+
+    # nnkienn: dùng phiên bản dòng Postgres, kể cả lần ghi lại cùng số cân
+    async def weight_revision(self, profile_id: UUID, day: date) -> str | None:
+        query = select(literal_column("xmin::text")).select_from(weigh_ins).where(
+            weigh_ins.c.profile_id == profile_id, weigh_ins.c.day == day,
+        )
+        return await self.db.scalar(query)
 
     # nnkienn: bỏ số cân nhập nhầm trong ngày đã chọn
     async def delete_weight(self, profile_id: UUID, day: date) -> None:

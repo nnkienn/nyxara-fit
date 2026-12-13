@@ -66,6 +66,20 @@ class TodayWorkoutService:
     def __init__(self, store: HealthStore) -> None:
         self.store = store
 
+    # nnkienn: buổi kế tiếp dùng cùng lượt chọn đã loại bài được báo đau
+    async def next_workout(
+        self, actor: Actor,
+    ) -> tuple[PlanSession, tuple[WorkoutExercise, ...]] | None:
+        profile_id = actor.profile_id
+        authorize(actor, "read", profile_id)
+        async with self.store.transaction():
+            await self.store.lock_profile(profile_id)
+            view, _, _, plan = await self.workout_locked(profile_id)
+            if plan is None or view.status == "stopped":
+                return None
+            excluded = await self.store.pain_exercise_ids(profile_id)
+            return select_next_workout(plan, view.day, excluded)
+
     # nnkienn: chỉ lấy hiệp đã hoàn tất của chủ phiên theo múi giờ hồ sơ
     async def history(self, actor: Actor, exercise_id: str) -> ExerciseHistory:
         profile_id = actor.profile_id

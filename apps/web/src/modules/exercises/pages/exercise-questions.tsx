@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { apiData, type components } from "@nyxara-fit/shared";
+import { sendCoachMessage, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { NavIcon, Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
@@ -12,16 +12,11 @@ import { FitMascotActivity } from "@/modules/health/components/fit-mascot-activi
 import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
 
 type Answer = components["schemas"]["CoachAnswer"];
-type Turn = { id: number; question: string; answer?: Answer; error?: string; limited?: boolean; undone?: boolean; undoError?: string };
-type History = components["schemas"]["CoachTurn"][];
-
-// nnkienn: 4 cặp hỏi–đáp gần nhất gửi kèm để coach hiểu ngữ cảnh (backend giới hạn 8 lượt)
-function chatHistory(turns: Turn[]): History {
-  return turns.filter(turn => turn.answer).slice(-4).flatMap(turn => [
-    { role: "user" as const, content: turn.question },
-    { role: "assistant" as const, content: turn.answer!.message.slice(0, 1000) },
-  ]);
-}
+type Decision = { id: string; accept: boolean };
+type Turn = {
+  id: string; question: string; decision?: Decision; partial?: string; answer?: Answer;
+  error?: string; limited?: boolean;
+};
 
 // nnkienn: giữ đoạn dẫn và đường dẫn bài tập của từng câu trả lời
 function QuestionSources({ sources }: { sources: Answer["sources"] }) {
@@ -31,18 +26,24 @@ function QuestionSources({ sources }: { sources: Answer["sources"] }) {
   </div>);
 }
 
-// nnkienn: hoàn tác bữa/cân coach vừa tự ghi; việc cần xác nhận thì mở đúng màn
-function AnswerActions({ turn, onUndo }: { turn: Turn; onUndo: () => void }) {
+// nnkienn: xác nhận đề xuất và hoàn tác cân theo mã phiên do backend cấp
+function AnswerActions({ answer, decide, busy }: {
+  answer: Answer; decide: (label: string, decision: Decision) => void; busy: boolean;
+}) {
   const { t } = useFitCopy();
-  const answer = turn.answer!;
-  if (turn.undone) return <p role="status">{t.coach.undone}</p>;
-  return <>
-    {turn.undoError && <p role="alert">{turn.undoError}</p>}
-    {(answer.meal || answer.saved_weight || answer.saved_water) && <button className="text-button" type="button" onClick={onUndo}>{t.journal.undo}</button>}
-    {answer.status === "review" && (answer.pain
-      ? <Link href="/app/workout">{t.coach.openWorkout}</Link>
-      : <Link href="/app/journal">{t.coach.openJournal}</Link>)}
+  const id = answer.confirmation_id;
+  if (id) return <>
+    <button className="text-button" type="button" disabled={busy}
+      onClick={() => decide(t.coach.confirmAction, { id, accept: true })}>{t.coach.confirmAction}</button>
+    <button className="text-button" type="button" disabled={busy}
+      onClick={() => decide(t.coach.cancelAction, { id, accept: false })}>{t.coach.cancelAction}</button>
   </>;
+  const undo = answer.undo_id;
+  if (undo) return <button className="text-button" type="button" disabled={busy}
+    onClick={() => decide(t.coach.undoWeight, { id: undo, accept: true })}>{t.coach.undoWeight}</button>;
+  return answer.status === "review" && (answer.pain
+    ? <Link href="/app/workout">{t.coach.openWorkout}</Link>
+    : <Link href="/app/journal">{t.coach.openJournal}</Link>);
 }
 
 // nnkienn: chat coach dùng /coach/messages: ghi bữa, cân, xem lịch và hỏi bài trong một khung
@@ -52,12 +53,11 @@ export function ExerciseQuestions({ exerciseId, embedded = false, suggestions }:
   const { t } = useFitCopy();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
-  const nextId = useRef(0);
   const writing = useRef(false);
   const transcript = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const latest = turns.at(-1);
-  const busy = turns.some(turn => !turn.answer && !turn.error);
+  const busy = turns.some(turn => !turn.answer && !turn.error && !turn.limited);
 
   useEffect(() => {
     const list = transcript.current;
@@ -65,19 +65,21 @@ export function ExerciseQuestions({ exerciseId, embedded = false, suggestions }:
   }, [turns]);
 
   // nnkienn: gửi từng lượt và cập nhật đúng bong bóng khi có phản hồi hoặc thử lại
-  async function ask(question: string, retryId?: number) {
+  async function ask(question: string, retry?: Turn, decision?: Decision) {
     const message = question.trim();
     if (!message || writing.current) return;
     writing.current = true;
-    const turn = { id: retryId ?? ++nextId.current, question: message };
-    setTurns(current => retryId !== undefined
-      ? current.map(item => item.id === retryId ? turn : item)
+    const turn: Turn = { id: retry?.id ?? crypto.randomUUID(),
+      question: message, decision: retry?.decision ?? decision };
+    setTurns(current => retry !== undefined
+      ? current.map(item => item.id === retry.id ? turn : item)
       : embedded ? [...current, turn] : [turn]);
-    if (embedded && retryId === undefined) setDraft("");
+    if (embedded && retry === undefined) setDraft("");
     try {
-      const answer = apiData(await browserApi.POST("/coach/messages", {
-        body: { message, exercise_id: exerciseId, history: chatHistory(turns.filter(item => item.id !== retryId)) },
-      }));
+      const answer = await sendCoachMessage(browserApi, {
+        message, exercise_id: exerciseId, operation_id: turn.id,
+        decision_id: turn.decision?.id, accept: turn.decision?.accept,
+      }, partial => setTurns(current => current.map(item => item.id === turn.id ? { ...turn, partial } : item)));
       setTurns(current => current.map(item => item.id === turn.id ? { ...turn, answer } : item));
     } catch (failure) {
       const error = errorText(failure, t.error);
@@ -87,23 +89,9 @@ export function ExerciseQuestions({ exerciseId, embedded = false, suggestions }:
     }
   }
 
-  // nnkienn: xóa bữa, số cân hoặc lần uống nước của lượt này bằng API Nhật ký sẵn có
-  async function undo(turn: Turn) {
-    const answer = turn.answer!;
-    try {
-      if (answer.meal) apiData(await browserApi.DELETE("/meals/{meal_id}", { params: { path: { meal_id: answer.meal.id } } }));
-      if (answer.saved_weight) apiData(await browserApi.DELETE("/weight-logs/{day}", { params: { path: { day: answer.saved_weight.day } } }));
-      if (answer.saved_water) apiData(await browserApi.DELETE("/water-logs/{entry_id}", { params: { path: { entry_id: answer.saved_water.id } } }));
-      setTurns(current => current.map(item => item.id === turn.id ? { ...item, undone: true } : item));
-    } catch (failure) {
-      const undoError = errorText(failure, t.error);
-      setTurns(current => current.map(item => item.id === turn.id ? { ...item, undoError } : item));
-    }
-  }
-
   if (!embedded) return <section className="panel flow">
     <h2>{exerciseId ? t.guide.askThis : t.guide.ask}</h2>
-    {busy && <div className="flow" role="status"><FitMascotActivity compact /><p>{t.coach.thinking}</p></div>}
+    {busy && <div className="flow" role="status"><FitMascotActivity compact /><p>{latest?.partial ?? t.coach.thinking}</p></div>}
     <form method="post" className="flow" aria-busy={busy} onSubmit={event => { event.preventDefault(); void ask(draft); }}>
       <label>{t.guide.question}
         <input type="text" name="question" value={draft} onChange={event => setDraft(event.target.value)}
@@ -115,7 +103,7 @@ export function ExerciseQuestions({ exerciseId, embedded = false, suggestions }:
     {latest?.answer && <>
       <Notice status={latest.answer.status === "urgent" ? "alert" : "status"}>{latest.answer.message}</Notice>
       <QuestionSources sources={latest.answer.sources} />
-      <AnswerActions turn={latest} onUndo={() => undo(latest)} />
+      <AnswerActions answer={latest.answer} busy={busy} decide={(label, decision) => ask(label, undefined, decision)} />
     </>}
   </section>;
 
@@ -138,11 +126,13 @@ export function ExerciseQuestions({ exerciseId, embedded = false, suggestions }:
           {turn.answer ? <div className="fit-coach-message" role={turn.answer.status === "urgent" ? "alert" : undefined}>
             <p><span className="sr-only">{t.coach.name}. </span>{turn.answer.message}</p>
             <QuestionSources sources={turn.answer.sources} />
-            <AnswerActions turn={turn} onUndo={() => undo(turn)} />
+            {!turns.some(item => item.answer && item.decision?.id &&
+              (item.decision.id === turn.answer?.confirmation_id || item.decision.id === turn.answer?.undo_id)) &&
+              <AnswerActions answer={turn.answer} busy={busy} decide={(label, decision) => ask(label, undefined, decision)} /> }
           </div> : turn.limited ? <QuotaNotice /> : turn.error ? <div className="fit-coach-message fit-coach-error">
             <p role="alert">{turn.error}</p>
-            <button className="text-button" type="button" disabled={busy} onClick={() => ask(turn.question, turn.id)}>{t.retry}</button>
-          </div> : <p className="fit-coach-message fit-coach-pending" role="status">{t.coach.thinking}</p>}
+            <button className="text-button" type="button" disabled={busy} onClick={() => ask(turn.question, turn)}>{t.retry}</button>
+          </div> : <p className="fit-coach-message fit-coach-pending" aria-live={turn.partial ? "off" : "polite"}>{turn.partial ?? t.coach.thinking}</p>}
         </div>
       </div>)}
     </div>

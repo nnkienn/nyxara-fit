@@ -23,7 +23,7 @@ from app.application.tracking.weekly_summary import WeeklySummary, weekly_messag
 from app.application.training.today_workout import TodayWorkoutService
 from app.application.training.training_plan import active_plan_locked
 from app.domain.auth.accounts import Actor
-from app.domain.errors import HealthConflict, InvalidTrackingDate, UnsafeGoal
+from app.domain.errors import HealthConflict, InvalidTrackingDate, NotFound, UnsafeGoal
 from app.domain.habit_tree import HabitTree, habit_goals, habit_tree
 from app.domain.health.profile import HealthProfile, body_profile
 from app.domain.nutrition.calories import (
@@ -126,17 +126,21 @@ class TrackingService:
     # nnkienn: kiểm giới hạn cả ngày và thêm trong cùng khóa hồ sơ
     async def add_activity(
         self, actor: Actor, day: date | None, kind: ActivityKind, minutes: int,
-        intensity: Intensity | None, name: str | None,
+        intensity: Intensity | None, name: str | None, *, entry_id: UUID | None = None,
     ) -> ActivityEntry:
         profile_id = actor.profile_id
         async with self._profile(actor, "write_workout", profile_id) as (profile, now):
             day = tracking_day(day, now.astimezone(ZoneInfo(profile.timezone)).date())
             logs = await self.store.activities_between(profile_id, day, day)
+            if entry_id is not None:
+                existing = next((item for item in logs.get(day, ()) if item.id == entry_id), None)
+                if existing:
+                    return (await self._activity_entries(profile_id, profile, {day: [existing]}))[0]
             if sum(item.minutes for item in logs.get(day, ())) + minutes > MAX_ACTIVITY_MINUTES:
                 raise HealthConflict(
                     f"Tổng thời gian vận động tự do tối đa {MAX_ACTIVITY_MINUTES} phút mỗi ngày."
                 )
-            activity = FreeActivity(uuid4(), day, kind, minutes, intensity, name, now)
+            activity = FreeActivity(entry_id or uuid4(), day, kind, minutes, intensity, name, now)
             await self.store.add_activity(profile_id, activity)
             entries = await self._activity_entries(profile_id, profile, {day: [activity]})
             return entries[0]
@@ -162,10 +166,22 @@ class TrackingService:
 
     # nnkienn: tạo hoặc sửa lần ghi theo mã đã cấp cho thao tác đó
     async def save_water(
-        self, actor: Actor, entry_id: UUID, day: date, amount_ml: int,
+        self, actor: Actor, entry_id: UUID, day: date, amount_ml: int, *,
+        expected: WaterEntry | None = None, create_only: bool = False,
     ) -> tuple[WaterEntry, bool]:
         async with self._profile(actor, "write_water", actor.profile_id) as (profile, now):
             tracking_day(day, now.astimezone(ZoneInfo(profile.timezone)).date())
+            if expected is not None or create_only:
+                try:
+                    current = await self.store.water(actor.profile_id, entry_id)
+                except NotFound:
+                    if expected is not None:
+                        raise HealthConflict("Lần uống nước đã thay đổi.") from None
+                else:
+                    if create_only:
+                        return current, False
+                    if current != expected:
+                        raise HealthConflict("Lần uống nước đã thay đổi.")
             return await self.store.save_water(actor.profile_id, entry_id, day, amount_ml, now)
 
     # nnkienn: đọc chi tiết lần ghi theo phiên chính chủ
@@ -182,8 +198,13 @@ class TrackingService:
             return await self.store.water_day(actor.profile_id, day, limit, offset)
 
     # nnkienn: xóa lần ghi theo phiên chính chủ và cập nhật tổng ngay ở lần đọc sau
-    async def delete_water(self, actor: Actor, entry_id: UUID) -> None:
+    async def delete_water(
+        self, actor: Actor, entry_id: UUID, *, expected: WaterEntry | None = None,
+    ) -> None:
         async with self._profile(actor, "write_water", actor.profile_id):
+            if expected is not None:
+                if await self.store.water(actor.profile_id, entry_id) != expected:
+                    raise HealthConflict("Lần uống nước đã thay đổi.")
             await self.store.delete_water(actor.profile_id, entry_id)
 
     # nnkienn: lưu số cân thật làm nguồn cho biểu đồ lịch sử
@@ -206,13 +227,36 @@ class TrackingService:
                 return previous[0]
         return None
 
-    # nnkienn: chuẩn bị giá trị và mốc xác nhận cân nặng cho chat mà chưa lưu
-    async def preview_weight(
-        self, actor: Actor, weight_kg: float,
-    ) -> tuple[WeighIn, WeighIn | None]:
-        async with self._profile(actor, "write_weight", actor.profile_id) as (profile, now):
-            reading = WeighIn(now.astimezone(ZoneInfo(profile.timezone)).date(), weight_kg)
-            return reading, await self._previous_weight(actor.profile_id, reading)
+    # nnkienn: so phiên bản dưới khóa hồ sơ khi xác nhận ghi đè hoặc hoàn tác số cân
+    async def coach_weight(
+        self, actor: Actor, reading: WeighIn | None = None, *, weight_kg: float | None = None,
+        expected_revision: str | None = None, restore: WeighIn | None = None, undo: bool = False,
+    ) -> tuple[WeighIn, WeighIn | None, str | None]:
+        profile_id = actor.profile_id
+        async with self._profile(actor, "write_weight", profile_id) as (profile, now):
+            today = now.astimezone(ZoneInfo(profile.timezone)).date()
+            if reading is None:
+                if weight_kg is None:
+                    raise ValueError("Cần có số cân mới.")
+                target = WeighIn(today, weight_kg)
+            else:
+                target = reading
+            tracking_day(target.day, today)
+            revision = await self.store.weight_revision(profile_id, target.day)
+            if reading is None:
+                rows = await self.store.weights(profile_id, target.day, 1, 0)
+                latest = rows[0] if rows else None
+                if latest and (revision or abs(
+                    Decimal(str(latest.weight_kg)) - Decimal(str(target.weight_kg))
+                ) > 3):
+                    return target, latest, revision
+            elif revision != expected_revision:
+                raise HealthConflict("Số cân đã thay đổi. Bạn mở Nhật ký xem lại nhé.")
+            if undo and restore is None:
+                await self.store.delete_weight(profile_id, target.day)
+                return target, None, None
+            await self.store.save_weight(profile_id, restore or target)
+            return target, None, await self.store.weight_revision(profile_id, target.day)
 
     # nnkienn: trả số cân lịch sử theo thứ tự gần nhất trước
     async def weight_history(
@@ -325,7 +369,7 @@ class TrackingService:
 
     # nnkienn: dùng cùng tóm tắt và quyền truy cập cho chat, hồ sơ và gia đình
     async def weekly_summary(
-        self, actor: Actor, profile_id: UUID, day: date | None,
+        self, actor: Actor, profile_id: UUID, day: date | None, *, use_model: bool = True,
     ) -> WeeklySummary:
         authorize(actor, "read_report", profile_id)
         own_profile = actor.profile_id == profile_id
@@ -369,7 +413,9 @@ class TrackingService:
             <= report.current.end_day,
         )
         backup = partial(self.ai_backup.backup_for, actor, profile_id) if self.ai_backup else None
-        message = await weekly_message(report.current.totals, self.llm, backup)
+        message = await weekly_message(
+            report.current.totals, self.llm if use_model else None, backup if use_model else None,
+        )
         return WeeklySummary(report, review, message, streak, nutrition, trend)
 
     # nnkienn: cây thói quen — ba việc hôm nay và độ lớn cây đọc trong cùng giao dịch hồ sơ

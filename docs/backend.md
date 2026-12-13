@@ -253,17 +253,29 @@ Chính chủ còn nhận `nutrition.days_in_target`, `days_logged` và `net_calo
 
 ## API coach và xác nhận AI dự phòng
 
-`POST /coach/messages` nhận `{"message":"Trưa nay ăn 1 chén cơm, mình cân 77,4 kg","exercise_id":null,"history":[{"role":"user","content":"…"},{"role":"assistant","content":"…"}]}`. `history` tối đa 8 lượt, client tự giữ; `exercise_id` thu hẹp hướng dẫn vào bài đang xem. Model chọn công cụ theo [P0 §5](product/01-p0-mvp.md#5-agent-và-tool), tối đa bốn vòng. Phản hồi trả `results` (mỗi công cụ một mục `tool`, `status`, `message`), `sources` khi tra hướng dẫn, và dữ liệu đã lưu hoặc chờ xác nhận. Tín hiệu khẩn cấp dừng xử lý trước khi gọi model. Hạn mức 6 tin nhắn mỗi phút theo hồ sơ.
+`POST /coach/messages` nhận `message`, `operation_id` (UUID do client cấp) và `exercise_id` nếu đang xem bài tập. Gửi lại cùng
+`operation_id` và cùng nội dung để đọc lại kết quả khi mất mạng. Tin mới dùng UUID mới. Coach giữ sáu cặp tin gần nhất, tóm tắt
+trạng thái công cụ và tham chiếu bữa, nước, cân trong Redis tối đa 30 phút kể từ lượt mới nhất, theo hồ sơ và phiên đăng nhập.
+Client cũ có thể gửi tối đa tám mục `history` khi phiên chưa có bối cảnh. Tín hiệu khẩn cấp được chặn trước hạn mức và lọc khỏi
+lịch sử gửi model. Mỗi lượt hội thoại giữ trần sáu tin/phút theo hồ sơ và tối đa bốn vòng chọn công cụ.
 
-| Trường | Ý nghĩa | API dùng tiếp |
-|---|---|---|
-| `suggestions` (status `review`) | Món và khẩu phần đang xem trước | Xác nhận qua `POST /meals/log/selection` |
-| `saved_weight` | Số cân đã tự lưu | Hoàn tác: `DELETE /weight-logs/{day}` |
-| `saved_water` | Lần uống nước đã tự lưu | Hoàn tác: `DELETE /water-logs/{entry_id}` |
-| `weight.reading`, `weight.confirmed_previous` | Lệch hơn 3 kg, chưa lưu | `PUT /weight-logs/{day}` với `weight_kg` và `confirmed_previous` |
-| `pain` | Bản nháp báo đau | `POST /workouts/today/actions` với `action: "report_pain"` cùng các trường trong `pain` |
+API trả JSON mặc định. Web và Expo Go gửi `Accept: application/x-ndjson` để nhận các dòng JSON `progress`, `text` và `answer`.
+Backend kiểm lời và lưu kết quả thao tác trước khi phát chữ. Khi kết nối đóng giữa câu, client đọc lại JSON bằng mã cũ. Cảnh báo
+khẩn cấp trả nguyên câu ngay. `results` chứa trạng thái và lời từng công cụ. `sources` chứa các đoạn dùng khi tra bài tập.
 
-Đặt `LLM_BACKUP_BASE_URL`, `LLM_BACKUP_MODEL`, `LLM_BACKUP_PROVIDER`, `LLM_BACKUP_API_KEY` và `LLM_BACKUP_DAILY_LIMIT` để bật hãng dự phòng. Hạn mức phải là số nguyên dương và được truyền vào môi trường container API. Redis đếm từng lần thử gọi API ngoài cho người dùng theo ngày UTC trên toàn hệ thống. Hết lượt thì backend ngừng gửi yêu cầu của người dùng, ghi mã cảnh báo và chuyển nhận diện món sang nhập tay. `GET /profiles/me/ai-preferences` trả tên hãng và `notice`. Sau khi người dùng đọc thông báo, gửi `PUT` cùng đường dẫn với `{"notice":"…","allowed":true}`. Đặt `allowed: false` để thu hồi. Backend kiểm đúng phiên chính chủ và đúng thông báo trước khi gọi hãng. Lộ trình dự phòng chỉ nhận các ứng viên và lựa chọn có kiểu cố định. Chat dự phòng nhận tin nhắn, các lượt trước và bối cảnh calo/lịch tập do code tính, không có tên, email hay số điện thoại. Ghi bữa dự phòng nhận câu ghi bữa hoặc ảnh món. Tóm tắt nhận tín hiệu tổng hợp. Ghi chú hồ sơ không gửi đi.
+| Trường | Cách dùng |
+|---|---|
+| `confirmation_id` | Gửi ID vào `decision_id` trong tin mới, kèm `accept: true` để xác nhận hoặc `false` để bỏ qua. Áp dụng cho bữa xem trước, sửa hoặc xoá bữa/nước, ghi đè cân, dời buổi và nghỉ. |
+| `suggestions` | Món và khẩu phần ở bản xem trước. Nếu chưa có đủ lượng để xác nhận ngay, người dùng mở Nhật ký để chọn món và lượng. |
+| `undo_id` | Gửi qua `decision_id` để hoàn tác cân. Backend kiểm phiên bản dòng và khôi phục mốc trước nếu có. |
+| `saved_water` | Lần uống nước lọc đã lưu. Tổng được đọc từ Nhật ký. «Thêm một ly nữa» dựa trên lần uống trong cuộc trò chuyện. |
+| `pain` | Mở buổi tập để xác nhận báo đau qua `POST /workouts/today/actions`. |
+
+Tra năng lượng dùng nhãn trong kho và USDA. Vận động đi vào nhật ký riêng. Số calo, lượng và thời gian do backend tính từ dữ
+liệu đã lưu hoặc do người dùng nói rõ. Chạy bộ định tuyến giả lập với `python -m app.presentation.cli.eval_coach --routing-only`.
+Bỏ cờ khi muốn đo thêm công cụ, tham số và giọng với model local đã cấu hình.
+
+Đặt `LLM_BACKUP_BASE_URL`, `LLM_BACKUP_MODEL`, `LLM_BACKUP_PROVIDER`, `LLM_BACKUP_API_KEY` và `LLM_BACKUP_DAILY_LIMIT` để bật hãng dự phòng. Hạn mức phải là số nguyên dương và được truyền vào môi trường container API. Redis đếm từng lần thử gọi API ngoài cho người dùng theo ngày UTC trên toàn hệ thống. Hết lượt thì backend ngừng gửi yêu cầu của người dùng, ghi mã cảnh báo và chuyển nhận diện món sang nhập tay. `GET /profiles/me/ai-preferences` trả tên hãng và `notice`. Sau khi người dùng đọc thông báo, gửi `PUT` cùng đường dẫn với `{"notice":"…","allowed":true}`. Đặt `allowed: false` để thu hồi. Backend kiểm đúng phiên chính chủ và đúng thông báo trước khi gọi hãng. Lộ trình dự phòng chỉ nhận các ứng viên và lựa chọn có kiểu cố định. Chat dự phòng chỉ nhận các nhãn trạng thái công cụ để viết một câu mở chung. Tin nhắn, lịch sử và kết quả cá nhân chỉ dùng nội bộ. Ghi bữa dự phòng nhận câu ghi bữa hoặc ảnh món. Tóm tắt nhận tín hiệu tổng hợp. Ghi chú hồ sơ không gửi đi.
 
 ## API đăng ký nhắc tập trên web
 

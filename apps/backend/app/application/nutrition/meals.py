@@ -357,16 +357,20 @@ def text_mentions(text: str, recipes: dict[str, Recipe]) -> list[MealMention]:
 
 # nnkienn: chỉ giữ số, đơn vị và tên có thật trong lời người dùng (model hay tự thêm "0,5 chén")
 def grounded(mention: MealMention, text: str) -> MealMention:
-    words = set(terms(text))
-    numbers = {parse_number(value) for value in STATED_NUMBER.findall(text)}
-    quantity = mention.quantity if mention.quantity in numbers else None
-    unit = mention.unit if mention.unit and (
-        mention.unit in UNITS and (set(terms(mention.unit)) <= words
-                                   or re.search(rf"\d\s*{re.escape(mention.unit)}\b", text, re.I))
-    ) else None
-    if not set(terms(mention.name)) <= words:
+    name = " ".join(terms(mention.name))
+    if not name:
         return MealMention(name=mention.name, quantity=None, unit=None)
-    return MealMention(name=mention.name, quantity=quantity, unit=unit)
+    parts = re.split(r"[;!?\n]|,(?!\d)|\s+(?:và|va|rồi|roi|với|voi)\s+", text.casefold())
+    for clause in parts:
+        numbers = list(STATED_NUMBER.finditer(clause))
+        if (not re.search(rf"\b{re.escape(name)}\b", " ".join(terms(clause)))
+                or len(numbers) != 1 or parse_number(numbers[0].group()) != mention.quantity):
+            continue
+        if mention.unit in UNITS and re.match(
+            rf"\s*{re.escape(mention.unit)}\b", clause[numbers[0].end():], re.I,
+        ):
+            return mention
+    return MealMention(name=mention.name, quantity=None, unit=None)
 
 
 # nnkienn: gram = số lượng × gram/đơn vị (khẩu phần riêng của hồ sơ trước, rồi bảng USDA)
@@ -589,7 +593,8 @@ class MealService:
 
     # nnkienn: tra tên và biệt danh để sửa món chưa khớp sau khi nhận dạng
     async def find_foods(
-        self, actor: Actor, query: str, limit: int, offset: int,
+        self, actor: Actor, query: str, limit: int, offset: int, *,
+        allow_backup: bool = True,
     ) -> list[CatalogFood | PersonalRecipe]:
         authorize(actor, "read", actor.profile_id)
         await self.limit_search(str(actor.profile_id))
@@ -598,7 +603,8 @@ class MealService:
             exact, partial = self.search.lexical(query)
             return (recipes + [self.foods[key] for key in exact + partial])[offset:offset + limit]
         keys = await self.search.search(
-            query, limit, offset, allow_backup=await self._allow_backup_search(actor),
+            query, limit, offset,
+            allow_backup=allow_backup and await self._allow_backup_search(actor),
         )
         return [self.foods[key] for key in keys]
 
@@ -1063,6 +1069,7 @@ class MealService:
     # nnkienn: tính lại khẩu phần từ nhãn đã chốt trong bữa, không lấy calo từ client
     async def edit_portions(
         self, actor: Actor, meal_id: UUID, amounts: list[float], *, confirm_unusual: bool = False,
+        expected: Meal | None = None,
     ) -> Meal:
         profile_id = actor.profile_id
         authorize(actor, "write_meal", profile_id)
@@ -1070,6 +1077,8 @@ class MealService:
             await self.health.lock_profile(profile_id)
             await require_health(self.health, profile_id)
             meal = await self.meals.get(profile_id, meal_id)
+            if expected is not None and meal.items != expected.items:
+                raise HealthConflict("Bữa ăn đã thay đổi. Bạn mở Nhật ký xem lại nhé.")
             if meal.confirmed_at is None:
                 raise HealthConflict("Chỉ chỉnh khẩu phần của bữa đã xác nhận.")
             if len(amounts) != len(meal.items):
@@ -1143,10 +1152,14 @@ class MealService:
                     await store.vote(estimate, profile_id, item.amount)
 
     # nnkienn: xóa bản ghi của chính chủ để loại phần đã ghi khỏi tổng ngày
-    async def delete(self, actor: Actor, meal_id: UUID) -> None:
+    async def delete(self, actor: Actor, meal_id: UUID, *, expected: Meal | None = None) -> None:
         authorize(actor, "write_meal", actor.profile_id)
         async with self.meals.transaction():
             await self.health.lock_profile(actor.profile_id)
+            if expected is not None:
+                await require_health(self.health, actor.profile_id)
+                if (await self.meals.get(actor.profile_id, meal_id)).items != expected.items:
+                    raise HealthConflict("Bữa ăn đã thay đổi. Bạn mở Nhật ký xem lại nhé.")
             await self.meals.delete(actor.profile_id, meal_id)
 
     # nnkienn: dùng mục tiêu đã có và lấy tổng cùng danh sách trong một giao dịch
