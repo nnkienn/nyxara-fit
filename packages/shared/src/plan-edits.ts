@@ -1,6 +1,7 @@
 import { apiData, FitApiError, type createFitApi } from "./api/client";
 import type { components } from "./api/generated";
-import type { Locale } from "./copy/english";
+import { workoutDose } from "./today-action";
+import type { InterfaceCopy, Locale } from "./copy/english";
 
 type FitApi = ReturnType<typeof createFitApi>;
 type Plan = components["schemas"]["Plan"];
@@ -77,4 +78,61 @@ export async function previewWorkoutSwap(api: FitApi, workout: Workout) {
     throw new FitApiError(409);
   }
   return preview;
+}
+
+type InitialLoad = components["schemas"]["InitialLoadInput"];
+type Prescription = components["schemas"]["Prescription"];
+export type LoadFields = Record<keyof InitialLoad, string>;
+
+// nnkienn: chỉ điền những trường đã có trong lịch
+export function loadFields(rx?: Prescription | null): LoadFields {
+  return {
+    sets: String(rx?.sets ?? ""), rep_min: String(rx?.rep_min ?? ""), rep_max: String(rx?.rep_max ?? ""),
+    weight_kg: String(rx?.weight_kg ?? ""), weight_step_kg: rx?.weight_kg == null ? "" : String(rx.weight_step_kg),
+  };
+}
+
+// nnkienn: phân biệt ô trống với số kg sai, nhận dấu phẩy trên bàn phím tiếng Việt
+export function inputWeight(value: string) {
+  const text = value.trim().replace(",", ".");
+  if (!text) return null;
+  const kg = Number(text);
+  return /^(?:\d+|\d*\.\d+)$/.test(text) && kg > 0 && kg <= 1000 ? kg : NaN;
+}
+
+// nnkienn: hai form dùng cùng giới hạn của InitialLoadInput
+export function readLoad(fields: LoadFields): InitialLoad | undefined {
+  const sets = Number(fields.sets);
+  const rep_min = Number(fields.rep_min);
+  const rep_max = Number(fields.rep_max);
+  const weight_kg = inputWeight(fields.weight_kg);
+  const weight_step_kg = inputWeight(fields.weight_step_kg);
+  if (![fields.sets, fields.rep_min, fields.rep_max].every(value => /^\d+$/.test(value)) ||
+      sets < 1 || sets > 30 || rep_min < 4 || rep_min > rep_max || rep_max > (weight_kg == null ? 20 : 100) ||
+      Number.isNaN(weight_kg) || Number.isNaN(weight_step_kg) || (weight_kg == null) !== (weight_step_kg == null)) return;
+  return { sets, rep_min, rep_max, weight_kg, weight_step_kg };
+}
+
+// nnkienn: hiển thị đủ số hiệp, số lần và tạ khi tập và khi so lịch
+export function doseText(t: InterfaceCopy, number: Intl.NumberFormat, rx: InitialLoad, simple = false) {
+  if (!simple) {
+    const { volume, weight } = workoutDose(t, number, {
+      ...rx, weight_kg: rx.weight_kg ?? null, weight_step_kg: rx.weight_step_kg ?? 0,
+    });
+    return [volume, weight].filter(Boolean).join(" · ");
+  }
+  const reps = rx.rep_min === rx.rep_max ? number.format(rx.rep_min)
+    : `${number.format(rx.rep_min)}–${number.format(rx.rep_max)}`;
+  const rounds = t.workout.simpleDose.replace("{sets}", number.format(rx.sets)).replace("{reps}", reps);
+  return rx.weight_kg == null ? rounds : rounds + " " + t.workout.simpleWeight.replace("{weight}", number.format(rx.weight_kg));
+}
+
+// nnkienn: đổi bài không có mức mới, chỉ hiện quyết định và lý do của máy chủ
+export function loadChangeText(t: InterfaceCopy, number: Intl.NumberFormat, change: components["schemas"]["LoadChange"]) {
+  const { action, next } = change.decision;
+  const before = doseText(t, number, change.previous);
+  const label = t.workout.decisions[action];
+  if (action === "swap") return label;
+  if (action === "hold") return `${label} · ${before}`;
+  return `${label} · ${before} → ${doseText(t, number, next)}`;
 }

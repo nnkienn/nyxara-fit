@@ -3,8 +3,8 @@ import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Circle, G, Path } from "react-native-svg";
-import { apiData, habitTreeStripLine, habitTreeView, treeApple, treeArt, treeCan, treeDone, treeDrops, treeTears, treeViewBox,
+import Svg, { Circle, Path } from "react-native-svg";
+import { apiData, habitTreeStripLine, habitTreeView, treeApple, treeArt, treeCan, treeDone, treeDrops, treeViewBox,
   type components, type FitTheme, type TreeShape } from "@nyxara-fit/shared";
 import { nativeApi, nativeError } from "@/client/api";
 import { useReduceMotion } from "@/components/a11y/system";
@@ -18,7 +18,6 @@ import { fitMascot } from "@/modules/health/components/fit-mascot-activity";
 type HabitTree = components["schemas"]["HabitTree"];
 export type QuickWater = { amount: number; busy: boolean; error: string; onAdd: () => void };
 
-const AnimatedG = Animated.createAnimatedComponent(G);
 const viewBox = `0 0 ${treeViewBox.width} ${treeViewBox.height}`;
 const ringLength = 2 * Math.PI * 19;
 
@@ -51,15 +50,15 @@ export function useHabitTree(version: unknown) {
   return { tree, setTree, error, retry };
 }
 
-// nnkienn: vườn nhỏ — chậu có mặt; cây chỉ mọc lại khi lên mốc, nước mắt rơi 3 lần rồi đứng yên, bình tưới khi đang tưới;
-// không có nhãn thì chỉ để trang trí
-function TreeArt({ tree, label, watering = false, height }: { tree: HabitTree; label?: string; watering?: boolean; height: number }) {
-  const reduce = useReduceMotion();
+// nnkienn: hậu cảnh đứng yên khi cây tiền cảnh lớn lên
+function TreeArt({ tree, label, watering = false, height, quiet }: {
+  tree: HabitTree; label?: string; watering?: boolean; height: number; quiet: boolean;
+}) {
+  const reduce = useReduceMotion() || quiet;
   const [grow] = useState(() => new Animated.Value(1));
-  const [tear] = useState(() => new Animated.Value(1));
   const [pour] = useState(() => new Animated.Value(0));
   const shown = useRef(tree.stage);
-  const { plant, pot } = treeArt(tree.stage_index, tree.mood);
+  const { background, plant, pot } = treeArt(tree.stage_index, tree.mood, tree.mature_tree_count, tree.story_key, quiet ? { scene: tree.scene } : tree);
   useEffect(() => {
     if (shown.current === tree.stage) return;
     shown.current = tree.stage;
@@ -68,30 +67,21 @@ function TreeArt({ tree, label, watering = false, height }: { tree: HabitTree; l
     Animated.timing(grow, { toValue: 1, duration: 600, easing: Easing.bezier(.2, 0, 0, 1), useNativeDriver: true }).start();
   }, [tree.stage, reduce, grow]);
   useEffect(() => {
-    if (reduce || tree.mood !== "crying") return;
-    tear.setValue(0);
-    const drip = Animated.loop(Animated.timing(tear, { toValue: 1, duration: 1600, easing: Easing.in(Easing.quad), useNativeDriver: true }), { iterations: 3 });
-    drip.start(() => tear.setValue(1));
-    return () => { drip.stop(); tear.setValue(1); };
-  }, [tree.mood, reduce, tear]);
-  useEffect(() => {
-    if (!watering) return;
+    if (reduce || !watering) return;
     pour.setValue(0);
     Animated.timing(pour, { toValue: 1, duration: 1200, easing: Easing.bezier(.2, 0, 0, 1), useNativeDriver: true }).start();
-  }, [watering, pour]);
+  }, [watering, pour, reduce]);
   return <View accessible={!!label} accessibilityRole={label ? "image" : undefined} accessibilityLabel={label}
     importantForAccessibility={label ? "yes" : "no-hide-descendants"}
     style={{ height, aspectRatio: treeViewBox.width / treeViewBox.height, alignSelf: "center", marginTop: label ? "auto" : 0 }}>
-    <Animated.View style={[StyleSheet.absoluteFill, { opacity: grow, transform: [{ scale: grow }] }]}>
+    <Svg style={StyleSheet.absoluteFill} viewBox={viewBox}>{shapes(background)}</Svg>
+    <Animated.View style={[StyleSheet.absoluteFill, !reduce && { opacity: grow, transform: [{ scale: grow }] }]}>
       <Svg width="100%" height="100%" viewBox={viewBox}>{shapes(plant)}</Svg>
     </Animated.View>
     <Svg style={StyleSheet.absoluteFill} viewBox={viewBox}>
       {shapes(pot)}
-      {tree.mood === "crying" && <AnimatedG opacity={tear.interpolate({ inputRange: [0, .25, 1], outputRange: [0, 1, 1] })}>
-        {shapes(treeTears)}
-      </AnimatedG>}
     </Svg>
-    {watering && <Animated.View style={[StyleSheet.absoluteFill, {
+    {watering && !reduce && <Animated.View style={[StyleSheet.absoluteFill, {
       opacity: pour.interpolate({ inputRange: [0, .2, .85, 1], outputRange: [0, 1, 1, 0] }),
       transform: [{ rotate: pour.interpolate({ inputRange: [0, .4, .85, 1], outputRange: ["0deg", "-8deg", "-8deg", "0deg"] }) }],
     }]}>
@@ -101,8 +91,8 @@ function TreeArt({ tree, label, watering = false, height }: { tree: HabitTree; l
 }
 
 // nnkienn: vườn nhỏ — Fit chào một lần rồi đứng yên (dưới 5 giây), trang trí vì bong bóng đã nói thay
-function BouncingFit({ inline = false }: { inline?: boolean }) {
-  const reduce = useReduceMotion();
+function BouncingFit({ inline = false, quiet, active }: { inline?: boolean; quiet: boolean; active: boolean }) {
+  const reduce = useReduceMotion() || quiet;
   const [beat] = useState(() => new Animated.Value(0));
   useEffect(() => {
     if (reduce) return;
@@ -113,11 +103,12 @@ function BouncingFit({ inline = false }: { inline?: boolean }) {
   const lift = beat.interpolate({ inputRange: [0, .25, .5, .75, 1], outputRange: [0, -6, 0, -6, 0] });
   const tilt = beat.interpolate({ inputRange: [0, .25, .5, .75, 1], outputRange: ["0deg", "-4deg", "0deg", "4deg", "0deg"] });
   return <Animated.Image source={fitMascot} accessible={false} importantForAccessibility="no"
-    style={[inline ? look.fitInline : look.fit, { transform: [{ translateY: lift }, { rotate: tilt }] }]} />;
+    style={[inline ? look.fitInline : look.fit, active && look.smallFit, { transform: [{ translateY: lift }, { rotate: tilt }] }]} />;
 }
 
 const look = StyleSheet.create({
-  fit: { position: "absolute", right: 14, bottom: 14, width: 88, height: 80, resizeMode: "contain" },
+  fit: { position: "absolute", right: 14, bottom: 14, width: 56, height: 51, resizeMode: "contain" },
+  smallFit: { width: 34, height: 31 },
   fitInline: { alignSelf: "flex-end", width: 56, height: 51, resizeMode: "contain" },
 });
 
@@ -136,9 +127,9 @@ function TaskRing({ progress, done, color, icon }: { progress: number; done: boo
   </View>;
 }
 
-// nnkienn: vườn nhỏ — cảnh cây, ba việc làm ngay tại chỗ, hành trình 6 mốc gấp lại; Đơn giản chỉ giữ cây, một câu và một nút
-export function HabitTreeCard({ state, simple = false, quickWater }: {
-  state: ReturnType<typeof useHabitTree>; simple?: boolean; quickWater?: QuickWater;
+// nnkienn: vườn nhỏ — cảnh cây, ba việc làm ngay tại chỗ, hành trình 6 mốc gấp lại; Đơn giản chỉ giữ truyện và một nút
+export function HabitTreeCard({ state, simple = false, active = false, caution = false, quickWater }: {
+  state: ReturnType<typeof useHabitTree>; simple?: boolean; active?: boolean; caution?: boolean; quickWater?: QuickWater;
 }) {
   const { t, locale } = useLanguage();
   const copy = t.habitTree;
@@ -154,26 +145,28 @@ export function HabitTreeCard({ state, simple = false, quickWater }: {
   const [saving, setSaving] = useState(false);
   const [watering, setWatering] = useState(false);
   const [saveError, setSaveError] = useState("");
-  const [grew, setGrew] = useState("");
   const [showPath, setShowPath] = useState(false);
   const busy = saving || watering;
   const number = new Intl.NumberFormat(locale);
 
+  const view = tree && habitTreeView(t, locale, tree);
+  const quiet = caution || !!view?.quiet;
+
+  // nnkienn: không rung hay chạy hiệu ứng khi có cảnh báo
   async function water() {
-    if (!tree || busy) return;
+    if (!view || busy) return;
     setSaving(true);
     setSaveError("");
     try {
       const next = apiData(await nativeApi.POST("/habit-tree/water"));
-      const grown = habitTreeView(t, locale, tree).grew(next);
-      void notificationAsync(NotificationFeedbackType.Success);
-      setWatering(!reduce);
+      const grown = view.grew(next);
+      if (!quiet) void notificationAsync(NotificationFeedbackType.Success);
+      setWatering(!reduce && !quiet);
       setTimeout(() => {
         setWatering(false);
         setTree(next);
-        setGrew(grown);
         AccessibilityInfo.announceForAccessibility(grown || copy.thanks);
-      }, reduce ? 0 : 1200);
+      }, reduce || quiet ? 0 : 1200);
     } catch (failure) {
       setSaveError(nativeError(failure, { sessionExpired: t.sessionExpired, error: copy.waterError }));
       retry();
@@ -182,17 +175,9 @@ export function HabitTreeCard({ state, simple = false, quickWater }: {
     }
   }
 
-  if (!tree) return <View style={[ui.card, ui.loading]}>
-    <Text accessibilityRole="header" style={[ui.title, simple && ui.simpleChip]}>{copy.title}</Text>
-    {error ? <><Notice text={error} alert large={simple} /><Button title={t.retry} variant="secondary" large={simple} onPress={retry} /></>
-      : <View style={ui.skeleton} accessible accessibilityRole="progressbar" accessibilityLabel={t.loading} />}
-  </View>;
-
-  const view = habitTreeView(t, locale, tree);
-  const fitBubble = view.fitSpeaks && !grew;
   const icons = { water: "water", meals: "meal", workout: "workout" } as const;
   const colors = { water: theme.water, meals: theme.carbs, workout: theme.energy };
-  // nnkienn: mỗi việc chưa xong có lối làm ngay: ghi một ly nước tại chỗ, mở Nhật ký hoặc buổi tập
+  // nnkienn: giữ nút ghi nước cả khi đủ mốc hoặc vườn chưa tải được
   const action = (key: "water" | "meals" | "workout") => key === "water"
     ? quickWater && <ButtonSurface style={ui.quick} disabled={quickWater.busy} accessibilityState={{ busy: quickWater.busy }}
       accessibilityLabel={t.dashboard.waterQuickAdd.replace("{amount}", number.format(quickWater.amount))} onPress={quickWater.onAdd}>
@@ -203,8 +188,20 @@ export function HabitTreeCard({ state, simple = false, quickWater }: {
       <Text style={ui.quickText}>{key === "meals" ? copy.logMeal : copy.train}</Text>
     </ButtonSurface>;
 
-  const bubble = <Text style={[ui.bubble, fitBubble && ui.fitBubble, tree.mood === "crying" && ui.sadBubble, simple && styles.simpleBody,
-    !simple && ui.compactBubble]}>{grew || view.speech}</Text>;
+  if (!tree || !view) return <View style={[ui.card, ui.loading]}>
+    <Text accessibilityRole="header" style={[ui.title, simple && ui.simpleChip]}>{copy.title}</Text>
+    {action("water")}
+    {!!quickWater?.error && <Notice text={quickWater.error} alert />}
+    {error ? <><Notice text={error} alert large={simple} /><Button title={t.retry} variant="secondary" large={simple} onPress={retry} /></>
+      : <View style={ui.skeleton} accessible accessibilityRole="progressbar" accessibilityLabel={t.loading} />}
+  </View>;
+
+  const bubble = <View style={ui.bubble}>
+    <Text style={[ui.chapter, simple && styles.simpleBody]}>{view.chapter}</Text>
+    {view.lines.map(line => <Text key={line.text} style={simple ? styles.simpleBody : ui.compactBubble}>
+      <Text style={{ fontWeight: "700" }}>{line.speaker}</Text> · {line.text}
+    </Text>)}
+  </View>;
   // nnkienn: mỗi hàng có ba mốc khi bề rộng hoặc cỡ chữ đòi hỏi thêm chỗ
   const wrapPath = narrow || largeText;
   const path = <View style={[ui.path, wrapPath && ui.pathWrap]} accessibilityRole="list" accessibilityLabel={copy.pathLabel}>
@@ -221,21 +218,20 @@ export function HabitTreeCard({ state, simple = false, quickWater }: {
   </View>;
 
   return <View style={ui.card}>
-    <View style={[ui.scene, tree.mood === "crying" && ui.sadScene, !simple && ui.compactScene, !simple && largeText && ui.stackedScene]}>
-      <View style={ui.sun} />
+    <View style={[ui.scene, !simple && ui.compactScene, !simple && largeText && ui.stackedScene]}>
       <View style={ui.hill} />
       {/* nnkienn: dành chỗ cho bong bóng bằng cây nhỏ trên màn hẹp và xếp cột khi chữ lớn */}
       {simple ? <>
         <Text accessibilityRole="header" style={[ui.title, ui.simpleChip]}>{copy.title}</Text>
         {bubble}
-        <TreeArt tree={tree} watering={watering} label={view.artLabel} height={200} />
-        {view.fitShown && <BouncingFit />}
+        <TreeArt tree={tree} quiet={quiet} watering={watering} label={view.artLabel} height={200} />
+        <BouncingFit quiet={quiet || active} active={active} />
       </> : <>
-        <TreeArt tree={tree} watering={watering} label={view.artLabel} height={narrow || largeText ? 82 : 130} />
+        <TreeArt tree={tree} quiet={quiet} watering={watering} label={view.artLabel} height={narrow || largeText ? 82 : 130} />
         <View style={[ui.sceneText, largeText && ui.fullSceneText]}>
           <Text accessibilityRole="header" style={ui.title}>{copy.title}</Text>
           {bubble}
-          {view.fitShown && <BouncingFit inline />}
+          <BouncingFit quiet={quiet || active} active={active} inline />
         </View>
       </>}
     </View>
@@ -256,13 +252,13 @@ export function HabitTreeCard({ state, simple = false, quickWater }: {
                 <Text style={styles.muted}>{item.value}</Text>
               </View>
             </View>
-            {!item.done && action(item.key)}
+            {(!item.done || item.key === "water") && action(item.key)}
           </View>)}
         </View>
         {!!quickWater?.error && <Notice text={quickWater.error} alert />}
       </>}
       {tree.can_water ? <Button title={busy ? copy.watering : copy.action} busy={busy} large={simple} leadingIcon="water"
-        minimumHeight={simple ? 72 : theme.buttonLargeHeight} style={energyGradient(theme)} onPress={water} />
+        minimumHeight={simple ? 72 : theme.buttonLargeHeight} style={simple ? undefined : energyGradient(theme)} onPress={water} />
         // nnkienn: vườn nhỏ — Tiêu chuẩn đã có câu hướng dẫn ở trên, chỉ hiện dòng trạng thái khi đã tưới hoặc cây ra táo
         : (simple || tree.watered_today || view.fruit) && <Text style={[ui.status, tree.watered_today && ui.statusDone, simple && styles.simpleBody]}>
           {simple && view.nextTask ? view.nextTask : view.status}
@@ -274,7 +270,8 @@ export function HabitTreeCard({ state, simple = false, quickWater }: {
           <Text style={ui.quickText}>{showPath ? copy.hidePath : copy.pathLabel}</Text>
         </ButtonSurface>
         {showPath && <>
-          {!view.fruit && <Text style={styles.muted}>{copy.howTo}</Text>}
+          <Text style={styles.muted}>{view.history}</Text>
+          <Text style={styles.muted}>{copy.howTo}</Text>
           {path}
         </>}
       </>}
@@ -300,7 +297,7 @@ export function HabitTreeStrip({ version }: { version: unknown }) {
   if (!tree) return null;
   const view = habitTreeView(t, locale, tree);
   return <View style={ui.strip}>
-    <TreeArt tree={tree} height={52} />
+    <TreeArt tree={tree} quiet={view.quiet} height={52} />
     <View style={{ flex: 1, gap: 2 }}>
       <View style={ui.stripTop}>
         <Text accessibilityRole="header" style={[ui.stage, { flex: 1 }]}>{copy.title} <Text style={ui.stripLeft}>· {view.tasksLeft}</Text></Text>
@@ -322,27 +319,24 @@ const createStyles = (theme: FitTheme) => StyleSheet.create({
   loading: { padding: 20, gap: 12 },
   scene: { padding: 16, paddingBottom: 18, gap: 10, alignItems: "flex-start", overflow: "hidden",
     backgroundColor: theme.dawnMid, backgroundImage: `linear-gradient(180deg, ${theme.dawnTo}, ${theme.dawnMid} 62%, ${theme.dawnFrom})` },
-  sadScene: { backgroundImage: `linear-gradient(180deg, ${theme.waterSoft}, ${theme.dawnMid} 70%, ${theme.dawnFrom})` },
-  sun: { position: "absolute", top: 34, right: 34, width: 56, height: 56, borderRadius: 28, backgroundColor: "#fff1c4", opacity: .9 },
   hill: { position: "absolute", left: "-20%", right: "-20%", bottom: -70, height: 140, borderRadius: 999, backgroundColor: theme.mascotGlow },
   title: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: theme.buttonRadius, overflow: "hidden",
     backgroundColor: theme.surface, color: theme.streak, fontWeight: "700", fontSize: 15 },
-  simpleChip: { fontSize: 20 },
-  bubble: { maxWidth: "82%", paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, borderBottomLeftRadius: 6, overflow: "hidden",
-    backgroundColor: theme.surface, color: theme.text, fontSize: 16, lineHeight: 22, fontWeight: "600" },
-  fitBubble: { alignSelf: "flex-end", borderBottomLeftRadius: 18, borderBottomRightRadius: 6 },
-  sadBubble: { backgroundColor: theme.waterSurface, color: theme.waterStrong },
+  simpleChip: { fontSize: 27, color: theme.text },
+  bubble: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, borderBottomLeftRadius: 6,
+    gap: 5, backgroundColor: theme.surface, alignSelf: "stretch" },
+  chapter: { color: theme.waterStrong, fontSize: 16, fontWeight: "700" },
   compactScene: { flexDirection: "row", alignItems: "flex-end", gap: 12, padding: 14 },
   // nnkienn: văn bản trong cảnh dùng toàn chiều ngang khi xếp cột
   stackedScene: { flexDirection: "column" },
   sceneText: { flex: 1, minWidth: 0, gap: 8, alignItems: "flex-start", alignSelf: "stretch" },
   fullSceneText: { flex: 0 },
-  compactBubble: { maxWidth: "100%", fontSize: 15, lineHeight: 21 },
+  compactBubble: { color: theme.text, fontSize: 15, lineHeight: 21 },
   moreToggle: { minHeight: 44, alignItems: "flex-start", justifyContent: "center", backgroundColor: "transparent" },
   body: { padding: 20, gap: 16 },
   stage: { color: theme.streak, fontWeight: "700", fontSize: 14 },
   headline: { color: theme.text, fontSize: 22, lineHeight: 28, fontWeight: "700" },
-  simpleHeadline: { fontSize: 24, lineHeight: 32 },
+  simpleHeadline: { fontSize: 27, lineHeight: 36 },
   path: { flexDirection: "row" },
   // nnkienn: mốc hành trình có đủ chỗ xuống dòng trên màn hẹp
   pathWrap: { flexWrap: "wrap", rowGap: 10 },

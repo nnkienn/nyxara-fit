@@ -3,37 +3,70 @@ import { test } from "node:test";
 import { standard } from "../src/copy/standard.ts";
 import { habitTreeStripLine, habitTreeView } from "../src/habit-tree-view.ts";
 
+import { treeArt } from "../src/habit-tree-art.ts";
+
+// nnkienn: phản hồi HabitTree khi nghỉ theo lịch
 const tree = (overrides = {}) => ({
   day: "2026-12-10", watered_days: 4, stage: "sapling", stage_index: 2, next_stage: "tree", waterings_to_next: 3,
+  cycle_number: 1, cycle_waterings: 4, mature_tree_count: 0, story_key: "pink_pot", speaker: "fit", scene: "window", returning: false,
   watered_today: false, can_water: false, mood: "waiting", goals_left: 1,
   goals: {
     water: { done: false, current: 1500, target: 2000, remaining: 500 },
     meals: { done: true, current: 1, target: 1, remaining: 0 },
-    workout: { done: true, state: "rest" },
+    workout: { done: true, state: "rest_day" },
   },
   ...overrides,
 });
 
-// nnkienn: vườn nhỏ — cây nói việc đang thiếu, tiêu đề đếm lần tưới, hành trình đánh dấu đúng mốc
-test("tree speaks the missing task and counts waterings to the next stage", () => {
+// nnkienn: số việc và lời thoại độc lập, ngày nghỉ vẫn có lời giải thích
+test("shows the chapter alongside daily progress and rest status", () => {
   const view = habitTreeView(standard, "vi", tree());
-  assert.equal(view.speech, "Khát quá à… thêm 500 ml nước nữa nha!");
+  assert.equal(view.chapter, "Chiếc chậu hồng");
   assert.equal(view.headline, "Tưới thêm 3 lần nữa là mình thành cây lớn!");
-  assert.equal(view.stageLabel, "Cây con · đã tưới 4 lần");
+  assert.equal(view.stageLabel, "Cây thứ 1 · đã tưới 4 lần · Cây con");
   assert.deepEqual(view.path.map(step => step.state), ["past", "past", "now", "next", "next", "next"]);
   assert.equal(view.items[0].progress, .75);
   assert.equal(view.tasksLeft, "còn 1 việc");
+  for (const state of ["rest_day", "skipped", "screening", "stopped", "complete", "pending"]) {
+    const goals = { ...tree().goals, workout: { done: state !== "pending", state } };
+    const result = habitTreeView(standard, "vi", tree({ goals }));
+    assert.ok(result.items[2].value);
+    assert.equal(result.quiet, ["screening", "stopped"].includes(state));
+  }
 });
 
-// nnkienn: vườn nhỏ — khóc và sẵn sàng tưới thắng lời theo việc; Fit chỉ nói ở hạt mầm và ra táo; lên mốc báo bằng giọng cây
-test("mood, ready state and Fit lines take priority in the right order", () => {
-  assert.equal(habitTreeView(standard, "vi", tree({ mood: "crying" })).speech, standard.habitTree.speech.crying);
-  assert.equal(habitTreeView(standard, "vi", tree({ can_water: true, goals_left: 0 })).speech, standard.habitTree.speech.ready);
-  const seed = habitTreeView(standard, "vi", tree({ stage: "seed", stage_index: 0 }));
-  assert.equal(seed.fitSpeaks, true);
-  const fruit = habitTreeView(standard, "vi", tree({ stage: "fruit", stage_index: 5, next_stage: null, waterings_to_next: null }));
-  assert.equal(fruit.headline, standard.habitTree.fullGrown);
-  assert.equal(habitTreeView(standard, "vi", tree()).grew(tree({ stage: "tree" })), "Mình thành cây lớn rồi nè!");
+// nnkienn: chào người quay lại nhưng không lấn át chương và người nói từ API
+test("keeps the story when returning, ready to water or starting another cycle", () => {
+  const copy = standard.habitTree;
+  assert.equal(new Set(Object.values(copy.stories).map(story => story.title)).size, 12);
+  const first = habitTreeView(standard, "vi", tree({ story_key: "first_leaves", speaker: "tree", returning: true, can_water: true }));
+  assert.deepEqual(first.lines.map(line => line.speaker), ["Fit", "Cây", "Fit"]);
+  assert.equal(first.lines[0].text, copy.returning);
+  const fruit = habitTreeView(standard, "vi", tree({ stage: "fruit", stage_index: 5, next_stage: "seed",
+    waterings_to_next: 1, story_key: "green_apple" }));
+  assert.match(fruit.headline, /1 lần tưới.*hái táo/);
+  const seed = tree({ stage: "seed", stage_index: 0, cycle_number: 3, mature_tree_count: 2,
+    cycle_waterings: 0, watered_days: 42, story_key: "next_harvest", scene: "bench" });
+  assert.equal(fruit.grew(seed), copy.stories.next_harvest.title);
+  const next = habitTreeView(standard, "vi", seed);
+  assert.match(next.stageLabel, /Cây thứ 3.*0 lần/);
+  assert.match(next.history, /2 cây.*42 lần/);
+});
+
+// nnkienn: thẻ tuần giữ cây cũ khi gieo hạt mới, từng việc thêm một hiệu ứng khác nhau
+test("renders mature trees behind the seed and independent goal details", () => {
+  const seed = treeArt(0, "happy", 1, "first_harvest");
+  const next = treeArt(0, "happy", 2, "next_harvest");
+  assert.deepEqual(seed.plant, next.plant);
+  assert.ok(next.background.length > seed.background.length);
+  assert.notDeepEqual(seed.plant, treeArt(4, "happy", 1, "garden_bench").plant);
+  // nnkienn: bật riêng từng việc trên cùng một cảnh
+  const scene = task => treeArt(2, "waiting", 0, "pink_pot", { scene: "window", goals: {
+    water: { done: task === "water" }, meals: { done: task === "meals" }, workout: { done: task === "workout" },
+  }}).background;
+  const effects = ["water", "meals", "workout"].map(key => scene(key).slice(scene().length));
+  assert.ok(effects.every(effect => effect.length));
+  assert.equal(new Set(effects.map(effect => JSON.stringify(effect))).size, 3);
 });
 
 // nnkienn: vườn nhỏ — dải cây ở Dinh dưỡng chúc mừng việc vừa xong, mời tưới khi đủ việc, báo đã tưới

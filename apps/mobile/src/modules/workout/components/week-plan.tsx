@@ -1,3 +1,4 @@
+import { doseText, loadChangeText, loadFields, readLoad, type LoadFields } from "../../../../../../packages/shared/src/plan-edits";
 import { router } from "expo-router";
 import { useRef, useState } from "react";
 import { StyleSheet, View, useWindowDimensions } from "react-native";
@@ -12,7 +13,6 @@ import { Text, TextInput } from "@/components/ui/typography";
 type Plan = components["schemas"]["Plan"];
 type Session = components["schemas"]["PlanSession"];
 type Item = components["schemas"]["PlanItem"];
-type LoadFields = Record<"sets" | "rep_min" | "rep_max" | "weight_kg" | "weight_step_kg", string>;
 type Panel = { planId: string; sessionId: string; revision: number } & (
   | { kind: "choices"; change: PlanChange }
   | { kind: "load"; position: number; fields: LoadFields }
@@ -44,10 +44,27 @@ const ui = StyleSheet.create({
   field: { flexBasis: 114, flexGrow: 1, gap: 4 },
 });
 
-// nnkienn: chuyển ký tự thập phân; giữ ô sai ở dạng số mà backend sẽ từ chối
-function inputNumber(value: string) {
-  const number = Number(value.trim().replace(",", "."));
-  return Number.isFinite(number) ? number : 0;
+// nnkienn: dùng cùng bàn phím và nhãn khi chỉnh lịch và trước hiệp đầu
+export function LoadInputs({ values, busy, onChange }: {
+  values: LoadFields; busy: boolean; onChange: (fields: LoadFields) => void;
+}) {
+  const { t: { planEdit: copy } } = useLanguage();
+  const styles = useFitStyles();
+  const fields = [
+    ["sets", copy.sets], ["rep_min", copy.repMin], ["rep_max", copy.repMax],
+    ["weight_kg", copy.weight], ["weight_step_kg", copy.weightStep],
+  ] as const;
+  return <>
+    <View style={[ui.actions, { alignItems: "flex-end" }]}>
+      {fields.map(([field, label]) => <View key={field} style={ui.field}>
+        <Text style={styles.muted}>{label}</Text>
+        <TextInput accessibilityLabel={label} keyboardType={field.startsWith("weight") ? "decimal-pad" : "number-pad"}
+          style={styles.input} value={values[field]} editable={!busy}
+          onChangeText={value => onChange({ ...values, [field]: value })} />
+      </View>)}
+    </View>
+    <Text style={styles.muted}>{copy.weightHint}</Text>
+  </>;
 }
 
 // nnkienn: chỉnh buổi trong lộ trình tuần theo quyền và phiên bản backend trả về
@@ -72,10 +89,6 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange }: WeekP
   const activePanel = panel?.planId === plan.id && panel.revision === revision &&
     plan.sessions.some(session => session.id === panel.sessionId &&
       (panel.kind === "choices" && panel.change.position === undefined ? session.can_reschedule : session.editable)) ? panel : undefined;
-  const fields = [
-    ["sets", copy.sets], ["rep_min", copy.repMin], ["rep_max", copy.repMax],
-    ["weight_kg", copy.weight], ["weight_step_kg", copy.weightStep],
-  ] as const;
   const locked = { disabled: busy, scaleOnPress: false } as const;
   const editorStyle = [ui.editor, { backgroundColor: theme.soft }];
   const alert = error ? <Notice text={error} alert /> : null;
@@ -131,11 +144,7 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange }: WeekP
       setPanel({ ...target, kind });
       return;
     }
-    const rx = item.prescription;
-    setPanel({ ...target, kind, fields: {
-      sets: String(rx?.sets ?? 3), rep_min: String(rx?.rep_min ?? 8), rep_max: String(rx?.rep_max ?? 12),
-      weight_kg: String(rx?.weight_kg ?? ""), weight_step_kg: rx?.weight_kg != null ? String(rx.weight_step_kg) : "",
-    } });
+    setPanel({ ...target, kind, fields: loadFields(item.prescription) });
   }
 
   // nnkienn: đóng bảng sửa và bỏ thông báo lỗi của thao tác đã huỷ
@@ -190,15 +199,12 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange }: WeekP
   // nnkienn: gửi đủ năm trường, giữ nguyên thông báo kiểm tra dữ liệu do backend trả về
   function handleSaveLoad(draft: Extract<Panel, { kind: "load" }>) {
     const { fields, position, revision, sessionId } = draft;
+    const load = readLoad(fields);
+    if (!load) { setError(t.workout.invalidLoad); return; }
     save(copy.saved, async () => {
       const result = await nativeApi.PUT("/plans/{profile_id}/sessions/{session_id}/exercises/{position}/prescription", {
         params: { path: { profile_id: profileId, session_id: sessionId, position } },
-        body: {
-          sets: inputNumber(fields.sets), rep_min: inputNumber(fields.rep_min), rep_max: inputNumber(fields.rep_max),
-          weight_kg: fields.weight_kg.trim() ? inputNumber(fields.weight_kg) : null,
-          weight_step_kg: fields.weight_step_kg.trim() ? inputNumber(fields.weight_step_kg) : null,
-          revision,
-        },
+        body: { ...load, revision },
       });
       const validation = result.error?.detail;
       if (result.response.status === 422 && Array.isArray(validation) && validation.length) {
@@ -214,15 +220,6 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange }: WeekP
       params: { path: { profile_id: profileId, session_id: target.sessionId, position: target.position },
         query: { revision: target.revision } },
     })));
-  }
-
-  // nnkienn: hiển thị số hiệp, lần và mức tạ của bài theo ngôn ngữ đang dùng
-  function formatLoad(rx: Item["prescription"]) {
-    if (!rx) return copy.noLoad;
-    const reps = rx.rep_min === rx.rep_max ? number.format(rx.rep_min)
-      : `${number.format(rx.rep_min)}–${number.format(rx.rep_max)}`;
-    const text = t.workout.prescription.replace("{sets}", number.format(rx.sets)).replace("{reps}", reps);
-    return rx.weight_kg === null ? text : `${text}\n${copy.weightValue.replace("{weight}", number.format(rx.weight_kg))}`;
   }
 
   // nnkienn: hiển thị chip áp dụng ngay tại thẻ đang chỉnh
@@ -285,7 +282,7 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange }: WeekP
                 style={ui.link}>
                 <Text style={styles.link}>{name}</Text>
               </ButtonSurface>}
-              {exerciseId && <Text style={item.prescription ? styles.body : styles.muted}>{formatLoad(item.prescription)}</Text>}
+              {exerciseId && <Text style={item.prescription ? styles.body : styles.muted}>{item.prescription ? doseText(t, number, item.prescription) : copy.noLoad}</Text>}
               <Text style={styles.muted}>{item.explanation}</Text>
             </View>
           </View>
@@ -316,15 +313,7 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange }: WeekP
           {mine?.kind === "choices" && renderChoices(mine.change)}
           {mine?.kind === "load" && <View style={editorStyle}>
             <Text accessibilityRole="header" style={styles.header}>{copy.editLoad}</Text>
-            <View style={[ui.actions, { alignItems: "flex-end" }]}>
-              {fields.map(([field, label]) => <View key={field} style={ui.field}>
-                <Text style={styles.muted}>{label}</Text>
-                <TextInput accessibilityLabel={label} keyboardType={field.startsWith("weight") ? "decimal-pad" : "number-pad"}
-                  style={styles.input} value={mine.fields[field]} editable={!busy}
-                  onChangeText={value => setPanel({ ...mine, fields: { ...mine.fields, [field]: value } })} />
-              </View>)}
-            </View>
-            <Text style={styles.muted}>{copy.weightHint}</Text>
+            <LoadInputs values={mine.fields} busy={busy} onChange={fields => setPanel({ ...mine, fields })} />
             {alert}
             <View style={ui.actions}>
               <Button {...locked} title={copy.save} testID={`${itemTestID}.save-button`} onPress={() => handleSaveLoad(mine)} />
@@ -355,6 +344,14 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange }: WeekP
   return <View style={styles.panel} accessibilityState={{ busy }}>
     <Text accessibilityRole="header" style={styles.header}>{t.plan.title}</Text>
     <Text style={styles.muted}>{t.plan.from} {formatPlanDate(plan.week_start, locale)}</Text>
+    {!!plan.load_changes?.length && <>
+      <Text accessibilityRole="header" style={styles.header}>{t.workout.changes}</Text>
+      {plan.load_changes.map(change => <View key={change.exercise_id} style={styles.divider}>
+        <Text style={styles.header}>{change.name_vi}</Text>
+        <Text style={styles.body}>{loadChangeText(t, number, change)}</Text>
+        <Text style={styles.muted}>{change.decision.reason}</Text>
+      </View>)}
+    </>}
     <View style={ui.days} accessibilityRole="tablist" accessibilityLabel={t.dashboard.weekDays}>
       {days.map(day => {
         const session = plan.sessions.find(item => item.day === day);

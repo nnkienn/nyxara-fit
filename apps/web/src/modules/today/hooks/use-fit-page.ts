@@ -21,7 +21,7 @@ type Snapshot = {
 
 
 // nnkienn: chuyển bước theo API, phân biệt lộ trình trống với lỗi tải dữ liệu
-export function useFitPage({ settings = false }: { settings?: boolean }) {
+export function useFitPage({ settings = false, today = false }: { settings?: boolean; today?: boolean }) {
   const { t, easy, locale } = useFitCopy();
   const router = useRouter();
   const [snapshot, setSnapshot] = useState<Snapshot>();
@@ -59,7 +59,7 @@ export function useFitPage({ settings = false }: { settings?: boolean }) {
       const params = { path: { profile_id: me.id } };
       const health = apiData(await browserApi.GET("/profiles/{profile_id}/health", { params }));
       const next: Snapshot = { profile: me, health, plan: null };
-      if (!settings && health.stage === "ready") {
+      if (!today && !settings && health.stage === "ready") {
         try {
           next.plan = apiData(await browserApi.GET("/plans/{profile_id}", { params }));
         } catch (failure) {
@@ -82,7 +82,7 @@ export function useFitPage({ settings = false }: { settings?: boolean }) {
     } finally {
       setBusy(false);
     }
-  }, [router, settings, t]);
+  }, [router, settings, t, today]);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { content.current?.querySelector("h1")?.focus(); }, [screen]);

@@ -44,7 +44,8 @@ class InitialLoadInput(BaseModel):
 
 # nnkienn: cho cả client cũ ghi hiệp và client mới ghi số lần, số kg thực tế
 class WorkoutStepInput(WorkoutActionInput):
-    action: Literal["start", "record_set", "resume", "next"]
+    action: Literal["start", "record_set", "resume", "next", "end_early"]
+    effort: Effort | None = None
     reps: Annotated[int, Field(strict=True, ge=1, le=300)] | None = None
     weight_kg: Annotated[float, Field(strict=True, gt=0, le=1000)] | None = None
     initial_load: InitialLoadInput | None = None
@@ -52,6 +53,8 @@ class WorkoutStepInput(WorkoutActionInput):
     # nnkienn: nhận số lần cùng mốc tải ban đầu hoặc số kg của hiệp
     @model_validator(mode="after")
     def validate_set(self):
+        if self.effort is not None and self.action != "end_early":
+            raise ValueError("Chỉ gửi mức mệt khi kết thúc buổi tập.")
         if self.reps is None and (self.weight_kg is not None or self.initial_load is not None):
             raise ValueError("Nhập số lần thực tế của hiệp tập.")
         if self.reps is not None and self.action != "record_set":
@@ -112,7 +115,8 @@ async def update_today_workout(
     initial = recorded.initial_load if recorded else None
     return await service.update_workout(
         actor, payload.plan_id, payload.day, payload.revision, payload.action,
-        effort=payload.effort if isinstance(payload, FinishWorkoutInput) else None,
+        effort=(payload.effort if isinstance(payload, FinishWorkoutInput | WorkoutStepInput)
+                else None),
         pain=payload.pain if isinstance(payload, WorkoutPainInput) else None,
         exercise_id=payload.exercise_id if isinstance(payload, WorkoutSwapInput) else None,
         set_log=SetLog(recorded.reps, recorded.weight_kg) if recorded and recorded.reps else None,

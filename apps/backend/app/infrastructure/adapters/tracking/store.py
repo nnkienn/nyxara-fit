@@ -248,5 +248,6 @@ class SQLTrackingStore:
                     or session.stopped in ("pain", "urgent") for session in sessions),
                 weights.get(day),
                 None if None in pain_counts else sum(count or 0 for count in pain_counts),
+                partial_workouts=sum(session.is_partial() for session in sessions),
             ))
         return tuple(points)

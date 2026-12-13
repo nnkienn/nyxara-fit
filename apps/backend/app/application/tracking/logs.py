@@ -305,7 +305,10 @@ class TrackingService:
             _, _, today, plan = await active_plan_locked(self.health, profile_id)
             history = await self.store.workouts_between(profile_id, date.min, today)
         now = datetime.now(ZoneInfo(health.timezone))
-        return today_brief(health, plan, now, completed_workout_days(history))
+        return today_brief(
+            health, plan, now, completed_workout_days(history),
+            stopped=any(workout.stopped for workout in history.get(today, ())),
+        )
 
     # nnkienn: dùng cùng tóm tắt và quyền truy cập cho chat, hồ sơ và gia đình
     async def weekly_summary(
@@ -366,8 +369,7 @@ class TrackingService:
         nutrition = point.nutrition or NutritionTotals()
         count, last = await self.store.waterings(profile_id, view.day)
         goals = habit_goals(
-            nutrition.water_ml, nutrition.confirmed_meals, point.active,
-            stopped=view.status == "stopped",
+            nutrition.water_ml, nutrition.confirmed_meals, point.active, view.status, view.stopped,
         )
         return habit_tree(view.day, count, last, goals)
 

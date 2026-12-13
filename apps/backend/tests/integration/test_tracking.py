@@ -13,6 +13,7 @@ from app.domain.training.workout import Workout, WorkoutExercise
 from app.infrastructure.adapters.health.models import plan_sessions, plans, screenings, workout_logs
 from app.infrastructure.adapters.health.store import workout_schema
 from app.infrastructure.adapters.meals.models import meal_logs
+from app.infrastructure.adapters.tracking.models import habit_waterings
 
 NOW = datetime(2026, 3, 1, 17, 30, tzinfo=UTC)
 TODAY = date(2026, 3, 2)
@@ -202,13 +203,23 @@ async def test_report_periods_and_totals(auth_case):
     assert daily_meals["protein_shortfall_g"] == daily_meals["macro_targets"]["protein_g"] - 10.12
     assert daily_meals["remaining_calories"] == daily_meals["calorie_target"] - 320
     assert summary.json()["trend_kg"] is None
-    card = await client.get("/profiles/me/weekly-card", headers=headers, params={"day": str(TODAY)})
+    await db.execute(insert(habit_waterings), [
+        {"profile_id": profile_uuid, "day": TODAY - timedelta(days=i), "created_at": NOW}
+        for i in range(21)
+    ])
+    card_url = "/profiles/me/weekly-card"
+    past = (await client.get(card_url, headers=headers, params={"day": str(yesterday)})).json()
+    assert (past["tree_stage_index"], past["mature_tree_count"], past["story_key"]) == (
+        5, 0, "green_apple",
+    )
+    card = await client.get(card_url, headers=headers, params={"day": str(TODAY)})
     assert card.status_code == 200 and card.headers["cache-control"] == "no-store"
     assert card.json() == {
         "start_day": weekly["current"]["start_day"], "end_day": weekly["current"]["end_day"],
         "completed_workouts": weekly["current"]["totals"]["completed_workouts"],
         "workout_streak_weeks": summary.json()["workout_streak_weeks"],
         "days_in_target": nutrition["days_in_target"],
+        "tree_stage_index": 0, "mature_tree_count": 1, "story_key": "first_harvest",
         "homepage_url": str(get_settings().auth_public_web_url),
     }
     leap = (await client.get(url, headers=headers, params={"period": "month", "day": "2024-02-20"}))

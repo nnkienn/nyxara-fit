@@ -6,6 +6,7 @@ from typing import Literal
 from app.application.tracking.weekly_summary import weekly_streak
 from app.application.training.training_plan import Plan
 from app.domain.health.profile import HealthProfile
+from app.domain.training.workout import week_completed
 
 PartOfDay = Literal["morning", "afternoon", "evening"]
 
@@ -32,7 +33,7 @@ def part_of_day(now: datetime) -> PartOfDay:
 # nnkienn: buổi xong trong tuần, chuỗi tuần và buổi kế tiếp sau hôm nay
 def today_brief(
     health: HealthProfile, plan: Plan | None, now: datetime,
-    completed_days: Collection[date],
+    completed_days: Collection[date], *, stopped: bool = False,
 ) -> TodayBrief:
     today = now.date()
     week_start = today - timedelta(days=today.weekday())
@@ -41,7 +42,7 @@ def today_brief(
                       and session.status != "skipped")
     return TodayBrief(
         today, part_of_day(now), health.sessions_per_week,
-        sum(week_start <= day <= today for day in completed_days), len(sessions),
+        week_completed(today, completed_days), len(sessions),
         weekly_streak(tuple(completed_days), week_start, week_in_progress=True),
-        upcoming[0] if upcoming else None,
+        upcoming[0] if upcoming and not stopped else None,
     )

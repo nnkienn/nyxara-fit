@@ -11,6 +11,7 @@ from app.application.health.ai_preferences import AIBackup
 from app.application.health.profile import HEALTH_CONSENT_VERSION, require_health
 from app.application.training.exercise_swaps import (
     CHANGE_EXPLANATION,
+    LoadChange,
     exercise_alternatives,
     training_progress,
 )
@@ -58,6 +59,7 @@ class Plan(StoredPlan):
     available_days: tuple[date, ...]
     sessions: tuple[PlanSession, ...]
     today_session: PlanSession | None = None
+    load_changes: tuple[LoadChange, ...] = ()
 
     # nnkienn: chỉ kéo buổi chưa tập về ngày trống hoặc ngày vừa chủ động chọn nghỉ
     def can_pull_forward(self, session: PlanSession, today: date) -> bool:
@@ -81,7 +83,10 @@ def session_status(
 
 
 # nnkienn: chọn buổi hôm nay và đánh dấu buổi còn sửa được theo nhật ký của hồ sơ
-async def with_today(store: HealthStore, profile_id: UUID, plan: StoredPlan, today: date) -> Plan:
+async def with_today(
+    store: HealthStore, profile_id: UUID, plan: StoredPlan, today: date,
+    *, include_changes: bool = True, progress: dict[str, LoadChange] | None = None,
+) -> Plan:
     start = plan.week_start
     logged = await store.workout_days(profile_id, start, start + timedelta(days=6))
     busy = set(logged) | {item.day for item in plan.sessions}
@@ -110,13 +115,26 @@ async def with_today(store: HealthStore, profile_id: UUID, plan: StoredPlan, tod
         session = replace(
             session, items=tuple(item for item in session.items if item.exercise_id is not None)
         )
+    changes = ()
+    if include_changes and plan.screening == "ok":
+        if progress is None:
+            progress = training_progress(await store.training_workouts(profile_id, start))
+        applied = {(item.exercise_id, item.prescription, item.load_reason)
+                   for slot in sessions for item in slot.items if item.load_reason}
+        changes = tuple(
+            change for key, change in progress.items()
+            if (key, change.decision.next, change.decision.reason) in applied
+            or (change.decision.action == "swap"
+                and change.previous_day >= start - timedelta(days=7))
+        )
     return Plan(plan.id, start, plan.screening, sessions=tuple(sessions), today_session=session,
+                load_changes=changes,
                 revision=plan.revision, available_days=available)
 
 
 # nnkienn: dùng cùng hồ sơ, sàng lọc và tuần địa phương cho lộ trình và nhật ký
 async def active_plan_locked(
-    store: HealthStore, profile_id: UUID
+    store: HealthStore, profile_id: UUID, *, include_changes: bool = False,
 ) -> tuple[HealthProfile | None, Screening | None, date, Plan | None]:
     saved = await store.health_profile(profile_id)
     health = saved[0] if saved else None
@@ -129,7 +147,8 @@ async def active_plan_locked(
     week = today - timedelta(days=today.weekday())
     plan = await store.plan(profile_id, week, saved[1], screening)
     return health, screening, today, (
-        await with_today(store, profile_id, plan, today) if plan else None
+        await with_today(store, profile_id, plan, today, include_changes=include_changes)
+        if plan else None
     )
 
 
@@ -148,7 +167,7 @@ class TrainingPlanService:
         authorize(actor, "read", profile_id)
         async with self.store.transaction():
             await self.store.lock_profile(profile_id)
-            _, _, _, plan = await active_plan_locked(self.store, profile_id)
+            _, _, _, plan = await active_plan_locked(self.store, profile_id, include_changes=True)
             return plan
 
     # nnkienn: sàng lọc trước khi gọi AI và kiểm tra lại hồ sơ trước khi lưu lộ trình
@@ -216,7 +235,8 @@ class TrainingPlanService:
                 choice = choices.get(position + offset)
                 exercise = choice.exercise if choice else slot.candidates[0]
                 explanation = choice.explanation if choice else default_explanation
-                load = progress.get(exercise.id)
+                change = progress.get(exercise.id)
+                load = change.decision if change else None
                 items.append(PlanItem(
                     slot.slot.pattern, exercise.id, exercise.name_vi, explanation, position,
                     load.next if load else None, load.reason if load else None,
@@ -244,7 +264,7 @@ class TrainingPlanService:
                 return await with_today(self.store, profile_id, existing, today)
             plan = StoredPlan(uuid4(), week, tuple(sessions), screening.result)
             await self.store.save_plan(profile_id, revision, screening.id, plan)
-            return await with_today(self.store, profile_id, plan, today)
+            return await with_today(self.store, profile_id, plan, today, progress=progress)
 
     # nnkienn: tìm đúng buổi hiện hành của hồ sơ và giữ nguyên buổi đã có hoạt động
     async def _editable_session(

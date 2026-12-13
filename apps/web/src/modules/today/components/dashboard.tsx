@@ -5,6 +5,7 @@ import { Link } from "@/i18n/navigation";
 import { useCallback,useEffect,useRef,useState } from "react";
 import { apiData,formatPlanDate,todayAction,todayBriefText,waterProgressData,type components } from "@nyxara-fit/shared";
 import { browserApi,errorText } from "@/client/api";
+import { FreeActivity } from "@/modules/workout/components/free-activity";
 import { WorkoutWeekDots } from "@/modules/workout/components/workout-week-dots";
 import { NavIcon,Notice } from "@/components/layout/shell";
 import { useActivityReport,weekProgressText } from "@/modules/journal/use-activity-report";
@@ -13,52 +14,18 @@ import { NutritionSummary } from "@/modules/journal/components/nutrition-summary
 import { HabitTreeCard, useHabitTree } from "./habit-tree";
 import "@/modules/journal/nutrition.css";
 
-type Plan = components["schemas"]["Plan"];
 type DailyMeals = components["schemas"]["DailyMeals"];
 const previewCount = 3;
 
-// nnkienn: tổng quan trực quan và ghi nhanh nước uống theo ngày của máy chủ
-export function Dashboard({ plan, profileId, goal, caution, error }: {
-  plan: Plan; profileId: string; goal?: number; caution?: string; error?: string;
-}) {
-  const { t, locale } = useFitCopy();
-  const [nutrition, setNutrition] = useState<DailyMeals>();
-  const [brief, setBrief] = useState<components["schemas"]["TodayBrief"]>();
+// nnkienn: dùng chung thao tác ghi một ly nước cho cả hai chế độ
+export function useQuickWater(profileId: string) {
+  const { t } = useFitCopy();
   const [water, setWater] = useState<components["schemas"]["WaterDay"]>();
   const [waterError, setWaterError] = useState("");
-  const [targetError, setTargetError] = useState("");
-  const [attempt, setAttempt] = useState(0);
   const [savingWater, setSavingWater] = useState(false);
   const [waterSaveError, setWaterSaveError] = useState("");
   const [waterSaved, setWaterSaved] = useState(false);
   const pendingWater = useRef<{ id: string; day: string }>(undefined);
-  const number = new Intl.NumberFormat(locale);
-
-  const { today, error: workoutError } = useTodayWorkout(attempt, plan.revision);
-  const { report, error: reportError, retry: retryReport } = useActivityReport(profileId, "week", undefined, plan.revision);
-  const habit = useHabitTree(`${water?.total_ml}:${nutrition?.day}:${today?.status}:${attempt}`);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    setTargetError("");
-    void browserApi.GET("/meals/today", { params: { query: { limit: 1 } }, signal })
-      .then(apiData).then(goals => {
-        if (!signal.aborted) setNutrition(goals);
-      }).catch((failure: unknown) => {
-        if (!signal.aborted) setTargetError(errorText(failure, t.setup.targetError, t.offline));
-      });
-    return () => controller.abort();
-  }, [attempt, profileId, plan.revision, t.setup.targetError, t.offline]);
-
-  // nnkienn: tóm tắt cá nhân chỉ làm giàu phần đầu, lỗi tải thì giữ tiêu đề Hôm nay và các thẻ số liệu riêng
-  useEffect(() => {
-    const controller = new AbortController();
-    void browserApi.GET("/profiles/me/today", { signal: controller.signal }).then(apiData)
-      .then(result => { if (!controller.signal.aborted) setBrief(result); }, () => undefined);
-    return () => controller.abort();
-  }, [attempt, profileId, plan.revision]);
-
   // nnkienn: lấy tổng nước chính thức sau khi tải hoặc ghi nhanh
   const loadWater = useCallback(async (signal?: AbortSignal) => {
     setWaterError("");
@@ -99,6 +66,46 @@ export function Dashboard({ plan, profileId, goal, caution, error }: {
       setSavingWater(false);
     }
   }
+
+  return { water, savingWater, waterSaveError, waterError, waterSaved, logGlass, loadWater };
+}
+
+// nnkienn: tổng quan trực quan và ghi nhanh nước uống theo ngày của máy chủ
+export function Dashboard({ profileId, goal, caution, error }: {
+  profileId: string; goal?: number; caution?: string; error?: string;
+}) {
+  const { t, locale } = useFitCopy();
+  const [nutrition, setNutrition] = useState<DailyMeals>();
+  const [brief, setBrief] = useState<components["schemas"]["TodayBrief"]>();
+  const { water, savingWater, waterSaveError, waterError, waterSaved, logGlass, loadWater } = useQuickWater(profileId);
+  const [targetError, setTargetError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const number = new Intl.NumberFormat(locale);
+
+  const { today, error: workoutError } = useTodayWorkout(attempt);
+  const { report, error: reportError, retry: retryReport } = useActivityReport(profileId, "week");
+  const habit = useHabitTree(`${water?.total_ml}:${nutrition?.day}:${today?.status}:${attempt}`);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    setTargetError("");
+    void browserApi.GET("/meals/today", { params: { query: { limit: 1 } }, signal })
+      .then(apiData).then(goals => {
+        if (!signal.aborted) setNutrition(goals);
+      }).catch((failure: unknown) => {
+        if (!signal.aborted) setTargetError(errorText(failure, t.setup.targetError, t.offline));
+      });
+    return () => controller.abort();
+  }, [attempt, profileId, t.setup.targetError, t.offline]);
+
+  // nnkienn: tóm tắt cá nhân chỉ làm giàu phần đầu, lỗi tải thì giữ tiêu đề Hôm nay và các thẻ số liệu riêng
+  useEffect(() => {
+    const controller = new AbortController();
+    void browserApi.GET("/profiles/me/today", { signal: controller.signal }).then(apiData)
+      .then(result => { if (!controller.signal.aborted) setBrief(result); }, () => undefined);
+    return () => controller.abort();
+  }, [attempt, profileId]);
 
   const activity = today && todayAction(t, today.status);
   const preview = today?.preview;
@@ -143,7 +150,7 @@ export function Dashboard({ plan, profileId, goal, caution, error }: {
         {/* nnkienn: mở đúng phân đoạn Tập luyện theo trạng thái do backend trả về */}
         {activity && <Link className="button dashboard-link"
           href={activity.destination === "week" ? "/app/workout?view=week" : "/app/workout"}>
-          {today?.status === "ready" ? t.workout.startTraining : activity.label}
+          {activity.label}
         </Link>}
         {workoutError && <>
           <Notice status="alert">{workoutError}</Notice>
@@ -152,10 +159,11 @@ export function Dashboard({ plan, profileId, goal, caution, error }: {
         {!activity && !workoutError && <div className="fit-skeleton dashboard-workout-skeleton" role="status">
           <span className="sr-only">{t.loading}</span>
         </div>}
+        <FreeActivity key={day} onChange={() => { habit.retry(); retryReport(); }} />
       </section>
       {/* nnkienn: gom Vườn nhỏ và phản hồi ghi nước vào một cột khi màn đủ rộng */}
       <div className="dashboard-garden">
-        <HabitTreeCard state={habit} quickWater={water && { amount: water.glass_ml, busy: savingWater, error: waterSaveError, onAdd: logGlass }} />
+        <HabitTreeCard state={habit} active={activity?.active} caution={!!caution || today?.status === "stopped"} quickWater={water && { amount: water.glass_ml, busy: savingWater, error: waterSaveError, onAdd: logGlass }} />
         {waterError && <div className="flow">
           <Notice status="alert">{waterError}</Notice>
           <button className="secondary" onClick={() => loadWater()}>{t.retry}</button>

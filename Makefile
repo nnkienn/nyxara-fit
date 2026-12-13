@@ -51,9 +51,9 @@ web-compose-dev:
 web-build:
 	pnpm --filter @nyxara-fit/web build $(ARGS)
 
-# nnkienn: chạy kiểm tra hồi quy service worker của web
+# nnkienn: chạy mọi kiểm tra hồi quy của web
 web-test:
-	pnpm --filter @nyxara-fit/web exec node --test tests/service-worker.test.mjs tests/meal-recognition.test.mjs
+	pnpm --filter @nyxara-fit/web exec node --test tests/*.test.mjs
 
 mobile-dev:
 	pnpm --filter @nyxara-fit/mobile dev $(ARGS)
