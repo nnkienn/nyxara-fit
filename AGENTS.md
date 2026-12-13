@@ -120,5 +120,8 @@
   3. Buổi kết thúc với 0 hiệp không được tính là đã tập.
   4. «Ăn lại» ngay trên màn ghi bữa, rồi món hay ăn, nhập nhãn, mã vạch mobile.
   5. Tăng kho món: AI soạn nháp, người duyệt, `recipe_label()` tính số. 50 món trước 22/12, 100 cuối tháng 12, 200 giữa tháng 1.
+- **Vườn nhỏ và tập luyện (chốt 13/12):** đặc tả ở [docs/product/03-vuon-va-tap-luyen.md](docs/product/03-vuon-va-tap-luyen.md):
+  ngày nghỉ và dừng an toàn tính là xong vận động, bỏ cây khóc, vườn nhiều cây sau mốc 21, truyện viết sẵn (không LLM), mức tập
+  ban đầu do người tập khai báo qua `initial_load`, lần trước + `load_reason` tại bài, kết thúc sớm, tổng kết sau buổi.
 - **Không làm trong P0:** đếm bước bằng gia tốc kế, GPS nền, HealthKit/Health Connect (cần dev build). Dữ liệu ngoài USDA và
   Open Food Facts chỉ nhập khi đã có giấy phép (§1).
