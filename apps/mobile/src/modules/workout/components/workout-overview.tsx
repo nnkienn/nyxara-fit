@@ -1,3 +1,4 @@
+import { doseLabel } from "../../../../../../packages/shared/src/copy/workout";
 import { router } from "expo-router";
 import { impactAsync, ImpactFeedbackStyle } from "expo-haptics";
 import { Image, View } from "react-native";
@@ -36,7 +37,7 @@ export function WorkoutOverview({ model, workout, updateWeekPlan }: {
   // nnkienn: dùng cùng nhãn liều tập ở danh sách hôm nay và buổi kế tiếp
   function renderDose(rx: components["schemas"]["Prescription"] | null | undefined) {
     if (!rx) return <Text style={styles.muted}>{t.planEdit.noLoad}</Text>;
-    const { volume, weight } = workoutDose(t, number, rx);
+    const { volume, weight } = rx.hold_seconds ? { volume: doseLabel(t, number, rx), weight: undefined } : workoutDose(t, number, rx);
     return <View style={ui.tags}>
       <Text style={ui.dose}>{volume}</Text>
       {weight && <Text style={[ui.dose, ui.skyTag]}>{weight}</Text>}

@@ -1,4 +1,5 @@
-import { doseText, loadChangeText, loadFields, readLoad, type LoadFields } from "../../../../../../packages/shared/src/plan-edits";
+import { changeLabel, doseLabel } from "../../../../../../packages/shared/src/copy/workout";
+import { loadFields, readLoad, type LoadFields } from "../../../../../../packages/shared/src/plan-edits";
 import { router } from "expo-router";
 import { useRef, useState } from "react";
 import { StyleSheet, View, useWindowDimensions } from "react-native";
@@ -282,12 +283,12 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange }: WeekP
                 style={ui.link}>
                 <Text style={styles.link}>{name}</Text>
               </ButtonSurface>}
-              {exerciseId && <Text style={item.prescription ? styles.body : styles.muted}>{item.prescription ? doseText(t, number, item.prescription) : copy.noLoad}</Text>}
+              {exerciseId && <Text style={item.prescription ? styles.body : styles.muted}>{item.prescription ? doseLabel(t, number, item.prescription) : copy.noLoad}</Text>}
               <Text style={styles.muted}>{item.explanation}</Text>
             </View>
           </View>
           {session.editable && <View style={ui.actions} accessibilityLabel={copy.actionsFor.replace("{name}", name)}>
-            {exerciseId && <Button {...locked} title={copy.editLoad} variant="secondary"
+            {exerciseId && !item.prescription?.hold_seconds && <Button {...locked} title={copy.editLoad} variant="secondary"
               testID={`${itemTestID}.load-button`} onPress={() => handleOpenItem(session.id, item, "load")} />}
             <Button {...locked} title={copy.replace} variant="secondary" testID={`${itemTestID}.replace-button`}
               onPress={() => handlePreview(session, item.position)} />
@@ -348,7 +349,7 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange }: WeekP
       <Text accessibilityRole="header" style={styles.header}>{t.workout.changes}</Text>
       {plan.load_changes.map(change => <View key={change.exercise_id} style={styles.divider}>
         <Text style={styles.header}>{change.name_vi}</Text>
-        <Text style={styles.body}>{loadChangeText(t, number, change)}</Text>
+        <Text style={styles.body}>{changeLabel(t, number, change)}</Text>
         <Text style={styles.muted}>{change.decision.reason}</Text>
       </View>)}
     </>}

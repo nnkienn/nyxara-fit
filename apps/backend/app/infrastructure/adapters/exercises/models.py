@@ -11,6 +11,7 @@ exercises = Table(
     Column("name_vi", String, nullable=False),
     Column("pattern", String, nullable=False),
     Column("equipment", ARRAY(String), nullable=False),
+    Column("timed", Boolean, nullable=False, server_default="false"),
     Column("level", Integer, nullable=False),
     Column("joint_load", JSONB, nullable=False),
     Column("settings", ARRAY(String), nullable=False),

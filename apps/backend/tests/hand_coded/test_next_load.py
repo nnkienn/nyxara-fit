@@ -57,3 +57,19 @@ def test_next_load(current, history, action, expected):
     result = next_load(current, history)
     assert (result.action, result.next) == (action, expected)
     assert result.reason.strip()
+
+
+# nnkienn: chỉ tăng sau hai buổi đủ từng lượt, tôn trọng trần, sàn và báo đau
+def test_timed_load():
+    current = Prescription(2, 0, 0, None, 0, hold_seconds=10)
+    passed = replace(PASSED, sets=(SetLog(0, None, 70),) * 2)
+    missed = replace(passed, sets=(SetLog(0, None, 4), *passed.sets[1:]))
+    before = replace(passed, day=MISSED_BEFORE.day)
+    short = replace(missed, day=MISSED_BEFORE.day)
+    assert next_load(current, [passed]).action == "hold"
+    assert next_load(current, [before, passed]).next.hold_seconds == 15
+    assert next_load(current, [before, missed]).action == "hold"
+    assert next_load(current, [short, missed]).next.hold_seconds == 5
+    assert next_load(current, [before, replace(passed, pain=True)]).action == "swap"
+    assert next_load(replace(current, hold_seconds=60), [before, passed]).action == "hold"
+    assert next_load(replace(current, hold_seconds=5), [short, missed]).action == "hold"

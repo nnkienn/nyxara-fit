@@ -1,8 +1,10 @@
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from app.application.auth.authorization import authorize
+from app.application.health.profile import require_health
 from app.application.training.exercise_swaps import (
     exercise_alternatives,
     replace_painful_exercises,
@@ -10,7 +12,7 @@ from app.application.training.exercise_swaps import (
 )
 from app.application.training.training_plan import Plan, PlanSession, active_plan_locked
 from app.domain.auth.accounts import Actor
-from app.domain.errors import HealthConflict
+from app.domain.errors import HealthConflict, NotFound
 from app.domain.health.profile import HealthProfile
 from app.domain.ports.health import HealthStore
 from app.domain.tracking import ACTIVE_MINUTES
@@ -20,6 +22,7 @@ from app.domain.training.workout import (
     Effort,
     ExerciseAlternative,
     ExerciseAlternatives,
+    ExerciseHistory,
     NextWorkout,
     Pain,
     TodayWorkout,
@@ -28,6 +31,7 @@ from app.domain.training.workout import (
     WorkoutPreview,
     WorkoutPreviewExercise,
     advance_workout,
+    exercise_history,
     previous_exercises,
     workout_completion,
     workout_view,
@@ -62,6 +66,21 @@ class TodayWorkoutService:
     def __init__(self, store: HealthStore) -> None:
         self.store = store
 
+    # nnkienn: chỉ lấy hiệp đã hoàn tất của chủ phiên theo múi giờ hồ sơ
+    async def history(self, actor: Actor, exercise_id: str) -> ExerciseHistory:
+        profile_id = actor.profile_id
+        authorize(actor, "read_report", profile_id)
+        async with self.store.transaction():
+            health, _ = await require_health(self.store, profile_id)
+            entry = await self.store.exercise(exercise_id)
+            if entry is None:
+                raise NotFound("Không tìm thấy bài tập.")
+            today = datetime.now(ZoneInfo(health.timezone)).date()
+            sessions = await self.store.training_workouts(
+                profile_id, today + timedelta(days=1), exercise_id,
+            )
+            return exercise_history(exercise_id, entry.timed, today, sessions)
+
     # nnkienn: lấy buổi tập trong ngày từ phiên của chính người đang tập
     async def today_workout(
         self, actor: Actor, preview: bool = False, *, mark_active: bool = False,
@@ -88,7 +107,10 @@ class TodayWorkoutService:
             history = await self.store.training_workouts(profile_id, view.day, key)
             previous = previous_exercises(history).get(key)
             if previous:
-                exercise = replace(view.exercise, previous_sets=previous[1].sets)
+                timed = bool(view.exercise.prescription and view.exercise.prescription.hold_seconds)
+                sets = tuple(s for s in previous[1].sets if (s.reps or s.seconds)
+                             and timed == bool(s.seconds))
+                exercise = replace(view.exercise, previous_sets=sets)
                 return replace(view, exercise=exercise)
         if terminal and workout and workout.finished_at:
             history = await self.store.training_workouts(profile_id, view.day)
@@ -189,6 +211,12 @@ class TodayWorkoutService:
             view, workout, health, plan = await self.workout_locked(profile_id)
             if view.status == "stopped":
                 return view
+            if (action == "record_set" and set_log and set_log.client_id and workout
+                    and view.plan_id == plan_id and view.day == day
+                    and any(entry.client_id == set_log.client_id
+                            for item in (*workout.past_exercises, *workout.items)
+                            for entry in item.sets)):
+                return await self._response(profile_id, view, workout, health, plan, preview)
             emergency = action == "report_pain" and pain == "urgent"
             if (
                 view.status == "complete" or workout is None or health is None or plan is None

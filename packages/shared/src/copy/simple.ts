@@ -4,6 +4,10 @@ export const simple = {
     coach: "Lần nhắn cho mình", estimates: "Lần ước tính món ăn",
     exhausted: "Hôm nay đã hết lượt, mai mình thử lại nhé!",
   },
+  workout: {
+    confirmTime: "Mình lưu thời gian này nhé?", confirmRound: "Mình lưu lượt này nhé?",
+    estimate: "Sức nâng ước tính (kg)", estimateNote: "Mình chỉ vẽ để bạn xem lại. Bạn không cần nâng mức tạ này.",
+  },
   freeActivity: { confirm: "Mình lưu lần vận động này nhé?" },
   home: "Hôm nay bạn muốn làm gì?",
   start: "Bắt đầu",

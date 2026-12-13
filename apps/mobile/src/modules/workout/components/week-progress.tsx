@@ -1,3 +1,5 @@
+import { resultLabel } from "../../../../../../packages/shared/src/copy/workout";
+import { usePendingSets } from "../hooks/use-pending-sets";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { View } from "react-native";
@@ -15,6 +17,10 @@ export function useWorkoutWeek(profileId?: string, revision?: number, day?: stri
   const { t } = useLanguage();
   const [result, setResult] = useState<{ report?: Report; error?: string; profileId: string }>();
   const [attempt, setAttempt] = useState(0);
+  usePendingSets(profileId, useCallback(() => setAttempt(n => n + 1), []),
+    useCallback((failure: unknown) => {
+      if (profileId) setResult({ profileId, error: nativeError(failure, t) });
+    }, [profileId, t]));
   useFocusEffect(useCallback(() => {
     if (!profileId) return;
     const controller = new AbortController();
@@ -92,9 +98,7 @@ export function WeekReport({ week, plan }: {
     <Text style={styles.body}>{t.freeActivity.summary.replace("{count}", n.format(report.current.totals.activity_minutes))}</Text>
     {report.new_records.length > 0 && <Text style={styles.header}>{t.workout.newRecords}</Text>}
     {report.new_records.map(record => <Text key={record.exercise_id} style={styles.body}>
-      {record.name_vi} · {record.weight_kg != null &&
-        t.planEdit.weightValue.replace("{weight}", n.format(record.weight_kg)) + " × "}
-      {t.workout.recordReps.replace("{count}", n.format(record.reps))}
+      {record.name_vi} · {resultLabel(t, n, record)}
     </Text>)}
     <Text style={styles.header}>{t.journal.data}</Text>
     <View accessibilityLabel={t.dashboard.weekDays} style={styles.row}>

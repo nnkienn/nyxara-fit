@@ -1486,6 +1486,7 @@
     "group": "home",
     "met": 2.8,
     "met_code": "02024",
+    "timed": true,
     "exercise": {
       "id": "forearm-plank",
       "name_vi": "Chống khuỷu giữ thân",
@@ -1521,6 +1522,7 @@
     "group": "home",
     "met": 2.8,
     "met_code": "02024",
+    "timed": true,
     "exercise": {
       "id": "side-plank-knees",
       "name_vi": "Chống nghiêng gập gối",
@@ -1556,6 +1558,7 @@
     "group": "home",
     "met": 2.8,
     "met_code": "17152",
+    "timed": true,
     "exercise": {
       "id": "stationary-march",
       "name_vi": "Bước tại chỗ",
@@ -1690,6 +1693,7 @@
     "group": "gentle",
     "met": 2.5,
     "met_code": "02140",
+    "timed": true,
     "exercise": {
       "id": "supported-single-leg",
       "name_vi": "Đứng một chân có tay vịn",
@@ -1723,6 +1727,7 @@
     "group": "gentle",
     "met": 2.5,
     "met_code": "02140",
+    "timed": true,
     "exercise": {
       "id": "semi-tandem",
       "name_vi": "Đứng chân so le có tay vịn",
@@ -1888,6 +1893,7 @@
     "group": "gentle",
     "met": 2.3,
     "met_code": "17151",
+    "timed": true,
     "exercise": {
       "id": "easy-walk",
       "name_vi": "Đi bộ thong thả",
@@ -1921,6 +1927,7 @@
     "group": "gentle",
     "met": 2.5,
     "met_code": "02140",
+    "timed": true,
     "exercise": {
       "id": "seated-march",
       "name_vi": "Ngồi nâng chân luân phiên",

@@ -76,6 +76,8 @@ export function useHome(training: boolean) {
     setView("settings");
     router.setParams({ view: undefined });
   }, [id, settingsShortcut, status]);
+  const offlineWorkoutOwner = !online && training && plan ? id : undefined;
+
   // nnkienn: đọc phiên và bước hiện tại của hồ sơ từ backend
   const load = useCallback(async (afterSave?: "saved") => {
     setError("");
@@ -88,6 +90,7 @@ export function useHome(training: boolean) {
         return;
       }
       if (!online) {
+        if (session.profile_id === offlineWorkoutOwner) return;
         const cached = await readOfflineProfile(session.profile_id);
         if (cached) {
           setMode(cached.ui_mode);
@@ -134,7 +137,7 @@ export function useHome(training: boolean) {
     } finally {
       setBusy(false);
     }
-  }, [online, t]);
+  }, [online, offlineWorkoutOwner, t]);
 
   // nnkienn: dọn dữ liệu máy sau khi API đã xoá, kể cả khi chưa tải lại được hồ sơ
   async function finishWithdrawal(profile: string) {

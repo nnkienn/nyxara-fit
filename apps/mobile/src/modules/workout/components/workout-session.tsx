@@ -3,8 +3,10 @@ import { impactAsync,ImpactFeedbackStyle } from "expo-haptics";
 import { useLayoutEffect, useState, type ReactNode } from "react";
 import { Linking, ScrollView, Switch, View } from "react-native";
 import { Text, TextInput } from "@/components/ui/typography";
-import { doseText, loadFields, readLoad } from "../../../../../../packages/shared/src/plan-edits";
-import { advancePrompt, finishQuestion, recordSetInput, restOptions, setList, workoutSummary,
+import { useHoldTimer } from "../../../../../web/src/modules/workout/session-tools";
+import { doseLabel, highlightLabel, previousLabel, resultLabel } from "../../../../../../packages/shared/src/copy/workout";
+import { loadFields, readLoad } from "../../../../../../packages/shared/src/plan-edits";
+import { advancePrompt, finishQuestion, recordSetInput, restOptions, workoutSummary,
   type InitialLoad, type RestAction, type WorkoutCommand } from "../../../../../../packages/shared/src/workout-clock";
 import { formatRestTime } from "@nyxara-fit/shared";
 import { FitTabBar } from "@/components/navigation/fit-tab-bar";
@@ -25,7 +27,7 @@ const efforts = [1, 2, 3] as const;
 // nnkienn: ghép giao diện tổng quan và các bước trong buổi tập
 export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout> }) {
   const {
-    simple, styles, workout, locale, copy, t, urgent, painStep, alternatives, askConfirmation,
+    simple, styles, workout, locale, copy, t, easy, urgent, pending, discardConflict, painStep, alternatives, askConfirmation,
     send, setPainStep, busy, error, notice, setError, setUrgent, pain, setPain, resting, now, setAlternatives,
     steps, ui, openSwap, effort, setEffort, progress,
     setReportOpen, load, navigation, plan, setPlan, setWeekChangeError, left, right, bottom, reportOpen,
@@ -58,6 +60,21 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
     : status === "effort" ? copy.effortTitle : complete ? copy.done : status === "ended" ? (simple ? copy.noSets : copy.overviewTitles.ended) : copy.title;
   const progressText = `${copy.exercise} ${number.format(workout?.exercise_number ?? 0)} ${copy.of} ${number.format(workout?.exercise_count ?? 0)}`;
   const simpleProgress = <Text style={body}>{progressText}</Text>;
+  const timed = !!current?.prescription?.hold_seconds;
+  const timer = useHoldTimer(timed && status === "exercise" && !early && !painStep && !alternatives && !stopped);
+  const clockText = copy.seconds.replace("{count}", number.format(timer.seconds));
+  const timerLabel = timer.running ? copy.stopTimer : copy.startTimer;
+
+  // nnkienn: dừng đồng hồ và xác nhận thời gian thực trước khi ghi
+  async function recordRound() {
+    const seconds = timed ? timer.toggle() : undefined;
+    if (timed && !seconds) return;
+    const title = seconds ? easy.workout.confirmTime : easy.workout.confirmRound;
+    const detail = seconds ? copy.seconds.replace("{count}", number.format(seconds)) : current?.name_vi;
+    if (await askConfirmation({ title, detail, actionLabel: copy.agree, cancelLabel: t.back, large: simple }) === "confirmed") {
+      sendWithFeedback({ action: "record_set", seconds });
+    }
+  }
   const setsDone = current?.sets_completed ?? 0;
   const sets = <Text style={body}>{copy.roundCount} <Text style={{ fontVariant: ["tabular-nums"] }}>{number.format(setsDone)}</Text></Text>;
   const nextLabel = workout?.exercise_number === workout?.exercise_count ? copy.endExercises : copy.next;
@@ -89,8 +106,8 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
     <Switch hitSlop={14} accessibilityLabel={copy.early} value={early} onValueChange={endEarly} disabled={busy} />
   </View> : <Button style={resting ? ui.actionColumn : undefined} title={copy.early} variant="secondary" disabled={busy} onPress={endEarly} />;
   const details = current && <>
-    {target && <Text style={simple ? body : ui.target}>{doseText(t, number, target, simple)}</Text>}
-    {!!current.previous_sets?.length && <Text style={body}>{copy.previous} · {setList(t, number, current.previous_sets)}</Text>}
+    {target && <Text style={simple ? body : ui.target}>{doseLabel(t, number, target, simple)}</Text>}
+    {!!current.previous_sets?.length && <Text style={body}>{copy.previous} · {previousLabel(t, number, current.previous_sets)}</Text>}
     {!!current.load_reason && <Text style={body}>{current.load_reason}</Text>}
   </>;
 
@@ -142,6 +159,12 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
         setPainStep(undefined); setPain(undefined); setError("");
       }} />
     </>;
+  } else if (pending) {
+    actions = <>
+      <Notice text={pending === "waiting" ? copy.pendingSet : copy.syncConflict} alert large={simple} />
+      {pending === "conflict" && <Button title={copy.discardSet} large={simple} variant="secondary" onPress={discardConflict} />}
+      {current && painAction}
+    </>;
   } else if (alternatives) {
     actions = <>
       {resting && workout?.rest_started_at &&
@@ -160,11 +183,15 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
       <Text style={body}>{current.explanation}</Text>
       {steps?.map((step, index) => <Text style={body} key={index}>{index + 1}. {step}</Text>)}
       {sets}
+      {timed && <Text style={styles.title}>{clockText}</Text>}
       {earlyControl}
     </> : <>
       {details}
       <Text style={ui.tip}>{current.explanation}</Text>
-      {settingLoad ? <>
+      {timed ? <>
+        {setTracker}
+        <Text style={[styles.title, ui.center]}>{clockText}</Text>
+      </> : settingLoad ? <>
         <Text style={styles.header}>{copy.initialTitle}</Text>
         <LoadInputs values={fields} busy={busy} onChange={setFields} />
         <Button title={copy.setLoad} disabled={busy} onPress={() => {
@@ -201,7 +228,7 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
       })}><Text style={styles.link}>{t.exercise}</Text></ButtonSurface>
     </>;
     pinnedActions = <>
-      {simple ? <Button title={copy.recordRound} large busy={busy} onPress={() => send({ action: "record_set" })} />
+      {simple || timed ? <Button title={timed ? timerLabel : copy.recordRound} large busy={busy} onPress={recordRound} />
         : !settingLoad && <Button title={copy.recordSet} busy={busy} minimumHeight={56} onPress={recordSet} />}
       {painAction}
     </>;
@@ -263,7 +290,10 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
     actions = <>
       {complete && <DoneBadge total={summary.sets} label={simple ? copy.totalRounds : copy.totalSets} simple={simple} />}
       <Text style={body}>{summary.exercises}</Text>
-      {!!summary.highlight && <Text style={body}>{summary.highlight}</Text>}
+      {!!summary.highlight && <Text style={body}>{highlightLabel(t, number, workout!.completion!, summary.highlight)}</Text>}
+      {workout?.completion?.new_records?.map(record => <Text key={record.exercise_id} style={body}>
+        {copy.newBest} {record.name_vi} · {resultLabel(t, number, record)}
+      </Text>)}
       {!!summary.garden && <Text style={body}>{summary.garden}</Text>}
       <View style={simple ? styles.row : ui.completionWeek}>
         <Text style={body}>{summary.week}</Text>
@@ -291,7 +321,7 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
   }
 
   const custom = simple === false && !!workout;
-  const overview = custom && !urgent && !painStep && !alternatives
+  const overview = !pending && custom && !urgent && !painStep && !alternatives
     && (status === "ready" || idle);
   const moving = !early && !urgent && !painStep && !alternatives && (status === "exercise" || status === "rest");
   const restScreen = moving && resting;

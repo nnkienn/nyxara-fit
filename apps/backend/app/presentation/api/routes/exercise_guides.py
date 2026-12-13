@@ -2,9 +2,9 @@ from fastapi import APIRouter, Response
 from pydantic import BaseModel
 
 from app.domain.training.catalog import CatalogExercise, ImageCredit
-from app.domain.training.workout import PersonalRecord
+from app.domain.training.workout import ExerciseHistory, PersonalRecord
 from app.presentation.api.auth_dependencies import CurrentActor
-from app.presentation.api.dependencies import ExerciseGuidance, Tracking
+from app.presentation.api.dependencies import ExerciseGuidance, TodayWorkouts, Tracking
 
 router = APIRouter(tags=["Sức khỏe"])
 
@@ -46,3 +46,12 @@ async def exercise_detail(
     response.headers["Cache-Control"] = "no-store"
     entry = await service.exercise(actor, exercise_id)
     return ExerciseDetail.from_catalog(entry, await tracking.personal_record(actor, exercise_id))
+
+
+# nnkienn: biểu đồ 12 tuần và kỷ lục của người đang xem hướng dẫn
+@router.get("/exercises/{exercise_id}/history", operation_id="getExerciseHistory")
+async def get_exercise_history(
+    exercise_id: str, actor: CurrentActor, service: TodayWorkouts, response: Response,
+) -> ExerciseHistory:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.history(actor, exercise_id)

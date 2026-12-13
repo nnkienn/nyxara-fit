@@ -18,7 +18,7 @@ from app.domain.health.profile import (
 )
 from app.domain.nutrition.calories import CalorieAdjustment, CalorieReview
 from app.domain.training.catalog import CatalogExercise
-from app.domain.training.progression import Prescription
+from app.domain.training.progression import INITIAL_HOLD, Prescription
 from app.domain.training.workout import Phase, Workout
 from app.infrastructure.adapters.auth.models import profiles
 from app.infrastructure.adapters.exercises.catalog import query_catalog
@@ -286,6 +286,7 @@ class SQLHealthStore:
                     plan_items.c.pattern,
                     plan_items.c.exercise_id,
                     exercises.c.name_vi,
+                    exercises.c.timed,
                     plan_items.c.explanation,
                     plan_items.c.prescription,
                     plan_items.c.load_reason,
@@ -299,10 +300,14 @@ class SQLHealthStore:
         for row in rows:
             items = sessions.setdefault((row.id, row.day), [])
             if row.position is not None:
+                dose = prescription_schema.validate_python(row.prescription) \
+                    if row.prescription else None
+                # Lộ trình tạo trước khi có đồng hồ vẫn dùng đơn vị hiện tại của kho.
+                if row.timed and not (dose and dose.hold_seconds):
+                    dose = INITIAL_HOLD
                 items.append(PlanItem(
                     row.pattern, row.exercise_id, row.name_vi, row.explanation, row.position,
-                    prescription_schema.validate_python(row.prescription)
-                    if row.prescription else None, row.load_reason,
+                    dose, row.load_reason,
                 ))
         return Plan(
             plan_id,

@@ -200,13 +200,12 @@ class TrainingPlanService:
                 screening.result,
                 await self.store.pain_exercise_ids(profile_id),
             )
-            library = [entry.exercise for entry in catalog]
             remaining = 7 - today.weekday()
             slots = build_slots(
                 min(health.sessions_per_week, remaining), health.level, screening.result,
             )
             candidates = tuple(
-                select_exercises(library, constraints, template) for template in slots
+                select_exercises(catalog, constraints, template) for template in slots
             )
 
         choices = (
@@ -237,9 +236,13 @@ class TrainingPlanService:
                 explanation = choice.explanation if choice else default_explanation
                 change = progress.get(exercise.id)
                 load = change.decision if change else None
+                initial = slot.initial_load(exercise.id)
+                if load and bool(initial) != bool(load.next.hold_seconds):
+                    load = None
+                dose = load.next if load else initial
                 items.append(PlanItem(
                     slot.slot.pattern, exercise.id, exercise.name_vi, explanation, position,
-                    load.next if load else None, load.reason if load else None,
+                    dose, load.reason if load else None,
                 ))
             day = today + timedelta(days=index * remaining // len(slots))
             sessions.append(StoredSession(day, tuple(items), uuid4()))
@@ -415,7 +418,8 @@ class TrainingPlanService:
             if choice is None:
                 raise HealthConflict("Bài thay thế không còn phù hợp với buổi tập.")
             updated = replace(current, exercise_id=choice.exercise_id, name_vi=choice.name_vi,
-                              explanation=CHANGE_EXPLANATION, prescription=None, load_reason=None)
+                              explanation=CHANGE_EXPLANATION, prescription=choice.prescription,
+                              load_reason=None)
             return tuple(updated if item.position == position else item for item in session.items)
 
         return await self._edit_items(actor, profile_id, session_id, revision, edit)
@@ -430,6 +434,8 @@ class TrainingPlanService:
             current = _item_at(session, position)
             if current.exercise_id is None:
                 raise HealthConflict(NO_EXERCISE)
+            if current.prescription and current.prescription.hold_seconds:
+                raise HealthConflict("Bài này tính bằng giây.")
             return tuple(
                 replace(item, prescription=prescription, load_reason=None)
                 if item.position == position else item for item in session.items
@@ -498,7 +504,7 @@ class TrainingPlanService:
                 raise HealthConflict("Bài này không còn phù hợp để thêm vào buổi tập.")
             return (*session.items, PlanItem(
                 choice.pattern, choice.exercise_id, choice.name_vi, ADDED_EXPLANATION,
-                len(session.items),
+                len(session.items), choice.prescription,
             ))
 
         return await self._edit_items(actor, profile_id, session_id, revision, edit)

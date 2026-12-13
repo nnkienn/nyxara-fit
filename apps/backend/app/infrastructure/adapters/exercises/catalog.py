@@ -73,6 +73,7 @@ async def seed_catalog(db: AsyncSession, entries: list[CatalogExercise]) -> None
         {
             **asdict(entry.exercise),
             "group": entry.group,
+            "timed": entry.timed,
             "equipment": sorted(entry.exercise.equipment),
             "settings": sorted(entry.exercise.settings),
         }
@@ -102,6 +103,7 @@ async def query_catalog(db: AsyncSession, exercise_id: str | None = None) -> lis
         [
             {
                 "group": row["group"],
+                "timed": row["timed"],
                 "exercise": {key: row[key] for key in Exercise.__dataclass_fields__},
                 "guide": {key: row[key] for key in ExerciseGuide.__dataclass_fields__},
             }

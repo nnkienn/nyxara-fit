@@ -22,7 +22,7 @@ def exercise_alternatives(
     health: HealthProfile, screening: Literal["ok", "caution"], catalog: list[CatalogExercise],
     pattern: Pattern, excluded: frozenset[str], recent_pain: frozenset[Joint] = frozenset(),
 ) -> tuple[ExerciseAlternative, ...]:
-    library = [entry.exercise for entry in catalog if all(
+    library = [entry for entry in catalog if all(
         entry.exercise.joint_load.get(joint, 0) == 0 for joint in recent_pain
     )]
     constraints = TrainingConstraints(
@@ -32,13 +32,15 @@ def exercise_alternatives(
     result = select_exercises(library, constraints, (Slot(pattern),))[0]
     return tuple(ExerciseAlternative(
         item.id, item.name_vi, item.pattern, tuple(sorted(item.equipment)),
+        result.initial_load(item.id),
     ) for item in result.candidates)
 
 
 # nnkienn: chuyển số hiệp đã ghi sang tổng giữ lại và giữ nguyên thời gian nghỉ
 def swap_current_exercise(workout: Workout, choice: ExerciseAlternative) -> Workout:
     current = workout.items[workout.position]
-    item = WorkoutExercise(choice.pattern, choice.exercise_id, choice.name_vi, CHANGE_EXPLANATION)
+    item = WorkoutExercise(choice.pattern, choice.exercise_id, choice.name_vi, CHANGE_EXPLANATION,
+                           prescription=choice.prescription)
     items = workout.items[:workout.position] + (item,) + workout.items[workout.position + 1:]
     return replace(
         workout, items=items, previous_sets=workout.previous_sets + current.sets_completed,
@@ -60,11 +62,11 @@ def replace_painful_exercises(
     reports = workout.pain_exercise_ids | {current.exercise_id}
     reported_joints = workout.painful_joints | {joint}
     library = [
-        entry.exercise
+        entry
         for entry in catalog
         if all(entry.exercise.joint_load.get(part, 0) == 0 for part in reported_joints)
     ]
-    eligible_ids = {item.id for item in library}
+    eligible_ids = {entry.exercise.id for entry in library}
     must_replace = {
         i for i, item in enumerate(workout.items)
         if i == workout.position
@@ -89,12 +91,14 @@ def replace_painful_exercises(
             health.catalog_setting, health.equipment, health.level,
             health.painful_joints | reported_joints, screening, excluded,
         )
-        matches = select_exercises(library, constraints, (Slot(item.pattern),))[0].candidates
+        result = select_exercises(library, constraints, (Slot(item.pattern),))[0]
+        matches = result.candidates
         if matches:
             substitute = matches[0]
             kept.append(WorkoutExercise(
                 substitute.pattern, substitute.id, substitute.name_vi,
                 "Bài thay thế có mức tải thấp lên vùng vừa báo đau theo kho bài tập.",
+                prescription=result.initial_load(substitute.id),
             ))
             excluded |= {substitute.id}
         if index == workout.position:
@@ -128,7 +132,11 @@ def training_progress(workouts: list[tuple[date, Workout]]) -> dict[str, LoadCha
         for item in (*workout.past_exercises, *workout.items):
             if item.prescription is None or not item.sets or len(item.sets) != item.sets_completed:
                 continue
+            if any(not (entry.seconds or entry.reps) for entry in item.sets):
+                continue
             history = records.setdefault(item.exercise_id, [])
+            if history and bool(history[-1].sets[0].seconds) != bool(item.sets[0].seconds):
+                history.clear()
             if history and history[-1].day == day:
                 continue
             history.append(SessionLog(

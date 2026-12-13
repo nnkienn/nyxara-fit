@@ -1,3 +1,5 @@
+import { mobileSets } from "@/modules/workout/hooks/use-pending-sets";
+import { clearLocalWorkout } from "../../../../../web/src/modules/workout/set-queue";
 import { Directory, File, Paths } from "expo-file-system";
 import { openDatabaseAsync, type SQLiteDatabase } from "expo-sqlite";
 import { shiftCalendarDay, type Dish, type DraftItem, type MealWarning, type components } from "@nyxara-fit/shared";
@@ -167,6 +169,7 @@ export async function cleanPhotoCache() {
 
 // nnkienn: bỏ bản chụp và hàng đợi của hồ sơ khi rời tài khoản
 export async function clearOfflineProfile(profile: string) {
+  clearLocalWorkout(mobileSets, profile);
   const queue = await readQueue(profile);
   const db = await database();
   await db.withExclusiveTransactionAsync(async transaction => {

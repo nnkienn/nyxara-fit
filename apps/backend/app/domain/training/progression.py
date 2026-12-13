@@ -1,8 +1,11 @@
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import Field
 
 
 # nnkienn: nhật ký một hiệp tập
@@ -10,6 +13,10 @@ from typing import Literal
 class SetLog:
     reps: int
     weight_kg: float | None
+    seconds: Annotated[int | None, Field(exclude_if=lambda n: n is None)] = None
+    client_id: Annotated[UUID | None, Field(exclude_if=lambda n: n is None)] = field(
+        default=None, compare=False,
+    )
 
 
 # nnkienn: nhật ký của một bài trong buổi tập
@@ -29,6 +36,10 @@ class Prescription:
     rep_max: int
     weight_kg: float | None
     weight_step_kg: float
+    hold_seconds: Annotated[int | None, Field(exclude_if=lambda n: n is None)] = None
+
+
+INITIAL_HOLD = Prescription(2, 0, 0, None, 0, hold_seconds=10)
 
 
 # nnkienn: quyết định cho lần tập kế tiếp
@@ -54,6 +65,23 @@ def next_load(current: Prescription, history: Sequence[SessionLog]) -> LoadDecis
     last = history[-1]
     if last.pain:
         return LoadDecision("swap", current, "Bài này đã được báo đau.")
+    if current.hold_seconds is not None:
+        target = current.hold_seconds
+        recent = history[-2:]
+        passed = [
+            len(session.sets) >= current.sets and session.effort <= 2
+            and all(entry.seconds is not None and entry.seconds >= target
+                    for entry in session.sets)
+            for session in recent
+        ]
+        if len(recent) == 2 and not recent[0].pain:
+            if all(passed) and target < 60:
+                return LoadDecision("increase", replace(current, hold_seconds=min(60, target + 5)),
+                                    "Bạn đã đủ thời gian ở cả hai buổi gần nhất.")
+            if not any(passed) and target > 5:
+                return LoadDecision("decrease", replace(current, hold_seconds=max(5, target - 5)),
+                                    "Hai buổi gần nhất chưa đạt mức hiện tại.")
+        return LoadDecision("hold", current, "Mình giữ thời gian như lần trước nhé.")
     if (
         len(last.sets) >= current.sets and last.effort <= 2
         and all(_set_passed(entry, current) for entry in last.sets)

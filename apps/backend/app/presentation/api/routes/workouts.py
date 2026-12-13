@@ -48,6 +48,8 @@ class WorkoutStepInput(WorkoutActionInput):
     effort: Effort | None = None
     reps: Annotated[int, Field(strict=True, ge=1, le=300)] | None = None
     weight_kg: Annotated[float, Field(strict=True, gt=0, le=1000)] | None = None
+    seconds: Annotated[int, Field(strict=True, ge=1, le=86400)] | None = None
+    client_id: UUID | None = None
     initial_load: InitialLoadInput | None = None
 
     # nnkienn: nhận số lần cùng mốc tải ban đầu hoặc số kg của hiệp
@@ -57,7 +59,11 @@ class WorkoutStepInput(WorkoutActionInput):
             raise ValueError("Chỉ gửi mức mệt khi kết thúc buổi tập.")
         if self.reps is None and (self.weight_kg is not None or self.initial_load is not None):
             raise ValueError("Nhập số lần thực tế của hiệp tập.")
-        if self.reps is not None and self.action != "record_set":
+        if self.reps is not None and self.seconds is not None:
+            raise ValueError("Chỉ gửi số giây hoặc số lần.")
+        if self.action != "record_set" and any(
+            value is not None for value in (self.reps, self.seconds, self.client_id)
+        ):
             raise ValueError("Chỉ gửi thông tin hiệp khi xác nhận đã tập hiệp đó.")
         return self
 
@@ -119,7 +125,9 @@ async def update_today_workout(
                 else None),
         pain=payload.pain if isinstance(payload, WorkoutPainInput) else None,
         exercise_id=payload.exercise_id if isinstance(payload, WorkoutSwapInput) else None,
-        set_log=SetLog(recorded.reps, recorded.weight_kg) if recorded and recorded.reps else None,
+        set_log=SetLog(
+            recorded.reps or 0, recorded.weight_kg, recorded.seconds, recorded.client_id,
+        ) if recorded and (recorded.reps or recorded.seconds or recorded.client_id) else None,
         initial_load=Prescription(
             initial.sets, initial.rep_min, initial.rep_max, initial.weight_kg,
             initial.weight_step_kg or 0,
