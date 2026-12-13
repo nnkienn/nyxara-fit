@@ -14,7 +14,7 @@ export function MealRecognition({ suggestions, busy, onPreview }: {
   const copy = t.journal;
   const [choices, setChoices] = useState<Choice[]>(() => suggestions.map(item => ({
     suggestion: item, id: item.food_id ?? "",
-    amount: String((item.dish_id ? item.quantity : item.amount_g) ?? ""),
+    amount: String((item.dish_id || item.recipe_id ? item.quantity : item.amount_g) ?? ""),
     portion: item.portions?.find(part => part.size === item.size && part.unit === item.unit),
   })));
 
@@ -23,13 +23,20 @@ export function MealRecognition({ suggestions, busy, onPreview }: {
     setChoices(current => current.map((item, position) => position === index ? { ...item, ...values } : item));
   }
 
-  const selected = choices.filter(choice => !choice.skipped).map(choice => recognizedItem(choice, t.plan.gram));
+  const selected = choices.filter(choice => !choice.skipped).map(choice => {
+    const { recipe_id, name } = choice.suggestion;
+    if (!recipe_id) return recognizedItem(choice, t.plan.gram);
+    const quantity = Number(choice.amount);
+    if (!(quantity > 0 && quantity <= 20)) return;
+    return { item: { source: "recipe" as const, recipe_id, quantity },
+      display: { name, amount: quantity, unit: copy.units.serving } };
+  });
   if (!selected.length) return <p className="muted">{suggestions.length ? t.nutrition.allSkipped : copy.noSuggestions}</p>;
   return <div className="flow">
     {choices.map(({ suggestion: item, dish, portion, amount, id, picked, skipped }, index) => {
       if (skipped) return null;
       const portions = dish?.portions ?? item.portions ?? [];
-      const other = !item.dish_id && !item.food_id;
+      const other = !item.recipe_id && !item.dish_id && !item.food_id;
       return <fieldset className="fit-meal-suggestion flow" key={index} disabled={busy}>
         <legend>{dish?.name_vi ?? item.name}</legend>
         {!!item.alternatives?.length && <div className="actions" role="group" aria-label={t.nutrition.alternatives}>
@@ -41,7 +48,10 @@ export function MealRecognition({ suggestions, busy, onPreview }: {
               dish: option, portion: undefined, picked: undefined, amount: other && !dish ? String(item.quantity ?? "") : amount,
             })}>{option.name_vi}</button>)}
         </div>}
-        {dish || item.dish_id ? <>
+        {item.recipe_id ? <label>{t.recipes.quantity}
+          <input type="number" min=".01" max="20" step="any" required value={amount}
+            onChange={event => choose(index, { amount: event.target.value })} />
+        </label> : dish || item.dish_id ? <>
           <p className="muted">{t.nutrition.estimate}</p>
           {portions.map(part => <label className="check" key={part.unit + part.size}>
             <input type="radio" name={`part-${index}`} checked={portion === part}

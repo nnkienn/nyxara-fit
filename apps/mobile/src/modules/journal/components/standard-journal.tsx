@@ -12,6 +12,7 @@ import { NutritionMeter,NutritionSkeleton,NutritionSummary } from "../components
 
 import { mealTypes,type Meal,type MealType,type useJournal } from "../hooks/use-journal";
 import { JournalSheet } from "./journal-sheet";
+import { SaveMealRecipe } from "./recipes";
 import { MealEntrySheet } from "./meal-entry-sheet";
 import { OfflineMeals } from "./offline-meals";
 import { WeeklyNutrition } from "./weekly-nutrition";
@@ -92,10 +93,11 @@ export function StandardJournal({ model }: { model: ReturnType<typeof useJournal
           const nutrition = mealItemNutrition(item, t, locale);
           return <View key={index} style={ui.row}>
             <Text style={styles.body}>{item.food.name}</Text>
-            <Text style={ui.label}>{nutrition.source} · {number.format(item.amount)} {copy.units[item.food.unit]}</Text>
+            <Text style={ui.label}>{item.food.recipe_id ? t.recipes.title : nutrition.source} · {number.format(item.amount)} {copy.units[item.food.unit]}</Text>
             <Text style={ui.calories}>{nutrition.energy}</Text>
           </View>;
         })}
+        {!offline && model.profileId && undoable?.id !== meal.id && <SaveMealRecipe profile={model.profileId} meal={meal} />}
         {!offline && <Button variant="secondary" disabled={busy || refreshing} onPress={() => model.toggleFavorite(meal)}
           title={meal.is_favorite ? t.nutrition.removeFavorite : t.nutrition.addFavorite} />}
         <View style={ui.row}>
@@ -174,6 +176,7 @@ export function StandardJournal({ model }: { model: ReturnType<typeof useJournal
     {busy && <Notice text={copy.working} />}
     {!!error && <Notice text={error} alert />}
     {!!message && <Notice text={message} />}
+    {undoable && !offline && model.profileId && <SaveMealRecipe key={undoable.id} profile={model.profileId} meal={undoable} />}
     {undoable && <Button title={copy.undo} variant="secondary" disabled={busy} onPress={() => undo(undoable)} />}
     {day && section === "meal" && <View style={ui.card}>
       <View style={ui.row}>

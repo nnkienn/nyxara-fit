@@ -1,4 +1,6 @@
 import { mealItemNutrition } from "@nyxara-fit/shared";
+import { useState } from "react";
+import { useRecipes } from "./recipes";
 import { router } from "expo-router";
 import { View } from "react-native";
 import { Text,TextInput } from "@/components/ui/typography";
@@ -13,12 +15,17 @@ export function SimpleJournal({ model }: { model: ReturnType<typeof useJournal> 
     setDescribeMeal, easy, dialog, styles, top, error, copy, busy, finishMeal, undo, changeFood, t, preview,
     mealText, setMealText, ui, analyze, mealType, setMealType,
   } = model;
+    const { recipes, error: recipeError } = useRecipes(model.profileId);
+    const [recipeId, setRecipeId] = useState("");
+    const recipe = recipes?.find(row => row.id === recipeId);
     const food = foods?.[foodIndex];
+    const isRecipe = !!food?.suggestion.recipe_id;
+    const amountLabel = isRecipe ? easy.recipes.quantity : easy.meal.amount;
     const choices = food?.suggestion.candidates ?? [];
     const quantity = Number(food?.amount.replace(",", "."));
     const dish = !!(food?.suggestion.dish_id || food?.suggestion.alternatives?.length);
     const portions = food?.dish?.portions ?? food?.suggestion.portions;
-    const valid = (dish ? !!food?.portion : !!food?.id) && quantity >= .01 && quantity <= (dish ? 100 : 3000);
+    const valid = isRecipe ? quantity > 0 && quantity <= 20 : (dish ? !!food?.portion : !!food?.id) && quantity >= .01 && quantity <= (dish ? 100 : 3000);
     const lastFood = foodIndex === (foods?.length ?? 0) - 1;
     // nnkienn: quay lại từng bước mà không xóa bản nháp hay bữa đã lưu
     function goBack() {
@@ -39,13 +46,13 @@ export function SimpleJournal({ model }: { model: ReturnType<typeof useJournal> 
         <Text accessibilityRole="header" style={styles.title}>{title}</Text>
         {error ? <Notice text={error} alert large /> : null}
         {draft ? <>
-          <Text style={styles.simpleBody}>{draft.items.map(item => `${item.food.name} · ${mealItemNutrition(item, t, model.locale, true).source}`).join(", ")}</Text>
+          <Text style={styles.simpleBody}>{draft.items.map(item => `${item.food.name} · ${item.amount} ${copy.units[item.food.unit]} · ${item.food.recipe_id ? easy.recipes.title : mealItemNutrition(item, t, model.locale, true).source}`).join(", ")}</Text>
           <Text style={styles.simpleBody}>{easy.meal.confirmHint}</Text>
           <Button title={copy.save} large busy={busy} onPress={() => finishMeal(draft, true)} />
         </> : undoable ? <>
-          <Text style={styles.simpleBody}>{undoable.items.map(item => `${item.food.name} · ${mealItemNutrition(item, t, model.locale, true).source}`).join(", ")}</Text>
+          <Text style={styles.simpleBody}>{undoable.items.map(item => `${item.food.name} · ${item.amount} ${copy.units[item.food.unit]} · ${item.food.recipe_id ? easy.recipes.title : mealItemNutrition(item, t, model.locale, true).source}`).join(", ")}</Text>
           <Button title={easy.meal.cancel} variant="destructive" large busy={busy} onPress={() => undo(undoable)} />
-        </> : message ? null : foods ? food && (dish || food.suggestion.food_id || choices.length) ? <>
+        </> : message ? null : foods ? food && (isRecipe || dish || food.suggestion.food_id || choices.length) ? <>
           <Text style={styles.simpleBody}>{food.dish?.name_vi ?? food.suggestion.name}</Text>
           {!!food.suggestion.alternatives?.length && <View accessibilityRole="radiogroup" accessibilityLabel={t.nutrition.alternatives} style={styles.row}>
             <ButtonSurface accessibilityRole="radio" accessibilityState={{ checked: !food.dish }} disabled={busy}
@@ -60,7 +67,7 @@ export function SimpleJournal({ model }: { model: ReturnType<typeof useJournal> 
               <Text style={styles.simpleBody}>{item.name_vi}</Text>
             </ButtonSurface>)}
           </View>}
-          {!dish && !food.suggestion.food_id && <View accessibilityRole="radiogroup" accessibilityLabel={easy.meal.select} style={styles.row}>
+          {!dish && !isRecipe && !food.suggestion.food_id && <View accessibilityRole="radiogroup" accessibilityLabel={easy.meal.select} style={styles.row}>
             {choices.map(choice => <ButtonSurface key={choice.id} accessibilityRole="radio" accessibilityState={{ checked: food.id === choice.id }}
               disabled={busy} onPress={() => changeFood(foodIndex, { id: choice.id })}
               style={[styles.button, styles.secondary, styles.large, food.id === choice.id && styles.controlSelected]}>
@@ -75,16 +82,31 @@ export function SimpleJournal({ model }: { model: ReturnType<typeof useJournal> 
             </ButtonSurface>)}
           </View>}
           {food.suggestion.portion_text && <Text style={styles.simpleBody}>{food.suggestion.portion_text}</Text>}
-          <Text style={styles.simpleBody}>{easy.meal.amount}</Text>
-          <TextInput accessibilityLabel={easy.meal.amount} keyboardType="decimal-pad" maxLength={8} editable={!busy}
+          <Text style={styles.simpleBody}>{amountLabel}</Text>
+          <TextInput accessibilityLabel={amountLabel} keyboardType="decimal-pad" maxLength={8} editable={!busy}
             style={[styles.input, styles.simpleInput]} value={food.amount} onChangeText={amount => changeFood(foodIndex, { amount })} />
           <Button title={t.coach.continue} large busy={busy} disabled={!valid}
             onPress={() => { if (lastFood) preview(); else setFoodIndex(foodIndex + 1); }} />
         </> : <Text style={styles.simpleBody}>{easy.meal.noMatch}</Text> : describeMeal ? <>
-          <Text style={styles.simpleBody}>{easy.meal.input}</Text>
+          {!!recipeError && <Notice text={recipeError} alert large />}
+          {!!recipes?.length && <View accessibilityRole="radiogroup" accessibilityLabel={easy.recipes.title} style={styles.row}>
+            <Text style={styles.simpleBody}>{easy.recipes.title}</Text>
+            {[{ id: "", name: easy.recipes.other }, ...recipes].map(row => <ButtonSurface key={row.id}
+              accessibilityRole="radio" accessibilityState={{ checked: row.id === recipeId }} disabled={busy}
+              onPress={() => setRecipeId(row.id)} style={[styles.button, styles.secondary, styles.large,
+                recipeId === row.id && styles.controlSelected]}>
+              <Text style={styles.simpleBody}>{row.name}</Text>
+            </ButtonSurface>)}
+          </View>}
+          {!recipe && <><Text style={styles.simpleBody}>{easy.meal.input}</Text>
           <TextInput accessibilityLabel={easy.meal.input} placeholder={easy.meal.example} multiline maxLength={800}
-            value={mealText} onChangeText={setMealText} editable={!busy} style={[styles.input, ui.mealText, styles.simpleInput]} />
-          <Button title={copy.logMeal} large busy={busy} disabled={!mealText.trim()} onPress={analyze} />
+            value={mealText} onChangeText={setMealText} editable={!busy} style={[styles.input, ui.mealText, styles.simpleInput]} /></>}
+          <Button title={copy.logMeal} large busy={busy} disabled={!recipe && !mealText.trim()} onPress={() => {
+            if (!recipe) return analyze();
+            setError("");
+            setFoodIndex(0);
+            setFoods([{ suggestion: { name: recipe.name, recipe_id: recipe.id }, id: "", amount: "1" }]);
+          }} />
         </> : <>
           <View accessibilityRole="radiogroup" accessibilityLabel={easy.meal.choose} style={styles.row}>
             {mealTypes.map(type => <ButtonSurface key={type} accessibilityRole="radio" accessibilityState={{ checked: mealType === type }}

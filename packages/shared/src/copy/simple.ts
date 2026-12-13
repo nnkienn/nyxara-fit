@@ -19,6 +19,7 @@ export const simple = {
   weekProgress: "Tuần này bạn đã tập {done}/{planned} buổi",
   weekReport: "Buổi tập tuần này",
   weekUnavailable: "Chưa có thông tin về số buổi tập tuần này.",
+  recipes: { title: "Món nhà mình", other: "Nhập món khác", quantity: "Bạn ăn mấy phần?" },
   meal: {
     choose: "Bạn muốn ghi bữa nào?",
     describe: "Bạn đã ăn gì?",

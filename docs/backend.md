@@ -93,9 +93,44 @@ Khi tạo tuần mới, backend xét buổi đã hoàn thành trước tuần đ
 | `PUT /meals/{meal_id}/portions` | Sửa lượng của bữa đã xác nhận và tính lại kcal, macro theo nhãn lưu sẵn. |
 | `DELETE /meals/{meal_id}` | Bỏ bản nháp hoặc xóa bữa đã ghi |
 
+### Món nhà mình
+
+| Endpoint | Kết quả |
+|---|---|
+| `GET /recipes` | Món của hồ sơ đang đăng nhập, mới sửa trước. Mỗi món có `items` và `serving` chứa dinh dưỡng của một phần. |
+| `GET /recipes/ingredients?q=com` | Tìm theo tên trong kho và nhãn nhập tay theo gram của các bữa đã xác nhận. Mỗi dòng có `ref`, `label` và lượng gợi ý `amount`. |
+| `POST /recipes` | Tạo từ danh sách nguyên liệu hoặc từ `meal_id` của bữa đã xác nhận có ít nhất hai món. |
+| `PUT /recipes/{recipe_id}` | Thay tên, số phần và danh sách nguyên liệu. Dùng lại `ref.saved_id` của dòng cũ để đổi lượng. |
+| `DELETE /recipes/{recipe_id}` | Xoá công thức và nguyên liệu. Bản nháp và bữa đã ghi giữ nguyên số liệu. |
+
+Tên sau khi bỏ khoảng trắng hai đầu dài 1–80 ký tự. Cả nồi chia được 1–20 phần nguyên.
+Mỗi món có 1–30 nguyên liệu, lượng lớn hơn 0 và tối đa 3.000 mỗi dòng. Khi tạo từ kho hoặc nhãn theo gram, gửi lại đúng
+`ref` do API tìm nguyên liệu trả về và số gram cho cả nồi. Ví dụ với một nguyên liệu trong kho và một nhãn của hồ sơ:
+
+```json
+{
+  "name": "Cơm trộn nhà mình",
+  "servings": 2,
+  "items": [
+    {"ref": {"food_id": "com-trang"}, "amount": 300},
+    {"ref": {"meal_id": "9246da61-da42-4e26-91f9-fb8e88925f97", "position": 0}, "amount": 50}
+  ]
+}
+```
+
+Để lưu cả bữa, chỉ gửi `name`, `servings` và `meal_id`. Backend chụp nhãn từng món, giữ nguyên đơn vị g, ml hoặc phần.
+`recipe_label()` cộng số liệu của cả nồi. `meal_item()` tính lượng đã ăn và làm tròn một lần. Chất chưa biết vẫn là `null`.
+
+`GET /foods` và `GET /dishes` trả thêm `PersonalRecipe` của chính hồ sơ trước kết quả kho chung. Khi khớp tên món nhà,
+`POST /meals/log` trả `recipe_id` và `quantity` trong gợi ý, không gọi model. Gửi
+`{"source":"recipe","recipe_id":"<UUID>","quantity":1.5}` trong `items` của `POST /meals/drafts` rồi xác nhận như bình thường,
+hoặc dùng `POST /meals/log/selection` sau khi xem trước. Lượng ăn có thể là phần lẻ, lớn hơn 0 và tối đa 20 phần.
+Công thức riêng không vào `/dishes/catalog`. Tệp xuất hồ sơ gồm `personal_recipes` và `personal_recipe_items`.
+Khi rút đồng ý, khoá ngoại xoá cả hai theo hồ sơ.
+
 ### Xem trước và xác nhận bữa
 
-1. Backend tách `{name, quantity, unit}` theo mẫu và tra kho trước. Khi đã khớp hết món, backend trả kết quả ngay. Chỉ khi còn món chưa khớp mới dùng model nếu đã cấu hình và đối chiếu với nội dung người dùng. Kho Việt ưu tiên khi trùng tên hoặc biệt danh. Khẩu phần thông dụng của nguyên liệu dùng số đã lưu theo hồ sơ, rồi bảng khẩu phần USDA.
+1. Backend tách `{name, quantity, unit}` theo mẫu và tra kho trước. Khi đã khớp hết món, backend trả kết quả ngay. Chỉ khi còn món chưa khớp mới dùng model nếu đã cấu hình và đối chiếu với nội dung người dùng. Món nhà khớp tên được ưu tiên trước kho Việt. Khẩu phần thông dụng của nguyên liệu dùng số đã lưu theo hồ sơ, rồi bảng khẩu phần USDA.
 2. Model ảnh chọn `dish_id` theo enum sinh từ `dishes.json`, hoặc `other` kèm `other_name`. Mỗi món có tối đa hai `alternatives`, `size` và `quantity`. Các cỡ `small`, `medium`, `large` lần lượt bằng 0,75, 1 và 1,3 khẩu phần chuẩn. Khi ảnh chưa rõ cỡ, API trả `size: null` cùng các khẩu phần để người dùng chọn.
 3. Gửi lựa chọn về `POST /meals/log/selection` hoặc lập nháp rồi xác nhận. Món trong kho Việt nhận mã, cỡ, số lượng, đơn vị tùy chọn và danh sách mã tùy chọn chế biến. Kcal và macro được tính từ gram nguyên liệu. Lựa chọn nhập tay và mã vạch có thể lưu trong cùng bữa.
 4. Sửa lượng qua `PUT /meals/{meal_id}/portions`. Xóa bữa qua `DELETE /meals/{meal_id}`. Backend nhớ gram mỗi đơn vị thông dụng của nguyên liệu khi người dùng xác nhận hoặc sửa.

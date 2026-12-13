@@ -40,6 +40,8 @@ from app.infrastructure.adapters.meals.models import (
     meal_logs,
     meal_portions,
     meal_rescue_preferences,
+    personal_recipe_items,
+    personal_recipes,
 )
 from app.infrastructure.adapters.tracking.models import (
     active_days,
@@ -93,18 +95,22 @@ class SQLHealthStore:
         )).mappings().one()
         data: dict[str, object] = {"profile": dict(profile)}
         meals = select(meal_logs.c.id).where(meal_logs.c.profile_id == profile_id)
+        recipes = select(personal_recipes.c.id).where(personal_recipes.c.profile_id == profile_id)
         owned = select(plans.c.id).where(plans.c.profile_id == profile_id)
         sessions = select(plan_sessions.c.id).where(plan_sessions.c.plan_id.in_(owned))
         queries = {
             table.name: select(table).where(table.c.profile_id == profile_id)
             for table in (
-                active_days, product_events,
+                active_days, product_events, personal_recipes,
                 health_profiles, health_consents, third_party_ai_consents, screenings,
                 calorie_adjustments, meal_logs, meal_portions, meal_rescue_preferences,
                 dish_candidate_votes, water_logs, weigh_ins, habit_waterings, plans, activity_logs,
             )
         }
         queries.update(
+            personal_recipe_items=select(personal_recipe_items).where(
+                personal_recipe_items.c.recipe_id.in_(recipes),
+            ),
             meal_favorites=select(meal_favorites).where(meal_favorites.c.meal_id.in_(meals)),
             plan_sessions=select(plan_sessions).where(plan_sessions.c.plan_id.in_(owned)),
             plan_items=select(plan_items).where(plan_items.c.session_id.in_(sessions)),

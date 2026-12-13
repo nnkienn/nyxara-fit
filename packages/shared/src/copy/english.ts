@@ -16,6 +16,16 @@ const english: InterfaceCopy = {
     upgrade: "Upgrade", soon: "Payments coming soon", view: "View your plan",
     exhausted: "You’ve used all your turns for today. Let’s try again tomorrow!",
   },
+  recipes: {
+    title: "Home recipes", create: "Add a recipe", fromMeal: "Save as a home recipe",
+    name: "Recipe name", servings: "Servings in the whole batch (1–20)", quantity: "How many servings did you eat?",
+    perServing: "Per serving", ingredients: "Ingredients", search: "Search foods and saved labels",
+    hint: "Enter amounts for the whole batch. I can also find labels in grams from your confirmed meals.",
+    empty: "No home recipes yet. Let’s save your first one!",
+    noMatch: "I couldn’t find that ingredient. Try another name.",
+    saved: "I saved your recipe!", confirmDelete: "Delete this home recipe?",
+    deleteHint: "I’ll keep the meals you’ve logged.", removed: "I removed the recipe.",
+  },
   nutrition: {
     possibly_underlogged: "Some meals may be missing",
     usdaSource: "From USDA",
@@ -818,6 +828,7 @@ const englishSimple: Translated<typeof simple> = {
   weekProgress: "You’ve completed {done}/{planned} workouts this week",
   weekReport: "This week’s workouts",
   weekUnavailable: "Your workout count for this week is unavailable.",
+  recipes: { title: "Home recipes", other: "Enter another food", quantity: "How many servings did you eat?" },
   meal: {
     choose: "Which meal did you have?",
     describe: "What did you eat?",

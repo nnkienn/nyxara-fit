@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useId, useState, type FormEvent } from "react";
-import { apiData, dishItem, servingText, type Dish, type DraftItem, type MealItemDisplay, type DishServing } from "@nyxara-fit/shared";
+import { apiData, dishItem, servingText, type components, type Dish, type DraftItem, type MealItemDisplay, type DishServing } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 
+import { RecipePicker } from "./recipes";
 import { DishEstimate } from "./dish-estimate";
 import { ManualMeal } from "./manual-meal";
 
@@ -19,7 +20,7 @@ export function DishPicker({ seed, busy, onPick, onManual }: {
   const copy = t.nutrition;
   const servingGroup = useId();
   const [search, setSearch] = useState<{ q: string }>();
-  const [matches, setMatches] = useState<Dish[]>();
+  const [matches, setMatches] = useState<(Dish | components["schemas"]["PersonalRecipe"])[]>();
   const [selected, setSelected] = useState(seed?.id);
   const [dish, setDish] = useState<Dish>();
   const [options, setOptions] = useState<string[]>([]);
@@ -83,7 +84,9 @@ export function DishPicker({ seed, busy, onPick, onManual }: {
       <p>{copy.noDishes}</p>
       <DishEstimate key={search.q} name={search.q} busy={busy} onPick={onPick} onManual={onManual} onCatalog={setSelected} />
     </>}
-    {!selected && matches?.map(item => <button key={item.id} className="secondary" type="button" disabled={busy || loading}
+    {!selected && matches?.map(item => "serving" in item
+      ? <RecipePicker key={item.id} recipe={item} busy={busy || loading} onPick={onPick} />
+      : <button key={item.id} className="secondary" type="button" disabled={busy || loading}
       onClick={() => { setPortion(undefined); setOptions([]); setSelected(item.id); }}>{item.name_vi}</button>)}
     {dish && <div className="flow">
       <h3>{dish.name_vi}</h3>

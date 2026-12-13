@@ -9,6 +9,16 @@ export const standard = {
     upgrade: "Nâng cấp", soon: "Sắp có thanh toán", view: "Xem gói của bạn",
     exhausted: "Hôm nay bạn đã dùng hết lượt này rồi. Mai mình lại có lượt mới nhé!",
   },
+  recipes: {
+    title: "Món nhà mình", create: "Thêm món nhà", fromMeal: "Lưu thành món nhà mình",
+    name: "Tên món", servings: "Cả nồi chia được mấy phần? (1–20)", quantity: "Bạn ăn mấy phần?",
+    perServing: "Mỗi phần", ingredients: "Nguyên liệu", search: "Tìm trong kho và nhãn đã nhập",
+    hint: "Bạn nhập lượng cho cả nồi nhé. Mình tìm được cả nhãn theo gam trong bữa bạn đã lưu.",
+    empty: "Mình chưa có món nhà nào. Cùng lưu món đầu tiên nhé!",
+    noMatch: "Mình chưa tìm thấy nguyên liệu này. Bạn thử tên khác nhé.",
+    saved: "Mình đã lưu món nhà rồi!", confirmDelete: "Xoá món này khỏi Món nhà mình?",
+    deleteHint: "Mình vẫn giữ các bữa bạn đã ghi.", removed: "Mình đã xoá món khỏi danh sách.",
+  },
   nutrition: {
     possibly_underlogged: "Có thể chưa ghi đủ bữa",
     usdaSource: "Từ USDA",

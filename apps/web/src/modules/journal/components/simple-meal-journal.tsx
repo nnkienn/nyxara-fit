@@ -6,6 +6,7 @@ import { ConfirmDialog } from "@/components/layout/confirm-dialog";
 import { Notice, Shell } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 import { Link } from "@/i18n/navigation";
+import { useRecipes } from "./recipes";
 import { mealDraftItem, mealTypes, useMealActions, type MealType } from "../use-meal-actions";
 
 type Meal = components["schemas"]["Meal"];
@@ -16,6 +17,9 @@ export function SimpleMealJournal() {
   const { t, easy, locale } = useFitCopy();
   const copy = easy.meal;
   const meal = useMealActions(true);
+  const { recipes, error: recipeError } = useRecipes();
+  const [recipeId, setRecipeId] = useState("");
+  const recipe = recipes?.find(row => row.id === recipeId);
   const accepted = useRef(new Set<string>());
   const [step, setStep] = useState<"type" | "text" | "review" | "confirm" | "saved" | "deleted">("type");
   const [type, setType] = useState<MealType>();
@@ -30,7 +34,7 @@ export function SimpleMealJournal() {
   const cancellation = useRef<HTMLDialogElement>(null);
   const suggestion = suggestions[index];
   const choices = suggestion?.candidates ?? [];
-  const reviewable = !!suggestion && (!!suggestion.dish_id || !!suggestion.food_id || choices.length > 0);
+  const reviewable = !!suggestion && (!!suggestion.recipe_id || !!suggestion.dish_id || !!suggestion.food_id || choices.length > 0);
   const currentItem = items[index];
   const chosenDish = currentItem?.source === "dish" ? currentItem : undefined;
   const chosenFood = currentItem?.source === "catalog" ? currentItem : undefined;
@@ -45,6 +49,14 @@ export function SimpleMealJournal() {
   // nnkienn: đến từng món cần xác nhận theo đúng thứ tự API trả
   function log(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (recipe) {
+      meal.setError("");
+      setSuggestions([{ name: recipe.name, recipe_id: recipe.id, quantity: 1 }]);
+      setItems([]);
+      setIndex(0);
+      setStep("review");
+      return;
+    }
     if (!type || !text.trim()) {
       meal.setError(copy.required);
       return;
@@ -71,7 +83,9 @@ export function SimpleMealJournal() {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
     const portion = suggestion.portions?.[Number(fields.get("portion"))];
-    const chosen = suggestion.dish_id && portion
+    const chosen: DraftItem = suggestion.recipe_id
+      ? { source: "recipe", recipe_id: suggestion.recipe_id, quantity: Number(fields.get("amount")) }
+      : suggestion.dish_id && portion
       ? dishItem(suggestion.dish_id, portion, Number(fields.get("amount")))
       : mealDraftItem(fields, suggestion);
     const next = [...items];
@@ -82,6 +96,7 @@ export function SimpleMealJournal() {
       accepted.current = new Set();
       const names = next.map((item, position) => {
         const recognized = suggestions[position];
+        if (item.source === "recipe") return { name: recognized.name, amount: item.quantity, unit: t.journal.units.serving };
         if (item.source === "dish") return { name: recognized.name, amount: item.quantity, unit: item.unit ?? undefined };
         if (item.source === "catalog") return {
           name: recognized.candidates?.find(candidate => candidate.id === item.food_id)?.label.name ?? recognized.name,
@@ -155,16 +170,23 @@ export function SimpleMealJournal() {
         <button className="button" disabled={meal.busy}>{t.coach.continue}</button>
       </form>}
       {step === "text" && <form className="flow" onSubmit={log}>
-        <label>{copy.input}
+        {recipeError && <Notice status="alert">{recipeError}</Notice>}
+        {!!recipes?.length && <label>{easy.recipes.title}
+          <select value={recipeId} disabled={meal.busy} onChange={event => setRecipeId(event.target.value)}>
+            <option value="">{easy.recipes.other}</option>
+            {recipes.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
+          </select>
+        </label>}
+        {!recipe && <label>{copy.input}
           <textarea rows={2} required maxLength={800} value={text} placeholder={copy.example}
             disabled={meal.busy} onChange={event => setText(event.target.value)} />
-        </label>
+        </label>}
         <button className="button" disabled={meal.busy} aria-disabled={meal.busy || undefined} aria-busy={meal.busy || undefined}>{t.journal.logMeal}</button>
       </form>}
       {step === "review" && (reviewable ? <form className="flow" key={index} onSubmit={chooseItem}>
         <p><strong>{suggestion.name}</strong></p>
         {suggestion.portion_text && <p>{suggestion.portion_text}</p>}
-        {suggestion.dish_id ? <label>{t.nutrition.size}<select name="portion" required defaultValue={initialPortion < 0 ? "" : initialPortion}>
+        {suggestion.recipe_id ? null : suggestion.dish_id ? <label>{t.nutrition.size}<select name="portion" required defaultValue={initialPortion < 0 ? "" : initialPortion}>
           <option value="" disabled>{t.choose}</option>
           {suggestion.portions?.map((part, position) => <option key={part.unit + part.size} value={position}>
             {part.unit} {t.nutrition.sizes[part.size]}
@@ -174,19 +196,21 @@ export function SimpleMealJournal() {
             <option value="" disabled>{t.choose}</option>
             {choices.map(choice => <option key={choice.id} value={choice.id}>{choice.label.name}</option>)}
           </select></label>}
-        <label>{copy.amount}<input name="amount" type="number" inputMode="decimal" min="0.01" max={suggestion.dish_id ? 100 : 3000}
-          step="any" required defaultValue={suggestion.dish_id
+        <label>{suggestion.recipe_id ? easy.recipes.quantity : copy.amount}<input name="amount" type="number" inputMode="decimal" min="0.01" max={suggestion.recipe_id ? 20 : suggestion.dish_id ? 100 : 3000}
+          step="any" required defaultValue={suggestion.recipe_id
+            ? currentItem?.source === "recipe" ? currentItem.quantity : suggestion.quantity ?? undefined
+            : suggestion.dish_id
             ? chosenDish?.quantity ?? (initialPortion >= 0 ? suggestion.quantity ?? undefined : undefined)
             : chosenFood?.amount ?? suggestion.amount_g ?? undefined} /></label>
         <button className="button">{t.coach.continue}</button>
       </form> : <p>{copy.noMatch}</p>)}
       {step === "confirm" && draft && <>
-        <p>{draft.items.map(item => `${item.food.name} · ${mealItemNutrition(item, t, locale, true).source}`).join(", ")}</p>
+        <p>{draft.items.map(item => `${item.food.name} · ${item.amount} ${t.journal.units[item.food.unit]} · ${item.food.recipe_id ? easy.recipes.title : mealItemNutrition(item, t, locale, true).source}`).join(", ")}</p>
         <p>{copy.confirmHint}</p>
         <button className="button" disabled={meal.busy} onClick={save}>{meal.busy ? t.loading : t.journal.save}</button>
       </>}
       {step === "saved" && entry && <>
-        <p>{entry.items.map(item => `${item.food.name} · ${mealItemNutrition(item, t, locale, true).source}`).join(", ")}</p>
+        <p>{entry.items.map(item => `${item.food.name} · ${item.amount} ${t.journal.units[item.food.unit]} · ${item.food.recipe_id ? easy.recipes.title : mealItemNutrition(item, t, locale, true).source}`).join(", ")}</p>
         <button className="secondary" aria-haspopup="dialog" disabled={meal.busy}
           onClick={() => cancellation.current?.showModal()}>{copy.cancel}</button>
       </>}

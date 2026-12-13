@@ -5,6 +5,7 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
+from app.domain.errors import InvalidMeal
 from app.domain.numbers import round_half_up
 
 MealUnit = Literal["g", "ml", "serving"]
@@ -43,6 +44,7 @@ class FoodLabel:
     macros: MealMacros = MealMacros()
     nutrition_source: NutritionSource | None = None
     estimate_error: EstimateError | None = None
+    recipe_id: UUID | None = None
 
 
 # nnkienn: khẩu phần theo cách người dùng nói (1 chén cơm) để nhớ gram riêng của hồ sơ
@@ -130,6 +132,14 @@ class MealHistoryDay:
 # nnkienn: số còn lại giữ nguyên dấu và thiếu dữ liệu khi tổng nạp chưa đủ
 def remaining_macro(target: int, consumed: float | None) -> float | None:
     return round_half_up(target - Decimal(str(consumed)), 2) if consumed is not None else None
+
+
+# nnkienn: kiểm giới hạn cột nhật ký trước khi lưu cả bữa có công thức lồng nhau
+def total_meal_calories(items: tuple[MealItem, ...]) -> int:
+    calories = sum(item.calories for item in items)
+    if calories > 2_147_483_647:
+        raise InvalidMeal("Tổng lượng ăn quá lớn. Bạn kiểm tra lại số phần nhé.")
+    return calories
 
 
 # nnkienn: chỉ trả tổng khi mọi phần đều có số liệu cho chất dinh dưỡng đó

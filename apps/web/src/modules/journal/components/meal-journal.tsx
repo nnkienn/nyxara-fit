@@ -7,6 +7,7 @@ import { NutritionSummary } from "../components/nutrition-summary";
 import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
 
 import { useMealJournal,pageSize } from "../hooks/use-meal-journal";
+import { SaveMealRecipe } from "./recipes";
 import { MealComposer } from "./meal-composer";
 import { mealItemNutrition, servingText } from "@nyxara-fit/shared";
 import { PortionField } from "./portion-field";
@@ -49,6 +50,7 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
     {busy && <Notice>{copy.working}</Notice>}
     {error && <Notice status="alert">{error}</Notice>}
     {(message || undoable) && <div className="actions">{message && <Notice>{message}</Notice>}
+      {undoable && <SaveMealRecipe key={undoable.id} meal={undoable} />}
       {undoable && <button type="button" className="secondary" disabled={busy} onClick={() => undo(undoable)}>{copy.undo}</button>}
     </div>}
     {log?.total === 0 && <div className="fit-meal-empty">
@@ -121,10 +123,11 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
           <ul className="fit-nutrition-log">{meal.items.map((item, index) => {
             const nutrition = mealItemNutrition(item, t, locale);
             return <li key={index}>
-              <span>{item.food.name} · {nutrition.source}</span>
+              <span>{item.food.name} · {item.food.recipe_id ? t.recipes.title : nutrition.source}</span>
               <span>{number.format(item.amount)} {copy.units[item.food.unit]}, {nutrition.energy}</span>
             </li>;
           })}</ul>
+          {undoable?.id !== meal.id && <SaveMealRecipe meal={meal} />}
           <div className="actions">
             <button className="secondary" disabled={busy} onClick={() => model.toggleFavorite(meal)}>
               {meal.is_favorite ? t.nutrition.removeFavorite : t.nutrition.addFavorite}

@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Literal
+from uuid import UUID
 
 from app.domain.numbers import round_half_up
 from app.domain.nutrition.meals import FoodLabel, MealItem, MealMacros, meal_item
@@ -59,22 +60,30 @@ class DishCatalogExport:
 # nnkienn: cộng dinh dưỡng theo gram nguyên liệu, chỉ làm tròn khi tính khẩu phần
 def recipe_label(
     name: str, ingredients: tuple[Ingredient, ...], foods: dict[str, FoodLabel],
+    *, servings: int | None = None, recipe_id: UUID | None = None,
 ) -> FoodLabel:
-    kcal = protein = fat = carb = weight = Decimal(0)
+    kcal = weight = Decimal(0)
+    totals: list[Decimal | None] = [Decimal(0)] * 3
     for ingredient in ingredients:
         label = foods[ingredient.food_id]
-        grams = Decimal(str(ingredient.grams))
-        factor = grams / Decimal(str(label.reference_amount))
-        weight += grams
+        amount = Decimal(str(ingredient.grams))
+        factor = amount / Decimal(str(label.reference_amount))
+        if label.unit == "g":
+            weight += amount
         kcal += factor * Decimal(str(label.kcal))
-        protein += factor * Decimal(str(label.macros.protein_g))
-        fat += factor * Decimal(str(label.macros.fat_g))
-        carb += factor * Decimal(str(label.macros.carb_g))
-    if weight <= 0 or min(kcal, protein, fat, carb) < 0:
+        macros = label.macros
+        for index, value in enumerate((macros.protein_g, macros.fat_g, macros.carb_g)):
+            total = totals[index]
+            totals[index] = (total + factor * Decimal(str(value))
+                             if value is not None and total is not None else None)
+    reference = servings if servings is not None else float(weight)
+    if reference <= 0 or kcal < 0 or any(v < 0 for v in totals if v is not None):
         raise ValueError("Công thức có khối lượng hoặc thành phần dinh dưỡng sai.")
-    return FoodLabel(name, float(kcal), float(weight), "g",
-                     macros=MealMacros(float(protein), float(fat), float(carb)),
-                     nutrition_source="dish_catalog")
+    return FoodLabel(
+        name, float(kcal), reference, "serving" if servings else "g",
+        macros=MealMacros(*(float(v) if v is not None else None for v in totals)),
+        nutrition_source="manual" if servings else "dish_catalog", recipe_id=recipe_id,
+    )
 
 
 # nnkienn: dùng chung phép tính khẩu phần cho kho, ghi bữa và gợi ý gần bữa

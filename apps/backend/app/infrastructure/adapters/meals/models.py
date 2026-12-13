@@ -9,6 +9,7 @@ from sqlalchemy import (
     Index,
     Integer,
     Numeric,
+    String,
     Table,
     Text,
     UniqueConstraint,
@@ -143,4 +144,36 @@ dish_candidate_votes = Table(
            primary_key=True),
     Column("profile_id", ForeignKey(profiles.c.id, ondelete="CASCADE"), primary_key=True),
     Column("grams", Float, nullable=False),
+)
+
+
+# nnkienn: lưu món nhà mình theo hồ sơ
+personal_recipes = Table(
+    "personal_recipes", Base.metadata,
+    Column("id", Uuid, primary_key=True),
+    Column("profile_id", Uuid, ForeignKey("profiles.id", ondelete="CASCADE"),
+           nullable=False, index=True),
+    Column("name", String(80), nullable=False),
+    Column("servings", Integer, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("updated_at", DateTime(timezone=True), nullable=False),
+    CheckConstraint("length(trim(name)) > 0 AND servings BETWEEN 1 AND 20"),
+)
+
+
+# nnkienn: lưu món nhà mình theo hồ sơ
+personal_recipe_items = Table(
+    "personal_recipe_items", Base.metadata,
+    Column("recipe_id", Uuid, ForeignKey("personal_recipes.id", ondelete="CASCADE"),
+           primary_key=True),
+    Column("position", Integer, primary_key=True),
+    Column("item_id", Uuid, nullable=False, unique=True),
+    Column("food_id", Text),
+    Column("label", JSONB, nullable=False),
+    Column("grams", Float),
+    Column("other_amount", Float),
+    CheckConstraint("position BETWEEN 0 AND 29"),
+    CheckConstraint("num_nonnulls(grams, other_amount) = 1 AND "
+                    "coalesce(grams, other_amount) > 0 AND "
+                    "coalesce(grams, other_amount) <= 3000"),
 )
