@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { appearanceKey, appearanceModes, appearanceTheme, defaultAppearance, interfaceCopy, type FitTheme, type Locale } from "@nyxara-fit/shared";
 import { RegisterWorker } from "@/components/pwa/register-worker";
 import "@/app/globals.css";
+import "@/app/motion.css";
 
 // nnkienn: chia sẻ nhận diện và mô tả mặc định cho cả hai ngôn ngữ
 export function siteMetadata(locale: Locale): Metadata {

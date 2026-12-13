@@ -20,3 +20,4 @@ export { profileWizardSteps, profileFieldLabels, profileChoices, profileDraft, p
   type ProfileDraft, type ProfileField } from "./coach-profile";
 export { treeApple, treeArt, treeBurst, treeCan, treeDone, treeDrops, treeTears, treeViewBox, type TreeMood, type TreeShape } from "./habit-tree-art";
 export { habitTreeStripLine, habitTreeView } from "./habit-tree-view";
+export { fitIcons, type FitIconName } from "./icons";

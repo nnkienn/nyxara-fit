@@ -1,7 +1,7 @@
 import { selectionAsync } from "expo-haptics";
 import { router, type Href } from "expo-router";
-import { useEffect, useState } from "react";
-import { DeviceEventEmitter, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Animated, DeviceEventEmitter, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { FitTheme } from "@nyxara-fit/shared";
 import { useReduceMotion } from "@/components/a11y/system";
@@ -18,6 +18,22 @@ export function openFitCoach() {
 }
 
 type Tab = "today" | "workout" | "journal";
+
+// nnkienn: chuyển động — nảy nhẹ khi xuất hiện (biểu tượng tab vừa chọn, dòng trong bảng ghi nhanh); tắt khi máy bật giảm chuyển động
+function PopIn({ children, delay = 0, rise = false }: { children: ReactNode; delay?: number; rise?: boolean }) {
+  const reduce = useReduceMotion();
+  const progress = useRef(new Animated.Value(reduce ? 1 : 0)).current;
+  useEffect(() => {
+    if (reduce) return;
+    const animation = Animated.timing(progress, { toValue: 1, duration: rise ? 320 : 520, delay, easing: Easing.out(Easing.back(rise ? 1 : 2.4)), useNativeDriver: true });
+    animation.start();
+    return () => animation.stop();
+  }, [delay, progress, reduce, rise]);
+  const style = rise
+    ? { opacity: progress, transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }
+    : { transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }] };
+  return <Animated.View style={style}>{children}</Animated.View>;
+}
 
 // nnkienn: thanh tab nổi, nút ghi nhanh gradient và bảng tác vụ
 const createUi = (theme: FitTheme) => StyleSheet.create({
@@ -86,7 +102,7 @@ export function FitTabBar({ active }: { active: Tab }) {
     const selected = item.key === active;
     return <ButtonSurface key={item.key} accessibilityRole="tab" accessibilityLabel={item.label} accessibilityState={{ selected }}
       onPress={() => { if (!selected) go(item.href); }} style={[ui.tab, selected && ui.tabActive]} pressedStyle={ui.tabActive}>
-      <Icon name={item.icon} color={selected ? theme.primary : theme.muted} />
+      {selected ? <PopIn><Icon name={item.icon} color={theme.primary} /></PopIn> : <Icon name={item.icon} color={theme.muted} />}
       <Text style={[ui.label, selected && ui.labelActive]} numberOfLines={1}>{compact && "shortLabel" in item ? item.shortLabel : item.label}</Text>
     </ButtonSurface>;
   };
@@ -120,12 +136,12 @@ export function FitTabBar({ active }: { active: Tab }) {
             </ButtonSurface>
           </View>
           <ScrollView bounces={false}>
-          {actions.map((action, index) =>
-            <ButtonSurface key={action.icon} accessibilityLabel={action.label} onPress={() => go(action.href)}
+          {actions.map((action, index) => <PopIn key={action.icon} rise delay={60 + index * 45}>
+            <ButtonSurface accessibilityLabel={action.label} onPress={() => go(action.href)}
               style={[ui.action, index > 0 && ui.divider]} pressedStyle={{ backgroundColor: theme.soft }}>
               <View style={[ui.actionIcon, { backgroundColor: theme.accent }]}><Icon name={action.icon} color={action.color} /></View>
               <Text style={ui.actionText}>{action.label}</Text>
-            </ButtonSurface>)}
+            </ButtonSurface></PopIn>)}
           </ScrollView>
         </View>
       </View>

@@ -42,10 +42,10 @@ function TreeArt({ tree, label, watering = false, grew = false, className = "hab
 
 // nnkienn: vườn nhỏ — vòng tiến độ của một việc; xong thì vòng kín màu lá và hiện dấu tích
 function TaskRing({ progress, done, icon }: { progress: number; done: boolean; icon: "water" | "bowl" | "workout" }) {
-  return <span className="habit-tree-ring" aria-hidden="true">
+  return <span className="habit-tree-ring" data-done={done || undefined} aria-hidden="true">
     <svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" pathLength={1} />
       {progress > 0 && <circle className="habit-tree-arc" cx="22" cy="22" r="19" pathLength={1} strokeDasharray="1" strokeDashoffset={1 - progress} />}</svg>
-    <NavIcon name={done ? "check" : icon} />
+    <NavIcon key={String(done)} name={done ? "check" : icon} />
   </span>;
 }
 

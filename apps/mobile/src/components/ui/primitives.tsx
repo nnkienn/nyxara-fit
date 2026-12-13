@@ -1,10 +1,11 @@
 import type { ComponentRef, ReactNode, Ref } from "react";
 import { useContext, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Animated, Easing, Image, type ImageSourcePropType, type ImageStyle, Pressable, type PressableProps, ScrollView, StyleSheet, View, type ScrollViewProps, type StyleProp, type ViewStyle } from "react-native";
+import { ActivityIndicator, Animated, Easing, Image, type ImageSourcePropType, Pressable, type PressableProps, ScrollView, StyleSheet, View, type ScrollViewProps, type StyleProp, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ControlDisabledContext, fitDisplayFont, Text } from "@/components/ui/typography";
 import { useReduceMotion } from "@/components/a11y/system";
-import type { FitTheme } from "@nyxara-fit/shared";
+import { fitIcons, type FitIconName, type FitTheme } from "@nyxara-fit/shared";
+import Svg, { Path } from "react-native-svg";
 import { useFitAppearance } from "./appearance";
 
 // nnkienn: dải Bình minh dùng cùng màu với giao diện sáng và tối
@@ -135,34 +136,18 @@ export function ButtonSurface({ style, pressedStyle, scaleOnPress = true, access
   </ControlDisabledContext.Provider>;
 }
 
-const icons = {
-  today: require("../../../../../packages/shared/assets/icons/today.png"),
-  workout: require("../../../../../packages/shared/assets/icons/workout.png"),
-  journal: require("../../../../../packages/shared/assets/icons/journal.png"),
-  plus: require("../../../../../packages/shared/assets/icons/plus.png"),
-  camera: require("../../../../../packages/shared/assets/icons/camera.png"),
-  meal: require("../../../../../packages/shared/assets/icons/meal.png"),
-  water: require("../../../../../packages/shared/assets/icons/water.png"),
-  weight: require("../../../../../packages/shared/assets/icons/weight.png"),
-  play: require("../../../../../packages/shared/assets/icons/play.png"),
-  back: require("../../../../../packages/shared/assets/icons/back.png"),
-  history: require("../../../../../packages/shared/assets/icons/history.png"),
-  calendar: require("../../../../../packages/shared/assets/icons/calendar.png"),
-  plate: require("../../../../../packages/shared/assets/icons/plate.png"),
-  coach: require("../../../../../packages/shared/assets/icons/coach.png"),
-  account: require("../../../../../packages/shared/assets/icons/account.png"),
-  close: require("../../../assets/icons/close.png"),
-  check: require("../../../assets/icons/check.png"),
-  trash: require("../../../assets/icons/trash.png"),
-} as const;
-export type IconName = keyof typeof icons;
+export type IconName = FitIconName;
 
-// nnkienn: biểu tượng nét dùng chung bộ hình với web, đổi màu bằng tintColor
-export function Icon({ name, size = 22, color, style }: { name: IconName; size?: number; color: string; style?: StyleProp<ImageStyle> }) {
+// nnkienn: biểu tượng hai lớp vẽ bằng SVG từ bộ dùng chung với web (mảng màu nhạt + nét bo tròn)
+export function Icon({ name, size = 22, color, style }: { name: IconName; size?: number; color: string; style?: StyleProp<ViewStyle> }) {
   const { theme } = useFitAppearance();
   const disabled = useContext(ControlDisabledContext);
-  return <Image source={icons[name]} accessible={false} importantForAccessibility="no"
-    style={[{ width: size, height: size, tintColor: disabled ? theme.muted : color }, style]} />;
+  const tint = disabled ? theme.muted : color;
+  const icon: { fill?: string; line: string } = fitIcons[name];
+  return <Svg width={size} height={size} viewBox="0 0 24 24" style={style} accessible={false} importantForAccessibility="no">
+    {icon.fill && <Path d={icon.fill} fill={tint} opacity={0.2} />}
+    <Path d={icon.line} fill="none" stroke={tint} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>;
 }
 
 // nnkienn: nút native giữ nguyên nhãn trong lúc gửi và áp dụng kích thước Đơn giản
