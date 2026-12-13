@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Literal, Self
 
 from cryptography.hazmat.primitives.asymmetric import ec
-from pydantic import AnyHttpUrl, Field, SecretStr, model_validator
+from pydantic import AnyHttpUrl, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.domain.push import decode_push_key
@@ -75,6 +75,12 @@ class Settings(ServiceSettings):
     llm_backup_daily_limit: int | None = Field(default=None, gt=0)
     demo_account_email: SecretStr = SecretStr("")
     demo_account_password: SecretStr = SecretStr("")
+
+    # nnkienn: compose truyền biến rỗng khi chưa bật API dự phòng
+    @field_validator("llm_backup_daily_limit", mode="before")
+    @classmethod
+    def empty_daily_limit(cls, value: object) -> object:
+        return None if value == "" else value
 
     # nnkienn: thay nhà cung cấp hoặc máy đích thì yêu cầu người dùng chọn lại
     @property
