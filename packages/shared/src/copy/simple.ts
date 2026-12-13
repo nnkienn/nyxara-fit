@@ -1,4 +1,9 @@
 export const simple = {
+  billing: {
+    title: "Gói của bạn", remaining: "Hôm nay bạn còn", photos: "Lần đọc ảnh món ăn hoặc ảnh cân",
+    coach: "Lần nhắn cho mình", estimates: "Lần ước tính món ăn",
+    exhausted: "Hôm nay đã hết lượt, mai mình thử lại nhé!",
+  },
   home: "Hôm nay bạn muốn làm gì?",
   start: "Bắt đầu",
   back: "Quay lại",

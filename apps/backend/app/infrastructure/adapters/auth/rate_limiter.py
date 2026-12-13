@@ -1,23 +1,26 @@
 import logging
 from datetime import UTC, datetime, time, timedelta
 from uuid import uuid4
-from zoneinfo import ZoneInfo
 
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from app.application.auth.accounts import token_digest
-from app.domain.errors import RateLimited
+from app.domain.billing import Feature
+from app.domain.errors import AIQuotaExceeded, RateLimited
 from app.domain.ports.llm import LLMUnavailable
 
 logger = logging.getLogger(__name__)
-PHOTO_MINUTE_LIMIT = 6
-PHOTO_DAILY_LIMIT = 30
+AI_WINDOWS: dict[Feature, tuple[str, int]] = {
+    "photos": ("food-tracking-photos", 6),
+    "coach": ("coach-messages", 6),
+    "estimates": ("food-search", 30),
+}
 
 # nnkienn: giữ hạn mức nguyên tử ngay cả khi nhiều tiến trình nhận yêu cầu cùng lúc
 RESERVE = """
 -- 1 khóa: cửa sổ trượt, hoặc trần API ngoài khi window = 0.
--- 2 khóa: kiểm cửa sổ trượt và trần ngày của ảnh, chỉ ghi lượt nếu qua cả hai.
+-- 2 khóa: kiểm cửa sổ trượt và trần ngày của tính năng AI, chỉ ghi lượt nếu qua cả hai.
 -- 3 khóa: cửa sổ đăng nhập, khóa tạm và số lần vượt hạn mức.
 local window = tonumber(ARGV[1])
 local limit = tonumber(ARGV[2])
@@ -31,7 +34,8 @@ if daily or window == 0 then
     local count = tonumber(redis.call('GET', key) or '0')
     local cap = daily and tonumber(ARGV[5]) or limit
     if count >= cap then
-        return math.max(1, expires - now)
+        local wait = math.max(1, expires - now)
+        return daily and -wait or wait
     end
     if not daily then
         redis.call('INCR', key)
@@ -110,14 +114,6 @@ class RedisAuthLimiter:
         if wait:
             raise RateLimited((wait + 999) // 1000)
 
-    # nnkienn: giữ hạn mức chat coach theo hồ sơ đã xác thực
-    async def limit_coach_messages(self, profile_id: str) -> None:
-        wait = await self.reserve(
-            keys=[f"fit:coach-messages:{profile_id}"], args=[60_000, 6, uuid4().hex]
-        )
-        if wait:
-            raise RateLimited((wait + 999) // 1000)
-
     # nnkienn: kiểm hạn mức hồ sơ trước khi dùng lượt chung của nguồn mã vạch
     async def limit_food_lookup(self, profile_id: str) -> None:
         for key, limit in ((f"fit:food-lookup:{profile_id}", 6), ("fit:food-lookup", 12)):
@@ -127,26 +123,33 @@ class RedisAuthLimiter:
 
     # nnkienn: giới hạn tìm món theo phiên trước khi truy vấn model embedding cục bộ
     async def limit_food_search(self, profile_id: str) -> None:
-        wait = await self.reserve(keys=[f"fit:food-search:{profile_id}"],
-                                  args=[60_000, 30, uuid4().hex])
+        prefix, minute = AI_WINDOWS["estimates"]
+        wait = await self.reserve(keys=[f"fit:{prefix}:{profile_id}"],
+                                  args=[60_000, minute, uuid4().hex])
         if wait:
             raise RateLimited((wait + 999) // 1000)
 
-    # nnkienn: kiểm chung hai hạn mức của ảnh món và ảnh cân, ngày theo hồ sơ
-    async def limit_food_tracking_photos(self, profile_id: str, timezone: str) -> None:
-        zone = ZoneInfo(timezone)
-        day = datetime.now(zone).date()
-        midnight = datetime.combine(day + timedelta(days=1), time.min, zone)
-        base = f"fit:food-tracking-photos:{profile_id}"
+    # nnkienn: giữ chung cửa sổ phút của tra món và ước tính, ảnh món và ảnh cân
+    async def reserve_ai(
+        self, profile_id: str, feature: Feature, now: datetime, cap: int,
+    ) -> None:
+        prefix, minute = AI_WINDOWS[feature]
+        base = f"fit:{prefix}:{profile_id}"
+        midnight = datetime.combine(now.date() + timedelta(days=1), time.min, now.tzinfo)
         wait = await self.reserve(
-            keys=[base, f"{base}:{day}"],
-            args=[
-                60_000, PHOTO_MINUTE_LIMIT, uuid4().hex,
-                int(midnight.timestamp() * 1000), PHOTO_DAILY_LIMIT,
-            ],
+            keys=[base, f"{base}:{now.date()}"],
+            args=[60_000, minute, uuid4().hex, int(midnight.timestamp() * 1000), cap],
         )
+        if wait < 0:
+            raise AIQuotaExceeded((-wait + 999) // 1000)
         if wait:
             raise RateLimited((wait + 999) // 1000)
+
+    # nnkienn: đọc cả ba bộ đếm trong một lượt Redis
+    async def ai_usage(self, profile_id: str, now: datetime) -> dict[Feature, int]:
+        keys = [f"fit:{prefix}:{profile_id}:{now.date()}" for prefix, _ in AI_WINDOWS.values()]
+        counts = await self.redis.mget(keys)
+        return {key: int(count or 0) for key, count in zip(AI_WINDOWS, counts, strict=True)}
 
     # nnkienn: giữ trần gọi API ngoài chung mọi tiến trình và mọi lần thử theo ngày UTC
     async def reserve_backup_call(self, daily_limit: int) -> None:

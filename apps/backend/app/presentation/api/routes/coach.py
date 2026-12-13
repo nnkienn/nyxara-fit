@@ -1,12 +1,14 @@
+from functools import partial
 from time import perf_counter
 from typing import Annotated
 
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from app.application.billing import reserve_ai
 from app.application.coach import CoachAnswer, CoachTools, CoachTurn, coach_answer
 from app.infrastructure.adapters.llm.metrics import observe
-from app.presentation.api.auth_dependencies import CurrentActor
+from app.presentation.api.auth_dependencies import Auth, CurrentActor
 from app.presentation.api.dependencies import (
     BackupAI,
     ExerciseGuidance,
@@ -31,7 +33,7 @@ class CoachMessageInput(BaseModel):
 # nnkienn: agent gọi công cụ theo phiên; bữa/cân tự lưu, client hoàn tác bằng API sẵn có
 @router.post("/messages", operation_id="sendCoachMessage")
 async def send_message(
-    payload: CoachMessageInput, actor: CurrentActor, guidance: ExerciseGuidance,
+    payload: CoachMessageInput, auth: Auth, actor: CurrentActor, guidance: ExerciseGuidance,
     workouts: TodayWorkouts, meals: Meals, tracking: Tracking, backup: BackupAI,
     request: Request, response: Response,
 ) -> CoachAnswer:
@@ -41,7 +43,8 @@ async def send_message(
     tools = CoachTools(actor, payload.message, payload.exercise_id, guidance, workouts, meals,
                        tracking, state.exercise_retriever)
     answer = await coach_answer(
-        tools, payload.history, state.llm, backup, state.auth_limiter.limit_coach_messages,
+        tools, payload.history, state.llm, backup,
+        partial(reserve_ai, auth.store, auth.limiter, actor, "coach"),
     )
     observe("coach_message", answer.status, perf_counter() - started)
     return answer

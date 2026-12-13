@@ -215,11 +215,10 @@ class TrackingService:
             return weight_trend(await self.store.weights(actor.profile_id, through, 14, 0), through)
 
     # nnkienn: kiểm quyền trước khi tiếp nhận ảnh cân cá nhân
-    async def weight_photo_access(self, actor: Actor) -> str:
+    async def weight_photo_access(self, actor: Actor) -> None:
         authorize(actor, "write_weight", actor.profile_id)
         async with self.health.transaction():
-            profile, _ = await require_health(self.health, actor.profile_id)
-        return profile.timezone
+            await require_health(self.health, actor.profile_id)
 
     # nnkienn: đọc số cân từ ảnh đã xử lý để người dùng xem trước khi lưu
     async def recognize_photo(self, vision: VisionClient, image: bytes) -> WeightPhotoReading:

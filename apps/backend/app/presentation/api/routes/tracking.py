@@ -25,7 +25,7 @@ from app.domain.tracking import (
     WaterDay,
     WaterEntry,
 )
-from app.presentation.api.auth_dependencies import CurrentActor
+from app.presentation.api.auth_dependencies import Auth, CurrentActor
 from app.presentation.api.dependencies import Tracking
 from app.presentation.api.photo_upload import PHOTO_REQUEST, local_vision, read_photo_upload
 
@@ -178,11 +178,11 @@ async def weight_log_trend(
 @router.post("/weight-logs/recognition/photo", tags=["Nhật ký cân nặng"],
              operation_id="recognizeWeightPhoto", openapi_extra=PHOTO_REQUEST)
 async def recognize_weight_photo(
-    request: Request, actor: CurrentActor, service: Tracking, response: Response,
+    auth: Auth, request: Request, actor: CurrentActor, service: Tracking, response: Response,
 ) -> WeightPhotoReading:
-    timezone = await service.weight_photo_access(actor)
+    await service.weight_photo_access(actor)
     vision = local_vision(request)
-    image = await read_photo_upload(request, str(actor.profile_id), timezone)
+    image = await read_photo_upload(request, actor, auth)
     response.headers["Cache-Control"] = "no-store"
     return await request.app.state.photo_cache.recognize(
         actor.profile_id, "weight-v1", image, WeightPhotoReading,

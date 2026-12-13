@@ -1,10 +1,22 @@
+import { quotaExceeded } from "@/modules/journal/services/quota";
 import { apiData, FitApiError, mealWarnings, type components } from "@nyxara-fit/shared";
 import type { File } from "expo-file-system";
 import { nativeApiForProfile, storedSession } from "@/client/api";
 import { deletePhoto, photoFile, prunePhotos, putQueue, readQueue, removeQueue, type QueueEntry } from "./offline-store";
 
 const syncing = new Map<string, Promise<boolean>>();
-const photoRetry = new Map<string, number>();
+const photoRetry = new Map<string, { until: number; daily: boolean }>();
+
+// nnkienn: chỉ báo hết lượt khi ảnh trong hàng đợi bị chặn theo ngày
+export function queuedPhotoLimit(profile: string) {
+  const retry = photoRetry.get(profile);
+  return retry?.daily && retry.until > Date.now() ? retry.until : undefined;
+}
+
+// nnkienn: mở lại hàng đợi khi máy chủ báo đã có lượt ảnh, giữ khóa chống spam
+export function resumeQueuedPhotos(profile: string) {
+  return !!queuedPhotoLimit(profile) && photoRetry.delete(profile);
+}
 
 // nnkienn: cùng đường gửi ảnh cho camera đang mở và hàng đợi mất mạng
 export async function sendMealPhoto(profile: string, file: File, query: Pick<components["schemas"]["MealSelectionInput"], "day" | "meal_type">) {
@@ -16,13 +28,13 @@ export async function sendMealPhoto(profile: string, file: File, query: Pick<com
 
 // nnkienn: nhận diện ảnh một lần khi có mạng, lưu bản xem trước rồi xóa tệp
 async function syncPhoto(profile: string, entry: QueueEntry, data: Extract<QueueEntry["data"], { kind: "photo" }>) {
-  if ((photoRetry.get(profile) ?? 0) > Date.now()) return false;
+  if ((photoRetry.get(profile)?.until ?? 0) > Date.now()) return false;
   const file = photoFile(data.file);
   const result = await sendMealPhoto(profile, file, data.query);
   if (result.response.status === 401) throw new FitApiError(401);
   if (result.response.status === 429) {
     const delay = Number(result.response.headers.get("Retry-After")) || 60;
-    photoRetry.set(profile, Date.now() + delay * 1000);
+    photoRetry.set(profile, { until: Date.now() + delay * 1000, daily: quotaExceeded(result.error) });
     return false;
   }
   if ((await storedSession())?.profile_id !== profile) return false;

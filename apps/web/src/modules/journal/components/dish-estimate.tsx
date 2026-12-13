@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { apiData, mealItemNutrition, quotedMealItem, type DraftItem, type MealItemDisplay, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
+import { QuotaNotice, quotaExceeded } from "@/modules/settings/components/billing-plan";
 import { Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 
@@ -14,6 +15,7 @@ export function DishEstimate({ name, busy, onPick, onManual, onCatalog, onStart 
   const [loading, setLoading] = useState(false);
   const [quote, setQuote] = useState<components["schemas"]["NutritionQuote"]>();
   const [amount, setAmount] = useState("");
+  const [limited, setLimited] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
     // nnkienn: khóa ước tính khi trình duyệt mất kết nối
@@ -40,6 +42,7 @@ export function DishEstimate({ name, busy, onPick, onManual, onCatalog, onStart 
     onStart?.();
     setLoading(true);
     setError("");
+    setLimited(false);
     try {
       const result = apiData(await browserApi.POST("/meals/estimate", { body: { name, amount: valid ? quantity : undefined } }));
       setQuote(result);
@@ -47,6 +50,7 @@ export function DishEstimate({ name, busy, onPick, onManual, onCatalog, onStart 
       else if (result.dish_id) onCatalog(result.dish_id);
       else if (result.item) setAmount(String(result.item.amount));
     } catch (failure) {
+      if (quotaExceeded(failure)) { setLimited(true); return; }
       setError(errorText(failure, t.error, t.nutrition.estimateOnline));
     } finally {
       setLoading(false);
@@ -55,6 +59,7 @@ export function DishEstimate({ name, busy, onPick, onManual, onCatalog, onStart 
 
   return <div className="flow" aria-busy={loading}>
     {!online && <p className="muted">{t.nutrition.estimateOnline}</p>}
+    {limited && <QuotaNotice />}
     {error && <Notice status="alert">{error}</Notice>}
     {quote?.status === "manual" && <Notice>{quote.message ?? t.nutrition.manual}</Notice>}
     {item && nutrition && <>

@@ -13,6 +13,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    text,
 )
 
 from app.domain.auth.accounts import (
@@ -36,7 +37,21 @@ users = Table(
     Column("password_hash", String),
     Column("role", String, nullable=False),
     Column("email_verified", Boolean, nullable=False),
+    Column("pro_until", DateTime(timezone=True)),
+    Column("trial_used_at", DateTime(timezone=True)),
+    Column("invite_code", Uuid, nullable=False, unique=True,
+           server_default=text("gen_random_uuid()")),
+    Column("rewarded_invites", Integer, nullable=False, server_default="0"),
     CheckConstraint("role IN ('user', 'admin')", name="ck_users_role"),
+)
+
+referrals = Table(
+    "referrals",
+    metadata,
+    Column("invitee_id", ForeignKey(users.c.id, ondelete="CASCADE"), primary_key=True),
+    Column("inviter_id", ForeignKey(users.c.id, ondelete="CASCADE"), nullable=False),
+    Column("rewarded_at", DateTime(timezone=True)),
+    CheckConstraint("invitee_id <> inviter_id", name="ck_referrals_distinct"),
 )
 
 profiles = Table(

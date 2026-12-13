@@ -1,3 +1,4 @@
+import { QuotaNotice } from "@/modules/home/components/home-settings";
 import { CameraView, type BarcodeScanningResult } from "expo-camera";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
@@ -32,6 +33,7 @@ export function MealEntrySheet({ model }: { model: ReturnType<typeof useJournal>
           <Text style={ui.sectionText}>{copy.mealTypes[type]}</Text>
         </ButtonSurface>)}
       </View>
+      {model.photoQuota && <QuotaNotice />}
       {!dishSeed && camera !== "barcode" && (camera === "meal" ? <JournalCamera onCapture={photo => recognizePhoto("meal", photo)}
         onClose={() => setCamera(undefined)} disabled={busy || model.syncing} />
         : <><Text style={styles.muted}>{copy.mealPhotoHint}</Text>

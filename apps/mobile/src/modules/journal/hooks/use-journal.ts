@@ -14,7 +14,8 @@ import { useFitAppearance } from "@/components/ui/appearance";
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useNutritionStyles } from "../components/nutrition-summary";
 import { deletePhoto, readCatalog, type QueueEntry } from "../services/offline-store";
-import { sendMealPhoto } from "../services/nutrition-sync";
+import { quotaExceeded } from "@/modules/journal/services/quota";
+import { queuedPhotoLimit, sendMealPhoto } from "../services/nutrition-sync";
 import { useJournalData } from "./use-journal-data";
 import { useNutritionQueue } from "./use-nutrition-queue";
 
@@ -60,6 +61,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
   const [waterAmount, setWaterAmount] = useState("");
   const [weightAmount, setWeightAmount] = useState("");
   const [weightConfirmation, setWeightConfirmation] = useState<WeighIn>();
+  const [photoQuota, setPhotoQuota] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [undoable, setUndoable] = useState<Meal>();
@@ -83,6 +85,8 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
   const [rescueIndex, setRescueIndex] = useState(0);
   const day = pastDay ?? today;
   const entries = queue.profile === profileId ? queue.entries : [];
+  const queuedLimit = profileId && entries.some(item => item.data.kind === "photo")
+    ? queuedPhotoLimit(profileId) : undefined;
   const editingEntry = entries.find(entry => entry.id === queueEdit?.id);
   const editingItem = editingEntry?.data.kind === "meal" ? editingEntry.data.body.items[0] : undefined;
   const editedQuantity = Number(queueEdit?.amount.replace(",", "."));
@@ -107,6 +111,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
   // nnkienn: đóng biểu mẫu bên ngoài, bằng nút đóng hoặc nút Back Android
   function closeComposer() {
     if (busy || draft) return;
+    setPhotoQuota(false);
     setPending(undefined);
     pendingDraft.current = undefined;
     setReview(undefined);
@@ -156,8 +161,12 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
     setError("");
     setMessage("");
     if (!simple) setUndoable(undefined);
+    setPhotoQuota(false);
     try { await action(); }
-    catch (failure) { setError(nativeError(failure, t)); }
+    catch (failure) {
+      if (quotaExceeded(failure)) setPhotoQuota(true);
+      else setError(nativeError(failure, t));
+    }
     finally { writing.current = false; setBusy(false); }
   }
 
@@ -278,7 +287,10 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
           try {
             if (!offline) {
               const result = await sendMealPhoto(profileId, file, query);
-              if (result.response.status === 429) { setError(t.nutrition.photoLimited); return; }
+              if (result.response.status === 429 && !quotaExceeded(result.error)) {
+                setError(t.nutrition.photoLimited);
+                return;
+              }
               await applyLog(apiData(result));
               return;
             }
@@ -602,7 +614,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
 
 
   return {
-    simple, top, loadError, t, load, foods, foodIndex, setError, draft, cancelSimpleDraft, setFoodIndex, setFoods,
+    photoQuota, setPhotoQuota, queuedLimit, simple, top, loadError, t, load, foods, foodIndex, setError, draft, cancelSimpleDraft, setFoodIndex, setFoods,
     describeMeal, message, undoable, setDescribeMeal, easy, dialog, styles, error, copy, busy, finishMeal, undo,
     changeFood, preview, selectedFoods, mealText, setMealText, ui, analyze, mealType, setMealType, weights, day, section, composer,
     meals, setCamera, setComposer, openMeal, number, setOpenMeal, theme, time, grams, editingMeal, setEditingMeal,

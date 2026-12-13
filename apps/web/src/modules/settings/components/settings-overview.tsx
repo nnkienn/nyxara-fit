@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { BillingPlan } from "./billing-plan";
 import { MyData } from "./my-data";
 import { localizedPaths } from "@/app/localized-paths";
 import { Link } from "@/i18n/navigation";
@@ -22,6 +23,8 @@ export function SettingsOverview({ model }: { model: ReturnType<typeof useFitPag
     setEdit, status, familyError, setFamilyAttempt, profile, locale,
   } = model;
   const [choice, setChoice] = useState("");
+  const [billing, setBilling] = useState(false);
+  if (simple && billing) return <BillingPlan simple />;
   if (dataPage) return <MyData key={dataPage} id={profile.id} simple={simple} withdraw={dataPage === "withdraw"}
     onWithdraw={() => setDataPage("withdraw")} />;
   return simple ? <section className="panel setup-card flow">
@@ -30,7 +33,7 @@ export function SettingsOverview({ model }: { model: ReturnType<typeof useFitPag
     <fieldset className="flow">
       <legend>{t.choose}</legend>
       {[
-        ["mode", t.entry.changeMode], ["data", t.myData.title],
+        ["billing", easy.billing.title], ["mode", t.entry.changeMode], ["data", t.myData.title],
         ["security", t.security.title], ["logout", t.logout],
       ].map(([value, label]) => <label key={value} className="check">
         <input type="radio" name="setting" checked={choice === value} onChange={() => setChoice(value)} />{label}
@@ -39,9 +42,10 @@ export function SettingsOverview({ model }: { model: ReturnType<typeof useFitPag
     {choice === "logout" ? <SignOutButton /> : choice === "security"
       ? <Link className="button" href="/account/security">{t.coach.continue}</Link>
       : <button className="button" disabled={busy || !choice}
-          onClick={() => choice === "data" ? setDataPage("data") : modeDialog.current?.showModal()}>{t.coach.continue}</button>}
+          onClick={() => choice === "billing" ? setBilling(true) : choice === "data" ? setDataPage("data") : modeDialog.current?.showModal()}>{t.coach.continue}</button>}
   </section> : <SettingsLayout section="overview" title={easy.settings} description={t.settings.description} family={family}>
     {error && <Notice status="alert">{error}</Notice>}
+    <BillingPlan key={profile.id} />
     {stage === "ready" && <section className="fit-setting-group" aria-labelledby="fit-settings-health">
       <h2 id="fit-settings-health">{t.profile}</h2>
       <div className="fit-setting-list">

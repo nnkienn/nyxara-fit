@@ -306,8 +306,11 @@ def text_mentions(text: str) -> list[MealMention]:
         quantity = parse_number(number) if number else None
         if quantity is not None and not 0 < quantity <= 3000:
             raise InvalidMeal("Khẩu phần phải lớn hơn 0 và tối đa 3.000 g.")
-        result.append(MealMention(name=match["name"], quantity=quantity,
-                                  unit=unit.lower() if unit else None))
+        try:
+            result.append(MealMention(name=match["name"], quantity=quantity,
+                                      unit=unit.lower() if unit else None))
+        except ValidationError as error:
+            raise InvalidMeal("Tên món quá dài. Bạn tách từng món bằng dấu phẩy nhé.") from error
     if not 1 <= len(result) <= 12:
         raise InvalidMeal("Nhập từ 1 đến 12 món, ngăn cách bằng dấu phẩy.")
     return result
@@ -519,6 +522,7 @@ class MealService:
     async def quote(
         self, actor: Actor, name: str, barcode: str | None, amount: float | None,
         local: LLMClient | None, backup: AIBackup | None,
+        reserve_estimate: Callable[[], Awaitable[None]],
     ) -> NutritionQuote:
         await self.require_recognition(actor)
         exact, _ = self.search.lexical(name)
@@ -542,7 +546,6 @@ class MealService:
             char.isalpha() or char.isspace() or char == "-" for char in name
         ):
             raise InvalidMeal("Chỉ nhập tên món để tra khẩu phần.")
-        await self.limit_search(str(actor.profile_id))
         source = partial(backup.backup_for, actor, actor.profile_id) if backup else None
         store = self.estimator.store
         async with self.meals.transaction():
@@ -552,10 +555,13 @@ class MealService:
             if estimate is None:
                 await store.lock_estimate(key)
                 estimate = await store.cached_estimate(key)
-                if estimate is None:
-                    estimate = await self.estimator.analyze(name, self.dishes, local, source)
-                    if estimate is not None:
-                        await store.save_estimate(key, estimate)
+            if estimate is None:
+                await reserve_estimate()
+                estimate = await self.estimator.analyze(name, self.dishes, local, source)
+                if estimate is not None:
+                    await store.save_estimate(key, estimate)
+            else:
+                await self.limit_search(str(actor.profile_id))
         if estimate is None:
             return NutritionQuote(
                 "manual", message="Chưa đủ dữ liệu cho món này. Bạn nhập tay nhé.",
@@ -592,25 +598,30 @@ class MealService:
             return await self.estimator.store.photo_quality(datetime.now(UTC))
 
     # nnkienn: chỉ trích nội dung cho người dùng đã có quyền ghi nhật ký
-    async def require_recognition(self, actor: Actor) -> str:
+    async def require_recognition(self, actor: Actor) -> None:
         authorize(actor, "write_meal", actor.profile_id)
         async with self.meals.transaction():
-            profile, _ = await require_health(self.health, actor.profile_id)
-        return profile.timezone
+            await require_health(self.health, actor.profile_id)
 
     # nnkienn: văn bản dùng cùng kho món và luồng ghi bữa với lựa chọn từ ảnh
     async def log(
         self, actor: Actor, text: str, local: LLMClient | None, backup: AIBackup | None,
         day: date | None = None, meal_type: MealType | None = None,
     ) -> MealLog:
-        await self.require_recognition(actor)
+        parsed = text_mentions(text)
+        meal_type = meal_type or stated_meal_type(text)
+        preview = await self.log_mentions(actor, parsed, day, meal_type, candidates=False)
+        if all(item.food_id for item in preview.suggestions):
+            return preview
         mentions = await model_mentions(local, text) if local else None
         if mentions is None and backup is not None:
             model = await backup.backup_for(actor, actor.profile_id)
             mentions = await model_mentions(model, text) if model else None
-        mentions = ([grounded(mention, text) for mention in mentions]
-                    if mentions is not None else text_mentions(text))
-        return await self.log_mentions(actor, mentions, day, meal_type or stated_meal_type(text))
+        if mentions is None:
+            return replace(preview, suggestions=await self._with_candidates(
+                actor, preview.suggestions,
+            ))
+        return await self.log_mentions(actor, [grounded(m, text) for m in mentions], day, meal_type)
 
     # nnkienn: ảnh chỉ sinh bản xem trước, món ngoài kho kèm thực phẩm gần nghĩa để chọn
     async def recognize_photo(
@@ -672,6 +683,7 @@ class MealService:
         self, actor: Actor,
         mentions: Sequence[MealMention] = (),
         day: date | None = None, meal_type: MealType | None = None, *,
+        candidates: bool = True,
         selected: Sequence[
             CatalogPortion | DishSelection | ManualPortion | BarcodePortion | EstimatePortion
         ] = (),
@@ -706,8 +718,9 @@ class MealService:
                 else mention_suggestion(mention, self.foods, self.search, personal)
             )
             suggestions.append(suggestion)
-        return MealLog("review", await self._with_candidates(actor, suggestions),
-                       day=day, meal_type=meal_type)
+        items = (await self._with_candidates(actor, suggestions) if candidates
+                 else tuple(suggestions))
+        return MealLog("review", items, day=day, meal_type=meal_type)
 
     # nnkienn: món chưa khớp kho (chữ hoặc ảnh) được gợi ý thực phẩm gần nghĩa để chọn
     async def _with_candidates(

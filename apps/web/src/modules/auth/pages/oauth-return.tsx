@@ -8,6 +8,7 @@ import { apiData, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { Notice, Shell } from "@/components/layout/shell";
 import { withdrawConsent } from "@/modules/settings/withdraw-consent";
+import { inviteKey } from "../components/invite-capture";
 import { takeOAuthProof, type OAuthProof } from "../services/oauth";
 
 // nnkienn: nhận lại quyền điều khiển sau xác thực mà không chuyền token qua URL
@@ -42,7 +43,11 @@ export default function OAuthReturn() {
         } else if (state.purpose === "delete" || state.purpose === "withdraw") {
           setRequiresCode(apiData(await browserApi.GET("/auth/2fa")).enabled);
         } else {
-          acceptLogin(apiData(await browserApi.POST("/auth/oauth/complete", { body })), state.next);
+          const result = apiData(await browserApi.POST("/auth/oauth/complete", {
+            body: { ...body, invite_code: sessionStorage.getItem(inviteKey) },
+          }));
+          sessionStorage.removeItem(inviteKey);
+          acceptLogin(result, state.next);
         }
       } catch (failure) {
         setError(errorText(failure, t.security.providerRetry));

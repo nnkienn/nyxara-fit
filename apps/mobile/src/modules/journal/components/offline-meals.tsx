@@ -1,3 +1,4 @@
+import { QuotaNotice } from "@/modules/home/components/home-settings";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { formatPlanDate, shiftCalendarDay, type components } from "@nyxara-fit/shared";
@@ -31,6 +32,7 @@ export function OfflineMeals({ model }: { model: ReturnType<typeof useJournal> }
   return <View style={[styles.panel, ui.card]}>
     {offline && <Notice text={t.offline} />}
     {(catalogError || queueError) && <Notice text={queueError ? t.error : t.nutrition.catalogUnavailable} alert />}
+    {model.queuedLimit && <QuotaNotice />}
     {photos.length > 0 && <Text style={styles.body}>{t.nutrition.photoQueue} · {number.format(photos.length)}</Text>}
     {photos.map(entry => <View key={entry.id} style={ui.record}>
       <Text style={styles.body}>{t.journal.mealPhoto} · {number.format(photos.indexOf(entry) + 1)}</Text>

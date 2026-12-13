@@ -109,6 +109,9 @@ async def test_model_meal_log_keeps_only_stated_numbers(auth_case):
     assert banana["food_id"] == "chuoi" and banana["quantity"] is None
     saved = (await client.post("/meals/log", headers=headers, json={"text": "1 chén cơm"})).json()
     assert saved["status"] == "review" and model.calls[0].prompt == text
+    assert len(model.calls) == 1
+    invalid = await client.post("/meals/log", headers=headers, json={"text": "a" * 121})
+    assert invalid.status_code == 422
     assert saved["suggestions"][0]["amount_g"] == 158
     assert (await client.get("/meals/today", headers=headers)).json()["total"] == 0
 
@@ -203,6 +206,7 @@ async def test_weight_history_and_confirmation(auth_case):
 async def test_photo_meal_log(auth_case):
     client, mail, _ = auth_case
     profile, headers = await sign_in(client, mail)
+    assert (await client.post("/billing/trial", headers=headers)).status_code == 200
     await prepare_health(client, profile, headers)
     image = Image.new("RGB", (1600, 1200))
     exif = image.getexif()
@@ -315,13 +319,12 @@ async def test_photo_recognition_checks_access_before_reading_body(auth_case):
 
 # nnkienn: kiểm trần ngày dùng chung ở cả mức mặc định và mức truyền vào Lua
 @pytest.mark.anyio
-@pytest.mark.parametrize("daily_limit", [None, 2])
-async def test_photo_daily_limit_shared_with_weight(auth_case, monkeypatch, daily_limit):
-    cap = daily_limit or 30
-    if daily_limit is not None:
-        monkeypatch.setattr(rate_limiter, "PHOTO_DAILY_LIMIT", daily_limit)
+@pytest.mark.parametrize("cap", [3, 30])
+async def test_photo_daily_limit_shared_with_weight(auth_case, cap):
     client, mail, _ = auth_case
     profile, headers = await sign_in(client, mail)
+    if cap == 30:
+        assert (await client.post("/billing/trial", headers=headers)).status_code == 200
     await prepare_health(client, profile, headers)
     state = client._transport.app.state
     state.food_tracking_vision = FakeLLM('{"items":[]}')
@@ -336,6 +339,7 @@ async def test_photo_daily_limit_shared_with_weight(auth_case, monkeypatch, dail
     weight = await client.post("/weight-logs/recognition/photo", headers=headers,
                                content=image.getvalue())
     assert weight.status_code == 429 and int(weight.headers["retry-after"]) > 0
+    assert weight.json()["code"] == "ai_quota_exceeded"
     assert len(state.food_tracking_vision.calls) == 1
 
 

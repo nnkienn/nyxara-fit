@@ -6,12 +6,13 @@ import { apiData, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { NavIcon, Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
+import { QuotaNotice, quotaExceeded } from "@/modules/settings/components/billing-plan";
 import { Link } from "@/i18n/navigation";
 import { FitMascotActivity } from "@/modules/health/components/fit-mascot-activity";
 import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
 
 type Answer = components["schemas"]["CoachAnswer"];
-type Turn = { id: number; question: string; answer?: Answer; error?: string; undone?: boolean; undoError?: string };
+type Turn = { id: number; question: string; answer?: Answer; error?: string; limited?: boolean; undone?: boolean; undoError?: string };
 type History = components["schemas"]["CoachTurn"][];
 
 // nnkienn: 4 cặp hỏi–đáp gần nhất gửi kèm để coach hiểu ngữ cảnh (backend giới hạn 8 lượt)
@@ -80,7 +81,7 @@ export function ExerciseQuestions({ exerciseId, embedded = false, suggestions }:
       setTurns(current => current.map(item => item.id === turn.id ? { ...turn, answer } : item));
     } catch (failure) {
       const error = errorText(failure, t.error);
-      setTurns(current => current.map(item => item.id === turn.id ? { ...turn, error } : item));
+      setTurns(current => current.map(item => item.id === turn.id ? { ...turn, error, limited: quotaExceeded(failure) } : item));
     } finally {
       writing.current = false;
     }
@@ -110,7 +111,7 @@ export function ExerciseQuestions({ exerciseId, embedded = false, suggestions }:
       </label>
       <button className="button" disabled={busy}>{busy ? t.loading : t.guide.sendQuestion}</button>
     </form>
-    {latest?.error && <Notice status="alert">{latest.error}</Notice>}
+    {latest?.limited ? <QuotaNotice /> : latest?.error && <Notice status="alert">{latest.error}</Notice>}
     {latest?.answer && <>
       <Notice status={latest.answer.status === "urgent" ? "alert" : "status"}>{latest.answer.message}</Notice>
       <QuestionSources sources={latest.answer.sources} />
@@ -138,7 +139,7 @@ export function ExerciseQuestions({ exerciseId, embedded = false, suggestions }:
             <p><span className="sr-only">{t.coach.name}. </span>{turn.answer.message}</p>
             <QuestionSources sources={turn.answer.sources} />
             <AnswerActions turn={turn} onUndo={() => undo(turn)} />
-          </div> : turn.error ? <div className="fit-coach-message fit-coach-error">
+          </div> : turn.limited ? <QuotaNotice /> : turn.error ? <div className="fit-coach-message fit-coach-error">
             <p role="alert">{turn.error}</p>
             <button className="text-button" type="button" disabled={busy} onClick={() => ask(turn.question, turn.id)}>{t.retry}</button>
           </div> : <p className="fit-coach-message fit-coach-pending" role="status">{t.coach.thinking}</p>}

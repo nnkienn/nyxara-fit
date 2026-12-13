@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.auth.accounts import (
     Account,
+    Actor,
     AuthEvent,
     AuthSession,
     Challenge,
@@ -30,11 +31,12 @@ from app.infrastructure.adapters.auth.models import (
     managed_invites,
     profiles,
     recovery_codes,
+    referrals,
     refresh_tokens,
     totp_factors,
     users,
 )
-from app.infrastructure.adapters.health.models import health_consents
+from app.infrastructure.adapters.health.models import health_consents, health_profiles
 
 
 # nnkienn: lưu tài khoản và khoá các thay đổi phiên theo từng người dùng
@@ -45,6 +47,40 @@ class SQLAuthStore:
     # nnkienn: ghi nhận các thay đổi xác thực trong cùng giao dịch
     def transaction(self):
         return self.db.begin()
+
+    # nnkienn: chỉ đọc múi giờ của hồ sơ đang đăng nhập, lấy gói từ chủ hộ nếu là phiên QR
+    async def billing_owner(self, actor: Actor, *, lock: bool = False) -> tuple[Account, str]:
+        owner = users.c.id == actor.user_id
+        if not actor.has_email:
+            owner = users.c.id == (
+                select(households.c.manager_user_id)
+                .select_from(households.join(household_members))
+                .where(household_members.c.user_id == actor.user_id)
+                .order_by(households.c.id).limit(1).scalar_subquery()
+            )
+        timezone = select(health_profiles.c.details["timezone"].astext).where(
+            health_profiles.c.profile_id == actor.profile_id
+        ).scalar_subquery()
+        query = select(Account, timezone).where(owner)
+        if lock:
+            query = query.with_for_update()
+        account, zone = (await self.db.execute(query)).one()
+        return account, zone or "Asia/Ho_Chi_Minh"
+
+    # nnkienn: mã sai không tạo quan hệ, khóa chính chặn trùng người được mời
+    async def add_referral(self, user_id: UUID, code: UUID) -> None:
+        inviter = await self.db.scalar(select(users.c.id).where(users.c.invite_code == code))
+        if inviter is not None:
+            await self.db.execute(insert(referrals).values(invitee_id=user_id, inviter_id=inviter))
+
+    # nnkienn: đánh dấu trước khi cộng ngày, tuần tự hóa các lượt thưởng cùng chủ
+    async def claim_referral(self, user_id: UUID, now: datetime) -> Account | None:
+        inviter = await self.db.scalar(
+            update(referrals).where(referrals.c.invitee_id == user_id,
+                                    referrals.c.rewarded_at.is_(None))
+            .values(rewarded_at=now).returning(referrals.c.inviter_id)
+        )
+        return await self.account(inviter, lock=True) if inviter else None
 
     # nnkienn: tạo một hồ sơ cho địa chỉ mới, dùng ràng buộc unique để xử lý đăng ký đồng thời
     async def register_account(self, email: str, password_hash: str) -> tuple[Account, bool]:

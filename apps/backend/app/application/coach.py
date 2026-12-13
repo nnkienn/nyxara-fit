@@ -418,13 +418,13 @@ async def guide_answer(tools: CoachTools, question: str, compare: bool) -> Coach
 # không có model thì chạy câu lệnh rõ ràng; danh tính luôn lấy từ phiên
 async def coach_answer(
     tools: CoachTools, history: Sequence[CoachTurn], llm: ToolLLM | None,
-    backup: AIBackup | None, limit: Callable[[str], Awaitable[None]],
+    backup: AIBackup | None, limit: Callable[[], Awaitable[None]],
 ) -> CoachAnswer:
     actor, message = tools.actor, tools.message
     authorize(actor, "chat", actor.profile_id)
     if has_urgent_signal(message) or reported_pain(" ".join(terms(message))) == "urgent":
         return CoachAnswer("urgent", URGENT_ADVICE)
-    await limit(str(actor.profile_id))
+    await limit()
     context = await personal_context(tools)
     turns = [{"role": turn.role, "content": turn.content} for turn in history[-8:]]
     base = coach_messages(context, turns, message)

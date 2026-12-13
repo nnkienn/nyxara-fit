@@ -17,6 +17,7 @@ from app.application.nutrition.meals import CatalogFood, FoodPortion
 from app.application.training.exercise_retrieval import ExerciseRetriever
 from app.config import FIXTURE_DIRECTORY, FOOD_CATALOG_URL, get_settings
 from app.domain.errors import (
+    AIQuotaExceeded,
     DomainError,
     EmailVerificationRequired,
     FoodLookupUnavailable,
@@ -35,6 +36,7 @@ from app.domain.errors import (
     PushUnavailable,
     RateLimited,
     TotpUnavailable,
+    TrialUnavailable,
     Unauthenticated,
     UnsafeGoal,
 )
@@ -60,6 +62,7 @@ from app.presentation.api.auth_dependencies import enforce_csrf
 from app.presentation.api.routes.admin import router as admin_router
 from app.presentation.api.routes.ai_preferences import router as ai_preferences_router
 from app.presentation.api.routes.auth import router as auth_router
+from app.presentation.api.routes.billing import router as billing_router
 from app.presentation.api.routes.coach import router as coach_router
 from app.presentation.api.routes.exercise_guides import router as exercise_guides_router
 from app.presentation.api.routes.health_profiles import router as health_router
@@ -89,6 +92,7 @@ DOMAIN_STATUS = {
     PhotoUnavailable: 503,
     PushUnavailable: 503,
     RateLimited: 429,
+    TrialUnavailable: 409,
     TotpUnavailable: 503,
     Unauthenticated: 401,
     UnsafeGoal: 422,
@@ -226,6 +230,8 @@ async def handle_domain_error(request: Request, error: DomainError) -> JSONRespo
     if isinstance(error, Unauthenticated):
         headers["WWW-Authenticate"] = "Bearer"
     payload = {"detail": str(error)}
+    if isinstance(error, AIQuotaExceeded):
+        payload["code"] = "ai_quota_exceeded"
     if isinstance(error, EmailVerificationRequired):
         payload["code"] = "email_verification_required"
     if isinstance(error, MealConfirmationRequired):
@@ -260,6 +266,7 @@ def create_app() -> FastAPI:
     api.add_exception_handler(RequestValidationError, handle_validation_error)
     api.get("/health")(health)
     api.include_router(auth_router)
+    api.include_router(billing_router)
     api.include_router(oauth_router)
     api.include_router(passkey_router)
     api.include_router(profiles_router)

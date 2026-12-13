@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 import { Button,Notice,Screen } from "@/components/ui/primitives";
@@ -24,6 +25,7 @@ export function JournalScreen() {
 // nnkienn: bảng dinh dưỡng trên Expo, ghi theo ngày hồ sơ và đọc lại số tổng từ API
 function Journal({ capture, shortcut }: { capture: boolean; shortcut?: Section }) {
 
+  const [dismissed, setDismissed] = useState<number>();
   const model = useJournal({ capture, shortcut });
   const {
     simple, top, loadError, t, load,
@@ -36,6 +38,13 @@ function Journal({ capture, shortcut }: { capture: boolean; shortcut?: Section }
   </Screen>;
 
   if (!simple) return <StandardJournal model={model} />;
+  if (model.photoQuota || (model.queuedLimit && dismissed !== model.queuedLimit)) return <Screen>
+    <Notice text={model.easy.billing.exhausted} large alert />
+    <Button title={model.easy.back} large onPress={() => {
+      model.setPhotoQuota(false);
+      setDismissed(model.queuedLimit);
+    }} />
+  </Screen>;
   const waitingForReview = model.entries.some(entry => entry.data.kind === "review" || !!entry.warnings?.length);
   if (!model.review && (model.offline || model.pending || waitingForReview)) return <SimpleOfflineJournal model={model} />;
   return <SimpleJournal model={model} />;

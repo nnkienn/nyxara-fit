@@ -19,6 +19,35 @@ Router tập luyện dùng chung `presentation/api/health_dependencies.py`. Đi�
 
 Người quản lý đã xác minh có thể đọc hồ sơ và báo cáo được cấp quyền, cập nhật hồ sơ, quản lý tài khoản trong hộ, ghi đồng ý, ghi hồ sơ sức khỏe, sàng lọc, tạo và chỉnh lộ trình. API bữa ăn, nước uống, cân nặng và buổi tập lấy hồ sơ từ phiên của chính người tập. Nếu use case yêu cầu quyền ghi các dữ liệu này trên hồ sơ được quản lý, `authorize` trả lỗi `NotFound` (HTTP 404).
 
+## Gói tài khoản và hạn mức AI
+
+Migration `0026_billing` tạo mã mời UUID ngẫu nhiên cho từng tài khoản, kể cả tài khoản đã có.
+`users.pro_until` và `users.trial_used_at` là thời điểm UTC. Gói Pro có hiệu lực khi `pro_until > now`.
+Hồ sơ đăng nhập bằng QR dùng gói của chủ hộ, với số lượt của riêng hồ sơ. Chỉ tài khoản chủ mới bắt đầu dùng thử được.
+
+- `GET /billing/plan` trả `plan`, `pro_until`, `trial_available`, `quota`, `invite_code`, `invite_url`, `rewarded_invites` và `max_invites`.
+  Mỗi mục `photos`, `coach`, `estimates` trong `quota` có `limit`, `used`, `remaining`.
+- `POST /billing/trial` không cần body, trả cùng cấu trúc sau khi cấp 7 ngày Pro. Trả 409 khi đang Pro hoặc đã dùng thử.
+- `POST /auth/register` và `POST /auth/oauth/complete` nhận thêm `invite_code` tùy chọn khi tạo tài khoản.
+  Mã sai được bỏ qua. Bảng `referrals` có khóa chính là người mới và chặn tự mời. Khi xác minh email thành công
+  (ngay lúc đăng ký OAuth), giao dịch đánh dấu thưởng và cộng 7 ngày cho người mới. Năm lần đầu, người mời cũng được cộng 7 ngày.
+  Khóa hàng người mời bảo vệ bộ đếm khi xác minh đồng thời. Liên kết có dạng `<AUTH_PUBLIC_WEB_URL>/?invite=<code>`.
+- Cấp thêm ngày cho beta trong container API bằng `python -m app.presentation.cli.grant_pro nam@example.org 7`.
+  Cần email đã xác minh và số ngày nguyên dương. Ngày cấp và ngày thưởng tính từ mốc muộn hơn giữa hiện tại và hạn Pro,
+  giữ nguyên trạng thái dùng thử. Chưa tích hợp thanh toán.
+
+| Lượt theo ngày của hồ sơ | Free | Pro | Giới hạn phút |
+|---|---:|---:|---|
+| Ảnh món và ảnh cân cộng chung | 3 | 30 | 6 |
+| Tin nhắn coach | 10 | 100 | 6 |
+| Ước tính món ngoài kho | 2 | 20 | 30 chung với tìm món |
+
+Redis giữ lượt nguyên tử theo ngày địa phương. Hết lượt ngày trả HTTP 429, `code: ai_quota_exceeded`
+và `Retry-After` tới nửa đêm. Giới hạn phút trả 429 riêng. Đổi gói giữ số lượt đã dùng trong ngày.
+Ảnh tính khi nhận yêu cầu tải lên hợp lệ về loại tệp. Coach kiểm tra khẩn cấp trước khi trừ lượt.
+Ước tính tính một lượt khi bắt đầu phân tích mới, kể cả khi kết quả yêu cầu nhập tay. Tra kho, mã vạch
+và đọc kết quả đã lưu không trừ lượt ước tính. Trần `LLM_BACKUP_DAILY_LIMIT` toàn hệ thống vẫn tính riêng theo UTC.
+
 ## API dời lịch và đổi bài tập
 
 | Endpoint | Kết quả |
@@ -66,7 +95,7 @@ Khi tạo tuần mới, backend xét buổi đã hoàn thành trước tuần đ
 
 ### Xem trước và xác nhận bữa
 
-1. Văn bản tách `{name, quantity, unit}`, sau đó backend đối chiếu với nội dung người dùng. Dùng bộ tách mẫu khi model lỗi hoặc chưa bật. Kho Việt ưu tiên khi trùng tên hoặc biệt danh. Khẩu phần thông dụng của nguyên liệu dùng số đã lưu theo hồ sơ, rồi bảng khẩu phần USDA.
+1. Backend tách `{name, quantity, unit}` theo mẫu và tra kho trước. Khi đã khớp hết món, backend trả kết quả ngay. Chỉ khi còn món chưa khớp mới dùng model nếu đã cấu hình và đối chiếu với nội dung người dùng. Kho Việt ưu tiên khi trùng tên hoặc biệt danh. Khẩu phần thông dụng của nguyên liệu dùng số đã lưu theo hồ sơ, rồi bảng khẩu phần USDA.
 2. Model ảnh chọn `dish_id` theo enum sinh từ `dishes.json`, hoặc `other` kèm `other_name`. Mỗi món có tối đa hai `alternatives`, `size` và `quantity`. Các cỡ `small`, `medium`, `large` lần lượt bằng 0,75, 1 và 1,3 khẩu phần chuẩn. Khi ảnh chưa rõ cỡ, API trả `size: null` cùng các khẩu phần để người dùng chọn.
 3. Gửi lựa chọn về `POST /meals/log/selection` hoặc lập nháp rồi xác nhận. Món trong kho Việt nhận mã, cỡ, số lượng, đơn vị tùy chọn và danh sách mã tùy chọn chế biến. Kcal và macro được tính từ gram nguyên liệu. Lựa chọn nhập tay và mã vạch có thể lưu trong cùng bữa.
 4. Sửa lượng qua `PUT /meals/{meal_id}/portions`. Xóa bữa qua `DELETE /meals/{meal_id}`. Backend nhớ gram mỗi đơn vị thông dụng của nguyên liệu khi người dùng xác nhận hoặc sửa.
@@ -105,7 +134,7 @@ Dùng một UUID `client_id` cho mỗi bữa trong hàng đợi. Gửi UUID đó
 
 API ảnh nhận byte ảnh JPEG, PNG hoặc WebP. Backend kiểm tối đa 5 MB và 16 megapixel, thu về cạnh dài tối đa 768 px và xóa metadata. Ảnh chỉ xử lý trong bộ nhớ của request. Redis giữ SHA-256 của ảnh sạch và kết quả nhận diện 10 phút theo hồ sơ và loại ảnh.
 
-Ảnh món và ảnh cân dùng chung giới hạn 6 ảnh/phút và 30 ảnh/ngày địa phương. HTTP 429 kèm `Retry-After`. Nhập tay và tìm món vẫn dùng được. Model ảnh nội bộ đọc từ `LLM_VISION_MODEL`. Ảnh món có thể dùng API dự phòng nếu hồ sơ đồng ý. Khi không nhận diện được, API trả 503 để người dùng chuyển sang nhập tay.
+Ảnh món và ảnh cân dùng chung [hạn mức AI theo gói](#gói-tài-khoản-và-hạn-mức-ai). Nhập tay và tìm món vẫn dùng được. Model ảnh nội bộ đọc từ `LLM_VISION_MODEL`. Ảnh món có thể dùng API dự phòng nếu hồ sơ đồng ý. Khi không nhận diện được, API trả 503 để người dùng chuyển sang nhập tay.
 
 ### Tiêu hao và gợi ý gần bữa
 

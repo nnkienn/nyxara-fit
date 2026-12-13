@@ -5,6 +5,7 @@ import { apiData, type DraftItem, type MealItemDisplay, type components } from "
 import { browserApi,errorText } from "@/client/api";
 import { useConfirmation } from "@/components/layout/confirm-dialog";
 import { useFitCopy } from "@/i18n/copy";
+import { quotaExceeded } from "@/modules/settings/components/billing-plan";
 import { useMealCapture } from "../meal-capture";
 import { useMealActions,type MealType } from "../use-meal-actions";
 
@@ -29,6 +30,7 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
   const composer = useRef<HTMLDialogElement>(null);
   const meal = useMealActions();
   const { busy, error, setError } = meal;
+  const [photoQuota, setPhotoQuota] = useState(false);
   const [history, setHistory] = useState<components["schemas"]["MealHistoryDay"]>();
   const [daily, setDaily] = useState<components["schemas"]["DailyMeals"]>();
   const [suggestions, setSuggestions] = useState<Suggestion[]>();
@@ -119,6 +121,7 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
   function run(action: () => Promise<void>) {
     return meal.run(async () => {
       setMessage("");
+      setPhotoQuota(false);
       await action();
     });
   }
@@ -206,6 +209,7 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
         params: { query: { day, meal_type: mealType } },
         headers: { "Content-Type": image.type }, body: "", bodySerializer: () => image,
       });
+      if (quotaExceeded(result.error)) { setPhotoQuota(true); return; }
       if (result.response.status === 429) { setError(t.nutrition.photoLimited); return; }
       await applyLog(apiData(result));
     });
@@ -317,6 +321,7 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
 
   // nnkienn: mở ô ghi bữa với loại bữa đã chọn sẵn khi bấm + ở nhóm bữa
   function openComposer(type?: MealType, seed?: DishSeed) {
+    setPhotoQuota(false);
     setError("");
     setSuggestions(undefined);
     setPhotoReviewId(undefined);
@@ -327,7 +332,7 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
   }
 
   return {
-    composer, busy, draft, copy, mealType, setMealType, analyzePhoto, analyze, suggestions, preview, t, photo,
+    photoQuota, composer, busy, draft, copy, mealType, setMealType, analyzePhoto, analyze, suggestions, preview, t, photo,
     number, confirm, remove, error, daily, history, loadError, load, openComposer, message, undoable, undo, rescue,
     macroGrams, rescueError, time, editing, savePortions, setEditing, offset, setOffset, repeat, toggleFavorite,
     dishSeed, composerVersion, rescueIndex, setRescueIndex, dismissRescue, locale, recognitionVersion,

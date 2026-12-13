@@ -111,7 +111,7 @@ Không hứa hẹn kết quả về cân nặng hay sức khỏe. Không dùng n
 
 ```text
 Ghi bữa + tập → cây lớn, tổng kết tuần → thẻ thành tích đẹp → chia sẻ Story/Threads/Zalo
-→ bạn bè mở link dùng thử → cả hai nhận thêm lượt AI
+→ bạn bè mở link mời, đăng ký và xác minh email → nhận thêm ngày Pro
 ```
 
 - Thẻ mặc định chỉ hiện số buổi tập, số ngày duy trì và hình cây. Cân nặng và calo chỉ hiện khi người dùng tự bật.
@@ -128,6 +128,13 @@ Ghi bữa + tập → cây lớn, tổng kết tuần → thẻ thành tích đ�
 | Sinh viên | Mã giảm giá (~19.000đ/tháng) | Không cần xây hệ thống xác minh |
 
 Pro rẻ hơn Wao và the Meal (79k/tháng) nhưng phải tính lại theo chi phí API nhận diện ảnh thực tế. Không bán quảng cáo trong app.
+
+### Quy tắc beta đã chốt
+
+- Gói theo tài khoản. Hồ sơ được quản lý hưởng gói của chủ hộ. Mỗi tài khoản Free chưa từng dùng thử có thể tự bấm dùng thử 7 ngày Pro một lần.
+- Mỗi hồ sơ Free có 3 ảnh món và ảnh cân cộng chung, 10 tin nhắn coach và 2 lượt ước tính món mỗi ngày. Pro có lần lượt 30, 100 và 20 lượt. Lượt mới bắt đầu lúc nửa đêm theo múi giờ hồ sơ. Nhập tay và ghi bằng chữ khớp danh mục vẫn dùng được khi hết lượt.
+- Mỗi tài khoản có một liên kết mời ổn định. Người mới đăng ký kèm mã hợp lệ và xác minh email, kể cả qua OAuth, được thêm 7 ngày Pro. Người mời nhận thêm 7 ngày cho mỗi người mới, tối đa 5 lần. Không tự mời, không tính lại cùng tài khoản. Ngày thưởng cộng tiếp từ hạn Pro còn hiệu lực hoặc từ hiện tại nếu đã hết hạn.
+- Beta chỉ cấp Pro thủ công, dùng thử hoặc nhận thưởng mời bạn. Nút Nâng cấp thông báo sắp có thanh toán. Chưa thu tiền.
 
 ### Lịch
 

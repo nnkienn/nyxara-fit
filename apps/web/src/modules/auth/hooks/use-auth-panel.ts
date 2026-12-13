@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { apiData, FitApiError, type InterfaceCopy, type components } from "@nyxara-fit/shared";
+import { captureInvite, inviteKey } from "../components/invite-capture";
 import { browserApi, errorText } from "@/client/api";
 
 type Credentials = components["schemas"]["Credentials"];
@@ -30,6 +31,7 @@ export function useAuthPanel({ signedIn, initialMode, allowRegistration, standal
   const registerErrors = { email: t.entry.invalidEmail, password: t.entry.invalidPassword };
 
   useEffect(() => {
+    captureInvite();
     if (!allowRegistration || initialMode !== "register") return;
     const id = sessionStorage.getItem(key);
     const address = sessionStorage.getItem(key + "-email");
@@ -54,6 +56,7 @@ export function useAuthPanel({ signedIn, initialMode, allowRegistration, standal
       setChallenge(result.mfa_challenge);
       return;
     }
+    sessionStorage.removeItem(inviteKey);
     if (result.mfa_enrollment_required && allowRegistration) {
       window.location.assign("/account/security");
       return;
@@ -63,7 +66,9 @@ export function useAuthPanel({ signedIn, initialMode, allowRegistration, standal
 
   // nnkienn: dùng đăng ký hiện có cho cả lần đầu và gửi lại mã
   async function register(body: Credentials) {
-    const result = apiData(await browserApi.POST("/auth/register", { body }));
+    const result = apiData(await browserApi.POST("/auth/register", {
+      body: { ...body, invite_code: sessionStorage.getItem(inviteKey) },
+    }));
     password.current = body.password;
     setRegistration({ id: result.registration_id, email: body.email });
   }
@@ -99,6 +104,7 @@ export function useAuthPanel({ signedIn, initialMode, allowRegistration, standal
         await completeLogin(result);
       } else if (pending) {
         apiData(await browserApi.POST("/auth/verify-email", { body: { registration_id: pending.id, code } }));
+        sessionStorage.removeItem(inviteKey);
         checkingCode = false;
         const remembered = password.current;
         password.current = undefined;

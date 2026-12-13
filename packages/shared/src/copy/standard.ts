@@ -1,4 +1,14 @@
 export const standard = {
+  billing: {
+    title: "Gói của bạn", free: "Free", pro: "Pro", until: "Pro đến", remaining: "Lượt còn lại hôm nay",
+    photos: "Ảnh món và ảnh cân", coach: "Tin nhắn cho mình", estimates: "Ước tính món",
+    trial: "Dùng thử 7 ngày", confirm: "Bắt đầu 7 ngày Pro miễn phí nhé?",
+    trialHint: "Bạn chỉ dùng thử một lần. Hết 7 ngày, mình sẽ không thu phí.",
+    invite: "Mời bạn", rewards: "Lần nhận thưởng", copy: "Sao chép liên kết", copied: "Mình đã sao chép liên kết rồi!",
+    share: "Chia sẻ liên kết", inviteHint: "Bạn mới đăng ký qua liên kết và xác minh email sẽ nhận 7 ngày Pro. Bạn cũng được thêm 7 ngày nếu còn lượt thưởng.",
+    upgrade: "Nâng cấp", soon: "Sắp có thanh toán", view: "Xem gói của bạn",
+    exhausted: "Hôm nay bạn đã dùng hết lượt này rồi. Mai mình lại có lượt mới nhé!",
+  },
   nutrition: {
     possibly_underlogged: "Có thể chưa ghi đủ bữa",
     usdaSource: "Từ USDA",

@@ -1,3 +1,5 @@
+import { QuotaNotice } from "@/modules/home/components/home-settings";
+import { quotaExceeded } from "@/modules/journal/services/quota";
 import { useState } from "react";
 import { View } from "react-native";
 import { apiData, mealItemNutrition, quotedMealItem, type DraftItem, type MealItemDisplay, type components } from "@nyxara-fit/shared";
@@ -16,6 +18,7 @@ export function DishEstimate({ name, offline, busy, onPick, onManual, onCatalog,
   const [quote, setQuote] = useState<components["schemas"]["NutritionQuote"]>();
   const [amount, setAmount] = useState("");
   const [loading, setLoading] = useState(false);
+  const [limited, setLimited] = useState(false);
   const [error, setError] = useState("");
   const item = quote?.item;
   const unit = item ? t.journal.units[item.food.unit] : t.plan.gram;
@@ -30,6 +33,7 @@ export function DishEstimate({ name, offline, busy, onPick, onManual, onCatalog,
     onStart?.();
     setLoading(true);
     setError("");
+    setLimited(false);
     try {
       const result = apiData(await nativeApi.POST("/meals/estimate", { body: { name, amount: valid ? value : undefined } }));
       setQuote(result);
@@ -37,6 +41,7 @@ export function DishEstimate({ name, offline, busy, onPick, onManual, onCatalog,
       else if (result.dish_id) onCatalog(result.dish_id);
       else if (result.item) setAmount(String(result.item.amount));
     } catch (failure) {
+      if (quotaExceeded(failure)) { setLimited(true); return; }
       setError(failure instanceof TypeError ? t.nutrition.estimateOnline : nativeError(failure, t));
     } finally {
       setLoading(false);
@@ -45,6 +50,7 @@ export function DishEstimate({ name, offline, busy, onPick, onManual, onCatalog,
 
   if (offline) return <Notice text={t.nutrition.estimateOnline} />;
   return <View style={styles.row}>
+    {limited && <QuotaNotice />}
     {error ? <Notice text={error} alert /> : null}
     {quote?.status === "manual" && <Notice text={quote.message ?? t.nutrition.manual} />}
     {item && nutrition && <>

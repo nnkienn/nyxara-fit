@@ -5,6 +5,7 @@ from uuid import UUID
 
 from app.domain.auth.accounts import (
     Account,
+    Actor,
     AuthEvent,
     AuthSession,
     Challenge,
@@ -16,11 +17,21 @@ from app.domain.auth.accounts import (
 )
 from app.domain.auth.oauth import ExternalIdentity
 from app.domain.auth.passkeys import Passkey
+from app.domain.billing import Feature
 
 
 # nnkienn: giao dịch và đọc ghi tài khoản, phiên, mã và hồ sơ
 class AuthStore(Protocol):
     def transaction(self) -> AbstractAsyncContextManager: ...
+
+    # nnkienn: gói tài khoản quản lý và múi giờ hồ sơ
+    async def billing_owner(self, actor: Actor, *, lock: bool = False) -> tuple[Account, str]: ...
+
+    # nnkienn: gắn lời mời khi tạo tài khoản
+    async def add_referral(self, user_id: UUID, code: UUID) -> None: ...
+
+    # nnkienn: nhận lời mời một lần và khóa người mời
+    async def claim_referral(self, user_id: UUID, now: datetime) -> Account | None: ...
 
     async def register_account(self, email: str, password_hash: str) -> tuple[Account, bool]: ...
 
@@ -157,6 +168,14 @@ class AuthTokens(Protocol):
 
 # nnkienn: hạn chế thử mật khẩu và số lần gửi thư
 class AuthRateLimiter(Protocol):
+    # nnkienn: giữ lượt theo gói và ngày địa phương
+    async def reserve_ai(
+        self, profile_id: str, feature: Feature, now: datetime, cap: int,
+    ) -> None: ...
+
+    # nnkienn: đọc số lượt hôm nay
+    async def ai_usage(self, profile_id: str, now: datetime) -> dict[Feature, int]: ...
+
     async def reserve_login(self, email: str, ip: str) -> str: ...
 
     async def release_login(self, email: str, ip: str, reservation: str) -> None: ...

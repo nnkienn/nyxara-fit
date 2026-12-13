@@ -4,6 +4,7 @@ import { interfaceCopy,type Locale } from "@nyxara-fit/shared";
 import { localizedAlternates,localizedPaths } from "@/app/localized-paths";
 import { NavIcon } from "@/components/layout/nav-icon";
 import { PublicEntryLink,PublicShell } from "@/components/layout/public-shell";
+import { InviteCapture } from "@/modules/auth/components/invite-capture";
 import { LandingFitDemo } from "../landing-fit-demo";
 import { LandingMascot } from "../landing-mascot";
 
@@ -23,6 +24,7 @@ export default function LandingPage({ locale }: { locale: Locale }) {
   }).replace(/</g, "\\u003c");
 
   return <PublicShell locale={locale}>
+    <InviteCapture />
     {schema && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: schema }} />}
     <section className="landing-hero" aria-labelledby="landing-title">
       <div className="landing-wrap hero-layout">

@@ -50,6 +50,11 @@ class Credentials(EmailRequest):
     password: Password
 
 
+# nnkienn: chỉ đăng ký mới nhận mã mời
+class RegistrationRequest(Credentials):
+    invite_code: str | None = None
+
+
 # nnkienn: mã sáu số và định danh lượt đăng ký cùng thiết bị gửi yêu cầu
 class VerifyEmailRequest(BaseModel):
     registration_id: UUID
@@ -165,9 +170,9 @@ def csrf(request: Request, response: Response) -> CSRFResponse:
 
 # nnkienn: đăng ký email và gửi mã xác minh qua cổng gửi thư
 @router.post("/register", status_code=202)
-async def register(payload: Credentials, service: Auth) -> RegistrationResponse:
+async def register(payload: RegistrationRequest, service: Auth) -> RegistrationResponse:
     registration_id = await service.register(
-        payload.email.casefold(), payload.password.get_secret_value()
+        payload.email.casefold(), payload.password.get_secret_value(), payload.invite_code
     )
     return RegistrationResponse(message=REGISTER_MESSAGE, registration_id=registration_id)
 

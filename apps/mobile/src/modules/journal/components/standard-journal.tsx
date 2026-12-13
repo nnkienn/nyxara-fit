@@ -1,3 +1,4 @@
+import { QuotaNotice } from "@/modules/home/components/home-settings";
 import { RefreshControl,ScrollView,View } from "react-native";
 import { Text,TextInput } from "@/components/ui/typography";
 import { formatPlanDate, mealItemNutrition, servingText, shiftCalendarDay } from "@nyxara-fit/shared";
@@ -269,6 +270,7 @@ export function StandardJournal({ model }: { model: ReturnType<typeof useJournal
         <Text style={styles.body}>{copy.weightValue}</Text>
         <TextInput accessibilityLabel={copy.weightValue} keyboardType="decimal-pad" value={weightAmount}
           onChangeText={value => { setWeightAmount(value); setWeightConfirmation(undefined); }} maxLength={6} editable={!busy} style={styles.input} />
+        {model.photoQuota && <QuotaNotice />}
         {camera === "weight" ? <JournalCamera onCapture={photo => recognizePhoto("weight", photo)} onClose={() => setCamera(undefined)} disabled={busy} />
           : <><Text style={styles.muted}>{copy.weightPhotoHint}</Text>
             <Button title={copy.weightPhoto} onPress={() => openCamera("weight")} disabled={busy || offline} variant="secondary" /></>}

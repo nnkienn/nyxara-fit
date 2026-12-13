@@ -6,6 +6,7 @@ from typing import Literal
 from uuid import UUID, uuid4
 
 from app.application.auth.authorization import authorize
+from app.application.billing import record_invite, reward_invite
 from app.application.health.profile import HEALTH_CONSENT_VERSION
 from app.domain.auth.accounts import (
     Account,
@@ -105,13 +106,16 @@ class AuthService:
         )
 
     # nnkienn: tạo đăng ký và gắn mã xác minh với mật khẩu của lần đăng ký đó
-    async def register(self, email: str, password: str) -> UUID:
+    async def register(
+        self, email: str, password: str, invite_code: str | None = None,
+    ) -> UUID:
         password_hash = await self.passwords.hash_new(password)
         challenge_id = uuid4()
         code = f"{secrets.randbelow(1_000_000):06d}"
         async with self.store.transaction():
             account, created = await self.store.register_account(email, password_hash)
             if created:
+                await record_invite(self.store, account, invite_code)
                 await self._audit(account.id, "registered")
             if account.email_verified or not await self.limiter.reserve_email(email):
                 return challenge_id
@@ -158,6 +162,7 @@ class AuthService:
                     account.password_hash = challenge.pending_password_hash
                     await self.store.revoke_sessions(account.id, now)
                 account.email_verified = True
+                await reward_invite(self.store, account, now)
                 await self.store.use_challenges(account.id, now, "verify_email")
                 return
             challenge.attempts += 1
@@ -199,7 +204,9 @@ class AuthService:
         return MfaLogin(raw)
 
     # nnkienn: đăng nhập theo subject và yêu cầu liên kết rõ ràng khi email đã tồn tại
-    async def login_identity(self, identity: ExternalIdentity) -> TokenPair | MfaLogin:
+    async def login_identity(
+        self, identity: ExternalIdentity, invite_code: str | None = None,
+    ) -> TokenPair | MfaLogin:
         async with self.store.transaction():
             account = await self.store.identity_account(identity)
             if account is None:
@@ -211,6 +218,8 @@ class AuthService:
                         "Hãy đăng nhập bằng phương thức hiện tại rồi liên kết trong mục Bảo mật."
                     )
                 await self._add_identity(account, identity)
+                await record_invite(self.store, account, invite_code)
+                await reward_invite(self.store, account, datetime.now(UTC))
                 await self._audit(account.id, "registered")
             return await self._after_first_factor(account, datetime.now(UTC))
 
@@ -793,6 +802,7 @@ class AuthService:
                 changed = await self.store.replace_email(account.id, challenge.target_email)
                 await self.store.use_challenges(account.id, now, "change_email")
                 if changed:
+                    await reward_invite(self.store, account, now)
                     for purpose in ("reset_password", "verify_email", "mfa_login"):
                         await self.store.use_challenges(account.id, now, purpose)
                     await self.store.revoke_sessions(account.id, now, keep=actor.session_id)

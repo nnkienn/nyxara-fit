@@ -6,6 +6,7 @@ import { browserApi, errorText } from "@/client/api";
 import { NavIcon,Notice } from "@/components/layout/shell";
 import { mealTypes } from "../use-meal-actions";
 
+import { QuotaNotice } from "@/modules/settings/components/billing-plan";
 import { DishPicker } from "./dish-picker";
 import { LabelEntry } from "./manual-meal";
 import { MealRecognition } from "./meal-recognition";
@@ -35,6 +36,7 @@ export function MealComposer({ model }: { model: ReturnType<typeof useMealJourna
       </label>)}
     </fieldset>}
     {!draft && <div className="flow fit-nutrition-photo">
+      {model.photoQuota && <QuotaNotice />}
       <p id="meal-photo-hint" className="muted">{copy.mealPhotoHint}</p>
       <input id="meal-photo" className="fit-meal-photo-input" type="file" accept="image/*" capture="environment"
         aria-describedby="meal-photo-hint" disabled={busy} onChange={event => {

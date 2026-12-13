@@ -46,9 +46,22 @@ class InvalidVideoURL(DomainError):
 
 # nnkienn: trả thời gian chờ cho client bị giới hạn đăng nhập
 class RateLimited(DomainError):
+    message = "Bạn thử quá nhiều lần. Vui lòng thử lại sau."
+
+    # nnkienn: dùng chung thời gian chờ cho lỗi chống spam và trần ngày
     def __init__(self, retry_after: int) -> None:
-        super().__init__("Bạn thử quá nhiều lần. Vui lòng thử lại sau.")
+        super().__init__(self.message)
         self.retry_after = retry_after
+
+
+# nnkienn: tách trần theo gói khỏi giới hạn chống spam
+class AIQuotaExceeded(RateLimited):
+    message = "Hôm nay bạn đã hết lượt AI cho tính năng này. Mai mình thử lại nhé!"
+
+
+# nnkienn: chặn dùng thử lặp lại hoặc khi Pro còn hiệu lực
+class TrialUnavailable(DomainError):
+    pass
 
 
 # nnkienn: tài khoản có email cần xác minh trước khi ghi dữ liệu sức khỏe

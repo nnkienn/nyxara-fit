@@ -4,6 +4,9 @@ from anyio import to_thread
 from fastapi import Request
 from PIL import Image, ImageOps, UnidentifiedImageError
 
+from app.application.auth.accounts import AuthService
+from app.application.billing import reserve_ai
+from app.domain.auth.accounts import Actor
 from app.domain.errors import InvalidPhoto, PhotoUnavailable
 from app.domain.ports.llm import VisionClient
 
@@ -41,11 +44,11 @@ def local_vision(request: Request) -> VisionClient:
 
 
 # nnkienn: giới hạn luồng tải lên, thu nhỏ còn 768 px để ít token ảnh trước khi gọi model
-async def read_photo_upload(request: Request, profile_id: str, timezone: str) -> bytes:
+async def read_photo_upload(request: Request, actor: Actor, auth: AuthService) -> bytes:
     image_format = PHOTO_TYPES.get(request.headers.get("content-type", "").split(";", 1)[0].lower())
     if image_format is None:
         raise InvalidPhoto("Chỉ nhận ảnh JPEG, PNG hoặc WebP.")
-    await request.app.state.auth_limiter.limit_food_tracking_photos(profile_id, timezone)
+    await reserve_ai(auth.store, auth.limiter, actor, "photos")
     data = bytearray()
     async for chunk in request.stream():
         if len(data) + len(chunk) > MAX_IMAGE_BYTES:

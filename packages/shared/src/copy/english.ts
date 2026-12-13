@@ -6,6 +6,16 @@ type Translated<T> = { [Key in keyof T]: T[Key] extends string ? string : Transl
 export type InterfaceCopy = Translated<typeof standard>;
 
 const english: InterfaceCopy = {
+  billing: {
+    title: "Your plan", free: "Free", pro: "Pro", until: "Pro until", remaining: "Remaining today",
+    photos: "Meal and scale photos", coach: "Coach messages", estimates: "Dish estimates",
+    trial: "Try Pro for 7 days", confirm: "Start your free 7-day Pro trial?",
+    trialHint: "You can try Pro once. There’s no charge when your trial ends.",
+    invite: "Invite friends", rewards: "Rewards earned", copy: "Copy link", copied: "Link copied!",
+    share: "Share link", inviteHint: "Friends who sign up with your link and verify their email get 7 days of Pro. You get 7 days too if you have rewards left.",
+    upgrade: "Upgrade", soon: "Payments coming soon", view: "View your plan",
+    exhausted: "You’ve used all your turns for today. Let’s try again tomorrow!",
+  },
   nutrition: {
     possibly_underlogged: "Some meals may be missing",
     usdaSource: "From USDA",
@@ -756,6 +766,11 @@ const english: InterfaceCopy = {
 };
 
 const englishSimple: Translated<typeof simple> = {
+  billing: {
+    title: "Your plan", remaining: "You have these left today", photos: "Meal or scale photos",
+    coach: "Messages to me", estimates: "Dish estimates",
+    exhausted: "You’re out of turns for today, so let’s try again tomorrow!",
+  },
   home: "What would you like to do today?", start: "Start", back: "Back",
   rest: "No workout is scheduled today.", noExercise: "There’s no suitable exercise for today yet.",
   noPlan: "You don’t have a plan for this week yet.", makePlan: "Create a plan",

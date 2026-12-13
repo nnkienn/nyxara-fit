@@ -482,6 +482,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/billing/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Plan */
+        get: operations["getBillingPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Trial */
+        post: operations["startBillingTrial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/oauth/options": {
         parameters: {
             query?: never;
@@ -2057,6 +2091,27 @@ export interface components {
             /** Amount */
             amount: number;
         };
+        /** BillingPlan */
+        BillingPlan: {
+            /**
+             * Plan
+             * @enum {string}
+             */
+            plan: "free" | "pro";
+            /** Pro Until */
+            pro_until: string | null;
+            /** Trial Available */
+            trial_available: boolean;
+            quota: components["schemas"]["DailyQuota"];
+            /** Invite Code */
+            invite_code: string;
+            /** Invite Url */
+            invite_url: string;
+            /** Rewarded Invites */
+            rewarded_invites: number;
+            /** Max Invites */
+            max_invites: number;
+        };
         /** CSRFResponse */
         CSRFResponse: {
             /** Csrf Token */
@@ -2283,6 +2338,12 @@ export interface components {
             has_workout: boolean;
             /** Protein Shortfall G */
             protein_shortfall_g: number | null;
+        };
+        /** DailyQuota */
+        DailyQuota: {
+            photos: components["schemas"]["Quota"];
+            coach: components["schemas"]["Quota"];
+            estimates: components["schemas"]["Quota"];
         };
         /** DeleteAccountRequest */
         DeleteAccountRequest: {
@@ -3245,6 +3306,8 @@ export interface components {
         };
         /** OAuthCompleteRequest */
         OAuthCompleteRequest: {
+            /** Invite Code */
+            invite_code?: string | null;
             /** State */
             state: string;
             /** Verifier */
@@ -3516,6 +3579,15 @@ export interface components {
             /** Last Sent Day */
             last_sent_day: string | null;
         };
+        /** Quota */
+        Quota: {
+            /** Limit */
+            limit: number;
+            /** Used */
+            used: number;
+            /** Remaining */
+            remaining: number;
+        };
         /** RecipeTrial */
         RecipeTrial: {
             /**
@@ -3564,6 +3636,21 @@ export interface components {
              */
             type: "public-key";
             response: components["schemas"]["RegistrationResponse-Input"];
+        };
+        /** RegistrationRequest */
+        RegistrationRequest: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /**
+             * Password
+             * Format: password
+             */
+            password: string;
+            /** Invite Code */
+            invite_code?: string | null;
         };
         /** RegistrationResponse */
         "RegistrationResponse-Input": {
@@ -4459,7 +4546,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Credentials"];
+                "application/json": components["schemas"]["RegistrationRequest"];
             };
         };
         responses: {
@@ -5240,6 +5327,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getBillingPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingPlan"];
+                };
+            };
+        };
+    };
+    startBillingTrial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingPlan"];
                 };
             };
         };

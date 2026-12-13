@@ -15,6 +15,7 @@ from pydantic import (
     model_validator,
 )
 
+from app.application.billing import reserve_ai
 from app.application.health.profile import photo_write
 from app.application.nutrition.estimates import NutritionQuote
 from app.application.nutrition.meals import (
@@ -39,7 +40,7 @@ from app.domain.nutrition.meals import (
     normalize_barcode,
 )
 from app.domain.text import terms
-from app.presentation.api.auth_dependencies import CurrentActor
+from app.presentation.api.auth_dependencies import Auth, CurrentActor
 from app.presentation.api.dependencies import BackupAI, Meals
 from app.presentation.api.photo_upload import PHOTO_REQUEST, read_photo_upload
 
@@ -236,12 +237,13 @@ class MealQuoteInput(BaseModel):
 # nnkienn: xem trước nguồn số và sai số của món lạ, không tự lưu
 @router.post("/meals/estimate", operation_id="estimateMeal")
 async def estimate_meal(
-    payload: MealQuoteInput, actor: CurrentActor, service: Meals, backup: BackupAI,
+    payload: MealQuoteInput, auth: Auth, actor: CurrentActor, service: Meals, backup: BackupAI,
     request: Request, response: Response,
 ) -> NutritionQuote:
     response.headers["Cache-Control"] = "no-store"
     return await service.quote(
         actor, payload.name, payload.barcode, payload.amount, request.app.state.llm, backup,
+        partial(reserve_ai, auth.store, auth.limiter, actor, "estimates"),
     )
 
 
@@ -259,11 +261,12 @@ async def log_meal_text(
 # nnkienn: ảnh bữa ăn → xem trước để chọn món/cỡ; ảnh đã bỏ metadata và thu nhỏ trước khi tới model
 @router.post("/meals/log/photo", operation_id="logMealPhoto", openapi_extra=PHOTO_REQUEST)
 async def log_meal_photo(
-    request: Request, actor: CurrentActor, service: Meals, backup: BackupAI, response: Response,
+    auth: Auth, request: Request, actor: CurrentActor, service: Meals, backup: BackupAI,
+    response: Response,
     day: date | None = None, meal_type: MealType | None = None,
 ) -> MealLog:
-    timezone = await service.require_recognition(actor)
-    image = await read_photo_upload(request, str(actor.profile_id), timezone)
+    await service.require_recognition(actor)
+    image = await read_photo_upload(request, actor, auth)
     response.headers["Cache-Control"] = "no-store"
     state = request.app.state
     preview = await state.photo_cache.recognize(

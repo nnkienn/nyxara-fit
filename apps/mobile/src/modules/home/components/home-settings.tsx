@@ -2,9 +2,9 @@ import { LanguageSwitch,useLanguage } from "@/components/localization/language";
 import { Directory } from "expo-file-system";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { View } from "react-native";
+import { Share, View } from "react-native";
 import { Text, TextInput } from "@/components/ui/typography";
-import { apiData, languageNames, type components } from "@nyxara-fit/shared";
+import { apiData, FitApiError, languageNames, type components } from "@nyxara-fit/shared";
 import { useFitAppearance,useThemeStyle } from "@/components/ui/appearance";
 import { ButtonSurface,Button,Icon,Notice,Screen,useFitStyles } from "@/components/ui/primitives";
 import { AppearanceSettings } from "@/components/ui/appearance-settings";
@@ -15,6 +15,8 @@ import { createSettingsStyles } from "./home-styles";
 import { nativeApi, nativeError } from "@/client/api";
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";
 import { authorize, availableProviders, type Provider } from "@/modules/auth/services/provider-login";
+import { useNutritionQueue } from "@/modules/journal/hooks/use-nutrition-queue";
+import { resumeQueuedPhotos } from "@/modules/journal/services/nutrition-sync";
 import { RescuePreference } from "./rescue-preference";
 
 // nnkienn: cả hàng có thể bấm và trạng thái nhấn rõ trên thiết bị cảm ứng
@@ -41,6 +43,8 @@ export function HomeSettings({ model }: { model: ReturnType<typeof useHome> & { 
     confirmSignOut, lock, setError, managed, locale, askConfirmation, changeLanguage, mode,
   } = model;
   const simple = mode === "simple";
+  const [billing, setBilling] = useState(false);
+  if (simple && billing) return <Screen><BillingPlan simple /></Screen>;
   if (view === "data" || view === "withdraw") return <MyData key={view} id={id} simple={simple}
     withdraw={view === "withdraw"} onWithdraw={() => setView("withdraw")}
     onSaved={() => model.finishWithdrawal(id)} />;
@@ -54,6 +58,7 @@ export function HomeSettings({ model }: { model: ReturnType<typeof useHome> & { 
       </View>
       {!!error && <Notice text={error} alert />}
       {view === "settings" ? <>
+        <BillingPlan key={id} />
         {status.stage === "ready" && <View style={settingsStyles.group}>
           <Text accessibilityRole="header" style={styles.header}>{t.profile}</Text>
           <View style={[styles.panel, settingsStyles.list]}>
@@ -101,6 +106,7 @@ export function HomeSettings({ model }: { model: ReturnType<typeof useHome> & { 
         open: async () => { setError(await lock.toggle()); } },
       ...(managed ? [] : [{ title: t.security.deleteAccount, open: () => router.push("/delete-account") }]),
     ] : [
+      { title: easy.billing.title, open: () => setBilling(true) },
       { title: t.myData.title, open: () => setView("data") },
       { title: t.entry.changeMode, open: () => changeMode(id) },
       { title: t.security.title, open: () => setView("account") },
@@ -257,4 +263,102 @@ function MyData({ id, simple, withdraw, onWithdraw, onSaved }: {
       </>}
     </View>
   </Screen>;
+}
+
+// nnkienn: xem gói tại cài đặt hoặc ngay trong hộp thoại đang hết lượt
+export function BillingPlan({ simple = false }: { simple?: boolean }) {
+  const { t, easy, locale } = useLanguage();
+  const copy = t.billing;
+  const labels = simple ? easy.billing : copy;
+  const styles = useFitStyles();
+  const body = simple ? styles.simpleBody : styles.body;
+  const [confirm, dialog] = useConfirmDialog();
+  const [data, setData] = useState<components["schemas"]["BillingPlan"]>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const { state: queue, refresh } = useNutritionQueue();
+
+  useEffect(() => {
+    if (data?.quota.photos.remaining && queue.profile && resumeQueuedPhotos(queue.profile)) void refresh();
+  }, [data, queue.profile, refresh]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    setError("");
+    void nativeApi.GET("/billing/plan", { signal }).then(apiData).then(plan => {
+      if (!signal.aborted) setData(plan);
+    }).catch(failure => { if (!signal.aborted) setError(nativeError(failure, t)); });
+    return () => controller.abort();
+  }, [attempt, t]);
+
+  // nnkienn: xác nhận một lần và hiển thị ngay hạn mới
+  async function trial() {
+    if (busy || await confirm({ title: copy.confirm, detail: copy.trialHint, large: simple,
+      cancelLabel: t.security.cancel, actionLabel: copy.trial }) !== "confirmed") return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      setData(apiData(await nativeApi.POST("/billing/trial")));
+    } catch (failure) {
+      if (failure instanceof FitApiError && failure.status === 409) setAttempt(n => n + 1);
+      else setError(nativeError(failure, t));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // nnkienn: chia sẻ liên kết qua bảng chia sẻ hệ thống
+  async function share() {
+    if (!data) return;
+    setError("");
+    setNotice("");
+    try {
+      await Share.share({ message: data.invite_url });
+    } catch (failure) {
+      setError(nativeError(failure, t));
+    }
+  }
+
+  const actions = [
+    ...(data?.trial_available ? [{ title: copy.trial, open: trial }] : []),
+    { title: copy.upgrade, open: () => setNotice(copy.soon) },
+    { title: copy.share, open: share },
+  ];
+  return <View style={styles.panel}>
+    {dialog}
+    <Text accessibilityRole="header" style={simple ? styles.title : styles.header}>{labels.title}{data && " · " + copy[data.plan]}</Text>
+    {data ? <>
+      {data.plan === "pro" && data.pro_until && <Text style={body}>{copy.until} {new Date(data.pro_until)
+        .toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })}</Text>}
+      <Text style={body}>{labels.remaining}</Text>
+      {(["photos", "coach", "estimates"] as const).map(key => <View key={key}
+        style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <Text style={[body, { flex: 1 }]}>{labels[key]}</Text>
+        <Text style={body}>{data.quota[key].remaining}/{data.quota[key].limit}</Text>
+      </View>)}
+      <Text style={simple ? body : styles.header}>{copy.invite} · {copy.rewards} {data.rewarded_invites}/{data.max_invites}</Text>
+      <Text style={body}>{copy.inviteHint}</Text>
+      <Text selectable style={body}>{data.invite_url}</Text>
+      {simple ? <SimpleSettings title={labels.title} choices={actions} busy={busy} />
+        : actions.map(action => <Button key={action.title} title={action.title} disabled={busy}
+            variant={action.title === copy.trial ? "primary" : "secondary"} onPress={action.open} />)}
+    </> : !error && <Notice text={t.loading} large={simple} />}
+    {!!notice && <Notice text={notice} large={simple} />}
+    {!!error && <Notice text={error} large={simple} alert />}
+    {!data && !!error && <Button title={t.retry} large={simple} onPress={() => setAttempt(n => n + 1)} />}
+  </View>;
+}
+
+// nnkienn: giữ nguyên bữa đang nhập hoặc tin nhắn khi xem gói
+export function QuotaNotice() {
+  const { t } = useLanguage();
+  const [open, setOpen] = useState(false);
+  return open ? <BillingPlan /> : <>
+    <Notice text={t.billing.exhausted} alert />
+    <Button title={t.billing.view} variant="secondary" onPress={() => setOpen(true)} />
+  </>;
 }

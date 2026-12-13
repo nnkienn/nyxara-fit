@@ -30,6 +30,10 @@ class Account:
     password_hash: str | None = field(repr=False)
     role: Role
     email_verified: bool
+    pro_until: datetime | None = None
+    trial_used_at: datetime | None = None
+    invite_code: UUID = field(init=False, repr=False, compare=False)
+    rewarded_invites: int = 0
 
 
 # nnkienn: trạng thái phiên để thu hồi access và refresh

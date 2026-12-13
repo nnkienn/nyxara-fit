@@ -28,6 +28,7 @@ class OAuthStartRequest(BaseModel):
 
 # nnkienn: hoàn tất với bằng chứng giữ riêng ở tab web hoặc ứng dụng
 class OAuthCompleteRequest(BaseModel):
+    invite_code: str | None = None
     state: OpaqueToken
     verifier: OpaqueToken
     apple_code: Annotated[str, Field(min_length=1, max_length=2048)] | None = None
@@ -197,7 +198,7 @@ async def complete_login(
         mobile=is_mobile(request),
         apple_code=payload.apple_code,
     )
-    result = await service.login_identity(identity)
+    result = await service.login_identity(identity, payload.invite_code)
     if isinstance(result, MfaLogin):
         response.headers["Cache-Control"] = "no-store"
         return result

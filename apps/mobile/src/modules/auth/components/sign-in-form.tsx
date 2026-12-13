@@ -1,6 +1,6 @@
 import { useLanguage } from "@/components/localization/language";
 import * as AppleAuthentication from "expo-apple-authentication";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { useFitAppearance } from "@/components/ui/appearance";
@@ -23,6 +23,8 @@ export function SignInForm({ onSignedIn, checkingSession, sessionError, initialM
   const styles = useFitStyles();
   const { theme, dark } = useFitAppearance();
   const { t } = useLanguage();
+  const { invite } = useLocalSearchParams();
+  const inviteCode = typeof invite === "string" ? invite : undefined;
   const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -65,7 +67,9 @@ export function SignInForm({ onSignedIn, checkingSession, sessionError, initialM
         return;
       }
       if (mode === "register" && (!registration || resend)) {
-        const result = apiData(await publicApi.POST("/auth/register", { headers: mobileHeaders, body }));
+        const result = apiData(await publicApi.POST("/auth/register", {
+          headers: mobileHeaders, body: { ...body, invite_code: inviteCode },
+        }));
         setRegistration(result.registration_id);
         setCode("");
         if (resend) setNotice(t.entry.emailSent);
@@ -105,7 +109,7 @@ export function SignInForm({ onSignedIn, checkingSession, sessionError, initialM
     setBusy(true);
     setError("");
     try {
-      const result = await loginProvider(provider);
+      const result = await loginProvider(provider, inviteCode);
       if (provider === "google") router.dismissTo("/");
       if (result) setChallenge(result);
       else if (result !== null) await onSignedIn();

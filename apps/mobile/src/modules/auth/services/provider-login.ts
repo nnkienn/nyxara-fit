@@ -53,11 +53,11 @@ export async function authorize(provider: Provider, purpose: "login" | "delete" 
 }
 
 // nnkienn: hoàn tất đăng nhập native từ kết quả đã xác minh trên server
-export async function loginProvider(provider: Provider) {
+export async function loginProvider(provider: Provider, inviteCode?: string) {
   const proof = await authorize(provider, "login");
   if (!proof) return null;
   return acceptLogin(apiData(await nativeApi.POST("/auth/oauth/complete", {
-    body: proof, headers: await loginHeaders(),
+    body: { ...proof, invite_code: inviteCode }, headers: await loginHeaders(),
   })));
 }
 

@@ -1,3 +1,5 @@
+import { QuotaNotice } from "@/modules/home/components/home-settings";
+import { quotaExceeded } from "@/modules/journal/services/quota";
 import { router } from "expo-router";
 import { useRef, useState, type ComponentRef } from "react";
 import { Image, ScrollView, StyleSheet, View } from "react-native";
@@ -10,7 +12,7 @@ import { Text, TextInput } from "@/components/ui/typography";
 import { fitMascot, FitMascotActivity } from "@/modules/health/components/fit-mascot-activity";
 
 type Answer = components["schemas"]["CoachAnswer"];
-type Turn = { id: number; question: string; answer?: Answer; error?: string; undone?: boolean; undoError?: string };
+type Turn = { id: number; question: string; answer?: Answer; error?: string; limited?: boolean; undone?: boolean; undoError?: string };
 type History = components["schemas"]["CoachTurn"][];
 
 // nnkienn: 4 cặp hỏi–đáp gần nhất gửi kèm để coach hiểu ngữ cảnh (backend giới hạn 8 lượt)
@@ -45,7 +47,7 @@ export function useExerciseThread(exerciseId?: string, keepHistory = false) {
       setTurns(current => current.map(item => item.id === turn.id ? { ...turn, answer } : item));
     } catch (failure) {
       const error = nativeError(failure, t);
-      setTurns(current => current.map(item => item.id === turn.id ? { ...turn, error } : item));
+      setTurns(current => current.map(item => item.id === turn.id ? { ...turn, error, limited: quotaExceeded(failure) } : item));
     } finally {
       writing.current = false;
     }
@@ -133,7 +135,7 @@ export function ExerciseQuestions({ exerciseId }: { exerciseId?: string }) {
     <TextInput accessibilityLabel={t.guide.question} style={styles.input} value={question}
       onChangeText={setQuestion} maxLength={400} editable={!busy} />
     <Button title={busy ? t.loading : t.guide.sendQuestion} disabled={busy || !question.trim()} onPress={() => ask(question)} />
-    {latest?.error && <Notice text={latest.error} alert />}
+    {latest?.limited ? <QuotaNotice /> : latest?.error && <Notice text={latest.error} alert />}
     {latest?.answer && <>
       <Notice text={latest.answer.message} alert={latest.answer.status === "urgent"} />
       <ExerciseSources exerciseId={exerciseId} sources={latest.answer.sources} />
@@ -178,7 +180,7 @@ export function ExerciseChat({ thread }: { thread: ReturnType<typeof useExercise
               style={styles.body}>{turn.answer.message}</Text>
             <ExerciseSources sources={turn.answer.sources} />
             <AnswerActions turn={turn} undo={undo} />
-          </View> : turn.error ? <View style={[ui.message, ui.error]}>
+          </View> : turn.limited ? <View style={ui.message}><QuotaNotice /></View> : turn.error ? <View style={[ui.message, ui.error]}>
             <Text accessibilityRole="alert" accessibilityLiveRegion="assertive"
               style={[styles.body, styles.dangerText]}>{turn.error}</Text>
             <ButtonSurface style={ui.retry} disabled={busy} onPress={() => ask(turn.question, turn.id)}>
