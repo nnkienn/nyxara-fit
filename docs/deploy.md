@@ -72,7 +72,10 @@ docker compose --env-file .env.production -f compose.yml -f compose.prod.yml exe
   pg_restore -U fit -d fit --clean --if-exists < ~/nyxara-fit-backups/<tệp>.dump
 ```
 
-## 5. Giới hạn khi chỉ dùng API AI
+## 5. Tìm món khi chỉ dùng API AI
 
-- Tìm món dùng khớp chữ, không có tìm theo nghĩa vì embedding `bge-m3` chỉ chạy qua Ollama local.
-- Ước tính món ngoài kho (`/meals/estimate`) và `seed_usda` cần embedding nên tạm tắt.
+- Đặt `LLM_BACKUP_EMBEDDING_MODEL` (và `LLM_BACKUP_EMBEDDING_DIMENSIONS` nếu model cho chọn số chiều) để có tìm món theo
+  nghĩa và ước tính món ngoài kho. Kho món công khai được gửi đi để dựng chỉ mục; câu tìm của người dùng chỉ gửi khi hồ sơ
+  đã đồng ý dùng AI bên thứ ba, hồ sơ khác vẫn tìm theo chữ.
+- Nạp USDA một lần (và mỗi khi đổi model hoặc số chiều):
+  `docker compose --env-file .env.production -f compose.yml -f compose.prod.yml run --rm --no-deps api python -m app.presentation.cli.seed_usda`

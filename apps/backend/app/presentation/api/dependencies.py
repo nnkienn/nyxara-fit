@@ -91,7 +91,7 @@ VideoReviews = Annotated[VideoReviewService, Depends(video_review_service)]
 
 
 # nnkienn: tạo service và dùng một kết nối cho quyền hồ sơ cùng nhật ký
-async def meal_service(request: Request) -> AsyncIterator[MealService]:
+async def meal_service(request: Request, backup: BackupAI) -> AsyncIterator[MealService]:
     state = request.app.state
     async with state.session_factory() as session:
         async with session.begin():
@@ -112,7 +112,7 @@ async def meal_service(request: Request) -> AsyncIterator[MealService]:
             if indexed is None or indexed[0] != export.version:
                 search = FoodSearch(
                     {key: (food.label.name, *food.aliases) for key, food in foods.items()},
-                    search.embedder,
+                    search.embedder, search.reserve_backup_query,
                 )
                 state.published_food_search = (export.version, search)
             else:
@@ -122,9 +122,9 @@ async def meal_service(request: Request) -> AsyncIterator[MealService]:
             state.auth_limiter.limit_food_lookup, foods,
             search, state.auth_limiter.limit_food_search, dishes=dishes,
             tracking=SQLTrackingStore(session), exercise_met=state.exercise_met,
-            dish_catalog=export, photos=state.photo_cache,
+            dish_catalog=export, photos=state.photo_cache, search_backup=backup,
             estimator=DishEstimator(SQLEstimateStore(session), search,
-                                    state.settings.llm_embedding_model),
+                                    state.settings.food_embedding_model),
         )
 
 

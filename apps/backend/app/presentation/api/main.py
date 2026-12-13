@@ -50,6 +50,7 @@ from app.infrastructure.adapters.llm.openai_compatible import (
     LocalReranker,
     OpenAICompatibleEmbedder,
     OpenAICompatibleLLM,
+    backup_client,
 )
 from app.infrastructure.adapters.llm.photo_cache import RedisPhotoCache
 from app.infrastructure.adapters.meals.catalog import load_dishes, load_foods
@@ -106,9 +107,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     limiter = RedisAuthLimiter(redis)
 
     # nnkienn: giữ một lượt ngay trước mỗi yêu cầu gửi qua kết nối API dự phòng
-    async def reserve_backup_call(_: httpx.Request) -> None:
+    async def reserve_backup_call(_: httpx.Request | None = None) -> None:
         assert settings.llm_backup_daily_limit is not None
         await limiter.reserve_backup_call(settings.llm_backup_daily_limit)
+
     llm_http = (
         httpx.AsyncClient(
             base_url=str(settings.llm_local_base_url),
@@ -125,13 +127,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
         if llm_http and settings.llm_rerank_url else None
     )
-    backup_http = (
-        httpx.AsyncClient(
-            base_url=str(settings.llm_backup_base_url), timeout=httpx.Timeout(8, connect=2),
-            headers={"Authorization": f"Bearer {settings.llm_backup_api_key.get_secret_value()}"},
-            event_hooks={"request": [reserve_backup_call]},
-            trust_env=False,
-        ) if settings.llm_backup_base_url else None
+    backup_http = backup_client(settings) if settings.llm_backup_base_url else None
+    if backup_http:
+        backup_http.event_hooks["request"].append(reserve_backup_call)
+    embedding_http = (
+        backup_client(settings) if not llm_http and settings.llm_backup_embedding_model else None
     )
     food_http = httpx.AsyncClient(
         base_url=FOOD_CATALOG_URL,
@@ -160,11 +160,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             )
             for dish in app.state.fixture_dishes.values()
         } | app.state.foods
-        embedder = (OpenAICompatibleEmbedder(llm_http, settings.llm_embedding_model)
-                    if llm_http else None)
+        local_embedder = (OpenAICompatibleEmbedder(llm_http, settings.llm_embedding_model)
+                          if llm_http else None)
+        embedder = local_embedder
+        if embedding_http:
+            embedder = OpenAICompatibleEmbedder(
+                embedding_http, settings.food_embedding_model,
+                settings.llm_backup_embedding_dimensions,
+            )
         food_search = FoodSearch(
             {key: (food.label.name, *food.aliases) for key, food in app.state.foods.items()},
-            embedder,
+            embedder, reserve_backup_call if embedding_http else None,
         )
         app.state.food_search = food_search
         if embedder is not None:
@@ -190,7 +196,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             if llm_http and settings.llm_vision_model else None
         )
         app.state.exercise_retriever = ExerciseRetriever(
-            embedder, LocalReranker(rerank_http) if rerank_http else None,
+            local_embedder, LocalReranker(rerank_http) if rerank_http else None,
         )
         yield
     finally:
@@ -206,6 +212,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             await rerank_http.aclose()
         if backup_http:
             await backup_http.aclose()
+        if embedding_http:
+            await embedding_http.aclose()
         await redis.aclose()
         await engine.dispose()
 

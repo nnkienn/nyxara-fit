@@ -70,17 +70,26 @@ class Settings(ServiceSettings):
     llm_rerank_url: AnyHttpUrl | Literal[""] = ""
     llm_backup_base_url: AnyHttpUrl | Literal[""] = ""
     llm_backup_model: str = ""
+    llm_backup_embedding_model: str = ""
+    llm_backup_embedding_dimensions: int | None = Field(default=None, gt=0)
     llm_backup_provider: str = Field(default="", max_length=100)
     llm_backup_api_key: SecretStr = SecretStr("")
     llm_backup_daily_limit: int | None = Field(default=None, gt=0)
     demo_account_email: SecretStr = SecretStr("")
     demo_account_password: SecretStr = SecretStr("")
 
-    # nnkienn: compose truyền biến rỗng khi chưa bật API dự phòng
-    @field_validator("llm_backup_daily_limit", mode="before")
+    # nnkienn: compose truyền biến rỗng cho trường số chưa đặt
+    @field_validator("llm_backup_daily_limit", "llm_backup_embedding_dimensions", mode="before")
     @classmethod
-    def empty_daily_limit(cls, value: object) -> object:
+    def empty_number(cls, value: object) -> object:
         return None if value == "" else value
+
+    # nnkienn: dùng cùng model cho chỉ mục món, seed và truy vấn USDA
+    @property
+    def food_embedding_model(self) -> str:
+        if not self.llm_local_base_url and self.llm_backup_embedding_model:
+            return self.llm_backup_embedding_model
+        return self.llm_embedding_model
 
     # nnkienn: thay nhà cung cấp hoặc máy đích thì yêu cầu người dùng chọn lại
     @property
@@ -96,8 +105,12 @@ class Settings(ServiceSettings):
         url = self.llm_backup_base_url
         fields = (url, self.llm_backup_model.strip(), self.llm_backup_provider.strip(),
                   self.llm_backup_api_key.get_secret_value().strip())
-        if any(fields) and not all(fields):
+        if (any(fields) or self.llm_backup_embedding_model) and not all(fields):
             raise ValueError("Cần đủ LLM_BACKUP_BASE_URL, MODEL, PROVIDER và API_KEY.")
+        if self.llm_backup_embedding_model != self.llm_backup_embedding_model.strip():
+            raise ValueError("LLM_BACKUP_EMBEDDING_MODEL không được thừa khoảng trắng.")
+        if self.llm_backup_embedding_dimensions is not None and not self.llm_backup_embedding_model:
+            raise ValueError("LLM_BACKUP_EMBEDDING_DIMENSIONS cần LLM_BACKUP_EMBEDDING_MODEL.")
         if url and self.llm_backup_daily_limit is None:
             raise ValueError("Cần LLM_BACKUP_DAILY_LIMIT khi bật API dự phòng.")
         if url and (url.scheme != "https" or url.username or url.password or url.query
