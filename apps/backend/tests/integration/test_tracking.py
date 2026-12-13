@@ -8,6 +8,7 @@ from test_meals import MOBILE, prepare_health, sign_in
 from app.application.nutrition import meals
 from app.application.tracking import logs as tracking
 from app.application.training import training_plan
+from app.config import get_settings
 from app.domain.training.workout import Workout, WorkoutExercise
 from app.infrastructure.adapters.health.models import plan_sessions, plans, screenings, workout_logs
 from app.infrastructure.adapters.health.store import workout_schema
@@ -201,6 +202,15 @@ async def test_report_periods_and_totals(auth_case):
     assert daily_meals["protein_shortfall_g"] == daily_meals["macro_targets"]["protein_g"] - 10.12
     assert daily_meals["remaining_calories"] == daily_meals["calorie_target"] - 320
     assert summary.json()["trend_kg"] is None
+    card = await client.get("/profiles/me/weekly-card", headers=headers, params={"day": str(TODAY)})
+    assert card.status_code == 200 and card.headers["cache-control"] == "no-store"
+    assert card.json() == {
+        "start_day": weekly["current"]["start_day"], "end_day": weekly["current"]["end_day"],
+        "completed_workouts": weekly["current"]["totals"]["completed_workouts"],
+        "workout_streak_weeks": summary.json()["workout_streak_weeks"],
+        "days_in_target": nutrition["days_in_target"],
+        "homepage_url": str(get_settings().auth_public_web_url),
+    }
     leap = (await client.get(url, headers=headers, params={"period": "month", "day": "2024-02-20"}))
     assert leap.json()["current"]["end_day"] == "2024-02-29" and len(leap.json()["days"]) == 29
     assert (await client.get(url, headers=headers, params={"day": "2026-03-03"})).status_code == 422
@@ -253,6 +263,15 @@ async def test_managed_report_hides_private_nutrition(auth_case):
     assert summary.json()["report"]["current"]["totals"]["nutrition"] is None
     assert summary.json()["nutrition"] is None
     assert (await client.get(url, headers=stranger)).status_code == 404
+    card = "/profiles/me/weekly-card"
+    assert (await client.get(card)).status_code == 401
+    assert (await client.get(card, headers=owner)).status_code == 200
+    for headers in (manager, stranger):
+        direct = await client.get(f"/profiles/{profile_id}/weekly-card", headers=headers)
+        assert direct.status_code == 404
+        # Cả hai chưa có hồ sơ sức khỏe riêng, không được dùng hồ sơ đã chỉ định.
+        result = await client.get(card, headers=headers, params={"profile_id": profile_id})
+        assert result.status_code == 409
 
 
 # nnkienn: tóm tắt Hôm nay trả đúng các trường lịch tập của hồ sơ đăng nhập

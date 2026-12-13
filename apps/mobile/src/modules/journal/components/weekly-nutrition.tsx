@@ -6,6 +6,7 @@ import { nativeApi, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
 import { Button, Notice, useFitStyles } from "@/components/ui/primitives";
 import { Text } from "@/components/ui/typography";
+import { WeeklyShare } from "./weekly-share";
 
 // nnkienn: đọc tổng kết dinh dưỡng tuần cùng số buổi đã tập từ API
 export function WeeklyNutrition({ profileId }: { profileId: string }) {
@@ -34,6 +35,7 @@ export function WeeklyNutrition({ profileId }: { profileId: string }) {
         {weeklyNutrition(summary, t, locale).map(([label, value]) =>
           <Text key={label} style={styles.body}>{label} · {value}</Text>)}
         {locale === "vi" && <Text style={styles.muted}>{summary.message}</Text>}
+        <WeeklyShare profileId={profileId} day={summary.report.current.start_day} />
         {summary.nutrition?.days.map(entry => <Text style={styles.body} key={entry.day}>{nutritionDayLabel(entry, t, locale)}</Text>)}
       </>}
   </View>;

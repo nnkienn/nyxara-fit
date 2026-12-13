@@ -88,6 +88,17 @@ const english: InterfaceCopy = {
     decisions: { insufficient_data: "Insufficient data", keep: "Keep target", increase: "Increase target", decrease: "Decrease target" },
   },
   brand: "Nyxara Fit",
+  shareWeek: {
+    open: "Share this week", title: "My week", preview: "Weekly card preview",
+    caption: "Growing a little every day", streak: "Workout streak in weeks",
+    format: "Image size", story: "Story 9:16", square: "Square 1:1",
+    fields: {
+      dates: "Show dates", workouts: "Show completed workouts",
+      streak: "Show my workout streak", meals: "Show days within my nutrition target", name: "Show my name",
+    },
+    name: "Name on the card", nameHint: "Enter a name or nickname using Vietnamese or English letters.",
+    share: "Share", download: "Download PNG", failed: "Couldn’t share your weekly card. Please try again.",
+  },
   settings: {
     description: "Manage your profile, display preferences, and Nyxara Fit account.",
     profileHint: "Your goals, health details, schedule, and equipment.",

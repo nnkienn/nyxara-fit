@@ -81,6 +81,17 @@ export const standard = {
     decisions: { insufficient_data: "Chưa đủ dữ liệu", keep: "Giữ mục tiêu", increase: "Tăng mục tiêu", decrease: "Giảm mục tiêu" },
   },
   brand: "Nyxara Fit",
+  shareWeek: {
+    open: "Chia sẻ tuần này", title: "Tuần của mình", preview: "Xem trước thẻ tuần",
+    caption: "Mỗi ngày lớn thêm một chút", streak: "Tuần tập liên tiếp",
+    format: "Tỷ lệ ảnh", story: "Tin 9:16", square: "Vuông 1:1",
+    fields: {
+      dates: "Hiện khoảng ngày", workouts: "Hiện số buổi đã tập",
+      streak: "Hiện chuỗi tuần tập", meals: "Hiện số ngày ăn đúng mục tiêu", name: "Hiện tên",
+    },
+    name: "Tên trên thẻ", nameHint: "Nhập tên hoặc biệt danh bằng chữ cái tiếng Việt hoặc tiếng Anh.",
+    share: "Chia sẻ", download: "Tải ảnh PNG", failed: "Chưa chia sẻ được thẻ tuần. Bạn thử lại nhé.",
+  },
   tagline: "Lộ trình tập theo thể trạng của bạn.",
   start: "Bắt đầu",
   back: "Quay lại",

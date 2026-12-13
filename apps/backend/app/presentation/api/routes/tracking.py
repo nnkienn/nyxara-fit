@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 
 from app.application.nutrition.food_tracking_photos import WeightPhotoReading
 from app.application.tracking.today_brief import TodayBrief
+from app.application.tracking.weekly_card import WeeklyCard, weekly_card
 from app.application.tracking.weekly_summary import WeeklySummary
 from app.domain.habit_tree import HabitTree
 from app.domain.nutrition.calories import CalorieReview, WeighIn, WeightTrend
@@ -250,6 +251,17 @@ async def get_weekly_summary(
 ) -> WeeklySummary:
     response.headers["Cache-Control"] = "no-store"
     return await service.weekly_summary(actor, profile_id, day)
+
+
+# nnkienn: thẻ tuần chỉ lấy hồ sơ từ phiên, không nhận mã hồ sơ trên URL
+@router.get("/profiles/me/weekly-card", tags=["Báo cáo"], operation_id="getWeeklyCard")
+async def get_weekly_card(
+    request: Request, actor: CurrentActor, service: Tracking, response: Response,
+    day: date | None = None,
+) -> WeeklyCard:
+    response.headers["Cache-Control"] = "no-store"
+    web_url = str(request.app.state.settings.auth_public_web_url)
+    return await weekly_card(service, actor, day, web_url)
 
 
 # nnkienn: cây thói quen — độ lớn cây, tâm trạng và ba việc hôm nay của chính chủ

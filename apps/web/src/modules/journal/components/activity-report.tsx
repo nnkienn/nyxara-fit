@@ -8,6 +8,7 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { WorkoutWeekDots } from "@/modules/workout/components/workout-week-dots";
 import { useActivityReport, useWorkoutGoal, weekProgressText } from "../use-activity-report";
 import { CalorieChart, DayNutritionNotice, WeeklyNutrition } from "./weekly-nutrition";
+import { WeeklyShare } from "./weekly-share";
 import "../reports.css";
 
 type Report = components["schemas"]["ActivityReport"];
@@ -79,6 +80,7 @@ export function ActivityReport({ profileId, query }: { profileId: string; query?
     {failure && <><Notice status="alert">{failure}</Notice>
       <button className="secondary" onClick={() => { if (error) retry(); if (goal.error) goal.retry(); }}>{t.retry}</button></>}
     {!report && !error && <ReportLoading filters={false} chart={period !== "day"} />}
+    {weekly && summary && <WeeklyShare key={summary.report.current.start_day} day={summary.report.current.start_day} />}
     {report && <ReportContent report={report} summary={summary} goal={weekly ? goal.goal : undefined} personal={!!query} />}
   </section>;
 }
