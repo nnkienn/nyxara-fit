@@ -1598,6 +1598,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/profiles/me/weekly-card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Weekly Card */
+        get: operations["getWeeklyCard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/habit-tree": {
         parameters: {
             query?: never;
@@ -3727,6 +3744,27 @@ export interface components {
             day: string;
             /** Amount Ml */
             amount_ml: number;
+        };
+        /** WeeklyCard */
+        WeeklyCard: {
+            /**
+             * Start Day
+             * Format: date
+             */
+            start_day: string;
+            /**
+             * End Day
+             * Format: date
+             */
+            end_day: string;
+            /** Completed Workouts */
+            completed_workouts: number;
+            /** Workout Streak Weeks */
+            workout_streak_weeks: number;
+            /** Days In Target */
+            days_in_target: number;
+            /** Homepage Url */
+            homepage_url: string;
         };
         /** WeeklyNutrition */
         WeeklyNutrition: {
@@ -7116,6 +7154,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WeeklySummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getWeeklyCard: {
+        parameters: {
+            query?: {
+                day?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyCard"];
                 };
             };
             /** @description Validation Error */
