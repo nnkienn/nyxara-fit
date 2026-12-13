@@ -1,3 +1,4 @@
+import { doseText, loadChangeText, loadFields, readLoad, type LoadFields } from "../../../../../../packages/shared/src/plan-edits";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { apiData, FitApiError, formatPlanDate, previewPlanChange, savePlanChange, shiftCalendarDay,
   type components, type PlanChange } from "@nyxara-fit/shared";
@@ -20,6 +21,33 @@ function DayStatus({ status = "rest" }: { status?: Session["status"] | "rest" })
   const { t: { planEdit: copy } } = useFitCopy();
   const label = status === "rest" ? copy.restLabel : status === "missed" ? copy.missedDay : copy.sessionStatus[status];
   return <small className="fit-plan-status" data-status={status}><NavIcon name={statusIcons[status]} />{label}</small>;
+}
+
+// nnkienn: dùng cùng ô nhập khi chỉnh lịch và trước hiệp đầu
+export function LoadInputs({ rx }: { rx?: Item["prescription"] }) {
+  const { t: { planEdit: copy } } = useFitCopy();
+  const fields = loadFields(rx);
+  return <>
+    <div className="fit-plan-fields">
+      <label>{copy.sets}<input name="sets" type="number" inputMode="numeric" min={1} max={30} required
+        defaultValue={fields.sets} /></label>
+      <label>{copy.repMin}<input name="rep_min" type="number" inputMode="numeric" min={4} max={100} required
+        defaultValue={fields.rep_min} /></label>
+      <label>{copy.repMax}<input name="rep_max" type="number" inputMode="numeric" min={4} max={100} required
+        defaultValue={fields.rep_max} /></label>
+      <label>{copy.weight}<input name="weight_kg" type="text" inputMode="decimal" defaultValue={fields.weight_kg} /></label>
+      <label>{copy.weightStep}<input name="weight_step_kg" type="text" inputMode="decimal" defaultValue={fields.weight_step_kg} /></label>
+    </div>
+    <p className="fit-plan-hint">{copy.weightHint}</p>
+  </>;
+}
+
+// nnkienn: đọc đúng các trường của biểu mẫu mức tập
+export function formLoad(form: HTMLFormElement) {
+  const data = new FormData(form);
+  const fields = loadFields();
+  for (const key of Object.keys(fields) as (keyof LoadFields)[]) fields[key] = String(data.get(key) ?? "");
+  return readLoad(fields);
 }
 
 // nnkienn: dải 7 ngày, xem gọn buổi của ngày đang chọn, bấm «Sửa buổi» mới hiện thao tác chỉnh
@@ -155,15 +183,12 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange, fromWor
   // nnkienn: gửi số hiệp, lần và tạ; backend kiểm giới hạn và báo lỗi bằng chữ
   function saveLoad(event: FormEvent<HTMLFormElement>, session: Session, position: number) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const value = (key: string) => form.get(key) === "" ? null : Number(form.get(key));
+    const load = formLoad(event.currentTarget);
+    if (!load) { setError(t.workout.invalidLoad); return; }
     save(copy.saved, async () => apiData(await browserApi.PUT(
       "/plans/{profile_id}/sessions/{session_id}/exercises/{position}/prescription", {
         params: { path: { ...path(session), position } },
-        body: {
-          sets: Number(form.get("sets")), rep_min: Number(form.get("rep_min")), rep_max: Number(form.get("rep_max")),
-          weight_kg: value("weight_kg"), weight_step_kg: value("weight_step_kg"), revision,
-        },
+        body: { ...load, revision },
       })));
   }
 
@@ -174,15 +199,6 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange, fromWor
         params: { path: { ...path(session), position }, query: { revision } },
       })));
   }
-
-  const dose = (item: Item) => {
-    const rx = item.prescription;
-    if (!rx) return copy.noLoad;
-    const reps = rx.rep_min === rx.rep_max ? number.format(rx.rep_min)
-      : `${number.format(rx.rep_min)}–${number.format(rx.rep_max)}`;
-    const text = t.workout.prescription.replace("{sets}", number.format(rx.sets)).replace("{reps}", reps);
-    return rx.weight_kg ? `${text}, ${copy.weightValue.replace("{weight}", number.format(rx.weight_kg))}` : text;
-  };
 
   const choices = (label: string, empty: string) => <div className="fit-plan-panel" role="group" aria-label={label}>
     <p className="fit-plan-panel-title">{label}</p>
@@ -220,6 +236,14 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange, fromWor
       <h2 id="fit-week-title">{t.plan.title}</h2>
       <p>{t.plan.from} <time dateTime={plan.week_start}>{formatPlanDate(plan.week_start, locale)}</time></p>
     </header>
+    {!!plan.load_changes?.length && <section className="flow">
+      <h3>{t.workout.changes}</h3>
+      {plan.load_changes.map(change => <div key={change.exercise_id}>
+        <strong>{change.name_vi}</strong>
+        <p>{loadChangeText(t, number, change)}</p>
+        <p className="fit-plan-hint">{change.decision.reason}</p>
+      </div>)}
+    </section>}
     <div className="fit-plan-days" role="group" aria-label={t.dashboard.weekDays}>
       {days.map((day, index) => {
         const item = plan.sessions.find(entry => entry.day === day);
@@ -266,7 +290,7 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange, fromWor
           const text = <span className="fit-plan-text">
             <small>{t.plan.patterns[item.pattern]}</small>
             <strong>{item.exercise_id ? item.name_vi : item.explanation}</strong>
-            {item.exercise_id && <em data-empty={!item.prescription || undefined}>{dose(item)}</em>}
+            {item.exercise_id && <em data-empty={!item.prescription || undefined}>{item.prescription ? doseText(t, number, item.prescription) : copy.noLoad}</em>}
           </span>;
           return <li key={item.exercise_id ?? `slot-${item.position}`} className="fit-plan-item" data-open={!!mine || undefined}>
             {!editing ? (item.exercise_id
@@ -306,19 +330,7 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange, fromWor
             {mine?.kind === "load" && <form className="fit-plan-panel fit-plan-load"
               aria-label={copy.editLoad} onSubmit={event => saveLoad(event, session, item.position)}>
               <p className="fit-plan-panel-title">{copy.editLoad}</p>
-              <div className="fit-plan-fields">
-                <label>{copy.sets}<input name="sets" type="number" inputMode="numeric" min={1} max={30} required autoFocus
-                  defaultValue={item.prescription?.sets ?? 3} /></label>
-                <label>{copy.repMin}<input name="rep_min" type="number" inputMode="numeric" min={4} max={100} required
-                  defaultValue={item.prescription?.rep_min ?? 8} /></label>
-                <label>{copy.repMax}<input name="rep_max" type="number" inputMode="numeric" min={4} max={100} required
-                  defaultValue={item.prescription?.rep_max ?? 12} /></label>
-                <label>{copy.weight}<input name="weight_kg" type="number" inputMode="decimal" min={0.5} max={1000} step={0.5}
-                  defaultValue={item.prescription?.weight_kg ?? ""} /></label>
-                <label>{copy.weightStep}<input name="weight_step_kg" type="number" inputMode="decimal" min={0.5} max={1000} step={0.5}
-                  defaultValue={item.prescription?.weight_kg ? item.prescription.weight_step_kg : ""} /></label>
-              </div>
-              <p className="fit-plan-hint">{copy.weightHint}</p>
+              <LoadInputs rx={item.prescription} />
               <div className="actions">
                 <button className="button" disabled={busy}>{copy.save}</button>
                 <button type="button" className="secondary" disabled={busy} onClick={() => setPanel(undefined)}>{t.security.cancel}</button>
