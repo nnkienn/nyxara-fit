@@ -260,6 +260,35 @@ Thứ tự làm: **ghi được món lạ → ghi lại món quen thật nhanh �
 Chỉ số đủ dùng (đề xuất): ≥80% lượt ghi khớp kho chuẩn, ≥95% ghi thành công, món quen ≤10 giây, bữa mới ≤30 giây, ≤10% phải gõ
 calo tay.
 
+## 12. Ba quyết định về sự thoải mái của người dùng (13/12/2026)
+
+Claude rà các app khác rồi chốt theo hướng ít ép buộc nhất, dùng lại luồng sẵn có.
+
+**Tập thêm ngoài lịch.** Freeletics cho kéo buổi kế tiếp sang hôm nay và gợi ý bài giãn cơ ở ngày nghỉ. Peak Strength, Built With
+Science cho thêm buổi ở ngày nghỉ. Moves gợi ý đi bộ, chạy nhẹ vào ngày nghỉ. Chốt:
+
+- Ngày không có buổi: nút «Tập luôn buổi kế tiếp» dời buổi sắp tới sang hôm nay bằng luồng dời ngày đã có. Lịch tuần không tăng
+  thêm buổi nên không tăng tải ngoài ý muốn.
+- Đã xong buổi hôm nay: không tạo buổi có hướng dẫn thứ hai. Gợi ý «Ghi vận động» (đi bộ, nhảy…) nếu người dùng còn muốn vận động.
+- Sàng lọc `caution` dùng chung luật trên. `stop` không có lối này.
+
+**Đồng ý xử lý dữ liệu của hồ sơ được quản lý.** Fitbit chỉ cho phụ huynh đồng ý thay trẻ chưa đủ tuổi, đến tuổi thì trẻ tự quản.
+Hồ sơ được quản lý của Nyxara là người lớn (ba mẹ), đăng nhập được bằng QR. Chốt: chính chủ tự bấm đồng ý trên máy mình lần đầu
+đăng nhập. Người quản lý tạo hồ sơ và mã QR, nhưng chỉ nhập hồ sơ, sàng lọc sau khi chính chủ đã đồng ý.
+
+**Rút lại đồng ý và tải dữ liệu.** MyFitnessPal có tải dữ liệu, xoá tài khoản và trung tâm yêu cầu quyền riêng tư. Chốt cho Nyxara:
+
+- «Tải dữ liệu của tôi» trong Cài đặt: một file JSON gồm hồ sơ, bữa ăn, nước, cân, buổi tập, vận động tự do, trả ngay.
+- «Rút lại đồng ý» trong Cài đặt: gợi ý tải dữ liệu trước, xác nhận hai bước, rồi xoá dữ liệu sức khoẻ, ăn uống, tập luyện của hồ sơ.
+  Tài khoản vẫn giữ. Muốn dùng lại thì đồng ý lại từ đầu.
+
+Nguồn: [Freeletics on-demand](https://www.freeletics.com/en/blog/posts/new-freeletics-app-feature-on-demand-training/) ·
+[Freeletics nghỉ ngơi](https://www.freeletics.com/en/blog/posts/rest-day-activities/) ·
+[Peak Strength](https://intercom.help/peak-strength/en/articles/11071723-how-do-i-add-bonus-workouts-to-my-training-plan) ·
+[Moves](https://intercom.help/moves-app/en/articles/15705527-can-i-add-a-walk-run-or-extra-cardio-on-a-rest-day) ·
+[Fitbit tài khoản trẻ em](https://support.google.com/product-documentation/answer/14874452) ·
+[MyFitnessPal quyền riêng tư](https://support.myfitnesspal.com/hc/en-us/articles/34887801585549-What-are-my-Privacy-Rights)
+
 ## Nguồn khác
 
 [Wao](https://www.wao.vn/) · [MyFitnessPal Premium](https://www.myfitnesspal.com/premium-plus) ·
