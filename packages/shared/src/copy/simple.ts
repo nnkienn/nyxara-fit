@@ -1,4 +1,5 @@
 export const simple = {
+  mealPhoto: { choose: "Viết hoặc dùng ảnh", review: "Đây có phải phần bạn đã ăn?", estimate: "Ước tính món này", skip: "Bỏ qua món này", edit: "Đổi lượng ăn", use: "Dùng phần này" },
   weightPhoto: {
     choose: "Chụp hoặc chọn ảnh cân",
     hint: "Mình có thể đọc số trên cân giúp bạn.",

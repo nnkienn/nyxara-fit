@@ -38,7 +38,26 @@ const english: InterfaceCopy = {
     usdaSource: "From USDA",
     manualSource: "Entered by you",
     aiSource: "AI estimate",
-    aiSourceError: "AI estimate ±{percent}%",
+    photo: {
+      range: "AI estimated range {range}",
+      adjust: "Update the amount",
+      measured: "Amount you ate",
+      factor: "{factor} standard portions",
+      questions: {
+        identity: "Did I get your dish right?",
+        portion: "About how much did you eat?",
+        egg: "Did your dish have an extra egg?",
+        sugar: "What sweetness level did you have?",
+        oil: "Was there extra oil or sauce?",
+        broth: "Did you have all the broth?",
+      },
+      scenes: {
+        unclear: "This photo is hard to read. Try a clearer photo of your food.",
+        menu: "Take a photo of the food in front of you.",
+        package: "You can enter the numbers from the label.",
+        non_food: "I couldn't see food in this photo. Try another one.",
+      },
+    },
     estimateDish: "Estimate this dish",
     skipDish: "Skip this dish",
     allSkipped: "You skipped all dishes in this meal.",
@@ -832,6 +851,7 @@ const english: InterfaceCopy = {
 };
 
 const englishSimple: Translated<typeof simple> = {
+  mealPhoto: { choose: "Write or use a photo", review: "Is this your portion?", estimate: "Estimate this dish", skip: "Skip this dish", edit: "Change the amount", use: "Use this portion" },
   weightPhoto: {
     choose: "Take or choose a scale photo",
     hint: "I can read the number on your scale.",

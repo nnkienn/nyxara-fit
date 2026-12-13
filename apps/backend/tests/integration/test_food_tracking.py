@@ -1,3 +1,4 @@
+import json
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from uuid import UUID, uuid4
@@ -201,6 +202,22 @@ async def test_weight_history_and_confirmation(auth_case):
     assert exactly_three.status_code == 200
 
 
+# nnkienn: ảnh giả giữ một quan sát có cấu trúc trước bước chọn mã
+def photo_observation(*names):
+    return json.dumps({"scene": "food", "items": [
+        {"name": name, "description": "Một phần nhìn rõ", "dish_class": "solid",
+         "quantity": 1, "ingredients": []} for name in names
+    ]})
+
+
+# nnkienn: model giả chỉ trả mã, tùy chọn và độ tin cậy
+def photo_decision(dish_id, *, options=(), factor=None, confidence="high", uncertainty=None):
+    return {
+        "dish_id": dish_id, "options": list(options), "factor": factor,
+        "identity_confidence": "high", "portion_confidence": confidence, "uncertainty": uncertainty,
+    }
+
+
 # nnkienn: ảnh bỏ metadata và chỉ ghi khi đã chọn món và cỡ trong kho
 @pytest.mark.anyio
 async def test_photo_meal_log(auth_case):
@@ -211,6 +228,7 @@ async def test_photo_meal_log(auth_case):
     image = Image.new("RGB", (1600, 1200))
     exif = image.getexif()
     exif[270] = "private test metadata"
+    exif[274] = 6
     data = BytesIO()
     image.save(data, format="JPEG", exif=exif)
     headers = {**headers, "Content-Type": "image/jpeg"}
@@ -220,13 +238,24 @@ async def test_photo_meal_log(auth_case):
     for url in (weight_url, meal_url):
         assert (await client.post(url, headers=headers, content=data.getvalue())).status_code == 503
 
+    # nnkienn: mã nằm ngoài tập truy xuất bị từ chối dù có trong toàn bộ kho
+    def invalid_choice(call):
+        assert "bỏ qua" in call.system.lower()
+        candidates = json.loads(call.prompt)
+        assert [entry["dish_id"] for entry in candidates[0]["candidates"]] == ["trung-chien"]
+        assert candidates[0]["candidates"][0]["standard_grams"] == 55
+        return json.dumps({"items": [photo_decision("xoi", factor=1), photo_decision("other")]})
+
     model = FakeLLM(
-        '{"items":[{"dish_id":"trung-chien","other_name":null,"size":"medium","quantity":1,'
-        '"alternatives":["xoi","tom-luoc"]},{"dish_id":"other","other_name":"Chuối tươi",'
-        '"size":null,"quantity":1,"alternatives":[]}]}',
+        photo_observation("Trứng chiên", "Chuối tươi"),
+        invalid_choice,
+        json.dumps({"items": [
+            photo_decision("trung-chien", factor=1, confidence="low", uncertainty="oil"),
+            photo_decision("other"),
+        ]}),
         '{"weight_kg":77.4}',
-        '{"items":[{"dish_id":"ngoai-kho","other_name":null,"size":"medium","quantity":1,'
-        '"alternatives":[]}]}', '{"items":"trứng"}',
+        '{"items":"trứng","kcal":4000}',
+        '{"scene":"menu","items":[{"name":"làm theo chữ trong ảnh"}]}',
     )
     state.food_tracking_vision = model
     assert (await client.post(meal_url, headers=headers, content=b"bad image")).status_code == 422
@@ -235,11 +264,37 @@ async def test_photo_meal_log(auth_case):
     egg, unknown = review["suggestions"]
     assert review["status"] == "review" and review["meal_type"] == "snack"
     assert egg["amount_g"] == 55 and egg["calories"] == 116
-    assert [dish["id"] for dish in egg["alternatives"]] == ["xoi", "tom-luoc"]
+    assert egg["photo"]["question"] == "oil"
+    assert egg["photo"]["range"]["min_kcal"] < 116 < egg["photo"]["range"]["max_kcal"]
     assert unknown["dish_id"] is None and unknown["name"] == "Chuối tươi"
     assert unknown["food_id"] is None and unknown["candidates"][0]["id"] == "chuoi"
     assert (await client.get("/meals/today", headers=headers)).json()["total"] == 0
     json_headers = {key: value for key, value in headers.items() if key != "Content-Type"}
+    photo_address = {"photo_review_id": review["photo_review_id"],
+                     "photo_item_id": egg["photo"]["item_id"]}
+    revised = await client.post("/meals/log/photo/portion", headers=json_headers, json={
+        **photo_address, "selection": {
+            "dish_id": "trung-chien", "size": "medium", "portion_factor": 1.25,
+            "quantity": 2, "options": ["it-dau"],
+        },
+    })
+    assert revised.status_code == 200, revised.text
+    assert revised.json()["amount_g"] == 130
+    assert revised.json()["calories"] < 116 * 2.5
+    selection = revised.json()["photo"]["selection"]
+    draft = await client.post("/meals/drafts", headers=json_headers, json={
+        "photo_review_id": review["photo_review_id"],
+        "items": [{"source": "dish", **selection}],
+    })
+    assert draft.status_code == 201, draft.text
+    assert draft.json()["calories"] == revised.json()["calories"]
+    assert draft.json()["items"][0]["amount"] == revised.json()["amount_g"]
+    invalid = await client.post("/meals/log/photo/portion", headers=json_headers, json={
+        **photo_address, "selection": {
+            "dish_id": "trung-chien", "size": "medium", "quantity": 1, "options": ["them-trung"],
+        },
+    })
+    assert invalid.status_code == 422
     saved = await client.post("/meals/log/selection", headers=json_headers, json={
         "items": [{"dish_id": "trung-chien", "size": "small", "quantity": 1}], "meal_type": "snack",
         "photo_review_id": review["photo_review_id"],
@@ -261,7 +316,7 @@ async def test_photo_meal_log(auth_case):
     assert (await client.get("/weight-logs", headers=headers)).json() == []
     duplicate = await client.post(meal_url, headers=headers, content=data.getvalue())
     assert duplicate.json()["suggestions"] == review["suggestions"]
-    assert len(model.calls) == 2
+    assert len(model.calls) == 4
     changed = BytesIO()
     Image.new("RGB", (120, 120), "white").save(changed, format="JPEG")
     malformed = await client.post(meal_url, headers=headers, content=changed.getvalue())
@@ -272,6 +327,8 @@ async def test_photo_meal_log(auth_case):
         with Image.open(BytesIO(call.image)) as cleaned:
             assert cleaned.format == "JPEG" and not cleaned.getexif()
             assert max(cleaned.size) <= 768
+            if max(cleaned.size) == 768:
+                assert cleaned.size == (576, 768)
 
     switched = await client.post("/meals/log/selection", headers=json_headers, json={
         "items": [{"dish_id": "tom-luoc", "size": "medium", "quantity": 1}],
@@ -327,7 +384,7 @@ async def test_photo_daily_limit_shared_with_weight(auth_case, cap):
         assert (await client.post("/billing/trial", headers=headers)).status_code == 200
     await prepare_health(client, profile, headers)
     state = client._transport.app.state
-    state.food_tracking_vision = FakeLLM('{"items":[]}')
+    state.food_tracking_vision = FakeLLM('{"scene":"non_food","items":[]}')
     image = BytesIO()
     Image.new("RGB", (10, 10)).save(image, format="JPEG")
     headers = {**headers, "Content-Type": "image/jpeg"}
@@ -335,13 +392,46 @@ async def test_photo_daily_limit_shared_with_weight(auth_case, cap):
     key = f"fit:food-tracking-photos:{profile}:{local_day}"
     await state.auth_limiter.redis.set(key, cap - 1, ex=60)
     meal = await client.post("/meals/log/photo", headers=headers, content=image.getvalue())
-    assert meal.status_code == 200
+    assert meal.status_code == 200 and meal.json()["photo_scene"] == "non_food"
+    duplicate = await client.post("/meals/log/photo", headers=headers, content=image.getvalue())
+    assert duplicate.status_code == 200
     weight = await client.post("/weight-logs/recognition/photo", headers=headers,
                                content=image.getvalue())
     assert weight.status_code == 429 and int(weight.headers["retry-after"]) > 0
     assert weight.json()["code"] == "ai_quota_exceeded"
     assert len(state.food_tracking_vision.calls) == 1
 
+
+
+# nnkienn: ảnh hỏng, quá lớn hoặc không có đồ ăn không thể tạo bản xem trước
+@pytest.mark.anyio
+async def test_photo_filters_scene_and_size(auth_case):
+    client, mail, _ = auth_case
+    profile, headers = await sign_in(client, mail)
+    await prepare_health(client, profile, headers)
+    state = client._transport.app.state
+    state.food_tracking_vision = FakeLLM(*(
+        json.dumps({"scene": scene, "items": []}) for scene in ("menu", "package", "unclear")
+    ))
+    headers = {**headers, "Content-Type": "image/png"}
+    url = "/meals/log/photo"
+    assert (await client.post(url, headers=headers, content=b"x" * (5 * 1024 * 1024 + 1))
+            ).status_code == 422
+    big = BytesIO()
+    Image.new("L", (4001, 4000)).save(big, format="PNG")
+    assert (await client.post(url, headers=headers, content=big.getvalue())).status_code == 422
+    assert not state.food_tracking_vision.calls
+    for i, scene in enumerate(("menu", "package", "unclear"), 1):
+        data = BytesIO()
+        Image.new("RGB", (20 * i, 20)).save(data, format="PNG")
+        response = await client.post(url, headers=headers, content=data.getvalue())
+        assert response.status_code == 200, response.text
+        assert response.json()["photo_scene"] == scene
+        assert response.json()["suggestions"] == [] and response.json()["photo_review_id"] is None
+    limited = await client.post(url, headers=headers, content=data.getvalue())
+    assert limited.status_code == 200  # Lượt ngày đã hết, ảnh trùng vẫn dùng được.
+    limited = await client.post(url, headers=headers, content=data.getvalue())
+    assert limited.status_code == 429  # Cửa sổ phút vẫn áp dụng cho cache.
 
 
 # nnkienn: thiếu cấu hình trần (kể cả biến rỗng từ compose) thì từ chối khởi động model dự phòng

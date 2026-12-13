@@ -45,14 +45,15 @@ async def reward_invite(store: AuthStore, account: Account, now: datetime) -> No
 
 # nnkienn: lấy gói chủ hộ nhưng đếm theo ngày địa phương của từng hồ sơ
 async def reserve_ai(
-    store: AuthStore, limiter: AuthRateLimiter, actor: Actor, feature: Feature,
+    store: AuthStore, limiter: AuthRateLimiter, actor: Actor, feature: Feature, *,
+    daily_only: bool = False,
 ) -> None:
     authorize(actor, "read", actor.profile_id)
     async with store.transaction():
         owner, timezone = await store.billing_owner(actor)
     now = datetime.now(ZoneInfo(timezone))
     cap = LIMITS[plan_of(owner, now)][feature]
-    await limiter.reserve_ai(str(actor.profile_id), feature, now, cap)
+    await limiter.reserve_ai(str(actor.profile_id), feature, now, cap, daily_only=daily_only)
 
 
 # nnkienn: khóa tài khoản khi kích hoạt, trả cùng hợp đồng cho cả hai API

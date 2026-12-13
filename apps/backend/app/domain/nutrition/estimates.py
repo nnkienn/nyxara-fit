@@ -6,7 +6,7 @@ from uuid import UUID
 
 from app.domain.numbers import round_half_up
 from app.domain.nutrition.dishes import Ingredient, recipe_label
-from app.domain.nutrition.meals import EstimateError, FoodLabel
+from app.domain.nutrition.meals import EstimateError, FoodLabel, meal_item
 
 
 # nnkienn: nguồn USDA dùng chung lúc nạp, tìm nguyên liệu và tính công thức
@@ -48,6 +48,38 @@ class PhotoQuality:
     changed: int
     changed_rate: float | None
     needs_review: bool
+
+
+# nnkienn: khoảng năng lượng của các kịch bản còn hợp lý
+@dataclass(frozen=True)
+class CalorieRange:
+    min_kcal: int
+    max_kcal: int
+
+
+# nnkienn: dùng cỡ lân cận, mở rộng khoảng khi dấu hiệu khẩu phần kém rõ
+def photo_calorie_range(
+    label: FoodLabel, grams: float, factors: tuple[float, ...], factor: float,
+    confidence: Literal["high", "medium", "low"],
+) -> CalorieRange:
+    index = factors.index(factor)
+    span = {"high": 1, "medium": 2, "low": 3}[confidence]
+    peak = Decimal(str(grams)) / Decimal(str(factor))
+    bounds = (factors[max(0, index - span)], factors[min(len(factors) - 1, index + span)])
+    return CalorieRange(*(meal_item(label, float(peak * Decimal(str(value)))).calories
+                          for value in bounds))
+
+
+# nnkienn: khoảng ảnh dùng hai công thức biên từ lượng nguyên liệu nhìn thấy
+def photo_recipe_label(
+    central: RecipeTrial, low: FoodLabel, high: FoodLabel, *, low_confidence: bool,
+) -> FoodLabel:
+    minimum = int(round_half_up(low.kcal))
+    maximum = int(round_half_up(high.kcal))
+    spread = float(round_half_up(100 * (Decimal(str(high.kcal)) - Decimal(str(low.kcal)))
+                                 / Decimal(str(central.label.kcal)), 2))
+    return replace(central.label, nutrition_source="ai_estimate",
+                   estimate_error=EstimateError(spread, low_confidence, minimum, maximum))
 
 
 # nnkienn: tổng gram công thức là gram khẩu phần và kiểm mật độ theo loại món

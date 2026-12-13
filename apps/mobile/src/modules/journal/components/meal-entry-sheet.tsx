@@ -2,7 +2,7 @@ import { QuotaNotice } from "@/modules/home/components/home-settings";
 import { CameraView, type BarcodeScanningResult } from "expo-camera";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
-import { apiData, mealItemNutrition, servingText, type components } from "@nyxara-fit/shared";
+import { apiData, mealItemNutrition, photoRange, servingText, type MealSuggestion, type components } from "@nyxara-fit/shared";
 import { nativeApiForProfile, nativeError } from "@/client/api";
 import { Button, ButtonSurface, Notice } from "@/components/ui/primitives";
 import { Text, TextInput } from "@/components/ui/typography";
@@ -60,20 +60,27 @@ export function MealEntrySheet({ model }: { model: ReturnType<typeof useJournal>
         const usesDish = !!suggestion.dish_id || !!dish;
         const other = !suggestion.recipe_id && !suggestion.dish_id && !suggestion.food_id;
         const portions = dish?.portions ?? suggestion.portions ?? [];
+        const photo = suggestion.photo;
+        const range = photoRange(suggestion, t, locale);
         return <View key={index} style={ui.record}>
           <Text style={styles.header}>{dish?.name_vi ?? suggestion.name}</Text>
+          {photo?.question && <Text style={styles.body}>{t.nutrition.photo.questions[photo.question]}</Text>}
+          {range && <Text accessibilityLiveRegion="polite" style={ui.calories}>{range}</Text>}
           {!!suggestion.alternatives?.length && <View accessibilityRole="radiogroup" accessibilityLabel={t.nutrition.alternatives} style={styles.row}>
-            <ButtonSurface accessibilityRole="radio" accessibilityState={{ checked: !dish }} disabled={busy}
+            {!photo && <ButtonSurface accessibilityRole="radio" accessibilityState={{ checked: !dish }} disabled={busy}
               onPress={() => changeFood(index, { dish: undefined, portion: undefined,
                 amount: other ? String(suggestion.amount_g ?? "") : amount })}
-              style={[ui.rowAction, !dish && styles.controlSelected]}><Text style={ui.sectionText}>{suggestion.name}</Text></ButtonSurface>
+              style={[ui.rowAction, !dish && styles.controlSelected]}><Text style={ui.sectionText}>{suggestion.name}</Text></ButtonSurface>}
             {suggestion.alternatives.map(option => <ButtonSurface key={option.id} accessibilityRole="radio"
               accessibilityState={{ checked: dish?.id === option.id }} disabled={busy}
-              onPress={() => changeFood(index, { dish: option, portion: undefined, picked: undefined,
+              onPress={() => photo ? model.revisePhoto(index, {
+                dish_id: option.id, size: "medium", quantity: suggestion.quantity ?? 1, portion_factor: 1,
+              }) : changeFood(index, { dish: option, portion: undefined, picked: undefined,
                 amount: other && !dish ? String(suggestion.quantity ?? "") : amount })}
               style={[ui.rowAction, dish?.id === option.id && styles.controlSelected]}><Text style={ui.sectionText}>{option.name_vi}</Text></ButtonSurface>)}
           </View>}
-          {usesDish ? <>
+          {photo && suggestion.dish_id ? <PhotoPortionControls key={suggestion.dish_id}
+            item={suggestion} model={model} index={index} quantity={amount} /> : usesDish ? <>
             <Text style={styles.muted}>{t.nutrition.estimate}</Text>
             {portions.map(part => <ButtonSurface key={part.unit + part.size} accessibilityRole="radio"
               accessibilityState={{ checked: portion === part }} disabled={busy} onPress={() => changeFood(index, { portion: part })}
@@ -92,13 +99,15 @@ export function MealEntrySheet({ model }: { model: ReturnType<typeof useJournal>
             </ButtonSurface>)}
             {!!suggestion.portion_text && <Text style={styles.muted}>{suggestion.portion_text}</Text>}
           </>}
-          {!picked && (usesDish || !!id || !!suggestion.recipe_id) && <>
+          {!picked && ((usesDish && !photo) || (!usesDish && !!id) || !!suggestion.recipe_id) && <>
             <Text style={styles.body}>{suggestion.recipe_id ? t.recipes.quantity : copy.amount}{!usesDish && !suggestion.recipe_id && ` (${t.plan.gram})`}</Text>
             <TextInput accessibilityLabel={(suggestion.recipe_id ? t.recipes.quantity : copy.amount) + " " + suggestion.name} keyboardType="decimal-pad" maxLength={8}
               value={amount} onChangeText={value => changeFood(index, { amount: value })} editable={!busy} style={styles.input} />
           </>}
           {other && !dish && <View style={picked ? { display: "none" } : undefined}>
-            <OtherDish name={suggestion.name} busy={busy} offline={offline} onStart={() => changeFood(index, { id: "" })}
+            <OtherDish name={suggestion.name} busy={busy} offline={offline}
+              photo={photo && model.photoReviewId ? { photo_item_id: photo.item_id, photo_review_id: model.photoReviewId } : undefined}
+              onStart={() => changeFood(index, { id: "" })}
               onPick={(item, display) => changeFood(index, { picked: { item, display } })} />
           </View>}
           {other && <Button title={t.nutrition.skipDish} disabled={busy} variant="secondary"
@@ -138,6 +147,47 @@ export function MealEntrySheet({ model }: { model: ReturnType<typeof useJournal>
     {!!model.error && <Notice text={model.error} alert />}
     {busy && <Notice text={copy.working} />}
   </JournalSheet>;
+}
+
+// nnkienn: các nút gửi cỡ và tùy chọn về máy chủ để tính lại
+function PhotoPortionControls({ item, model, index, quantity }: {
+  item: MealSuggestion; model: ReturnType<typeof useJournal>; index: number; quantity: string;
+}) {
+  const { t, number, styles, busy, revisePhoto, changeFood } = model;
+  const [grams, setGrams] = useState("");
+  const { selection, factors, options } = item.photo ?? {};
+  if (!item.dish_id) return null;
+  const base = { dish_id: item.dish_id, size: "medium" as const, options: selection?.options ?? [] };
+  const count = Number(quantity.replace(",", "."));
+  const measured = Number(grams.replace(",", "."));
+  const valid = count > 0 && count <= 100;
+  const size = selection?.portion_factor;
+  return <View style={styles.row}>
+    <Text style={styles.body}>{t.journal.amount}</Text>
+    <TextInput accessibilityLabel={t.journal.amount} keyboardType="decimal-pad" value={quantity}
+      onChangeText={amount => changeFood(index, { amount })} editable={!busy} style={styles.input} />
+    {factors?.map(factor => <ButtonSurface key={factor} accessibilityRole="radio"
+      accessibilityState={{ checked: size === factor }} disabled={busy || !valid}
+      style={[styles.button, styles.secondary, size === factor && styles.controlSelected]}
+      onPress={() => revisePhoto(index, { ...base, quantity: count, portion_factor: factor })}>
+      <Text style={styles.body}>{t.nutrition.photo.factor.replace("{factor}", number.format(factor))}</Text>
+    </ButtonSurface>)}
+    {options?.map(option => {
+      const active = base.options.includes(option.id);
+      return <ButtonSurface key={option.id} accessibilityRole="checkbox" accessibilityState={{ checked: active }}
+        style={[styles.button, styles.secondary, active && styles.controlSelected]} disabled={busy || !valid}
+        onPress={() => revisePhoto(index, { ...base, ...(selection?.grams != null
+          ? { quantity: 1, grams: selection.grams } : { quantity: count, portion_factor: size ?? 1 }),
+          options: active ? base.options.filter(id => id !== option.id) : [...base.options, option.id] })}>
+        <Text style={styles.body}>{option.name}</Text>
+      </ButtonSurface>;
+    })}
+    <Text style={styles.body}>{t.nutrition.photo.measured} ({t.plan.gram})</Text>
+    <TextInput accessibilityLabel={t.nutrition.photo.measured} keyboardType="decimal-pad" value={grams}
+      onChangeText={setGrams} editable={!busy} style={styles.input} />
+    <Button title={t.nutrition.photo.adjust} disabled={busy || !(measured > 0 && measured <= 3000)}
+      onPress={() => revisePhoto(index, { ...base, quantity: 1, grams: measured })} />
+  </View>;
 }
 
 // nnkienn: tải bữa đã xác nhận của đúng hồ sơ và chuyển cho luồng ăn lại hiện có

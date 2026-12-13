@@ -6,7 +6,7 @@ import { browserApi,errorText } from "@/client/api";
 import { useConfirmation } from "@/components/layout/confirm-dialog";
 import { useFitCopy } from "@/i18n/copy";
 import { quotaExceeded } from "@/modules/settings/components/billing-plan";
-import { useMealCapture } from "../meal-capture";
+import { compressMealPhoto, useMealCapture } from "../meal-capture";
 import { useMealActions,type MealType } from "../use-meal-actions";
 
 type Meal = components["schemas"]["Meal"];
@@ -128,6 +128,10 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
 
   // nnkienn: bữa backend đã tự lưu thì đóng ô ghi, báo calo còn lại và cho hoàn tác; còn lại hiện món để chọn
   async function applyLog(result: MealLog) {
+    if (result.photo_scene && result.photo_scene !== "food") {
+      setError(t.nutrition.photo.scenes[result.photo_scene]);
+      return;
+    }
     if (result.status !== "saved" || !result.meal) {
       if (result.meal_type) setMealType(result.meal_type);
       setRecognitionVersion(current => current + 1);
@@ -180,31 +184,8 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
       setPhotoReviewId(undefined);
       setDishSeed(undefined);
       let image: Blob;
-      try {
-        if (file.size > 20 * 1024 * 1024) throw new Error();
-        const bitmap = await createImageBitmap(file);
-        const canvas = document.createElement("canvas");
-        try {
-          const scale = Math.min(1, 768 / Math.max(bitmap.width, bitmap.height));
-          canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-          canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-          const context = canvas.getContext("2d", { alpha: false });
-          if (!context) throw new Error();
-          context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-          image = await new Promise<Blob>((resolve, reject) => {
-            canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error()), "image/webp", 0.8);
-          });
-        } finally {
-          bitmap.close();
-        }
-      } catch {
-        setError(copy.photoInvalid);
-        return;
-      }
-      if (image.size > 1_000_000) {
-        setError(copy.photoInvalid);
-        return;
-      }
+      try { image = await compressMealPhoto(file); }
+      catch { setError(copy.photoInvalid); return; }
       const result = await browserApi.POST("/meals/log/photo", {
         params: { query: { day, meal_type: mealType } },
         headers: { "Content-Type": image.type }, body: "", bodySerializer: () => image,

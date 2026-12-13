@@ -129,16 +129,32 @@ class RedisAuthLimiter:
         if wait:
             raise RateLimited((wait + 999) // 1000)
 
+    # nnkienn: dùng chung cửa sổ phút với ảnh cân trước khi đọc ảnh món
+    async def limit_photo_upload(self, profile_id: str) -> None:
+        prefix, minute = AI_WINDOWS["photos"]
+        wait = await self.reserve(keys=[f"fit:{prefix}:{profile_id}"],
+                                  args=[60_000, minute, uuid4().hex])
+        if wait:
+            raise RateLimited((wait + 999) // 1000)
+
     # nnkienn: giữ chung cửa sổ phút của tra món và ước tính, ảnh món và ảnh cân
     async def reserve_ai(
-        self, profile_id: str, feature: Feature, now: datetime, cap: int,
+        self, profile_id: str, feature: Feature, now: datetime, cap: int, *,
+        daily_only: bool = False,
     ) -> None:
         prefix, minute = AI_WINDOWS[feature]
         base = f"fit:{prefix}:{profile_id}"
         midnight = datetime.combine(now.date() + timedelta(days=1), time.min, now.tzinfo)
+        day_key = f"{base}:{now.date()}"
+        expires = int(midnight.timestamp() * 1000)
+        if daily_only:
+            wait = await self.reserve(keys=[day_key], args=[0, cap, "", expires])
+            if wait:
+                raise AIQuotaExceeded((wait + 999) // 1000)
+            return
         wait = await self.reserve(
-            keys=[base, f"{base}:{now.date()}"],
-            args=[60_000, minute, uuid4().hex, int(midnight.timestamp() * 1000), cap],
+            keys=[base, day_key],
+            args=[60_000, minute, uuid4().hex, expires, cap],
         )
         if wait < 0:
             raise AIQuotaExceeded((-wait + 999) // 1000)

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { apiData, dishItem, servingText, type components, type Dish, type DishItem, type DishServing, type DraftItem, type MealItemDisplay } from "@nyxara-fit/shared";
+import { apiData, dishItem, servingText, type components, type Dish, type DishItem, type DishServing, type DraftItem, type MealItemDisplay, type PhotoReference } from "@nyxara-fit/shared";
 import { nativeApi, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
 import { Button, ButtonSurface, Notice, useFitStyles } from "@/components/ui/primitives";
@@ -144,18 +144,24 @@ export function DishPicker({ seed, offline, busy, onPick, onEstimate, onManual }
 }
 
 // nnkienn: giữ kết quả ước tính, nhập nhãn hoặc chọn lại từ kho trong đúng dòng của bữa
-export function OtherDish({ name, busy, offline, onStart, onPick }: {
-  name: string; busy: boolean; onStart: () => void; offline: boolean; onPick: (item: DraftItem, display: MealItemDisplay) => void;
+export function OtherDish({ name, photo, busy, offline, onStart, onPick }: {
+  name: string; photo?: PhotoReference; busy: boolean; onStart: () => void; offline: boolean; onPick: (item: DraftItem, display: MealItemDisplay) => void;
 }) {
+  const { t } = useLanguage();
   const [manual, setManual] = useState<string>();
   const [catalog, setCatalog] = useState<string>();
+  const [search, setSearch] = useState(false);
   // nnkienn: chỉ thêm món đang xử lý vào bữa
   const pick = ([item]: DraftItem[], [display]: MealItemDisplay[]) => onPick(item, display);
-  if (catalog) return <DishPicker seed={{ id: catalog }} busy={busy} offline={offline}
-    onPick={(item, name) => onPick(item, { name, amount: item.quantity, unit: item.unit ?? undefined })}
-    onEstimate={pick} onManual={setManual} />;
   return <>
-    <DishEstimate onStart={onStart} name={name} busy={busy} offline={offline} onPick={pick} onManual={setManual} onCatalog={setCatalog} />
+    {photo && !search && <Button title={t.nutrition.search} variant="secondary" disabled={busy}
+      onPress={() => { onStart(); setSearch(true); }} />}
+    {catalog || search ? <DishPicker seed={catalog ? { id: catalog } : undefined} busy={busy} offline={offline}
+      onPick={(item, name) => onPick(item, { name, amount: item.quantity, unit: item.unit ?? undefined })}
+      onEstimate={pick} onManual={setManual} />
+      : <DishEstimate onStart={onStart} name={name} photo={photo} busy={busy} offline={offline} onPick={pick}
+        onManual={setManual} onCatalog={setCatalog} />}
+    {photo && !manual && <Button title={t.nutrition.manual} variant="secondary" disabled={busy} onPress={() => setManual(name)} />}
     {manual && <ManualMeal inMeal busy={busy} suggestedName={manual} onPreview={pick} />}
   </>;
 }

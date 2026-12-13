@@ -8,6 +8,7 @@ import httpx
 import pytest
 from PIL import Image
 from sqlalchemy.ext.asyncio import AsyncSession
+from test_food_tracking import photo_decision, photo_observation
 from test_meals import prepare_health, sign_in
 
 from app.application.prompts.dish_estimates import DISH_ANALYSIS_V1
@@ -132,12 +133,12 @@ async def test_estimate_cache_and_admin_review(auth_case):
             assert (await reader.get(known_path, headers=headers)).status_code == 404
             before = (await reader.get("/dishes/catalog", headers=headers)).json()
             vision = FakeLLM(
-                '{"items":[{"dish_id":"other","other_name":"Chả mẫu","size":"medium",'
-                '"quantity":1,"alternatives":[]}]}',
-                json.dumps({"items": [{
-                    "dish_id": known_path.removeprefix("/dishes/"), "other_name": None,
-                    "size": "medium", "quantity": 1, "alternatives": [],
-                }]}),
+                photo_observation("Chả mẫu"),
+                json.dumps({"items": [photo_decision("other")]}),
+                photo_observation("Chả mẫu"),
+                json.dumps({"items": [
+                    photo_decision(known_path.removeprefix("/dishes/"), factor=1),
+                ]}),
             )
             worker.state.food_tracking_vision = vision
             image = BytesIO()
@@ -171,8 +172,100 @@ async def test_estimate_cache_and_admin_review(auth_case):
             assert quote.json()["item"]["calories"] == 220
             next_photo = await reader.post("/meals/log/photo", **photo)
             assert next_photo.json()["suggestions"][0]["dish_id"] == published.json()["id"]
-            assert len(vision.calls) == 2
+            assert len(vision.calls) == 4
 
+
+
+# nnkienn: giữ gram từ ảnh thay vì đoán công thức theo tên và cách ly hai hồ sơ
+@pytest.mark.anyio
+async def test_photo_estimate_uses_observed_grams(auth_case):
+    client, mail, connection = auth_case
+    state = client._transport.app.state
+    state.food_search.embedder = TestEmbedder()
+    embedding_model = "fake-photo"
+    state.settings = state.settings.model_copy(update={"llm_embedding_model": embedding_model})
+    async with AsyncSession(connection, join_transaction_mode="create_savepoint") as db, db.begin():
+        await seed(db, [{
+            "fdc_id": 991101, "name": "Cooked sample", "release": "fixture",
+            "kcal": 200.0, "protein_g": 10.0, "fat_g": 5.0, "carb_g": 20.0,
+        }], TestEmbedder(), embedding_model)
+    person, headers = await sign_in(client, mail)
+    other, other_headers = await sign_in(client, mail)
+    await prepare_health(client, person, headers)
+    await prepare_health(client, other, other_headers)
+    observed = json.loads(photo_observation("Món mẫu"))
+    observed["items"][0]["ingredients"] = [
+        {"name": "Cooked sample", "grams": 100, "min_grams": 70, "max_grams": 135},
+    ]
+
+    # nnkienn: chỉ truy xuất từ tên nguyên liệu chín đã đọc trong ảnh
+    def identify(call):
+        assert call.image is None
+        assert json.loads(call.prompt)["0"] == {
+            "ingredient": "Cooked sample", "options": {"991101": "Cooked sample"},
+        }
+        return '{"0":991101}'
+
+    vision = FakeLLM(
+        json.dumps(observed), json.dumps({"items": [photo_decision("other", confidence="low")]}),
+        '{"0":null}', identify,
+        json.dumps(observed), json.dumps({"items": [photo_decision("other")]}),
+        '{"0":null}', '{"0":null}',
+    )
+    state.food_tracking_vision = vision
+    image = BytesIO()
+    Image.new("RGB", (12, 12)).save(image, format="PNG")
+
+    # nnkienn: tải cùng byte ảnh từ hai hồ sơ để kiểm cache và mã phiên
+    async def upload(request_headers):
+        response = await client.post("/meals/log/photo", content=image.getvalue(),
+                                     headers={**request_headers, "Content-Type": "image/png"})
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    review = await upload(headers)
+    item = review["suggestions"][0]
+    assert item["photo"]["question"] == "portion" and item["calories"] is None
+    address = {"photo_review_id": review["photo_review_id"],
+               "photo_item_id": item["photo"]["item_id"]}
+    denied = await client.post("/meals/estimate", json=address, headers=other_headers)
+    assert denied.status_code == 404
+    quoted = await client.post("/meals/estimate", json=address, headers=headers)
+    assert quoted.status_code == 200, quoted.text
+    data = quoted.json()
+    assert data["estimate"] is None and data["item"]["calories"] == 200
+    assert data["item"]["estimate_error"]["min_kcal"] == 140
+    assert data["item"]["estimate_error"]["max_kcal"] == 270
+    adjusted = await client.post(
+        "/meals/estimate", json={**address, "amount": 120}, headers=headers,
+    )
+    assert adjusted.json()["item"]["estimate_error"]["max_kcal"] == 324
+    assert len(vision.calls) == 4
+
+    # Mã ước tính chéo hồ sơ không tra được, nhãn ảnh chỉ lưu trong bản nháp của chính chủ.
+    draft_input = {"items": [{"source": "photo_estimate", "amount": 120,
+                              "estimate_id": data["photo_estimate_id"]}]}
+    denied_draft = await client.post("/meals/drafts", headers=other_headers, json=draft_input)
+    assert denied_draft.status_code == 422
+    draft = await client.post("/meals/drafts", headers=headers, json=draft_input)
+    assert draft.status_code == 201, draft.text
+    assert draft.json()["calories"] == 240 and draft.json()["items"][0]["estimate_id"] is None
+    assert (await client.get("/meals/today", headers=headers)).json()["total"] == 0
+
+    separate = await upload(other_headers)
+    assert len(vision.calls) == 6
+    assert separate["suggestions"][0]["photo"]["item_id"] != address["photo_item_id"]
+    rejected = await client.post("/meals/estimate", headers=other_headers, json={
+        "photo_review_id": separate["photo_review_id"],
+        "photo_item_id": separate["suggestions"][0]["photo"]["item_id"],
+    })
+    assert rejected.status_code == 200 and rejected.json()["status"] == "manual"
+    await state.photo_cache.clear_profile(UUID(person))
+    assert (await client.post("/meals/estimate", json=address, headers=headers)).status_code == 404
+    saved = await state.photo_cache.photo_estimate(UUID(person), UUID(data["photo_estimate_id"]))
+    assert saved is None
+    other_review = UUID(separate["photo_review_id"])
+    assert await state.photo_cache.first_photo_choice(UUID(other), other_review)
 
 
 # nnkienn: kiểm checksum trước khi đọc bản phát hành mẫu, giữ bản ghi thiếu chất

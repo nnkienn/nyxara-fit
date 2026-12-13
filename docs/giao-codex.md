@@ -312,3 +312,20 @@ health check gọi /api/health vào docs/deploy.md.
 - **Còn lại.** Chưa đo chất lượng chọn công cụ, tham số và giọng trên model chạy thật. Chưa thử hiển thị stream trên Safari iOS,
   Chrome Android và Expo Go máy thật. Bộ đo có rubric để chạy cùng đợt O.
 - **Chủ sản phẩm quyết.** Chọn cấu hình model để đo beta và duyệt giọng với người dùng thử sau khi có kết quả trên model đó.
+
+### Đợt L · 13/12/2026 · PASS kiểm tra kỹ thuật
+
+- **Commit.** Làm trực tiếp trên `main`, bắt đầu ở `360b109` (đợt K). Commit đợt L giao runner với tiêu đề
+  `feat(meals): ground photo previews in catalog and USDA data` qua `.worktrees/main-L.msg`.
+- **Đã làm.** Thay nhận diện một bước bằng quan sát ảnh, truy xuất ứng viên và chọn món/cỡ/tuỳ chọn. Món ngoài kho dùng
+  nguyên liệu và gram của đúng ảnh để tra USDA. Bỏ luồng gửi tên món ảnh sang bộ đoán công thức và nhãn `±X%`.
+  Web và Expo hiển thị khoảng, hỏi lại, cho chỉnh hoặc bỏ riêng món trước khi xác nhận. Cache ảnh cô lập theo hồ sơ.
+- **Kiểm tra.** `pytest -q -p no:cacheprovider` chọn ca `photo or estimate or text_meal_log or trial_and_quotas or export_and_withdraw or meal_confirmation_and_daily_total or offline_dish_catalog_and_meal_retry`
+  trong `test_food_tracking.py`, `test_dish_estimates.py`, `test_estimate_math.py`, `test_billing.py`, `test_profile_data.py`
+  và `test_meals.py` đạt 16/16. `ruff check --no-cache app tests`, `alembic upgrade head` và `alembic heads` PASS
+  trong pod PostgreSQL/Redis riêng, image `main-l`. Compose báo thiếu socket. Alembic có một head `0029_timed_sets`.
+  Sinh lại kiểu từ `export_openapi` và `openapi-typescript`. Web typecheck, `npx tsc --noEmit` ở Expo, `make web-test`
+  (4/4 tệp) và `git diff --check` đều PASS.
+- **Còn lại.** Chưa đo độ bao phủ khoảng kcal, sai số và độ trễ với model thật qua E6. Chưa thử camera và xác nhận trên Safari iOS,
+  Chrome Android và Expo Go máy thật. Luồng ảnh dùng model nội bộ vì thông tin nhận dạng vẫn có thể nằm trong pixel.
+- **Chủ sản phẩm quyết.** Chọn cấu hình model nội bộ cho beta sau E6. Duyệt riêng nếu muốn thay chính sách gửi ảnh sang API ngoài.

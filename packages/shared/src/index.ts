@@ -11,8 +11,8 @@ export { managedQrToken, readManagedQr } from "./managed-qr";
 export { simpleActivity, simpleTodayChoices, todayAction, workoutDose } from "./today-action";
 export { todayBriefText } from "./today-brief";
 export { mealWarnings, mealWarningText, writeMeal, type MealWarning, type MealItemDisplay } from "./meal-confirmation";
-export { dishItem, recognizedItem, servingText, mealItemNutrition, quotedMealItem, weeklyNutrition, nutritionDayLabel,
-  type Dish, type DishItem, type DishServing, type DraftItem, type MealSuggestion } from "./nutrition";
+export { dishItem, recognizedItem, servingText, mealItemNutrition, quotedMealItem, weeklyNutrition, nutritionDayLabel, photoRange,
+  type Dish, type DishItem, type DishServing, type DraftItem, type MealSuggestion, type PhotoReference } from "./nutrition";
 export { formatPlanDate, shiftCalendarDay, previewPlanChange, savePlanChange, previewWorkoutSwap,
   type ChangeOption, type PlanChange } from "./plan-edits";
 export { fitRepMs, startFitRoutine, type FitMove } from "./fit-routine";

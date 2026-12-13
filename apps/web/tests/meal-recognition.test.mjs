@@ -9,7 +9,7 @@ const hooks = registerHooks({
     return next(name.startsWith(".") && !name.endsWith(".ts") ? name + ".ts" : name, context);
   },
 });
-const { recognizedItem, quotedMealItem } = await import("../../../packages/shared/src/nutrition.ts");
+const { recognizedItem, quotedMealItem, photoRange } = await import("../../../packages/shared/src/nutrition.ts");
 hooks.deregister();
 
 // nnkienn: món có ứng viên vẫn cần chọn, nhãn cảnh báo luôn đi cùng nguồn đã chọn
@@ -32,4 +32,24 @@ test("recognition keeps candidate, estimate and dish portions distinct", () => {
   const alternative = recognizedItem({ ...dish, portion: { size: "small", unit: "gói" } }, "g");
   assert.equal(alternative.item.dish_id, "xoi");
   assert.deepEqual(alternative.display, { name: "Xôi", amount: 1.5, unit: "gói" });
+});
+
+// nnkienn: dùng đúng gram, cỡ và khoảng từ API khi một ảnh có cả món kho lẫn món lạ
+test("photo selections keep the server portion and calorie range", () => {
+  const selection = { dish_id: "trung-chien", size: "medium", quantity: 2, portion_factor: 1.25, options: ["it-dau"] };
+  const suggestion = {
+    name: "Trứng chiên",
+    dish_id: selection.dish_id,
+    amount_g: 130,
+    photo: { selection, range: { min_kcal: 170, max_kcal: 290 } },
+  };
+  assert.equal(recognizedItem({ suggestion, id: "", amount: "99" }, "g"), undefined);
+  const choice = recognizedItem({ suggestion, id: "", amount: "2" }, "g");
+  assert.deepEqual(choice.item, { ...selection, source: "dish" });
+  assert.deepEqual(choice.display, { name: "Trứng chiên", amount: 130, unit: "g" });
+  assert.equal(photoRange(suggestion, {
+    nutrition: { photo: { range: "AI ước tính khoảng {range}" } }, plan: { calorieUnit: "kcal" },
+  }, "vi"), "AI ước tính khoảng 170–290 kcal");
+  assert.deepEqual(quotedMealItem({ item: {}, photo_estimate_id: "photo-1" }, 120),
+    { source: "photo_estimate", estimate_id: "photo-1", amount: 120 });
 });

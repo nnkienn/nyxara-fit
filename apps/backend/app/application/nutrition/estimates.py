@@ -2,21 +2,22 @@ import asyncio
 import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Annotated, Literal
-from uuid import uuid4
+from typing import Annotated, Literal, Self
+from uuid import UUID, uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter, model_validator
 
 from app.application.nutrition.food_search import FoodSearch
-from app.application.prompts.dish_estimates import DISH_ANALYSIS_V1, DISH_USDA_MATCH_V1
+from app.application.prompts.dish_estimates import DISH_ANALYSIS_V1, DISH_USDA_MATCH_V2
 from app.domain.nutrition.dishes import Dish, Ingredient
 from app.domain.nutrition.estimates import (
     DishEstimate,
     RecipeTrial,
     checked_trial,
+    photo_recipe_label,
     summarize_estimate,
 )
-from app.domain.nutrition.meals import MealItem
+from app.domain.nutrition.meals import FoodLabel, MealItem
 from app.domain.ports.llm import LLMClient, LLMUnavailable
 from app.domain.ports.meals import EstimateStore
 
@@ -29,6 +30,7 @@ class NutritionQuote:
     dish_id: str | None = None
     estimate: DishEstimate | None = None
     message: str | None = None
+    photo_estimate_id: UUID | None = None
 
 
 # nnkienn: cho model ước lượng gram, cấm mọi trường calo và macro
@@ -37,6 +39,19 @@ class IngredientGuess(BaseModel):
 
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
     grams: Annotated[float, Field(gt=0, le=1200, allow_inf_nan=False)]
+
+
+# nnkienn: giữ lượng có căn cứ nhìn thấy và hai biên theo ảnh
+class PhotoIngredient(IngredientGuess):
+    min_grams: Annotated[float, Field(gt=0, le=1200, allow_inf_nan=False)]
+    max_grams: Annotated[float, Field(gt=0, le=1200, allow_inf_nan=False)]
+
+    # nnkienn: lượng chính phải nằm trong khoảng khai báo
+    @model_validator(mode="after")
+    def ordered(self) -> Self:
+        if not self.min_grams <= self.grams <= self.max_grams:
+            raise ValueError("Khoảng gram không hợp lệ.")
+        return self
 
 
 # nnkienn: giới hạn công thức trong một khẩu phần và hai nhóm mật độ
@@ -64,38 +79,76 @@ class DishEstimator:
             schema=Analysis.model_json_schema(),
         )
         analysis = Analysis.model_validate_json(raw)
+        ingredients, labels = await self._resolve_ingredients(
+            analysis.ingredients, model, allow_backup=allow_backup,
+        )
+        return checked_trial(name, analysis.dish_class, ingredients, labels)
+
+    # nnkienn: ảnh và chữ cùng tra USDA, cho phép loại toàn bộ ứng viên
+    async def _resolve_ingredients(
+        self, parts: list[IngredientGuess] | list[PhotoIngredient], model: LLMClient, *,
+        allow_backup: bool,
+    ) -> tuple[tuple[Ingredient, ...], dict[str, FoodLabel]]:
         candidates = {}
-        for index, part in enumerate(analysis.ingredients):
+        for index, part in enumerate(parts):
             key = str(index)
             vector = await self.search.embed_query(part.name, allow_backup=allow_backup)
             rows = await self.store.nearest_usda(vector, self.embedding_model)
-            if len(rows) != 5:
+            if not rows:
                 raise LLMUnavailable
             candidates[key] = {item.fdc_id: item.label for item in rows}
         schema = {
             "type": "object", "additionalProperties": False, "required": list(candidates),
             "properties": {
-                key: {"type": "integer", "enum": list(items)} for key, items in candidates.items()
+                key: {"type": ["integer", "null"], "enum": [*items, None]}
+                for key, items in candidates.items()
             },
         }
         raw = await model.complete_json(
-            DISH_USDA_MATCH_V1, json.dumps({
+            DISH_USDA_MATCH_V2, json.dumps({
                 str(i): {"ingredient": part.name, "options": {
                     fdc_id: label.name for fdc_id, label in candidates[str(i)].items()
                 }}
-                for i, part in enumerate(analysis.ingredients)
+                for i, part in enumerate(parts)
             }, ensure_ascii=False), schema=schema,
         )
-        choices = TypeAdapter(dict[str, int]).validate_json(raw, strict=True)
+        choices = TypeAdapter(dict[str, int | None]).validate_json(raw, strict=True)
         if choices.keys() != candidates.keys() or any(
             value not in candidates[key] for key, value in choices.items()
         ):
             raise ValueError("Mã USDA nằm ngoài ứng viên.")
         ingredients = tuple(Ingredient(
             f"usda-{choices[str(i)]}", part.grams, candidates[str(i)][choices[str(i)]].name,
-        ) for i, part in enumerate(analysis.ingredients))
+        ) for i, part in enumerate(parts))
         labels = {f"usda-{fdc_id}": candidates[key][fdc_id] for key, fdc_id in choices.items()}
-        return checked_trial(name, analysis.dish_class, ingredients, labels)
+        return ingredients, labels
+
+    # nnkienn: dùng gram từ ảnh, tính hai biên với cùng ánh xạ USDA
+    async def from_photo(
+        self, name: str, dish_class: Literal["solid", "soup"], parts: list[PhotoIngredient],
+        model: LLMClient, *, low_confidence: bool,
+    ) -> FoodLabel | None:
+        try:
+            async with asyncio.timeout(25):
+                for _ in range(2):
+                    try:
+                        ingredients, labels = await self._resolve_ingredients(
+                            parts, model, allow_backup=False,
+                        )
+                    except ValueError:
+                        continue
+                    central = checked_trial(name, dish_class, ingredients, labels)
+                    bounded = [
+                        checked_trial(name, dish_class, tuple(
+                            Ingredient(item.food_id, getattr(part, bound), item.name)
+                            for item, part in zip(ingredients, parts, strict=True)
+                        ), labels).label
+                        for bound in ("min_grams", "max_grams")
+                    ]
+                    return photo_recipe_label(central, *bounded, low_confidence=low_confidence)
+        except (LLMUnavailable, TimeoutError, ValueError):
+            return None
+        return None
 
     # nnkienn: ba kết quả hợp lý, mỗi lần thử lại một lần khi phân tích hoặc chọn mã sai
     async def analyze(

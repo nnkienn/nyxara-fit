@@ -44,14 +44,20 @@ def local_vision(request: Request) -> VisionClient:
 
 
 # nnkienn: giới hạn luồng tải lên, thu nhỏ còn 768 px để ít token ảnh trước khi gọi model
-async def read_photo_upload(request: Request, actor: Actor, auth: AuthService) -> bytes:
+async def read_photo_upload(
+    request: Request, actor: Actor, auth: AuthService, *, reserve: bool = True,
+) -> bytes:
     image_format = PHOTO_TYPES.get(request.headers.get("content-type", "").split(";", 1)[0].lower())
     if image_format is None:
         raise InvalidPhoto("Chỉ nhận ảnh JPEG, PNG hoặc WebP.")
-    await reserve_ai(auth.store, auth.limiter, actor, "photos")
+    if not reserve:
+        await auth.limiter.limit_photo_upload(str(actor.profile_id))
     data = bytearray()
     async for chunk in request.stream():
         if len(data) + len(chunk) > MAX_IMAGE_BYTES:
             raise InvalidPhoto("Ảnh không được lớn hơn 5 MB.")
         data.extend(chunk)
-    return await to_thread.run_sync(clean_photo, bytes(data), image_format)
+    image = await to_thread.run_sync(clean_photo, bytes(data), image_format)
+    if reserve:
+        await reserve_ai(auth.store, auth.limiter, actor, "photos")
+    return image

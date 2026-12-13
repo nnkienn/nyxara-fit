@@ -6,8 +6,8 @@ import { router,useFocusEffect,useNavigation } from "expo-router";
 import { useCallback,useEffect,useEffectEvent,useLayoutEffect,useRef,useState,type ComponentRef } from "react";
 import { Linking,ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { apiData, recognizedItem, mealWarningText, writeMeal, type MealItemDisplay, type MealWarning, type DishItem, type DishServing, type DraftItem, type components } from "@nyxara-fit/shared";
-import { nativeApi, nativeError } from "@/client/api";
+import { apiData, quotedMealItem, recognizedItem, mealWarningText, writeMeal, type MealItemDisplay, type MealWarning, type DishItem, type DishServing, type DraftItem, type components } from "@nyxara-fit/shared";
+import { nativeApi, nativeApiForProfile, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
 import { useFitStyles } from "@/components/ui/primitives";
 import { useFitAppearance } from "@/components/ui/appearance";
@@ -172,6 +172,12 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
 
   // nnkienn: bữa backend đã tự lưu thì đóng biểu mẫu, báo calo còn lại và cho hoàn tác; còn lại hiện món để chọn
   async function applyLog(result: MealLog) {
+    if (result.photo_scene && result.photo_scene !== "food") {
+      setError(t.nutrition.photo.scenes[result.photo_scene]);
+      setFoods(undefined);
+      setPhotoReviewId(undefined);
+      return;
+    }
     if (result.status !== "saved" || !result.meal) {
       setFoodIndex(0);
       setPhotoReviewId(result.photo_review_id ?? undefined);
@@ -180,8 +186,9 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
       setFoods(result.suggestions.map(suggestion => {
         const portion = suggestion.portions?.find(part => part.size === suggestion.size && part.unit === suggestion.unit);
         return { suggestion, portion, id: suggestion.food_id ?? "",
-          amount: (suggestion.recipe_id || suggestion.dish_id || (simple && suggestion.alternatives?.length)
-            ? suggestion.unit === "g" ? undefined : suggestion.quantity : suggestion.amount_g)?.toString() ?? "" };
+          amount: String(suggestion.photo?.selection?.quantity ??
+            ((suggestion.recipe_id || suggestion.dish_id || (simple && suggestion.alternatives?.length)
+              ? suggestion.unit === "g" ? undefined : suggestion.quantity : suggestion.amount_g) ?? "")) };
       }));
       return;
     }
@@ -249,7 +256,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
     router.setParams({ capture: undefined });
     if (!permission?.granted) {
       const result = await askConfirmation({
-        title: copy.mealPhotoHint, cancelLabel: copy.cancel, actionLabel: copy.takePhoto,
+        title: copy.mealPhotoHint, cancelLabel: copy.cancel, actionLabel: copy.takePhoto, large: simple,
       });
       if (result !== "confirmed") return;
     }
@@ -260,7 +267,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
   });
 
   useEffect(() => {
-    if (simple === false && capture && day && permission && !busy && !draft) void openMealShortcut();
+    if (simple !== undefined && capture && day && permission && !busy && !draft) void openMealShortcut();
   }, [simple, capture, day, permission, busy, draft]);
 
   // nnkienn: mở đúng biểu mẫu khi chọn từ bảng ghi nhanh, kể cả khi đang đứng ở Dinh dưỡng
@@ -329,8 +336,36 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
   }
 
   // nnkienn: thay món hoặc khẩu phần trong mẫu hiện tại
-  function changeFood(index: number, values: Partial<Omit<FoodChoice, "suggestion">>) {
+  function changeFood(index: number, values: Partial<FoodChoice>) {
     setFoods(current => current?.map((food, position) => position === index ? { ...food, ...values } : food));
+  }
+
+  // nnkienn: báo số mới cho đúng món theo lựa chọn người dùng vừa bấm
+  function revisePhoto(index: number, selection: components["schemas"]["DishSelection"]) {
+    const photo = foods?.[index]?.suggestion.photo;
+    if (!photo || !photoReviewId || !profileId) return;
+    void run(async () => {
+      const suggestion = apiData(await nativeApiForProfile(profileId).POST("/meals/log/photo/portion", {
+        body: { photo_review_id: photoReviewId, photo_item_id: photo.item_id, selection },
+      }));
+      changeFood(index, { suggestion, picked: undefined, amount: String(selection.quantity) });
+    });
+  }
+
+  // nnkienn: lấy món ngoài kho từ đúng quan sát đã lưu, vẫn chờ người dùng duyệt
+  function quotePhoto(index: number, amount?: number) {
+    const photo = foods?.[index]?.suggestion.photo;
+    if (!photo || !photoReviewId || !profileId) return;
+    void run(async () => {
+      const quote = apiData(await nativeApiForProfile(profileId).POST("/meals/estimate", {
+        body: { photo_review_id: photoReviewId, photo_item_id: photo.item_id, amount },
+      }));
+      const item = quote.item && quotedMealItem(quote, quote.item.amount);
+      if (!item || !quote.item) { setError(quote.message ?? t.nutrition.manual); return; }
+      changeFood(index, {
+        picked: { item, display: { name: quote.item.food.name, amount: quote.item.amount, unit: t.plan.gram } },
+      });
+    });
   }
 
   // nnkienn: hiển thị quyết định ghi bữa theo đúng món và số liệu cảnh báo từ backend
@@ -349,23 +384,27 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
     }));
   }
 
-  const selectedFoods = foods?.filter(food => !food.skipped).map(food => {
+  // nnkienn: chuyển đúng lựa chọn ảnh hoặc chữ sang mã bản nháp
+  function selectionForFood(food: FoodChoice) {
     const { recipe_id, name } = food.suggestion;
     if (!recipe_id) return recognizedItem(food, t.plan.gram);
     const quantity = Number(food.amount.replace(",", "."));
     if (!(quantity > 0 && quantity <= 20)) return;
     return { item: { source: "recipe" as const, recipe_id, quantity },
       display: { name, amount: quantity, unit: copy.units.serving } };
-  });
+  }
+  const selectedFoods = foods?.filter(food => !food.skipped).map(selectionForFood);
 
   // nnkienn: gửi món đã chọn lên backend để xem trước dinh dưỡng
-  function preview(items?: DraftItem[], names?: readonly MealItemDisplay[]) {
+  function preview(items?: DraftItem[], names?: readonly MealItemDisplay[], skipIndex?: number) {
     if (offline) { setError(t.offline); return; }
     const fromRecognition = !items;
     if (!items) {
-      if (!selectedFoods?.every(entry => entry !== undefined)) return;
-      items = selectedFoods.map(entry => entry.item);
-      names = selectedFoods.map(entry => entry.display);
+      const selections = skipIndex === undefined ? selectedFoods : foods
+        ?.filter((food, index) => !food.skipped && index !== skipIndex).map(selectionForFood);
+      if (!selections?.every(entry => entry !== undefined)) return;
+      items = selections.map(entry => entry.item);
+      names = selections.map(entry => entry.display);
     }
     if (!items.length || (!day && !simple)) return;
     const logDay = fromRecognition && review?.data.kind === "review" ? review.data.result.day ?? day : day;
@@ -426,7 +465,8 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
     const { data, warnings } = entry;
     if (offline || !warnings?.length || (data.kind !== "meal" && data.kind !== "repeat")) return;
     const names = data.kind === "repeat" ? mealNames(data.meal) : data.body.items.map(item => ({
-      name: data.name, amount: "quantity" in item ? item.quantity ?? undefined : item.amount, unit: item.unit ?? undefined,
+      name: data.name, amount: "quantity" in item ? item.quantity ?? undefined : item.amount,
+      unit: "unit" in item ? item.unit ?? undefined : t.plan.gram,
     }));
     void run(async () => {
       if (await checkWarnings(warnings, names)) {
@@ -624,6 +664,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
     photoQuota, setPhotoQuota, queuedLimit, simple, top, loadError, t, load, foods, foodIndex, setError, draft, cancelSimpleDraft, setFoodIndex, setFoods,
     describeMeal, message, undoable, setDescribeMeal, easy, dialog, styles, error, copy, busy, finishMeal, undo,
     changeFood, preview, selectedFoods, mealText, setMealText, ui, analyze, mealType, setMealType, weights, day, section, composer,
+    photoReviewId, revisePhoto, quotePhoto,
     meals, setCamera, setComposer, openMeal, number, setOpenMeal, theme, time, grams, editingMeal, setEditingMeal,
     savePortions, confirmRemove, refreshing, refreshDay, today, selectDay, days, locale, weekday, entry, setSection,
     water, closeComposer, camera, recognizePhoto, openCamera, mealLimit, setMealLimit, saveWater, setEditingWater,

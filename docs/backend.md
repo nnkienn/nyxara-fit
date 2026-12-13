@@ -91,7 +91,8 @@ Khi tạo tuần mới, backend xét buổi đã hoàn thành trước tuần đ
 | `GET /dishes/catalog` | Tải toàn bộ kho món cùng khẩu phần chuẩn đã tính và `version` để so sánh khi đồng bộ. |
 | `GET /foods/barcodes/{barcode}` | Tên sản phẩm, đơn vị, kcal và macro theo khẩu phần hoặc theo 100 g/100 ml, kèm nguồn Open Food Facts. |
 | `POST /meals/log` | Xem trước bữa từ câu (`text`, tùy chọn `day`, `meal_type`), với `status = review` và `suggestions`. |
-| `POST /meals/log/photo?day=&meal_type=` | Xem trước kết quả nhận diện ảnh, gồm món chính, tối đa hai món thay thế và cỡ đề xuất. |
+| `POST /meals/log/photo?day=&meal_type=` | Xem trước món, cỡ đề xuất, độ tin cậy, khoảng kcal và mã câu hỏi. |
+| `POST /meals/log/photo/portion` | Tính lại bản xem trước khi đổi món, cỡ, tuỳ chọn hoặc gram. |
 | `POST /meals/log/selection` | Xác nhận lựa chọn đã xem, tính lại ở backend và trả bữa đã lưu. |
 | `POST /meals/{meal_id}/repeat` | Lập bản nháp từ bữa đã xác nhận của chính hồ sơ. Body nhận `day`, `meal_type`, `client_id` tùy chọn. |
 | `POST /meals/drafts` | Bản nháp có lượng đã ăn, calo và macro mỗi món và cả bữa, chưa cộng vào nhật ký. Món từ kho nhận thêm `quantity`, `unit` để nhớ khẩu phần riêng. |
@@ -170,9 +171,11 @@ Khi rút đồng ý, khoá ngoại xoá cả hai theo hồ sơ.
 ### Xem trước và xác nhận bữa
 
 1. Backend tách `{name, quantity, unit}` theo mẫu và tra kho trước. Khi đã khớp hết món, backend trả kết quả ngay. Chỉ khi còn món chưa khớp mới dùng model nếu đã cấu hình và đối chiếu với nội dung người dùng. Món nhà khớp tên được ưu tiên trước kho Việt. Khẩu phần thông dụng của nguyên liệu dùng số đã lưu theo hồ sơ, rồi bảng khẩu phần USDA.
-2. Model ảnh chọn `dish_id` theo enum sinh từ `dishes.json`, hoặc `other` kèm `other_name`. Mỗi món có tối đa hai `alternatives`, `size` và `quantity`. Các cỡ `small`, `medium`, `large` lần lượt bằng 0,75, 1 và 1,3 khẩu phần chuẩn. Khi ảnh chưa rõ cỡ, API trả `size: null` cùng các khẩu phần để người dùng chọn.
-3. Gửi lựa chọn về `POST /meals/log/selection` hoặc lập nháp rồi xác nhận. Món trong kho Việt nhận mã, cỡ, số lượng, đơn vị tùy chọn và danh sách mã tùy chọn chế biến. Kcal và macro được tính từ gram nguyên liệu. Lựa chọn nhập tay và mã vạch có thể lưu trong cùng bữa.
-4. Sửa lượng qua `PUT /meals/{meal_id}/portions`. Xóa bữa qua `DELETE /meals/{meal_id}`. Backend nhớ gram mỗi đơn vị thông dụng của nguyên liệu khi người dùng xác nhận hoặc sửa.
+2. Model ảnh quan sát từng món, nguyên liệu và dấu hiệu lượng trước. Backend tìm tối đa năm ứng viên mỗi món bằng tên, biệt danh và embedding nội bộ. Model chọn trong tập đó hoặc chọn `other`. Backend kiểm lại mã món và các mã tuỳ chọn của công thức. Cỡ ảnh dùng hệ số `0.5 / 0.75 / 1 / 1.25 / 1.5 / 2` trên phần vừa, tách khỏi số phần. Cỡ của luồng chữ và kho tải về giữ `small / medium / large`.
+3. Kết quả ảnh có `photo_scene` và, với mỗi món, `photo.item_id`, hai mức tin cậy và mã `photo.question` nếu cần hỏi. Web và Expo dùng mã để hiện một câu hỏi theo ngôn ngữ đang dùng. `photo.range` dùng các cỡ lân cận theo mức tin cậy. Nếu chưa có cơ sở chọn lượng, bản xem trước mời chỉnh lượng. Backend tính calo và khoảng.
+4. Gửi `photo_review_id`, `photo_item_id` và `selection` đến `POST /meals/log/photo/portion` để chỉnh món trong tập ứng viên, tuỳ chọn hoặc lượng. `selection` dùng `size: "medium"` với `portion_factor`, hoặc `grams` và `quantity: 1` cho gram cả món. Thiết bị chuyển lại lựa chọn đã xem khi lập nháp.
+5. Gửi lựa chọn về `POST /meals/log/selection` hoặc lập nháp rồi xác nhận. Món trong kho Việt nhận mã, cỡ, số lượng, đơn vị tùy chọn và danh sách mã tùy chọn chế biến. Kcal và macro được tính từ gram nguyên liệu. Lựa chọn nhập tay và mã vạch có thể lưu trong cùng bữa.
+6. Sửa lượng qua `PUT /meals/{meal_id}/portions`. Xóa bữa qua `DELETE /meals/{meal_id}`. Backend nhớ gram mỗi đơn vị thông dụng của nguyên liệu khi người dùng xác nhận hoặc sửa.
 
 Mọi endpoint xác thực qua phiên hiện có. Client web gửi CSRF khi ghi. App dùng bearer token. API lấy hồ sơ từ phiên và áp dụng [quy tắc xác minh email khi ghi](#phân-quyền-dữ-liệu-sức-khỏe).
 
@@ -206,9 +209,9 @@ Dùng một UUID `client_id` cho mỗi bữa trong hàng đợi. Gửi UUID đó
 
 ### Ảnh và hạn mức
 
-API ảnh nhận byte ảnh JPEG, PNG hoặc WebP. Backend kiểm tối đa 5 MB và 16 megapixel, thu về cạnh dài tối đa 768 px và xóa metadata. Ảnh chỉ xử lý trong bộ nhớ của request. Redis giữ SHA-256 của ảnh sạch và kết quả nhận diện 10 phút theo hồ sơ và loại ảnh.
+API ảnh nhận JPEG, PNG hoặc WebP tĩnh. Backend kiểm tối đa 5 MB và 16 megapixel, xoay theo EXIF, thu về cạnh dài tối đa 768 px rồi xoá metadata. Ảnh chỉ xử lý trong bộ nhớ của request. Redis giữ SHA-256 của ảnh sạch và kết quả nhận diện 10 phút theo hồ sơ, loại ảnh, phiên bản kho, prompt và model. Khẩu phần cá nhân chỉ áp khi dựng bản xem trước.
 
-Ảnh món và ảnh cân dùng chung [hạn mức AI theo gói](#gói-tài-khoản-và-hạn-mức-ai). Nhập tay và tìm món vẫn dùng được. Model ảnh nội bộ đọc từ `LLM_VISION_MODEL`. Ảnh món có thể dùng API dự phòng nếu hồ sơ đồng ý. Khi không nhận diện được, API trả 503 để người dùng chuyển sang nhập tay.
+Ảnh món và ảnh cân dùng chung [hạn mức AI theo gói](#gói-tài-khoản-và-hạn-mức-ai). Ảnh món dùng cửa sổ chống spam chung trước khi đọc file và chỉ thu lượt ngày khi file hợp lệ, cần gọi model. Phân tích ảnh dùng model nội bộ tại `LLM_VISION_MODEL` vì làm sạch EXIF vẫn để lại chữ và thông tin có thể nhận dạng trong pixel. Ảnh mờ, thực đơn, bao bì và cảnh khác nhận từng mã cảnh riêng. Khi model ảnh không dùng được, API trả 503 và giao diện cho tìm món hoặc nhập tay.
 
 ### Tiêu hao và gợi ý gần bữa
 
@@ -275,7 +278,7 @@ Tra năng lượng dùng nhãn trong kho và USDA. Vận động đi vào nhật
 liệu đã lưu hoặc do người dùng nói rõ. Chạy bộ định tuyến giả lập với `python -m app.presentation.cli.eval_coach --routing-only`.
 Bỏ cờ khi muốn đo thêm công cụ, tham số và giọng với model local đã cấu hình.
 
-Đặt `LLM_BACKUP_BASE_URL`, `LLM_BACKUP_MODEL`, `LLM_BACKUP_PROVIDER`, `LLM_BACKUP_API_KEY` và `LLM_BACKUP_DAILY_LIMIT` để bật hãng dự phòng. Hạn mức phải là số nguyên dương và được truyền vào môi trường container API. Redis đếm từng lần thử gọi API ngoài cho người dùng theo ngày UTC trên toàn hệ thống. Hết lượt thì backend ngừng gửi yêu cầu của người dùng, ghi mã cảnh báo và chuyển nhận diện món sang nhập tay. `GET /profiles/me/ai-preferences` trả tên hãng và `notice`. Sau khi người dùng đọc thông báo, gửi `PUT` cùng đường dẫn với `{"notice":"…","allowed":true}`. Đặt `allowed: false` để thu hồi. Backend kiểm đúng phiên chính chủ và đúng thông báo trước khi gọi hãng. Lộ trình dự phòng chỉ nhận các ứng viên và lựa chọn có kiểu cố định. Chat dự phòng chỉ nhận các nhãn trạng thái công cụ để viết một câu mở chung. Tin nhắn, lịch sử và kết quả cá nhân chỉ dùng nội bộ. Ghi bữa dự phòng nhận câu ghi bữa hoặc ảnh món. Tóm tắt nhận tín hiệu tổng hợp. Ghi chú hồ sơ không gửi đi.
+Đặt `LLM_BACKUP_BASE_URL`, `LLM_BACKUP_MODEL`, `LLM_BACKUP_PROVIDER`, `LLM_BACKUP_API_KEY` và `LLM_BACKUP_DAILY_LIMIT` để bật hãng dự phòng. Hạn mức phải là số nguyên dương và được truyền vào môi trường container API. Redis đếm từng lần thử gọi API ngoài cho người dùng theo ngày UTC trên toàn hệ thống. Hết lượt thì backend ngừng gửi yêu cầu của người dùng, ghi mã cảnh báo và chuyển nhận diện món sang nhập tay. `GET /profiles/me/ai-preferences` trả tên hãng và `notice`. Sau khi người dùng đọc thông báo, gửi `PUT` cùng đường dẫn với `{"notice":"…","allowed":true}`. Đặt `allowed: false` để thu hồi. Backend kiểm đúng phiên chính chủ và đúng thông báo trước khi gọi hãng. Lộ trình dự phòng chỉ nhận các ứng viên và lựa chọn có kiểu cố định. Chat dự phòng chỉ nhận các nhãn trạng thái công cụ để viết một câu mở chung. Tin nhắn, lịch sử và kết quả cá nhân chỉ dùng nội bộ. Ghi bữa bằng chữ có thể dùng dự phòng theo đồng ý của hồ sơ. Tóm tắt nhận tín hiệu tổng hợp. Ghi chú hồ sơ không gửi đi.
 
 ## API đăng ký nhắc tập trên web
 
@@ -299,10 +302,12 @@ Tìm món và ước tính dùng cùng nguồn embedding với lệnh nạp USDA
 Chạy `python -m app.presentation.cli.seed_usda` trong container backend sau khi migrate và chạy lại khi đổi model hoặc số chiều. Lệnh tải hai bản phát hành USDA vào thư mục tạm, kiểm SHA-256 rồi lưu vector kèm tên model vào `usda_foods.embedding_model`. Truy vấn chỉ so sánh vector cùng model và cùng số chiều.
 
 - `POST /meals/estimate` nhận `name`, tùy chọn `barcode` và `amount`. Tra món chuẩn trước, rồi nhãn mã vạch nếu có, khẩu phần của hồ sơ và bộ nhớ đệm theo tên món. Với món lạ chưa có dữ liệu, backend phân tích ba lần song song, mỗi lần được thử lại tối đa một lần. Mỗi lần chọn mã USDA trong năm kết quả tìm cho từng nguyên liệu và kiểm mật độ năng lượng cùng khối lượng.
-- Kết quả `review` có `item.food.nutrition_source` và `item.estimate_error` khi dùng AI. `percent` là biên độ giữa lần thấp nhất và cao nhất chia cho trung vị, tính theo phần trăm. Nếu vượt 20%, trả thêm `min_kcal`, `max_kcal` và `low_confidence: true`. Kết quả `manual` yêu cầu nhập tay. API xem trước chưa ghi bữa.
+- Cùng endpoint nhận `photo_review_id`, `photo_item_id` và `amount` nếu đã biết lượng cho món ngoài kho trong ảnh. Backend giữ gram quan sát và hai biên cho từng nguyên liệu, tra USDA theo tên và trạng thái chế biến. Model được quyền từ chối toàn bộ ứng viên của một nguyên liệu. Nếu đủ căn cứ, `recipe_label()` tính công thức trung tâm và hai biên từ cùng nguồn. Kết quả ảnh dùng bộ nhớ theo hồ sơ và mã món, tách khỏi cache ước tính theo tên.
+- Kết quả `review` có `item.food.nutrition_source` và `item.estimate_error` khi dùng AI. Với yêu cầu từ tên, `percent` ghi độ phân tán giữa ba lần đo và API trả giới hạn khi vượt 20%. Với yêu cầu từ ảnh, giới hạn dùng hai kịch bản lượng quan sát. Giao diện hiện «AI ước tính» và khoảng do API trả. Khoảng ảnh còn phải đo độ bao phủ bằng E6. Kết quả `manual` mời nhập tay. API xem trước chưa ghi bữa.
 - Để xác nhận món lạ, gửi `{"source":"ai_estimate","estimate_id":"…","amount":160}` trong `items` qua `POST /meals/log/selection` hoặc lưu nháp rồi xác nhận. Lượng điều chỉnh chỉ ảnh hưởng khẩu phần riêng của hồ sơ. Mỗi request tới API dự phòng dùng một lượt hạn mức, gồm cả lượt phân tích và lượt chọn mã USDA.
 - Nếu vượt ngưỡng nhập, API trả 409 với `code: "meal_confirmation_required"` và `warnings` chứa loại ngưỡng, vị trí món và giá trị liên quan. Sau khi người dùng đồng ý, gửi lại với `confirm_unusual: true`. Endpoint xác nhận nháp nhận tùy chọn này qua query. Ngày đã qua có bản ghi dưới 800 kcal nhận trạng thái tuần `possibly_underlogged`.
-- Khi ghi sau khi xem trước ảnh, gửi lại `photo_review_id` cùng lựa chọn. Mã có hiệu lực 24 giờ và thuộc đúng hồ sơ. Backend so lựa chọn đầu với món model đề xuất đầu và lưu `photo_first_changed` trên bữa.
+- Ước tính ảnh có `photo_estimate_id`. Gửi `{"source":"photo_estimate","estimate_id":"…","amount":160}` để lập nháp. Nhãn tạm thuộc hồ sơ, có hạn 10 phút và không đưa công thức vào hàng chờ duyệt. Web và Expo gọi lại endpoint ước tính khi chỉnh gram để hiện đúng khoảng cho lượng mới.
+- Khi ghi sau khi xem trước ảnh, gửi lại `photo_review_id` cùng lựa chọn. Quan sát và mã xem trước có hiệu lực 24 giờ để dùng được với hàng đợi Expo. Backend so lựa chọn đầu với món model đề xuất đầu và lưu `photo_first_changed` trên bữa. Rút đồng ý xử lý dữ liệu xoá các khoá ảnh của hồ sơ.
 - Quản trị đã xác thực hai bước dùng `GET /admin/dish-candidates`, `PUT /admin/dish-candidates/{key}` với `{"approved":true}` hoặc `false`, và `GET /admin/dish-photo-quality`. Cả danh sách và thao tác duyệt đều yêu cầu đủ năm hồ sơ độc lập. Món duyệt chuyển vào kho chuẩn theo khẩu phần trung vị. Mọi tiến trình API đọc các món đã duyệt từ Postgres ở yêu cầu kế tiếp. Phiên bản kho tải về và khóa cache nhận diện ảnh cùng đổi khi kho thay đổi. Thống kê ảnh chỉ trả tổng, số lần đổi, tỉ lệ và cờ vượt 30% trong bảy ngày.
 - Chạy riêng E7 bằng `python -m app.presentation.cli.eval_dish_estimates`. `make eval` nối E7 qua điểm vào `eval_coach` hiện có khi bật model. Cần seed USDA trước. E7 đi thẳng qua bộ phân tích, bỏ cache và loại món đang đo khỏi danh sách ví dụ.
 

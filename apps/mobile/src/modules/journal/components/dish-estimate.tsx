@@ -2,15 +2,15 @@ import { QuotaNotice } from "@/modules/home/components/home-settings";
 import { quotaExceeded } from "@/modules/journal/services/quota";
 import { useState } from "react";
 import { View } from "react-native";
-import { apiData, mealItemNutrition, quotedMealItem, type DraftItem, type MealItemDisplay, type components } from "@nyxara-fit/shared";
+import { apiData, mealItemNutrition, quotedMealItem, type DraftItem, type MealItemDisplay, type PhotoReference, type components } from "@nyxara-fit/shared";
 import { nativeApi, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
 import { Button, Notice, useFitStyles } from "@/components/ui/primitives";
 import { Text, TextInput } from "@/components/ui/typography";
 
 // nnkienn: đọc số ước tính từ backend, cho điều chỉnh lượng hoặc chuyển sang nhập tay
-export function DishEstimate({ name, offline, busy, onPick, onManual, onCatalog, onStart }: {
-  name: string; onStart?: () => void; offline: boolean; busy: boolean;
+export function DishEstimate({ name, photo, offline, busy, onPick, onManual, onCatalog, onStart }: {
+  name: string; photo?: PhotoReference; onStart?: () => void; offline: boolean; busy: boolean;
   onPick: (items: DraftItem[], names: MealItemDisplay[]) => void; onManual: (name: string) => void; onCatalog: (id: string) => void;
 }) {
   const { t, locale } = useLanguage();
@@ -35,7 +35,8 @@ export function DishEstimate({ name, offline, busy, onPick, onManual, onCatalog,
     setError("");
     setLimited(false);
     try {
-      const result = apiData(await nativeApi.POST("/meals/estimate", { body: { name, amount: valid ? value : undefined } }));
+      const request = { amount: valid ? value : undefined };
+      const result = apiData(await nativeApi.POST("/meals/estimate", { body: photo ? { ...photo, ...request } : { name, ...request } }));
       setQuote(result);
       if (result.status === "manual") onManual(name);
       else if (result.dish_id) onCatalog(result.dish_id);
@@ -62,9 +63,9 @@ export function DishEstimate({ name, offline, busy, onPick, onManual, onCatalog,
       {(!onStart || item) && <><Text style={styles.body}>{t.journal.amount} ({unit})</Text>
       <TextInput accessibilityLabel={`${t.journal.amount} (${unit})`} keyboardType="decimal-pad" maxLength={8}
         value={amount} onChangeText={setAmount} editable={!busy && !loading} style={styles.input} /></>}
-      {item ? <Button title={onStart ? t.nutrition.addToMeal : t.journal.preview} disabled={busy || loading || !selection}
+      {item && (!photo || item.amount === value) ? <Button title={onStart ? t.nutrition.addToMeal : t.journal.preview} disabled={busy || loading || !selection}
         onPress={() => { if (selection) onPick([selection], [{ name: item.food.name, amount: value, unit }]); }} />
-        : <Button title={t.nutrition.estimateDish} busy={loading} disabled={busy || (amount !== "" && !valid)} onPress={estimate} />}
+        : <Button title={item ? t.nutrition.photo.adjust : t.nutrition.estimateDish} busy={loading} disabled={busy || (amount !== "" && !valid)} onPress={estimate} />}
     </>}
   </View>;
 }

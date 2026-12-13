@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import asyncio
 import json
 import re
@@ -16,14 +18,13 @@ from pydantic import (
     Field,
     StringConstraints,
     ValidationError,
-    ValidationInfo,
     model_validator,
 )
 
 from app.application.auth.authorization import authorize
 from app.application.health.ai_preferences import AIBackup
 from app.application.health.profile import effective_nutrition, require_health, tracking_day
-from app.application.nutrition.estimates import DishEstimator, NutritionQuote
+from app.application.nutrition.estimates import DishEstimator, NutritionQuote, PhotoIngredient
 from app.application.nutrition.food_search import FoodSearch
 from app.application.nutrition.recipes import (
     CatalogRef,
@@ -37,7 +38,11 @@ from app.application.nutrition.recipes import (
     RecipeSelection,
     RecipeStore,
 )
-from app.application.prompts.food_tracking import MEAL_LOG_PHOTO_V2, MEAL_LOG_V1
+from app.application.prompts.food_tracking import (
+    MEAL_LOG_V1,
+    MEAL_PHOTO_OBSERVE_V3,
+    MEAL_PHOTO_SELECT_V3,
+)
 from app.domain.auth.accounts import Actor
 from app.domain.errors import (
     HealthConflict,
@@ -60,7 +65,13 @@ from app.domain.nutrition.dishes import (
     recipe_label,
 )
 from app.domain.nutrition.energy import workout_energy
-from app.domain.nutrition.estimates import DishCandidate, PhotoQuality, accepts_candidate
+from app.domain.nutrition.estimates import (
+    CalorieRange,
+    DishCandidate,
+    PhotoQuality,
+    accepts_candidate,
+    photo_calorie_range,
+)
 from app.domain.nutrition.meal_rescue import (
     MealRescue,
     RescuePreference,
@@ -143,6 +154,7 @@ class FoodPortion:
 class EstimatePortion:
     estimate_id: UUID
     amount: float
+    from_photo: bool = False
 
 
 # nnkienn: nhãn nguồn và tên gọi tiếng Việt đã được biên tập
@@ -172,6 +184,7 @@ class MealSuggestion:
     portions: tuple[DishServing, ...] = ()
     alternatives: tuple[Dish, ...] = ()
     recipe_id: UUID | None = None
+    photo: PhotoPreview | None = None
 
 
 # nnkienn: kết quả ghi bữa: đã lưu (kèm calo còn lại hôm nay) hoặc cần người dùng chọn lại
@@ -184,6 +197,7 @@ class MealLog:
     day: date | None = None
     meal_type: MealType | None = None
     photo_review_id: UUID | None = None
+    photo_scene: PhotoScene | None = None
 
 
 Quantity = Annotated[float, Field(gt=0, le=3000, allow_inf_nan=False)]
@@ -205,7 +219,14 @@ class MealMentions(BaseModel):
     items: Annotated[list[MealMention], Field(max_length=12)]
 
 
-# nnkienn: lựa chọn do người dùng xác nhận, chỉ nhận mã/cỡ/số lượng
+PhotoFactor = Literal[0.5, 0.75, 1, 1.25, 1.5, 2]
+PHOTO_FACTORS: tuple[PhotoFactor, ...] = (0.5, 0.75, 1, 1.25, 1.5, 2)
+PhotoConfidence = Literal["high", "medium", "low"]
+PhotoScene = Literal["food", "unclear", "menu", "package", "non_food"]
+PhotoQuestion = Literal["identity", "portion", "egg", "sugar", "oil", "broth"]
+
+
+# nnkienn: lựa chọn do người dùng xác nhận, hỗ trợ cỡ từ ảnh hoặc gram thực tế
 class DishSelection(BaseModel):
     model_config = ConfigDict(extra="forbid")
     dish_id: Words
@@ -213,47 +234,106 @@ class DishSelection(BaseModel):
     quantity: Annotated[float, Field(gt=0, le=100, allow_inf_nan=False, strict=True)]
     unit: Annotated[str, StringConstraints(max_length=20)] | None = None
     options: Annotated[tuple[Words, ...], Field(max_length=10)] = ()
+    portion_factor: PhotoFactor | None = None
+    grams: Annotated[float, Field(gt=0, le=3000, allow_inf_nan=False, strict=True)] | None = None
 
-
-# nnkienn: từng nhận diện ảnh chỉ mang mã món, cỡ và số lượng để xem trước
-class DishRecognition(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-    dish_id: Words
-    other_name: Words | None
-    alternatives: Annotated[list[Words], Field(max_length=2)]
-    size: DishSize | None
-    quantity: Annotated[float, Field(gt=0, le=10, allow_inf_nan=False)]
-
-    # nnkienn: kiểm kho hiện hành, tên món ngoài kho và loại mã lặp
+    # nnkienn: gram là lượng cả món, hệ số ảnh dùng cùng mốc phần vừa
     @model_validator(mode="after")
-    def valid_choice(self, info: ValidationInfo) -> Self:
-        ids = info.context["dish_ids"]
-        if self.dish_id == "other":
-            if self.other_name is None:
-                raise ValueError("Món ngoài kho cần có tên.")
-        elif self.dish_id not in ids or self.other_name is not None:
-            raise ValueError("Mã món ngoài kho hoặc thừa tên món.")
-        alternatives = set(self.alternatives)
-        if self.dish_id in alternatives or len(alternatives) != len(self.alternatives):
-            raise ValueError("Mã món thay thế bị trùng.")
-        if not alternatives <= ids:
-            raise ValueError("Mã món thay thế không có trong kho.")
+    def consistent_amount(self) -> Self:
+        if self.grams is not None and (
+            self.quantity != 1 or self.unit is not None or self.portion_factor is not None
+        ):
+            raise ValueError("Gram áp dụng cho cả món.")
+        if (self.portion_factor is not None or self.grams is not None) and self.size != "medium":
+            raise ValueError("Khẩu phần ảnh tính từ cỡ vừa.")
+        if self.portion_factor is not None and self.unit == "g":
+            raise ValueError("Chọn hệ số khẩu phần hoặc gram.")
         return self
 
 
-# nnkienn: giới hạn số món mỗi ảnh và cấm dữ liệu ngoài schema
-class MealPhotoRecognition(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    items: Annotated[list[DishRecognition], Field(max_length=5)]
+# nnkienn: mô tả từng món và gram một phần nhìn thấy, không nhận số dinh dưỡng
+class PhotoObservation(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    name: Words
+    description: Words
+    dish_class: Literal["solid", "soup"]
+    quantity: Annotated[float, Field(gt=0, le=10, allow_inf_nan=False)] | None
+    ingredients: Annotated[list[PhotoIngredient], Field(max_length=12)]
+
+    # nnkienn: một nguyên liệu không được tính hai lần trong cùng công thức ảnh
+    @model_validator(mode="after")
+    def unique_ingredients(self) -> Self:
+        names = [tuple(terms(part.name)) for part in self.ingredients]
+        if not all(names) or len(names) != len(set(names)):
+            raise ValueError("Nguyên liệu quan sát bị trùng hoặc thiếu tên.")
+        return self
 
 
-# nnkienn: ràng buộc model bằng đúng mã món có thể xác nhận trên backend
-def meal_photo_schema(dish_ids: tuple[str, ...]) -> dict:
-    schema = MealPhotoRecognition.model_json_schema()
-    fields = schema["$defs"]["DishRecognition"]["properties"]
-    fields["dish_id"]["enum"] = [*dish_ids, "other"]
-    fields["alternatives"]["items"]["enum"] = list(dish_ids)
-    return schema
+# nnkienn: phân biệt ảnh có món thật và các trường hợp người dùng cần chụp lại
+class PhotoObservations(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    scene: PhotoScene
+    items: Annotated[list[PhotoObservation], Field(max_length=5)]
+
+    # nnkienn: thực đơn hay bao bì không được sinh món để ghi
+    @model_validator(mode="after")
+    def valid_scene(self) -> Self:
+        if (self.scene == "food") != bool(self.items):
+            raise ValueError("Loại ảnh và danh sách món không khớp.")
+        return self
+
+
+# nnkienn: chọn mã và tín hiệu tin cậy cho đúng món đã quan sát
+class PhotoDecision(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    dish_id: Words
+    options: Annotated[list[Words], Field(max_length=10)]
+    factor: PhotoFactor | None
+    identity_confidence: PhotoConfidence
+    portion_confidence: PhotoConfidence
+    uncertainty: PhotoQuestion | None
+
+
+# nnkienn: mỗi quan sát có đúng một quyết định theo cùng thứ tự
+class PhotoDecisions(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    items: Annotated[list[PhotoDecision], Field(max_length=5)]
+
+
+# nnkienn: kết quả nhận diện giữ nguyên trước khi áp khẩu phần của hồ sơ
+@dataclass(frozen=True)
+class PhotoDish:
+    id: UUID
+    observation: PhotoObservation
+    choice: PhotoDecision
+    candidates: tuple[str, ...]
+
+
+# nnkienn: lưu cảnh và món có mã để lần ước tính lấy đúng quan sát
+@dataclass(frozen=True)
+class PhotoRecognition:
+    scene: PhotoScene
+    items: tuple[PhotoDish, ...] = ()
+
+
+# nnkienn: bản xem trước gồm mã lựa chọn, khoảng calo và đúng một câu hỏi theo mã
+@dataclass(frozen=True)
+class PhotoPreview:
+    item_id: UUID
+    question: PhotoQuestion | None
+    identity_confidence: PhotoConfidence
+    portion_confidence: PhotoConfidence
+    selection: DishSelection | None = None
+    range: CalorieRange | None = None
+    factors: tuple[PhotoFactor, ...] = ()
+    options: tuple[PhotoOption, ...] = ()
+
+
+# nnkienn: cung cấp đúng tùy chọn hợp lệ cho món đang xem
+@dataclass(frozen=True)
+class PhotoOption:
+    id: str
+    name: str
 
 
 # nnkienn: JSON Schema ép model trả đúng dạng (decode có ràng buộc), giới hạn kiểm ở Pydantic
@@ -428,28 +508,6 @@ async def model_mentions(model: LLMClient, text: str) -> list[MealMention] | Non
             return None
         try:
             return MealMentions.model_validate_json(raw).items
-        except ValidationError:
-            continue
-    return None
-
-
-# nnkienn: thử lại schema ảnh sai một lần trong cùng nguồn model
-async def model_dishes(
-    model: VisionClient, image: bytes, dishes: dict[str, Dish],
-) -> MealPhotoRecognition | None:
-    schema = meal_photo_schema(tuple(dishes))
-    prompt = json.dumps({key: dish.name_vi for key, dish in dishes.items()}, ensure_ascii=False)
-    context = {"dish_ids": set(dishes)}
-    for _ in range(2):
-        try:
-            async with asyncio.timeout(30):
-                raw = await model.complete_json(
-                    MEAL_LOG_PHOTO_V2, prompt, image=image, schema=schema,
-                )
-        except (LLMUnavailable, TimeoutError):
-            return None
-        try:
-            return MealPhotoRecognition.model_validate_json(raw, context=context)
         except ValidationError:
             continue
     return None
@@ -757,38 +815,200 @@ class MealService:
             ))
         return await self.log_mentions(actor, [grounded(m, text) for m in mentions], day, meal_type)
 
-    # nnkienn: ảnh chỉ sinh bản xem trước, món ngoài kho kèm thực phẩm gần nghĩa để chọn
+    # nnkienn: quan sát ảnh trước rồi tìm ứng viên riêng của từng món
     async def recognize_photo(
-        self, actor: Actor, image: bytes, local: VisionClient | None, backup: AIBackup | None,
+        self, actor: Actor, image: bytes, vision: VisionClient,
+    ) -> PhotoRecognition:
+        authorize(actor, "write_meal", actor.profile_id)
+        try:
+            async with asyncio.timeout(55):
+                return await self._recognize_photo(image, vision)
+        except (LLMUnavailable, TimeoutError, ValueError) as error:
+            raise PhotoUnavailable("Tạm chưa đọc được ảnh, bạn nhập tay giúp nhé.") from error
+
+    # nnkienn: chỉ truyền các công thức đã duyệt và kiểm lại theo danh sách từng món
+    async def _recognize_photo(self, image: bytes, vision: VisionClient) -> PhotoRecognition:
+        for _ in range(2):
+            try:
+                observations = PhotoObservations.model_validate_json(await vision.complete_json(
+                    MEAL_PHOTO_OBSERVE_V3, "Quan sát món trong ảnh.", image=image,
+                    schema=PhotoObservations.model_json_schema(),
+                ))
+                break
+            except ValidationError:
+                continue
+        else:
+            raise LLMUnavailable
+        if observations.scene != "food":
+            return PhotoRecognition(observations.scene)
+
+        queries = [query for part in observations.items for query in
+                   (part.name, f"{part.name} {part.description}")]
+        matches = await asyncio.gather(*(self.search.search(query, len(self.foods))
+                                         for query in queries))
+        candidates = [
+            tuple(key for key in dict.fromkeys(first + second) if key in self.dishes)[:5]
+            for first, second in zip(matches[::2], matches[1::2], strict=True)
+        ]
+        prompt = json.dumps([
+            {"observation": item.model_dump(), "candidates": [
+                {"dish_id": key, "name": dish.name_vi, "aliases": dish.aliases,
+                 "standard_grams": next(part.item.amount for part in dish.portions
+                                        if part.size == "medium"),
+                 "options": {option.id: option.name_vi for option in dish.options}}
+                for key in keys for dish in (self.dishes[key],)
+            ]}
+            for item, keys in zip(observations.items, candidates, strict=True)
+        ], ensure_ascii=False)
+        for _ in range(2):
+            try:
+                decisions = PhotoDecisions.model_validate_json(await vision.complete_json(
+                    MEAL_PHOTO_SELECT_V3, prompt, image=image,
+                    schema=PhotoDecisions.model_json_schema(),
+                ))
+                items = tuple(zip(observations.items, decisions.items, candidates, strict=True))
+                for _, decision, keys in items:
+                    self._validate_photo_choice(decision, keys)
+                return PhotoRecognition("food", tuple(
+                    PhotoDish(uuid4(), part, decision, keys) for part, decision, keys in items
+                ))
+            except ValueError:
+                continue
+        raise LLMUnavailable
+
+    # nnkienn: ngăn chọn nhầm mã của món khác hoặc tùy chọn xung đột
+    def _validate_photo_choice(self, choice: PhotoDecision, candidates: tuple[str, ...]) -> None:
+        if choice.dish_id == "other":
+            if choice.options or choice.factor is not None:
+                raise ValueError("Món ngoài kho không có tùy chọn kho.")
+            return
+        if choice.dish_id not in candidates:
+            raise ValueError("Mã món ngoài ứng viên.")
+        dish = self.dishes[choice.dish_id]
+        options = {option.id: option for option in dish.options}
+        chosen = set(choice.options)
+        if len(chosen) != len(choice.options) or not chosen <= options.keys():
+            raise ValueError("Tùy chọn không có trong món.")
+        parts = apply_dish_options(dish.ingredients, tuple(options[key] for key in choice.options))
+        if not parts:
+            raise ValueError("Tuỳ chọn bỏ toàn bộ nguyên liệu.")
+
+    # nnkienn: áp khẩu phần cá nhân khi xem, cache chỉ lưu quan sát
+    async def preview_photo(
+        self, actor: Actor, result: PhotoRecognition,
     ) -> MealLog:
-        recognition = await model_dishes(local, image, self.dishes) if local else None
-        if recognition is None and backup is not None:
-            model = await backup.backup_for(actor, actor.profile_id)
-            recognition = await model_dishes(model, image, self.dishes) if model else None
-        if recognition is None:
-            raise PhotoUnavailable("Tạm chưa đọc được ảnh, bạn nhập tay giúp nhé.")
+        if not result.items:
+            return MealLog("review", (), photo_scene=result.scene)
         async with self.meals.transaction():
             personal = await self.meals.portions(actor.profile_id)
         suggestions = []
-        for entry in recognition.items:
-            dish = self.dishes.get(entry.dish_id)
-            if dish is None:
-                suggestion = MealSuggestion(
-                    entry.other_name or "Món khác", quantity=entry.quantity, size=entry.size,
+        for part in result.items:
+            choice = part.choice
+            selection = None
+            if choice.dish_id != "other":
+                selection = DishSelection(
+                    dish_id=choice.dish_id, size="medium", quantity=part.observation.quantity or 1,
+                    portion_factor=choice.factor, options=tuple(choice.options),
                 )
+            suggestions.append(self._photo_suggestion(actor, part, selection, personal))
+        shown = await self._with_candidates(actor, suggestions, allow_backup=False)
+        return MealLog("review", shown, photo_scene=result.scene)
+
+    # nnkienn: dùng đúng bản nhận diện và tính lại khi người dùng đổi cỡ hoặc tùy chọn
+    async def revise_photo(
+        self, actor: Actor, part: PhotoDish, selection: DishSelection,
+    ) -> MealSuggestion:
+        await self.require_recognition(actor)
+        if selection.dish_id not in part.candidates:
+            raise InvalidMeal("Món không có trong bản xem trước.")
+        async with self.meals.transaction():
+            personal = await self.meals.portions(actor.profile_id)
+        return self._photo_suggestion(actor, part, selection, personal, revised=True)
+
+    # nnkienn: lượng, nguồn số và khoảng đều lấy từ cùng công thức lúc lưu
+    def _photo_suggestion(
+        self, actor: Actor, part: PhotoDish, selection: DishSelection | None,
+        personal: dict[tuple[str, str], float], *, revised: bool = False,
+    ) -> MealSuggestion:
+        choice = part.choice
+        question = None
+        if not revised:
+            question = choice.uncertainty
+            if question is None and choice.identity_confidence == "low":
+                question = "identity"
+            if question is None and (
+                choice.portion_confidence == "low" or not part.observation.quantity
+                or (selection is not None and selection.portion_factor is None)
+            ):
+                question = "portion"
+        photo = PhotoPreview(
+            part.id, question, choice.identity_confidence, choice.portion_confidence,
+        )
+        active = selection.dish_id if selection is not None else choice.dish_id
+        alternates = tuple(self.dishes[key] for key in part.candidates if key != active)[:2]
+        if selection is None:
+            return MealSuggestion(part.observation.name, alternatives=alternates,
+                                  quantity=part.observation.quantity, photo=photo)
+        dish = self.dish(actor, selection.dish_id, selection.options)
+        suggestion = self._dish_suggestion(
+            dish, selection.quantity, selection.size, selection.unit,
+            personal=None if selection.options else personal,
+            portion_factor=selection.portion_factor, grams_override=selection.grams,
+        )
+        bounds = None
+        if revised or (selection.portion_factor is not None and suggestion.amount_g is not None):
+            if suggestion.amount_g is None or suggestion.calories is None:
+                raise InvalidMeal("Khẩu phần món không hợp lệ.")
+            if selection.portion_factor is None:
+                bounds = CalorieRange(suggestion.calories, suggestion.calories)
             else:
-                suggestion = self._dish_suggestion(
-                    dish, entry.quantity, entry.size, personal=personal,
+                bounds = photo_calorie_range(
+                    dish.portions[0].item.food, suggestion.amount_g, PHOTO_FACTORS,
+                    selection.portion_factor,
+                    "low" if choice.identity_confidence == "low" else choice.portion_confidence,
                 )
-            suggestions.append(replace(
-                suggestion, alternatives=tuple(self.dishes[key] for key in entry.alternatives),
-            ))
-        return MealLog("review", await self._with_candidates(actor, suggestions))
+        else:
+            selection = None
+            photo = replace(photo, question=photo.question or "portion")
+            suggestion = replace(suggestion, amount_g=None, calories=None, macros=None)
+        return replace(suggestion, alternatives=alternates, photo=replace(
+            photo, selection=selection, range=bounds, factors=PHOTO_FACTORS,
+            options=tuple(PhotoOption(option.id, option.name_vi) for option in dish.options),
+        ))
+
+    # nnkienn: tra nguyên liệu giữ lại từ ảnh, không ghi đè bộ nhớ công thức theo tên
+    async def quote_photo(
+        self, actor: Actor, part: PhotoDish, vision: VisionClient | None,
+    ) -> FoodLabel | None:
+        await self.require_recognition(actor)
+        if part.choice.dish_id != "other":
+            raise InvalidMeal("Món này có công thức trong kho.")
+        observed = part.observation
+        if not observed.ingredients or vision is None:
+            return None
+        async with self.meals.transaction():
+            return await self.estimator.from_photo(
+                observed.name, observed.dish_class, observed.ingredients, vision,
+                low_confidence=(part.choice.identity_confidence == "low"
+                                or part.choice.portion_confidence == "low"),
+            )
+
+    # nnkienn: gram từ ảnh theo một phần, lượng nhập tay áp cho cả món
+    def photo_estimate_amount(
+        self, part: PhotoDish, label: FoodLabel, amount: float | None,
+    ) -> float:
+        if amount is not None:
+            return amount
+        value = Decimal(str(label.reference_amount)) * Decimal(str(part.observation.quantity or 1))
+        if value > 3000:
+            raise InvalidMeal("Ảnh cho thấy nhiều phần. Bạn nhập lại lượng đã ăn nhé.")
+        return float(round_half_up(value, 2))
 
     # nnkienn: trả số cho phần đang chọn và các cỡ có thể đổi ở bản xem trước
     def _dish_suggestion(
         self, dish: Dish, quantity: float | None, size: DishSize | None, unit: str | None = None,
         *, personal: dict[tuple[str, str], float] | None = None,
+        portion_factor: PhotoFactor | None = None, grams_override: float | None = None,
     ) -> MealSuggestion:
         unit = UNIT_ALIASES.get(unit, unit) if unit else dish.portions[0].unit
         label = dish.portions[0].item.food
@@ -801,9 +1021,10 @@ class MealService:
         selected = next(
             (part for part in portions if part.size == size and part.unit == unit), None,
         )
-        grams = quantity if unit == "g" else None
-        if quantity is not None and selected is not None:
-            grams = float(Decimal(str(selected.item.amount)) * Decimal(str(quantity)))
+        grams = grams_override if grams_override is not None else quantity if unit == "g" else None
+        if grams is None and quantity is not None and selected is not None:
+            factor = Decimal(str(portion_factor)) if portion_factor is not None else Decimal(1)
+            grams = float(Decimal(str(selected.item.amount)) * Decimal(str(quantity)) * factor)
         item = meal_item(label, grams) if grams is not None and grams <= 3000 else None
         return MealSuggestion(
             dish.name_vi, dish.id, label, item.amount if item else None,
@@ -886,12 +1107,12 @@ class MealService:
 
     # nnkienn: món chưa khớp kho (chữ hoặc ảnh) được gợi ý thực phẩm gần nghĩa để chọn
     async def _with_candidates(
-        self, actor: Actor, suggestions: Sequence[MealSuggestion],
+        self, actor: Actor, suggestions: Sequence[MealSuggestion], *, allow_backup: bool = True,
     ) -> tuple[MealSuggestion, ...]:
         if all(item.food_id is not None for item in suggestions):
             return tuple(suggestions)
         await self.limit_search(str(actor.profile_id))
-        allowed = await self._allow_backup_search(actor)
+        allowed = allow_backup and await self._allow_backup_search(actor)
         found = await asyncio.gather(*(
             self.search.search(item.name, 3, allow_backup=allowed)
             for item in suggestions if item.food_id is None
@@ -952,6 +1173,7 @@ class MealService:
                 suggestion = self._dish_suggestion(
                     dish, portion.quantity, portion.size, portion.unit,
                     personal=None if portion.options else personal,
+                    portion_factor=portion.portion_factor, grams_override=portion.grams,
                 )
                 if suggestion.amount_g is None or suggestion.amount_g > 3000:
                     raise InvalidMeal("Khẩu phần món không hợp lệ.")
@@ -961,8 +1183,11 @@ class MealService:
                     medium[0].item.amount,
                 )
                 spoken = None
-                if suggestion.unit and suggestion.unit != "g" and not portion.options:
-                    equivalent = float(SIZE_FACTORS[portion.size] * Decimal(str(portion.quantity)))
+                if (suggestion.unit and suggestion.unit != "g" and not portion.options
+                        and portion.grams is None):
+                    factor = (SIZE_FACTORS[portion.size] if portion.portion_factor is None
+                              else Decimal(str(portion.portion_factor)))
+                    equivalent = float(factor * Decimal(str(portion.quantity)))
                     spoken = MealPortion(dish.id, equivalent, suggestion.unit)
                 items.append(meal_item(
                     dish.portions[0].item.food, suggestion.amount_g, spoken,
@@ -970,6 +1195,14 @@ class MealService:
                 ))
                 continue
             elif isinstance(portion, EstimatePortion):
+                if portion.from_photo:
+                    label = await self.photos.photo_estimate(profile_id, portion.estimate_id)
+                    if label is None:
+                        raise InvalidMeal(
+                            "Ước tính ảnh đã hết hạn. Bạn xem lại ảnh hoặc nhập tay nhé.",
+                        )
+                    items.append(meal_item(label, portion.amount))
+                    continue
                 async with self.meals.transaction():
                     estimate = await self.estimator.store.estimate_by_id(portion.estimate_id)
                 label = estimate.recipe.label

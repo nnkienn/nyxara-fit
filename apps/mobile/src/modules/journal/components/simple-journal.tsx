@@ -1,10 +1,11 @@
-import { mealItemNutrition } from "@nyxara-fit/shared";
+import { mealItemNutrition, type MealSuggestion } from "@nyxara-fit/shared";
 import { useState } from "react";
 import { useRecipes } from "./recipes";
 import { router } from "expo-router";
 import { View } from "react-native";
 import { Text,TextInput } from "@/components/ui/typography";
 import { ButtonSurface,Button,Notice,Screen } from "@/components/ui/primitives";
+import { JournalCamera } from "./journal-camera";
 
 import { mealTypes,type useJournal } from "../hooks/use-journal";
 
@@ -17,6 +18,7 @@ export function SimpleJournal({ model }: { model: ReturnType<typeof useJournal> 
   } = model;
     const { recipes, error: recipeError } = useRecipes(model.profileId);
     const [recipeId, setRecipeId] = useState("");
+    const [chooseInput, setChooseInput] = useState(false);
     const recipe = recipes?.find(row => row.id === recipeId);
     const food = foods?.[foodIndex];
     const isRecipe = !!food?.suggestion.recipe_id;
@@ -27,6 +29,7 @@ export function SimpleJournal({ model }: { model: ReturnType<typeof useJournal> 
     const portions = food?.dish?.portions ?? food?.suggestion.portions;
     const valid = isRecipe ? quantity > 0 && quantity <= 20 : (dish ? !!food?.portion : !!food?.id) && quantity >= .01 && quantity <= (dish ? 100 : 3000);
     const lastFood = foodIndex === (foods?.length ?? 0) - 1;
+    const photoFood = food?.suggestion.photo && !draft && !message && !undoable ? food : undefined;
     // nnkienn: quay lại từng bước mà không xóa bản nháp hay bữa đã lưu
     function goBack() {
       setError("");
@@ -36,6 +39,7 @@ export function SimpleJournal({ model }: { model: ReturnType<typeof useJournal> 
         else if (model.review) model.closeComposer();
         else setFoods(undefined);
       } else if (describeMeal && !message && !undoable) setDescribeMeal(false);
+      else if (chooseInput) setChooseInput(false);
       else router.dismissTo("/");
     }
     const title = draft ? easy.meal.confirm : undoable ? easy.meal.saved : message || (foods
@@ -45,14 +49,25 @@ export function SimpleJournal({ model }: { model: ReturnType<typeof useJournal> 
       <View style={[styles.panel, { marginTop: top }]}>
         <Text accessibilityRole="header" style={styles.title}>{title}</Text>
         {error ? <Notice text={error} alert large /> : null}
-        {draft ? <>
+        {model.camera === "meal" ? <JournalCamera large onCapture={file => model.recognizePhoto("meal", file)}
+          onClose={() => model.setCamera(undefined)} disabled={busy} /> : draft ? <>
           <Text style={styles.simpleBody}>{draft.items.map(item => `${item.food.name} · ${item.amount} ${copy.units[item.food.unit]} · ${item.food.recipe_id ? easy.recipes.title : mealItemNutrition(item, t, model.locale, true).source}`).join(", ")}</Text>
           <Text style={styles.simpleBody}>{easy.meal.confirmHint}</Text>
           <Button title={copy.save} large busy={busy} onPress={() => finishMeal(draft, true)} />
         </> : undoable ? <>
           <Text style={styles.simpleBody}>{undoable.items.map(item => `${item.food.name} · ${item.amount} ${copy.units[item.food.unit]} · ${item.food.recipe_id ? easy.recipes.title : mealItemNutrition(item, t, model.locale, true).source}`).join(", ")}</Text>
           <Button title={easy.meal.cancel} variant="destructive" large busy={busy} onPress={() => undo(undoable)} />
-        </> : message ? null : foods ? food && (isRecipe || dish || food.suggestion.food_id || choices.length) ? <>
+        </> : message ? null : photoFood ? <SimplePhotoReview key={photoFood.suggestion.photo?.item_id}
+          model={model} suggestion={photoFood.suggestion} picked={photoFood.picked?.display.amount}
+          next={skip => {
+            if (skip && lastFood && !foods?.some((item, index) => index !== foodIndex && !item.skipped)) {
+              setFoods(undefined);
+              return;
+            }
+            if (skip) changeFood(foodIndex, { skipped: true });
+            if (lastFood) preview(undefined, undefined, skip ? foodIndex : undefined);
+            else setFoodIndex(foodIndex + 1);
+          }} /> : foods ? food && (isRecipe || dish || food.suggestion.food_id || choices.length) ? <>
           <Text style={styles.simpleBody}>{food.dish?.name_vi ?? food.suggestion.name}</Text>
           {!!food.suggestion.alternatives?.length && <View accessibilityRole="radiogroup" accessibilityLabel={t.nutrition.alternatives} style={styles.row}>
             <ButtonSurface accessibilityRole="radio" accessibilityState={{ checked: !food.dish }} disabled={busy}
@@ -107,6 +122,10 @@ export function SimpleJournal({ model }: { model: ReturnType<typeof useJournal> 
             setFoodIndex(0);
             setFoods([{ suggestion: { name: recipe.name, recipe_id: recipe.id }, id: "", amount: "1" }]);
           }} />
+        </> : chooseInput ? <>
+          <Text style={styles.simpleBody}>{copy.mealPhotoHint}</Text>
+          <Button title={copy.mealPhoto} large busy={busy} onPress={() => model.openCamera("meal")} />
+          <Button title={easy.meal.input} large variant="secondary" onPress={() => setDescribeMeal(true)} />
         </> : <>
           <View accessibilityRole="radiogroup" accessibilityLabel={easy.meal.choose} style={styles.row}>
             {mealTypes.map(type => <ButtonSurface key={type} accessibilityRole="radio" accessibilityState={{ checked: mealType === type }}
@@ -114,9 +133,56 @@ export function SimpleJournal({ model }: { model: ReturnType<typeof useJournal> 
               <Text style={styles.simpleBody}>{copy.mealTypes[type]}</Text>
             </ButtonSurface>)}
           </View>
-          <Button title={t.coach.continue} large disabled={!mealType} onPress={() => setDescribeMeal(true)} />
+          <Button title={t.coach.continue} large disabled={!mealType} onPress={() => setChooseInput(true)} />
         </>}
-        <Button title={easy.back} large variant="secondary" disabled={busy} onPress={goBack} />
+        {!model.camera && !photoFood && (!chooseInput || describeMeal || draft || message || undoable || foods) &&
+          <Button title={easy.back} large variant="secondary" disabled={busy} onPress={goBack} />}
       </View>
     </Screen>;
+}
+
+// nnkienn: một câu hỏi và tối đa hai nút ở mỗi bước duyệt ảnh
+function SimplePhotoReview({ model, suggestion, picked, next }: {
+  model: ReturnType<typeof useJournal>; suggestion: MealSuggestion; picked?: number; next: (skip: boolean) => void;
+}) {
+  const { busy, easy, foodIndex, number, styles, t, revisePhoto, quotePhoto } = model;
+  const [editing, setEditing] = useState(false);
+  const [amount, setAmount] = useState("");
+  const photo = suggestion.photo;
+  const grams = Number(amount.replace(",", "."));
+  const portion = picked ?? suggestion.amount_g;
+  const dish = suggestion.dish_id;
+  const ready = photo?.selection || picked != null;
+  const alternative = !editing && dish && photo?.question === "identity" ? suggestion.alternatives?.[0] : undefined;
+  const question = editing ? t.nutrition.photo.questions.portion
+    : photo?.question && picked == null ? t.nutrition.photo.questions[photo.question] : easy.mealPhoto.review;
+  return <>
+    <Text style={styles.simpleBody}>{suggestion.name}{portion == null ? "" : ` · ${number.format(portion)} ${t.plan.gram}`}</Text>
+    <Text style={styles.simpleBody}>{question}</Text>
+    {editing && <TextInput accessibilityLabel={easy.meal.amount} keyboardType="decimal-pad"
+      style={[styles.input, styles.simpleInput]} maxLength={8} editable={!busy} value={amount} onChangeText={setAmount} />}
+    <Button large busy={busy}
+      title={editing ? t.coach.continue : ready ? easy.mealPhoto.use : dish ? easy.mealPhoto.edit : easy.mealPhoto.estimate}
+      disabled={editing && !(grams > 0 && grams <= 3000)} onPress={() => {
+        if (editing) {
+          if (dish) revisePhoto(foodIndex, {
+            dish_id: dish, size: "medium", quantity: 1, grams, options: photo?.selection?.options,
+          });
+          else quotePhoto(foodIndex, grams);
+          setEditing(false);
+        } else if (ready) next(false);
+        else if (dish) setEditing(true);
+        else quotePhoto(foodIndex);
+      }} />
+    <Button large variant="secondary" disabled={busy}
+      title={alternative?.name_vi ?? (editing ? easy.back : ready ? easy.mealPhoto.edit : easy.mealPhoto.skip)}
+      onPress={() => {
+        if (alternative) revisePhoto(foodIndex, {
+          dish_id: alternative.id, size: "medium", quantity: suggestion.quantity ?? 1, portion_factor: 1,
+        });
+        else if (editing) setEditing(false);
+        else if (ready) setEditing(true);
+        else next(true);
+      }} />
+  </>;
 }

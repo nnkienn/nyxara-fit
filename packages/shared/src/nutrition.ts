@@ -8,6 +8,7 @@ export type DishServing = components["schemas"]["DishServing"];
 export type DishItem = components["schemas"]["DishItemInput"];
 export type DraftItem = components["schemas"]["DraftInput"]["items"][number];
 export type MealSuggestion = components["schemas"]["MealSuggestion"];
+export type PhotoReference = Pick<components["schemas"]["PhotoQuoteInput"], "photo_item_id" | "photo_review_id">;
 
 // nnkienn: giữ khẩu phần người dùng chọn theo đúng đơn vị của kho
 export function dishItem(dish_id: string, part: DishServing, quantity: number, options?: string[]): DishItem {
@@ -25,6 +26,12 @@ export function recognizedItem(choice: FoodChoice, gram: string): Selection | un
   const { suggestion, dish, portion, id, picked } = choice;
   if (picked) return picked;
   const amount = Number(choice.amount.replace(",", "."));
+  const photo = suggestion.photo?.selection;
+  if (suggestion.photo && suggestion.dish_id) {
+    if (!photo || amount !== photo.quantity) return;
+    return { item: { ...photo, source: "dish" },
+      display: { name: suggestion.name, amount: suggestion.amount_g ?? undefined, unit: gram } };
+  }
   const dishId = dish?.id ?? suggestion.dish_id;
   if (!(amount > 0 && amount <= (dishId ? 100 : 3000))) return;
   if (dishId) {
@@ -36,6 +43,16 @@ export function recognizedItem(choice: FoodChoice, gram: string): Selection | un
   const name = suggestion.candidates?.find(candidate => candidate.id === id)?.label.name ?? suggestion.name;
   return { item: { source: "catalog", food_id: id, amount, quantity: suggestion.quantity, unit: suggestion.unit },
     display: { name, amount, unit: gram } };
+}
+
+// nnkienn: chỉ định dạng khoảng calo đã được backend tính
+export function photoRange(item: MealSuggestion, t: InterfaceCopy, locale: Locale) {
+  const range = item.photo?.range;
+  if (!range) return;
+  const n = new Intl.NumberFormat(locale);
+  const { min_kcal: low, max_kcal: high } = range;
+  const value = low === high ? n.format(low) : `${n.format(low)}–${n.format(high)}`;
+  return t.nutrition.photo.range.replace("{range}", `${value} ${t.plan.calorieUnit}`);
 }
 
 // nnkienn: hiển thị các chất đã có số liệu, giữ cả giá trị 0 g
@@ -83,12 +100,12 @@ export function mealItemNutrition(item: components["schemas"]["MealItem"], t: In
   const n = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
   const { food, estimate_error: error } = item;
   const sources = { dish_catalog: copy.catalogSource, usda: copy.usdaSource, barcode: copy.packageSource,
-    ai_estimate: error && !simple ? copy.aiSourceError.replace("{percent}", n.format(error.percent)) : copy.aiSource,
+    ai_estimate: copy.aiSource,
     manual: copy.manualSource };
   // ponytail: bữa cũ lưu trước khi có nhãn nguồn thì hiện như nhập tay
   const source: string = sources[food.nutrition_source ?? "manual"];
 
-  const value = error?.low_confidence && error.min_kcal != null && error.max_kcal != null
+  const value = error?.min_kcal != null && error.max_kcal != null && error.min_kcal !== error.max_kcal
     ? `${n.format(error.min_kcal)}–${n.format(error.max_kcal)}` : n.format(item.calories);
   return { source, energy: `${value} ${t.plan.calorieUnit}`,
     macros: simple ? "" : macroLabels(item, t, n).join(" · ") };
@@ -97,6 +114,7 @@ export function mealItemNutrition(item: components["schemas"]["MealItem"], t: In
 // nnkienn: chuyển phản hồi tra món sang mã và lượng mà API ghi bữa nhận
 export function quotedMealItem(quote: components["schemas"]["NutritionQuote"], amount: number): DraftItem | undefined {
   if (!quote.item || !(amount > 0 && amount <= 3000)) return;
+  if (quote.photo_estimate_id) return { source: "photo_estimate", estimate_id: quote.photo_estimate_id, amount };
   const { food, estimate_id } = quote.item;
   if (estimate_id) return { source: "ai_estimate", estimate_id, amount };
   if (food.barcode) return { source: "barcode", barcode: food.barcode, unit: food.unit, amount };

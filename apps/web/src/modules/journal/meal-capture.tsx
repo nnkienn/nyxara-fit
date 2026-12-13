@@ -42,3 +42,24 @@ export function MealCaptureButton({ className }: { className: string }) {
     <span id={id + "-hint"} className="sr-only">{t.journal.mealPhotoHint}</span>
   </div>;
 }
+
+// nnkienn: chuẩn hóa ảnh trong bộ nhớ trước khi gửi từ cả hai chế độ
+export async function compressMealPhoto(file: File) {
+  if (file.size > 20 * 1024 * 1024) throw new Error("photo-size");
+  const bitmap = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(1, 768 / Math.max(bitmap.width, bitmap.height));
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) throw new Error("photo-canvas");
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => {
+      if (blob && blob.size <= 1_000_000) resolve(blob);
+      else reject(new Error("photo-size"));
+    }, "image/webp", 0.8));
+  } finally {
+    bitmap.close();
+  }
+}

@@ -26,6 +26,8 @@ from app.application.nutrition.meals import (
     EstimatePortion,
     ManualPortion,
     MealLog,
+    MealSuggestion,
+    PhotoRecognition,
 )
 from app.application.nutrition.recipes import (
     PersonalRecipe,
@@ -44,12 +46,13 @@ from app.domain.nutrition.meals import (
     MealMacros,
     MealType,
     MealUnit,
+    meal_item,
     normalize_barcode,
 )
 from app.domain.text import terms
 from app.presentation.api.auth_dependencies import Auth, CurrentActor
 from app.presentation.api.dependencies import BackupAI, Meals
-from app.presentation.api.photo_upload import PHOTO_REQUEST, read_photo_upload
+from app.presentation.api.photo_upload import PHOTO_REQUEST, local_vision, read_photo_upload
 
 router = APIRouter(tags=["Nhật ký bữa ăn"])
 Barcode = Annotated[str, AfterValidator(normalize_barcode)]
@@ -158,9 +161,18 @@ class EstimateItemInput(BaseModel):
         return EstimatePortion(self.estimate_id, self.amount)
 
 
+# nnkienn: tham chiếu nhãn ảnh có hạn dùng và thuộc chính hồ sơ đăng nhập
+class PhotoEstimateItemInput(EstimateItemInput):
+    source: Literal["photo_estimate"]
+
+    # nnkienn: dùng nhãn ảnh riêng, không tạo lượt duyệt món
+    def portion(self) -> EstimatePortion:
+        return EstimatePortion(self.estimate_id, self.amount, from_photo=True)
+
+
 ItemInput = Annotated[
     ManualItemInput | BarcodeItemInput | CatalogItemInput | DishItemInput | EstimateItemInput
-    | RecipeSelection,
+    | PhotoEstimateItemInput | RecipeSelection,
     Field(discriminator="source"),
 ]
 
@@ -245,13 +257,43 @@ class MealQuoteInput(BaseModel):
     amount: Amount | None = None
 
 
+# nnkienn: nhận mã quan sát ảnh, không dùng tên do thiết bị gửi để phân tích
+class PhotoQuoteInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    photo_review_id: UUID
+    photo_item_id: UUID
+    amount: Amount | None = None
+
+
 # nnkienn: xem trước nguồn số và sai số của món lạ, không tự lưu
 @router.post("/meals/estimate", operation_id="estimateMeal")
 async def estimate_meal(
-    payload: MealQuoteInput, auth: Auth, actor: CurrentActor, service: Meals, backup: BackupAI,
+    payload: MealQuoteInput | PhotoQuoteInput, auth: Auth, actor: CurrentActor, service: Meals,
+    backup: BackupAI,
     request: Request, response: Response,
 ) -> NutritionQuote:
     response.headers["Cache-Control"] = "no-store"
+    if isinstance(payload, PhotoQuoteInput):
+        await service.require_recognition(actor)
+        state = request.app.state
+        part = await state.photo_cache.photo_dish(
+            actor.profile_id, payload.photo_review_id, payload.photo_item_id,
+        )
+
+        # nnkienn: chỉ giữ lượt ước tính khi có nguyên liệu và chưa có kết quả trong cache
+        async def estimate():
+            vision = state.food_tracking_vision
+            if part.observation.ingredients and vision is not None:
+                await reserve_ai(auth.store, auth.limiter, actor, "estimates")
+            return await service.quote_photo(actor, part, vision)
+
+        label = await state.photo_cache.estimate_photo(
+            actor.profile_id, part.id, estimate, photo_write(service.health, actor.profile_id),
+        )
+        if label is None:
+            return NutritionQuote("manual", message="Ảnh chưa đủ dữ liệu. Bạn nhập tay nhé.")
+        amount = service.photo_estimate_amount(part, label, payload.amount)
+        return NutritionQuote("review", meal_item(label, amount), photo_estimate_id=part.id)
     return await service.quote(
         actor, payload.name, payload.barcode, payload.amount, request.app.state.llm, backup,
         partial(reserve_ai, auth.store, auth.limiter, actor, "estimates"),
@@ -272,19 +314,29 @@ async def log_meal_text(
 # nnkienn: ảnh bữa ăn → xem trước để chọn món/cỡ; ảnh đã bỏ metadata và thu nhỏ trước khi tới model
 @router.post("/meals/log/photo", operation_id="logMealPhoto", openapi_extra=PHOTO_REQUEST)
 async def log_meal_photo(
-    auth: Auth, request: Request, actor: CurrentActor, service: Meals, backup: BackupAI,
+    auth: Auth, request: Request, actor: CurrentActor, service: Meals,
     response: Response,
     day: date | None = None, meal_type: MealType | None = None,
 ) -> MealLog:
     await service.require_recognition(actor)
-    image = await read_photo_upload(request, actor, auth)
+    vision = local_vision(request)
+    image = await read_photo_upload(request, actor, auth, reserve=False)
     response.headers["Cache-Control"] = "no-store"
     state = request.app.state
-    preview = await state.photo_cache.recognize(
-        actor.profile_id, f"meal-v2:{service.dish_catalog.version}", image, MealLog,
-        partial(service.recognize_photo, actor, image, state.food_tracking_vision, backup),
+
+    # nnkienn: thu lượt ảnh chỉ sau kiểm file và khi thật sự cần gọi model
+    async def recognize() -> PhotoRecognition:
+        await reserve_ai(auth.store, auth.limiter, actor, "photos", daily_only=True)
+        return await service.recognize_photo(actor, image, vision)
+
+    settings = state.settings
+    kind = ":".join(("meal-v3", service.dish_catalog.version, settings.llm_vision_model,
+                     settings.food_embedding_model))
+    result = await state.photo_cache.recognize(
+        actor.profile_id, kind, image, PhotoRecognition, recognize,
         photo_write(service.health, actor.profile_id),
     )
+    preview = await service.preview_photo(actor, result)
     review_id = None
     if preview.suggestions:
         review_id = uuid4()
@@ -292,8 +344,30 @@ async def log_meal_photo(
         choice = ("dish:" + first.dish_id if first.dish_id
                   else "name:" + " ".join(terms(first.name)))
         async with photo_write(service.health, actor.profile_id):
-            await state.photo_cache.remember_first_photo_choice(actor.profile_id, review_id, choice)
+            await state.photo_cache.remember_photo(actor.profile_id, review_id, result, choice)
     return replace(preview, day=day, meal_type=meal_type, photo_review_id=review_id)
+
+
+# nnkienn: đổi cỡ, tùy chọn hoặc gram từ chính món trong ảnh
+class PhotoPortionInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    photo_review_id: UUID
+    photo_item_id: UUID
+    selection: DishSelection
+
+
+# nnkienn: trả lại số từ công thức kho trước khi khách xác nhận lưu
+@router.post("/meals/log/photo/portion", operation_id="previewMealPhotoPortion")
+async def preview_photo_portion(
+    payload: PhotoPortionInput, actor: CurrentActor, service: Meals,
+    request: Request, response: Response,
+) -> MealSuggestion:
+    await service.require_recognition(actor)
+    part = await request.app.state.photo_cache.photo_dish(
+        actor.profile_id, payload.photo_review_id, payload.photo_item_id,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return await service.revise_photo(actor, part, payload.selection)
 
 
 # nnkienn: ngày và loại bữa do người dùng chọn qua bản xem trước

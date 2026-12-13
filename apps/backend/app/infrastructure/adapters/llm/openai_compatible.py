@@ -48,7 +48,7 @@ class OpenAICompatibleLLM:
                         "json_schema": {"name": "answer", "schema": schema, "strict": True},
                     },
                     "temperature": 0,
-                    "max_tokens": 1400 if image is None else 256,
+                    "max_tokens": 1400 if image is None else 4096,
                 },
                 **options,
             )

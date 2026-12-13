@@ -170,8 +170,12 @@ class AuthTokens(Protocol):
 class AuthRateLimiter(Protocol):
     # nnkienn: giữ lượt theo gói và ngày địa phương
     async def reserve_ai(
-        self, profile_id: str, feature: Feature, now: datetime, cap: int,
+        self, profile_id: str, feature: Feature, now: datetime, cap: int, *,
+        daily_only: bool = False,
     ) -> None: ...
+
+    # nnkienn: giới hạn cả ảnh hỏng và ảnh đã có kết quả mà không thu lượt ngày
+    async def limit_photo_upload(self, profile_id: str) -> None: ...
 
     # nnkienn: đọc số lượt hôm nay
     async def ai_usage(self, profile_id: str, now: datetime) -> dict[Feature, int]: ...

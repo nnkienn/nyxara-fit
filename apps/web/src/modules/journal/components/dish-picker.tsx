@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState, type FormEvent } from "react";
-import { apiData, dishItem, servingText, type components, type Dish, type DraftItem, type MealItemDisplay, type DishServing } from "@nyxara-fit/shared";
+import { apiData, dishItem, servingText, type components, type Dish, type DraftItem, type MealItemDisplay, type PhotoReference, type DishServing } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
@@ -117,14 +117,19 @@ export function DishPicker({ seed, busy, onPick, onManual }: {
 }
 
 // nnkienn: giữ kết quả ước tính, nhập nhãn hoặc chọn lại từ kho trong đúng dòng của bữa
-export function OtherDish({ name, busy, onStart, onPick }: {
-  name: string; busy: boolean; onStart: () => void; onPick: (item: DraftItem, display: MealItemDisplay) => void;
+export function OtherDish({ name, photo, busy, onStart, onPick }: {
+  name: string; photo?: PhotoReference; busy: boolean; onStart: () => void; onPick: (item: DraftItem, display: MealItemDisplay) => void;
 }) {
+  const { t } = useFitCopy();
   const [manual, setManual] = useState<string>();
   const [catalog, setCatalog] = useState<string>();
-  if (catalog) return <DishPicker seed={{ id: catalog }} busy={busy} onPick={onPick} onManual={setManual} />;
+  const [search, setSearch] = useState(false);
   return <>
-    <DishEstimate onStart={onStart} name={name} busy={busy} onPick={onPick} onManual={setManual} onCatalog={setCatalog} />
+    {photo && !search && <button type="button" className="secondary" disabled={busy}
+      onClick={() => { onStart(); setSearch(true); }}>{t.nutrition.search}</button>}
+    {catalog || search ? <DishPicker seed={catalog ? { id: catalog } : undefined} busy={busy} onPick={onPick} onManual={setManual} />
+      : <DishEstimate onStart={onStart} name={name} photo={photo} busy={busy} onPick={onPick} onManual={setManual} onCatalog={setCatalog} />}
+    {photo && !manual && <button type="button" className="secondary" disabled={busy} onClick={() => setManual(name)}>{t.nutrition.manual}</button>}
     {manual && <ManualMeal inMeal busy={busy} suggestedName={manual}
       onPreview={([item], [display]) => onPick(item, display)} />}
   </>;

@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
-import { apiData, mealItemNutrition, quotedMealItem, type DraftItem, type MealItemDisplay, type components } from "@nyxara-fit/shared";
+import { apiData, mealItemNutrition, quotedMealItem, type DraftItem, type MealItemDisplay, type PhotoReference, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { QuotaNotice, quotaExceeded } from "@/modules/settings/components/billing-plan";
 import { Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 
 // nnkienn: tra món ngoài kho, giữ mã ước tính và chuyển sang nhập tay khi máy chủ yêu cầu
-export function DishEstimate({ name, busy, onPick, onManual, onCatalog, onStart }: {
-  name: string; onStart?: () => void; busy: boolean; onPick: (item: DraftItem, display: MealItemDisplay) => void;
+export function DishEstimate({ name, photo, busy, onPick, onManual, onCatalog, onStart }: {
+  name: string; photo?: PhotoReference; onStart?: () => void; busy: boolean; onPick: (item: DraftItem, display: MealItemDisplay) => void;
   onManual: (name: string) => void; onCatalog: (id: string) => void;
 }) {
   const { t, locale } = useFitCopy();
@@ -44,7 +44,8 @@ export function DishEstimate({ name, busy, onPick, onManual, onCatalog, onStart 
     setError("");
     setLimited(false);
     try {
-      const result = apiData(await browserApi.POST("/meals/estimate", { body: { name, amount: valid ? quantity : undefined } }));
+      const request = { amount: valid ? quantity : undefined };
+      const result = apiData(await browserApi.POST("/meals/estimate", { body: photo ? { ...photo, ...request } : { name, ...request } }));
       setQuote(result);
       if (result.status === "manual") onManual(name);
       else if (result.dish_id) onCatalog(result.dish_id);
@@ -70,11 +71,11 @@ export function DishEstimate({ name, busy, onPick, onManual, onCatalog, onStart 
     {quote?.status !== "manual" && <>
       {(!onStart || item) && <label>{t.journal.amount} ({unit})<input type="number" min=".01" max="3000" step="any"
         value={amount} disabled={busy || loading} onChange={event => setAmount(event.target.value)} /></label>}
-      {item ? <button className="button" type="button" disabled={!online || busy || loading || !selection}
+      {item && (!photo || item.amount === quantity) ? <button className="button" type="button" disabled={!online || busy || loading || !selection}
         onClick={() => { if (selection) onPick(selection, { name: item.food.name, amount: quantity, unit }); }}>
         {onStart ? t.nutrition.addToMeal : t.journal.preview}
       </button> : <button className="secondary" type="button" disabled={!online || busy || loading || (amount !== "" && !valid)}
-        onClick={estimate}>{loading ? t.loading : t.nutrition.estimateDish}</button>}
+        onClick={estimate}>{loading ? t.loading : item ? t.nutrition.photo.adjust : t.nutrition.estimateDish}</button>}
     </>}
   </div>;
 }
