@@ -429,6 +429,7 @@ class MealService:
         search: FoodSearch, limit_search: Callable[[str], Awaitable[None]],
         *, dishes: dict[str, Dish], tracking: TrackingStore, exercise_met: dict[str, float],
         dish_catalog: DishCatalogExport, estimator: DishEstimator, photos: PhotoReviewStore,
+        search_backup: AIBackup | None = None,
     ) -> None:
         self.meals = meals
         self.health = health
@@ -436,6 +437,7 @@ class MealService:
         self.limit_lookup = limit_lookup
         self.foods = foods
         self.search = search
+        self.search_backup = search_backup
         self.limit_search = limit_search
         self.dishes = dishes
         self.tracking = tracking
@@ -454,13 +456,22 @@ class MealService:
         await self.limit_lookup(str(actor.profile_id))
         return await self.catalog.by_barcode(barcode)
 
+    # nnkienn: kiểm đúng phiên và thông báo một lần trước nhóm truy vấn cùng hồ sơ
+    async def _allow_backup_search(self, actor: Actor) -> bool:
+        if self.search.reserve_backup_query is None or self.search_backup is None:
+            return False
+        return await self.search_backup.backup_for(actor, actor.profile_id) is not None
+
     # nnkienn: tra tên và biệt danh để sửa món chưa khớp sau khi nhận dạng
     async def find_foods(
         self, actor: Actor, query: str, limit: int, offset: int,
     ) -> list[CatalogFood]:
         authorize(actor, "read", actor.profile_id)
         await self.limit_search(str(actor.profile_id))
-        return [self.foods[key] for key in await self.search.search(query, limit, offset)]
+        keys = await self.search.search(
+            query, limit, offset, allow_backup=await self._allow_backup_search(actor),
+        )
+        return [self.foods[key] for key in keys]
 
     # nnkienn: kiểm quyền trước khi tải kho với phiên bản nội dung tính sẵn
     def offline_catalog(self, actor: Actor) -> DishCatalogExport:
@@ -705,8 +716,10 @@ class MealService:
         if all(item.food_id is not None for item in suggestions):
             return tuple(suggestions)
         await self.limit_search(str(actor.profile_id))
+        allowed = await self._allow_backup_search(actor)
         found = await asyncio.gather(*(
-            self.search.search(item.name, 3) for item in suggestions if item.food_id is None
+            self.search.search(item.name, 3, allow_backup=allowed)
+            for item in suggestions if item.food_id is None
         ))
         keys = iter(found)
         return tuple(

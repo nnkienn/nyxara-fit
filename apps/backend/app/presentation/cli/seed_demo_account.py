@@ -91,7 +91,7 @@ async def seed_demo_account(state: State, db: AsyncSession, email: str, password
         exercise_met=state.exercise_met, dish_catalog=export_catalog(state.fixture_dishes),
         photos=state.photo_cache,
         estimator=DishEstimator(SQLEstimateStore(db), state.food_search,
-                                state.settings.llm_embedding_model),
+                                state.settings.food_embedding_model),
     )
     for days_ago, portions in (
         (2, [CatalogPortion("pho-thit", 350)]),

@@ -15,7 +15,10 @@ from app.application.training.exercise_retrieval import unit_vector
 from app.config import get_settings
 from app.domain.ports.llm import Embedder
 from app.infrastructure.adapters.exercises.catalog import upsert_catalog_rows
-from app.infrastructure.adapters.llm.openai_compatible import OpenAICompatibleEmbedder
+from app.infrastructure.adapters.llm.openai_compatible import (
+    OpenAICompatibleEmbedder,
+    backup_client,
+)
 from app.infrastructure.adapters.meals.models import Vector, usda_foods
 from app.infrastructure.database import create_database_engine
 
@@ -100,8 +103,11 @@ async def seed(
 # nnkienn: xác minh cả hai bản phát hành trước khi bắt đầu nạp database
 async def main() -> None:
     settings = get_settings()
-    if not settings.llm_local_base_url:
-        raise SystemExit("Cần LLM_LOCAL_BASE_URL để tạo embedding USDA.")
+    local = settings.llm_local_base_url
+    if not local and not settings.llm_backup_embedding_model:
+        raise SystemExit(
+            "Cần LLM_LOCAL_BASE_URL hoặc API dự phòng có LLM_BACKUP_EMBEDDING_MODEL để nạp USDA."
+        )
     records = []
     with TemporaryDirectory(prefix="fit-usda-") as directory:
         async with httpx.AsyncClient(timeout=60, follow_redirects=True) as client:
@@ -113,14 +119,17 @@ async def main() -> None:
                 records.extend(batch)
     engine = create_database_engine(settings)
     try:
-        async with (
-            httpx.AsyncClient(base_url=str(settings.llm_local_base_url), trust_env=False,
-                              timeout=httpx.Timeout(60, connect=2)) as client,
-            AsyncSession(engine) as db,
-            db.begin(),
-        ):
-            model = settings.llm_embedding_model
-            await seed(db, records, OpenAICompatibleEmbedder(client, model), model)
+        client = (
+            httpx.AsyncClient(base_url=str(local), trust_env=False,
+                              timeout=httpx.Timeout(60, connect=2))
+            if local else backup_client(settings)
+        )
+        async with client, AsyncSession(engine) as db, db.begin():
+            embedder = OpenAICompatibleEmbedder(
+                client, settings.food_embedding_model,
+                None if local else settings.llm_backup_embedding_dimensions,
+            )
+            await seed(db, records, embedder, embedder.model)
     finally:
         await engine.dispose()
     print(f"Đã nạp {len(records)} nguyên liệu USDA.")

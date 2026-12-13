@@ -26,7 +26,8 @@ async def test_estimator_runs_parallel_trials_with_one_retry(monkeypatch, retry_
     )
 
     # nnkienn: chỉ thả lỗi model nội bộ khi cả ba lần đo đã chạy tới điểm chờ
-    async def measure(name, examples, model):
+    async def measure(name, examples, model, *, allow_backup):
+        assert allow_backup == (model is external)
         if model is local:
             calls["local"] += 1
             if calls["local"] == 3:

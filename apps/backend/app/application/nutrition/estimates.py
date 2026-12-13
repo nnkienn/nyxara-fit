@@ -57,7 +57,7 @@ class DishEstimator:
 
     # nnkienn: chốt ứng viên bằng enum riêng cho mỗi nguyên liệu, kiểm lại mã model trả
     async def _trial(
-        self, name: str, examples: list[dict], model: LLMClient,
+        self, name: str, examples: list[dict], model: LLMClient, *, allow_backup: bool,
     ) -> RecipeTrial:
         raw = await model.complete_json(
             DISH_ANALYSIS_V1, json.dumps({"dish": name, "examples": examples}, ensure_ascii=False),
@@ -67,7 +67,7 @@ class DishEstimator:
         candidates = {}
         for index, part in enumerate(analysis.ingredients):
             key = str(index)
-            vector = await self.search.embed_query(part.name)
+            vector = await self.search.embed_query(part.name, allow_backup=allow_backup)
             rows = await self.store.nearest_usda(vector, self.embedding_model)
             if len(rows) != 5:
                 raise LLMUnavailable
@@ -106,7 +106,12 @@ class DishEstimator:
             return None
         try:
             async with asyncio.timeout(90):
-                nearest = await self.search.nearby_examples(name, set(dishes))
+                active = local or (await backup() if backup else None)
+                if active is None:
+                    return None
+                nearest = await self.search.nearby_examples(
+                    name, set(dishes), allow_backup=local is None,
+                )
                 if len(nearest) < min(3, len(dishes)):
                     return None
                 examples = [
@@ -118,9 +123,6 @@ class DishEstimator:
                     ]}
                     for key in nearest
                 ]
-                active = local or (await backup() if backup else None)
-                if active is None:
-                    return None
                 backup_lock = asyncio.Lock()
                 backup_checked = False
                 backup_model: LLMClient | None = None
@@ -140,7 +142,9 @@ class DishEstimator:
                 # nnkienn: mỗi lần đo thử lại một lần và trả trạng thái thất bại riêng
                 async def measure(initial: LLMClient) -> RecipeTrial | None:
                     try:
-                        return await self._trial(name, examples, initial)
+                        return await self._trial(
+                            name, examples, initial, allow_backup=initial is not local,
+                        )
                     except LLMUnavailable:
                         if initial is not local:
                             return None
@@ -150,7 +154,9 @@ class DishEstimator:
                     except ValueError:
                         retry = initial
                     try:
-                        return await self._trial(name, examples, retry)
+                        return await self._trial(
+                            name, examples, retry, allow_backup=retry is not local,
+                        )
                     except (LLMUnavailable, ValueError):
                         return None
 

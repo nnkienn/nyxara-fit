@@ -4,7 +4,17 @@ from math import isfinite
 
 import httpx
 
+from app.config import Settings
 from app.domain.ports.llm import LLMUnavailable, ToolReply, ToolRequest
+
+
+# nnkienn: kết nối riêng tới cùng nhà cung cấp cho chat, embedding và seed USDA
+def backup_client(settings: Settings) -> httpx.AsyncClient:
+    return httpx.AsyncClient(
+        base_url=str(settings.llm_backup_base_url), timeout=httpx.Timeout(8, connect=2),
+        headers={"Authorization": f"Bearer {settings.llm_backup_api_key.get_secret_value()}"},
+        trust_env=False,
+    )
 
 
 # nnkienn: dùng JSON mode của Ollama qua API chat tương thích OpenAI
@@ -76,18 +86,23 @@ class OpenAICompatibleLLM:
         return ToolReply(text.strip() if isinstance(text, str) else None, calls)
 
 
-# nnkienn: lấy embedding theo lô và kiểm tra thứ tự do Ollama trả về
+# nnkienn: lấy embedding theo lô từ Ollama hoặc API tương thích OpenAI
 class OpenAICompatibleEmbedder:
-    def __init__(self, client: httpx.AsyncClient, model: str) -> None:
+    # nnkienn: chỉ yêu cầu số chiều khi model dự phòng có cấu hình
+    def __init__(
+        self, client: httpx.AsyncClient, model: str, dimensions: int | None = None,
+    ) -> None:
         self.client = client
         self.model = model
+        self.dimensions = dimensions
 
     # nnkienn: xác thực số lượng và giá trị vector trước khi đưa vào index
     async def embed(self, texts: list[str]) -> list[list[float]]:
         try:
-            response = await self.client.post(
-                "embeddings", json={"model": self.model, "input": texts}
-            )
+            payload = {"model": self.model, "input": texts}
+            if self.dimensions is not None:
+                payload["dimensions"] = self.dimensions
+            response = await self.client.post("embeddings", json=payload)
             response.raise_for_status()
             rows = sorted(response.json()["data"], key=lambda row: row["index"])
             if [row["index"] for row in rows] != list(range(len(texts))):
@@ -95,7 +110,9 @@ class OpenAICompatibleEmbedder:
             vectors = [[float(value) for value in row["embedding"]] for row in rows]
         except (httpx.HTTPError, ValueError, KeyError, TypeError, OverflowError) as error:
             raise LLMUnavailable from error
-        if any(not vector or not all(map(isfinite, vector)) for vector in vectors):
+        if any(not vector or not all(map(isfinite, vector))
+               or (self.dimensions is not None and len(vector) != self.dimensions)
+               for vector in vectors):
             raise LLMUnavailable
         return vectors
 

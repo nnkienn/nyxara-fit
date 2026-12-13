@@ -160,7 +160,7 @@ Chính chủ còn nhận `nutrition.days_in_target`, `days_logged` và `net_calo
 | `weight.reading`, `weight.confirmed_previous` | Lệch hơn 3 kg, chưa lưu | `PUT /weight-logs/{day}` với `weight_kg` và `confirmed_previous` |
 | `pain` | Bản nháp báo đau | `POST /workouts/today/actions` với `action: "report_pain"` cùng các trường trong `pain` |
 
-Đặt `LLM_BACKUP_BASE_URL`, `LLM_BACKUP_MODEL`, `LLM_BACKUP_PROVIDER`, `LLM_BACKUP_API_KEY` và `LLM_BACKUP_DAILY_LIMIT` để bật hãng dự phòng. Hạn mức phải là số nguyên dương và được truyền vào môi trường container API. Redis đếm tất cả lần thử gọi API ngoài theo ngày UTC trên toàn hệ thống. Hết lượt thì backend ngừng gọi hãng, ghi mã cảnh báo và chuyển nhận diện món sang nhập tay. `GET /profiles/me/ai-preferences` trả tên hãng và `notice`. Sau khi người dùng đọc thông báo, gửi `PUT` cùng đường dẫn với `{"notice":"…","allowed":true}`. Đặt `allowed: false` để thu hồi. Backend kiểm đúng phiên chính chủ và đúng thông báo trước khi gọi hãng. Lộ trình dự phòng chỉ nhận các ứng viên và lựa chọn có kiểu cố định. Chat dự phòng nhận tin nhắn, các lượt trước và bối cảnh calo/lịch tập do code tính, không có tên, email hay số điện thoại. Ghi bữa dự phòng nhận câu ghi bữa hoặc ảnh món. Tóm tắt nhận tín hiệu tổng hợp. Ghi chú hồ sơ không gửi đi.
+Đặt `LLM_BACKUP_BASE_URL`, `LLM_BACKUP_MODEL`, `LLM_BACKUP_PROVIDER`, `LLM_BACKUP_API_KEY` và `LLM_BACKUP_DAILY_LIMIT` để bật hãng dự phòng. Hạn mức phải là số nguyên dương và được truyền vào môi trường container API. Redis đếm từng lần thử gọi API ngoài cho người dùng theo ngày UTC trên toàn hệ thống. Hết lượt thì backend ngừng gửi yêu cầu của người dùng, ghi mã cảnh báo và chuyển nhận diện món sang nhập tay. `GET /profiles/me/ai-preferences` trả tên hãng và `notice`. Sau khi người dùng đọc thông báo, gửi `PUT` cùng đường dẫn với `{"notice":"…","allowed":true}`. Đặt `allowed: false` để thu hồi. Backend kiểm đúng phiên chính chủ và đúng thông báo trước khi gọi hãng. Lộ trình dự phòng chỉ nhận các ứng viên và lựa chọn có kiểu cố định. Chat dự phòng nhận tin nhắn, các lượt trước và bối cảnh calo/lịch tập do code tính, không có tên, email hay số điện thoại. Ghi bữa dự phòng nhận câu ghi bữa hoặc ảnh món. Tóm tắt nhận tín hiệu tổng hợp. Ghi chú hồ sơ không gửi đi.
 
 ## API đăng ký nhắc tập trên web
 
@@ -174,7 +174,14 @@ Chính chủ còn nhận `nutrition.days_in_target`, `days_logged` và `net_calo
 
 ## Ước tính món ngoài kho và duyệt công thức
 
-Nạp kho nguyên liệu bằng `python -m app.presentation.cli.seed_usda` trong container backend sau khi migrate. Cần Ollama với model embedding đã cài theo `LLM_EMBEDDING_MODEL` (mặc định `bge-m3`). Lệnh tải và kiểm SHA-256 của cả hai bản phát hành USDA trước khi nạp. Các tệp tải nằm trong thư mục tạm. Khi truy vấn, backend chỉ dùng vector thuộc cùng model embedding đã seed.
+Tìm món và ước tính dùng cùng nguồn embedding với lệnh nạp USDA.
+
+- Khi có `LLM_LOCAL_BASE_URL`, backend ưu tiên Ollama với `LLM_EMBEDDING_MODEL` (mặc định `bge-m3`). Truy vấn cục bộ không cần đồng ý dùng AI bên thứ ba. Nếu Ollama lỗi, backend không chuyển embedding sang model khác.
+- Khi không có Ollama, cấu hình đủ năm biến dự phòng ở trên và đặt `LLM_BACKUP_EMBEDDING_MODEL` theo tên model tại endpoint `/embeddings` của cùng nhà cung cấp. Nếu model hỗ trợ chọn số chiều, đặt `LLM_BACKUP_EMBEDDING_DIMENSIONS` là số nguyên dương. Để trống thì request bỏ trường `dimensions`.
+- Nhãn công khai từ dữ liệu mẫu, món đã duyệt và USDA có thể gửi để dựng chỉ mục mà không cần đồng ý. Các lô này không tính vào hạn mức Redis, nhưng nhà cung cấp có thể tính phí.
+- Chỉ khi hồ sơ trong phiên đã đồng ý đúng `notice` hiện hành, backend mới gửi câu tìm, tên món cần gợi ý hoặc tên nguyên liệu cần tra sang API dự phòng. Mỗi lần gọi embedding này dùng một lượt `LLM_BACKUP_DAILY_LIMIT`. Khi chưa đồng ý, hết lượt hoặc thiếu model embedding trên máy chỉ có API, tìm món vẫn khớp chữ và món lạ chưa có dữ liệu trả `manual`.
+
+Chạy `python -m app.presentation.cli.seed_usda` trong container backend sau khi migrate và chạy lại khi đổi model hoặc số chiều. Lệnh tải hai bản phát hành USDA vào thư mục tạm, kiểm SHA-256 rồi lưu vector kèm tên model vào `usda_foods.embedding_model`. Truy vấn chỉ so sánh vector cùng model và cùng số chiều.
 
 - `POST /meals/estimate` nhận `name`, tùy chọn `barcode` và `amount`. Tra món chuẩn trước, rồi nhãn mã vạch nếu có, khẩu phần của hồ sơ và bộ nhớ đệm theo tên món. Với món lạ chưa có dữ liệu, backend phân tích ba lần song song, mỗi lần được thử lại tối đa một lần. Mỗi lần chọn mã USDA trong năm kết quả tìm cho từng nguyên liệu và kiểm mật độ năng lượng cùng khối lượng.
 - Kết quả `review` có `item.food.nutrition_source` và `item.estimate_error` khi dùng AI. `percent` là biên độ giữa lần thấp nhất và cao nhất chia cho trung vị, tính theo phần trăm. Nếu vượt 20%, trả thêm `min_kcal`, `max_kcal` và `low_confidence: true`. Kết quả `manual` yêu cầu nhập tay. API xem trước chưa ghi bữa.
