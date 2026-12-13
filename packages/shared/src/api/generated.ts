@@ -2607,10 +2607,36 @@ export interface components {
             stage: "seed" | "sprout" | "sapling" | "tree" | "blossom" | "fruit";
             /** Stage Index */
             stage_index: number;
-            /** Next Stage */
-            next_stage: ("seed" | "sprout" | "sapling" | "tree" | "blossom" | "fruit") | null;
+            /**
+             * Next Stage
+             * @enum {string}
+             */
+            next_stage: "seed" | "sprout" | "sapling" | "tree" | "blossom" | "fruit";
             /** Waterings To Next */
-            waterings_to_next: number | null;
+            waterings_to_next: number;
+            /** Cycle Number */
+            cycle_number: number;
+            /** Cycle Waterings */
+            cycle_waterings: number;
+            /** Mature Tree Count */
+            mature_tree_count: number;
+            /**
+             * Story Key
+             * @enum {string}
+             */
+            story_key: "fit_bag" | "first_leaves" | "pink_pot" | "first_butterfly" | "as_tall_as_fit" | "window_yard" | "first_flower" | "green_apple" | "first_harvest" | "wider_yard" | "garden_bench" | "next_harvest";
+            /**
+             * Speaker
+             * @enum {string}
+             */
+            speaker: "fit" | "tree";
+            /**
+             * Scene
+             * @enum {string}
+             */
+            scene: "window" | "yard" | "garden" | "bench";
+            /** Returning */
+            returning: boolean;
             /** Watered Today */
             watered_today: boolean;
             /** Can Water */
@@ -2619,7 +2645,7 @@ export interface components {
              * Mood
              * @enum {string}
              */
-            mood: "happy" | "waiting" | "crying";
+            mood: "happy" | "waiting";
             goals: components["schemas"]["HabitGoals"];
             /** Goals Left */
             goals_left: number;
@@ -2782,6 +2808,31 @@ export interface components {
             weight_kg?: number | null;
             /** Weight Step Kg */
             weight_step_kg?: number | null;
+        };
+        /** LoadChange */
+        LoadChange: {
+            /** Exercise Id */
+            exercise_id: string;
+            /** Name Vi */
+            name_vi: string;
+            /**
+             * Previous Day
+             * Format: date
+             */
+            previous_day: string;
+            previous: components["schemas"]["Prescription"];
+            decision: components["schemas"]["LoadDecision"];
+        };
+        /** LoadDecision */
+        LoadDecision: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "increase" | "hold" | "decrease" | "swap";
+            next: components["schemas"]["Prescription"];
+            /** Reason */
+            reason: string;
         };
         /** ManagedInvitation */
         ManagedInvitation: {
@@ -3315,6 +3366,11 @@ export interface components {
             today_session?: components["schemas"]["PlanSession"] | null;
             /** Available Days */
             available_days: string[];
+            /**
+             * Load Changes
+             * @default []
+             */
+            load_changes?: components["schemas"]["LoadChange"][];
         };
         /** PlanExerciseInput */
         PlanExerciseInput: {
@@ -3563,6 +3619,11 @@ export interface components {
              * @default 0
              */
             pain_reports?: number | null;
+            /**
+             * Partial Workouts
+             * @default 0
+             */
+            partial_workouts?: number;
         };
         /** ReportTotals */
         ReportTotals: {
@@ -3590,6 +3651,11 @@ export interface components {
              * @default 0
              */
             pain_reports?: number | null;
+            /**
+             * Partial Workouts
+             * @default 0
+             */
+            partial_workouts?: number;
         };
         /** ReportWindow */
         ReportWindow: {
@@ -3905,6 +3971,16 @@ export interface components {
             next?: components["schemas"]["NextWorkout"] | null;
             /** Pull Forward Session Id */
             pull_forward_session_id?: string | null;
+            /** Primary Action */
+            primary_action?: ("start" | "record_set" | "resume" | "next" | "finish") | null;
+            /** Remaining Sets */
+            remaining_sets?: number | null;
+            /**
+             * Untrained Count
+             * @default 0
+             */
+            untrained_count?: number;
+            completion?: components["schemas"]["WorkoutCompletion"] | null;
         };
         /** TotpDisableRequest */
         TotpDisableRequest: {
@@ -4052,6 +4128,15 @@ export interface components {
             workout_streak_weeks: number;
             /** Days In Target */
             days_in_target: number;
+            /** Tree Stage Index */
+            tree_stage_index: number;
+            /** Mature Tree Count */
+            mature_tree_count: number;
+            /**
+             * Story Key
+             * @enum {string}
+             */
+            story_key: "fit_bag" | "first_leaves" | "pink_pot" | "first_butterfly" | "as_tall_as_fit" | "window_yard" | "first_flower" | "green_apple" | "first_harvest" | "wider_yard" | "garden_bench" | "next_harvest";
             /** Homepage Url */
             homepage_url: string;
         };
@@ -4120,6 +4205,26 @@ export interface components {
             /** Fluctuation */
             fluctuation: boolean;
         };
+        /** WorkoutCompletion */
+        WorkoutCompletion: {
+            /** Completed Exercises */
+            completed_exercises: number;
+            /** Completed Sets */
+            completed_sets: number;
+            /** Ended Early */
+            ended_early: boolean;
+            highlight: components["schemas"]["WorkoutHighlight"];
+            /**
+             * Garden Change
+             * @enum {string}
+             */
+            garden_change: "workout_goal_completed" | "none";
+            /** Week Completed */
+            week_completed: number;
+            /** Week Planned */
+            week_planned: number;
+            next_session: components["schemas"]["NextWorkout"] | null;
+        };
         /** WorkoutExercise */
         WorkoutExercise: {
             /**
@@ -4146,6 +4251,18 @@ export interface components {
             sets?: components["schemas"]["SetLog"][];
             /** Elapsed Seconds */
             elapsed_seconds?: number | null;
+            /** Load Reason */
+            load_reason?: string | null;
+            /**
+             * Previous Sets
+             * @default []
+             */
+            previous_sets?: components["schemas"]["SetLog"][];
+            /**
+             * Needs Initial Load
+             * @default false
+             */
+            needs_initial_load?: boolean;
         };
         /** WorkoutGoal */
         WorkoutGoal: {
@@ -4155,7 +4272,31 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "pending" | "complete" | "stopped";
+            state: "pending" | "complete" | "rest_day" | "skipped" | "stopped" | "screening";
+        };
+        /** WorkoutHighlight */
+        WorkoutHighlight: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "first_workout" | "beat_previous" | "returned_exercise" | "ended_early" | "none";
+            /** Exercise Id */
+            exercise_id?: string | null;
+            /** Name Vi */
+            name_vi?: string | null;
+            /** Previous Day */
+            previous_day?: string | null;
+            /**
+             * Previous Sets
+             * @default []
+             */
+            previous_sets?: components["schemas"]["SetLog"][];
+            /**
+             * Sets
+             * @default []
+             */
+            sets?: components["schemas"]["SetLog"][];
         };
         /** WorkoutPainInput */
         WorkoutPainInput: {
@@ -4227,7 +4368,9 @@ export interface components {
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            action: "start" | "record_set" | "resume" | "next";
+            action: "start" | "record_set" | "resume" | "next" | "end_early";
+            /** Effort */
+            effort?: (1 | 2 | 3) | null;
             /** Reps */
             reps?: number | null;
             /** Weight Kg */

@@ -13,6 +13,7 @@ ActivityKind = Literal[
 ]
 Intensity = Literal["light", "moderate", "vigorous"]
 MAX_ACTIVITY_MINUTES = 600
+ACTIVE_MINUTES = 10
 Period = Literal["day", "week", "month"]
 MAX_WATER_ENTRY_ML = 3000
 WATER_GLASS_ML = 250
@@ -93,11 +94,12 @@ class ReportDay:
     had_pain: bool
     weight_kg: float | None
     pain_reports: int | None = 0
+    partial_workouts: int = 0
 
     # nnkienn: một ngày được tính một lần kể cả khi có cả hai loại vận động
     @property
     def active(self) -> bool:
-        return self.completed_workouts > 0 or self.activity_minutes >= 10
+        return self.completed_workouts > 0 or self.activity_minutes >= ACTIVE_MINUTES
 
 
 # nnkienn: tính biến động cân từ lần ghi đầu và cuối trong kỳ
@@ -114,6 +116,7 @@ class ReportTotals:
     last_weight_kg: float | None
     weight_change_kg: float | None
     pain_reports: int | None = 0
+    partial_workouts: int = 0
 
 
 # nnkienn: phân biệt ngày kết thúc theo lịch và ngày cuối thực sự được tổng hợp
@@ -163,6 +166,7 @@ def summarize(days: tuple[ReportDay, ...]) -> ReportTotals:
         activity_minutes=sum(day.activity_minutes for day in days),
         completed_workouts=sum(day.completed_workouts for day in days),
         completed_sets=sum(day.completed_sets for day in days),
+        partial_workouts=sum(day.partial_workouts for day in days),
         days_with_pain=sum(day.had_pain for day in days),
         weigh_ins=len(weights),
         first_weight_kg=weights[0] if weights else None,

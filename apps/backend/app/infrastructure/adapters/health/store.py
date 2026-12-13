@@ -3,7 +3,7 @@ from datetime import date, datetime, timedelta
 from uuid import UUID, uuid4
 
 from pydantic import TypeAdapter
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -396,15 +396,31 @@ class SQLHealthStore:
         )
         return workout_schema.validate_python(details) if details else None
 
-    # nnkienn: chỉ lấy buổi hoàn tất trước tuần mới, theo thứ tự cũ tới mới
-    async def training_workouts(self, profile_id: UUID, before: date) -> list[tuple[date, Workout]]:
-        rows = await self.db.execute(
-            select(workout_logs.c.day, workout_logs.c.details)
-            .join(plans, workout_logs.c.plan_id == plans.c.id)
-            .where(plans.c.profile_id == profile_id, workout_logs.c.day < before,
-                   workout_logs.c.details["effort"].as_integer().is_not(None))
-            .order_by(workout_logs.c.day, workout_logs.c.updated_at.desc())
+    # nnkienn: không báo mở lại nhiệm vụ nếu vận động tự do đã đủ trước buổi tập
+    async def activity_minutes_before(
+        self, profile_id: UUID, day: date, before: datetime,
+    ) -> int:
+        c = activity_logs.c
+        return await self.db.scalar(select(func.sum(c.minutes)).where(
+            c.profile_id == profile_id, c.day == day, c.created_at <= before,
+        )) or 0
+
+    # nnkienn: lấy cả buổi kết thúc sớm không đánh giá mức mệt, theo thứ tự cũ tới mới
+    async def training_workouts(
+        self, profile_id: UUID, before: date, exercise_id: str | None = None,
+    ) -> list[tuple[date, Workout]]:
+        logs = workout_logs.c
+        query = select(logs.day, logs.details).join(plans, logs.plan_id == plans.c.id).where(
+            plans.c.profile_id == profile_id, logs.day < before,
+            logs.details["finished_at"].as_string().is_not(None),
         )
+        if exercise_id is not None:
+            match = [{"exercise_id": exercise_id}]
+            query = query.where(
+                logs.details.contains({"items": match})
+                | logs.details.contains({"past_exercises": match})
+            )
+        rows = await self.db.execute(query.order_by(logs.day, logs.updated_at))
         return [
             (day, workout) for day, details in rows
             if (workout := workout_schema.validate_python(details)).phase() == "complete"
@@ -414,7 +430,11 @@ class SQLHealthStore:
     async def save_workout(
         self, plan_id: UUID, day: date, workout: Workout, now: datetime
     ) -> None:
-        details = workout_schema.dump_python(workout, mode="json")
+        # Hai trường chỉ dành cho phản hồi, không lưu bản sao lịch sử vào từng bài.
+        display = {"__all__": {"previous_sets", "needs_initial_load"}}
+        details = workout_schema.dump_python(
+            workout, mode="json", exclude={"items": display, "past_exercises": display},
+        )
         statement = insert(workout_logs).values(
             plan_id=plan_id, day=day, details=details, updated_at=now
         )

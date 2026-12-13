@@ -13,6 +13,7 @@ from app.domain.auth.accounts import Actor
 from app.domain.errors import HealthConflict
 from app.domain.health.profile import HealthProfile
 from app.domain.ports.health import HealthStore
+from app.domain.tracking import ACTIVE_MINUTES
 from app.domain.training.progression import Prescription, SetLog
 from app.domain.training.workout import (
     Action,
@@ -27,6 +28,8 @@ from app.domain.training.workout import (
     WorkoutPreview,
     WorkoutPreviewExercise,
     advance_workout,
+    previous_exercises,
+    workout_completion,
     workout_view,
 )
 
@@ -35,7 +38,7 @@ from app.domain.training.workout import (
 def workout_items(session: PlanSession, excluded: frozenset[str]) -> tuple[WorkoutExercise, ...]:
     return tuple(
         WorkoutExercise(item.pattern, item.exercise_id, item.name_vi, item.explanation,
-                        prescription=item.prescription)
+                        prescription=item.prescription, load_reason=item.load_reason)
         for item in session.items
         if item.exercise_id and item.name_vi and item.exercise_id not in excluded
     )
@@ -65,16 +68,39 @@ class TodayWorkoutService:
         async with self.store.transaction():
             await self.store.lock_profile(actor.profile_id)
             view, workout, health, plan = await self.workout_locked(actor.profile_id)
-            if health is None or plan is None:
-                return view
-            if not preview and view.status not in ("rest_day", "skipped"):
-                return view
-            return await self._with_preview(actor.profile_id, view, workout, health, plan, preview)
+            return await self._response(actor.profile_id, view, workout, health, plan, preview)
+
+    # nnkienn: lấy lịch sử cho phản hồi đọc và ghi, không chép hiệp buổi trước vào nhật ký
+    async def _response(
+        self, profile_id: UUID, view: TodayWorkout, workout: Workout | None,
+        health: HealthProfile | None, plan: Plan | None, preview: bool,
+    ) -> TodayWorkout:
+        terminal = view.status in ("complete", "ended")
+        if health and plan and (preview or terminal or view.status in ("rest_day", "skipped")):
+            view = await self._with_preview(profile_id, view, workout, health, plan,
+                                            preview or terminal)
+        if view.exercise:
+            key = view.exercise.exercise_id
+            history = await self.store.training_workouts(profile_id, view.day, key)
+            previous = previous_exercises(history).get(key)
+            if previous:
+                exercise = replace(view.exercise, previous_sets=previous[1].sets)
+                return replace(view, exercise=exercise)
+        if terminal and workout and workout.finished_at:
+            history = await self.store.training_workouts(profile_id, view.day)
+            minutes = await self.store.activity_minutes_before(
+                profile_id, view.day, workout.finished_at,
+            )
+            return replace(view, completion=workout_completion(
+                view.day, workout, history, len(plan.sessions) if plan else 0, view.next,
+                minutes >= ACTIVE_MINUTES,
+            ))
+        return view
 
     # nnkienn: dùng dữ liệu đã khóa cho bản xem trước ngày tập và ngày kế tiếp
     async def _with_preview(
         self, profile_id: UUID, view: TodayWorkout, workout: Workout | None,
-        health: HealthProfile, plan: Plan, preview: bool = True,
+        health: HealthProfile, plan: Plan, preview: bool,
     ) -> TodayWorkout:
         if workout is not None and view.status in ("ready", "rest"):
             return replace(view, preview=await self._preview(health, plan, view.day, workout.items))
@@ -158,12 +184,11 @@ class TodayWorkoutService:
             await self.store.lock_profile(profile_id)
             view, workout, health, plan = await self.workout_locked(profile_id)
             if view.status == "stopped":
-                if preview and health is not None and plan is not None:
-                    return await self._with_preview(profile_id, view, workout, health, plan)
                 return view
             emergency = action == "report_pain" and pain == "urgent"
             if (
-                workout is None or health is None or plan is None or plan.id != plan_id
+                view.status == "complete" or workout is None or health is None or plan is None
+                or plan.id != plan_id
                 or view.day != day or (view.revision != revision and not emergency)
             ):
                 raise HealthConflict("Buổi tập đã thay đổi. Hãy tải lại để tiếp tục.")
@@ -204,9 +229,7 @@ class TodayWorkoutService:
             workout = replace(workout, revision=workout.revision + 1)
             await self.store.save_workout(plan.id, day, workout, now)
             view = workout_view(day, plan.id, workout)
-            if preview:
-                return await self._with_preview(profile_id, view, workout, health, plan)
-            return view
+            return await self._response(profile_id, view, workout, health, plan, preview)
 
     # nnkienn: đưa lộ trình cũ vào buổi tập và giữ trạng thái dừng đã ghi trong ngày
     async def workout_locked(
@@ -220,7 +243,7 @@ class TodayWorkoutService:
             return TodayWorkout(day, "stopped", stopped=stop or "screening"), None, health, plan
         for plan_id, record in logged.items():
             if record.phase() == "complete":
-                return workout_view(day, plan_id, record), None, health, plan
+                return workout_view(day, plan_id, record), record, health, plan
         if plan is None:
             return TodayWorkout(day, "no_plan"), None, health, None
         if plan.today_session is None:

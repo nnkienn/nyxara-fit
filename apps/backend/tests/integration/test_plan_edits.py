@@ -141,6 +141,8 @@ async def test_pull_forward(auth_case, monday, screening):
         assert plan["screening"] == "caution"
     monday.instant = datetime(2026, 12, 8, 3, tzinfo=UTC)
     view = (await client.get(WORKOUT + "?preview=true", headers=owner)).json()
+    tree = (await client.get("/habit-tree", headers=owner)).json()
+    assert tree["goals"]["workout"] == {"done": True, "state": "rest_day"}
     target = view["pull_forward_session_id"]
     assert target == plan["sessions"][1]["id"]
     if screening == "stop":
@@ -153,6 +155,9 @@ async def test_pull_forward(auth_case, monday, screening):
     current = (await client.get(WORKOUT + "?preview=true", headers=owner)).json()
     assert current["pull_forward_session_id"] is None
     if screening == "stop":
+        tree = (await client.get("/habit-tree", headers=owner)).json()
+        assert tree["goals"]["workout"] == {"done": True, "state": "screening"}
+        assert current["completion"] is None and current["primary_action"] is None
         assert moved.status_code == 409 and current["status"] == "stopped"
         assert current["next"] is None
     else:
@@ -235,6 +240,11 @@ async def test_next_workout_for_terminal_or_empty_session(auth_case, monday, sta
     assert today["pull_forward_session_id"] is None
     assert today["preview"] is None
     if status == "stopped":
+        tree = (await client.get("/habit-tree", headers=owner)).json()
+        assert tree["goals"]["workout"] == {"done": True, "state": "stopped"}
+        brief = (await client.get("/profiles/me/today", headers=owner)).json()
+        assert brief["next_day"] is None and brief["week_completed"] == 0
+        assert today["completion"] is None and today["primary_action"] is None
         assert today["next"] is None
     else:
         assert today["next"]["day"] == plan["sessions"][1]["day"]
@@ -254,6 +264,8 @@ async def test_next_workout_for_terminal_or_empty_session(auth_case, monday, sta
         assert (await client.post("/habit-tree/water", headers=owner)).status_code == 409
         assert not current["today_session"]["can_reschedule"]
     if status == "complete":
+        assert today["completion"]["highlight"]["kind"] == "first_workout"
+        assert today["completion"]["completed_exercises"] == 1
         monday.instant = MONDAY.replace(minute=1)
         base = "/profiles/" + url.removeprefix("/plans/")
         await client.post(base + "/screening", headers=owner, json=asdict(ANSWERS))
@@ -528,6 +540,8 @@ async def test_skip_session(auth_case, monday):
     assert saved.status_code == 200
     view = (await client.get(WORKOUT + "?preview=true", headers=owner)).json()
     assert view["status"] == "skipped" and view["next"]["day"] == third["day"]
+    tree = (await client.get("/habit-tree", headers=owner)).json()
+    assert tree["goals"]["workout"] == {"done": True, "state": "skipped"}
     brief = (await client.get("/profiles/me/today", headers=owner)).json()
     assert brief["next_day"] == third["day"] and brief["week_completed"] == 0
     undo = await client.put(rest, headers=owner, json={"skipped": False, "revision": 2})
@@ -582,3 +596,68 @@ async def test_personal_records(auth_case, monday):
     assert summary["report"]["new_records"] == []
     previous = await client.get(profile + "/weekly-summary?day=2026-12-07", headers=owner)
     assert previous.json()["report"]["new_records"] == report["new_records"]
+    assert (await client.post(url, headers=owner)).status_code == 200
+    ready = (await client.get(WORKOUT, headers=owner)).json()
+    current = (await step(client, owner, ready, "start")).json()
+    last = current["exercise"]["previous_sets"]
+    assert last == [{"reps": 5, "weight_kg": 13}, {"reps": 8, "weight_kg": 10},
+                    {"reps": 4, "weight_kg": 20}]
+    for entry in last:
+        logged = await step(client, owner, current, "record_set",
+                            reps=entry["reps"] + 1, weight_kg=entry["weight_kg"])
+        assert logged.json()["exercise"]["previous_sets"] == last
+        current = (await step(client, owner, logged.json(), "resume")).json()
+    while current["status"] == "exercise":
+        current = (await step(client, owner, current, "next")).json()
+    done = (await step(client, owner, current, "finish", effort=2)).json()
+    highlight = done["completion"]["highlight"]
+    assert highlight["kind"] == "beat_previous" and highlight["previous_sets"] == last
+    assert highlight["exercise_id"] == first and highlight["previous_day"] == "2026-12-07"
+    assert [item["reps"] for item in highlight["sets"]] == [6, 9, 5]
+
+
+# nnkienn: kết thúc tại bài đang tập hoặc đang nghỉ, giữ hiệp và kiểm tra khi tải lại
+@pytest.mark.anyio
+@pytest.mark.parametrize(("recorded", "move_on"), [(False, False), (True, False), (True, True)])
+async def test_end_early(auth_case, monday, recorded, move_on):
+    client, _, owner, url, plan = await make_plan(auth_case)
+    ready = (await client.get(WORKOUT, headers=owner)).json()
+    assert ready["primary_action"] == "start"
+    view = (await step(client, owner, ready, "start")).json()
+    count = view["exercise_count"]
+    assert view["untrained_count"] == count and view["primary_action"] == "record_set"
+    if move_on:
+        activity = await client.post("/activity-logs", headers=owner, json={
+            "kind": "walking", "minutes": 10, "intensity": "light",
+        })
+        assert activity.status_code == 201
+    if recorded:
+        view = (await step(client, owner, view, "record_set", reps=8, weight_kg=5)).json()
+        assert view["remaining_sets"] is None and not view["exercise"]["needs_initial_load"]
+        if move_on:
+            view = (await step(client, owner, view, "next")).json()
+    assert (await step(client, owner, view, "end_early", reps=4)).status_code == 422
+    result = await step(client, owner, view, "end_early")
+    assert result.status_code == 200, result.text
+    assert (await step(client, owner, view, "end_early")).status_code == 409
+    saved = (await client.get(WORKOUT, headers=owner)).json()
+    assert saved == result.json()
+    assert saved["status"] == ("complete" if recorded else "ended")
+    assert saved["untrained_count"] == count - int(recorded)
+    assert saved["primary_action"] is None and saved["rest_started_at"] is None
+    summary = saved["completion"]
+    assert summary["completed_exercises"] == summary["completed_sets"] == int(recorded)
+    assert summary["ended_early"] and summary["week_completed"] == int(recorded)
+    assert summary["week_planned"] == len(plan["sessions"])
+    assert summary["next_session"] == saved["next"]
+    assert saved["next"]["day"] == plan["sessions"][1]["day"]
+    assert summary["highlight"]["kind"] == ("ended_early" if recorded else "none")
+    change = "workout_goal_completed" if recorded and not move_on else "none"
+    assert summary["garden_change"] == change
+    tree = (await client.get("/habit-tree", headers=owner)).json()
+    assert tree["goals"]["workout"]["done"] is recorded
+    profile = url.removeprefix("/plans/")
+    report = await client.get(f"/profiles/{profile}/reports", headers=owner,
+                              params={"period": "week"})
+    totals = report.json()["current"]["totals"]
+    assert totals["completed_workouts"] == totals["partial_workouts"] == int(recorded)

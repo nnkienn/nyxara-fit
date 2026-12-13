@@ -1,4 +1,4 @@
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import date
 from typing import Literal
 
@@ -108,10 +108,20 @@ def replace_painful_exercises(
     )
 
 
+# nnkienn: mức cũ và quyết định tuần mới để hai giao diện cùng hiển thị
+@dataclass(frozen=True)
+class LoadChange:
+    exercise_id: str
+    name_vi: str
+    previous_day: date
+    previous: Prescription
+    decision: LoadDecision
+
+
 # nnkienn: lấy tối đa hai buổi đủ dữ liệu của từng bài để tính mức tập tuần kế tiếp
-def training_progress(workouts: list[tuple[date, Workout]]) -> dict[str, LoadDecision]:
+def training_progress(workouts: list[tuple[date, Workout]]) -> dict[str, LoadChange]:
     records: dict[str, list[SessionLog]] = {}
-    prescriptions: dict[str, Prescription] = {}
+    previous: dict[str, tuple[str, Prescription]] = {}
     for day, workout in workouts:
         if workout.effort is None:
             continue
@@ -125,5 +135,8 @@ def training_progress(workouts: list[tuple[date, Workout]]) -> dict[str, LoadDec
                 day, item.sets, workout.effort, item.exercise_id in workout.pain_exercise_ids,
             ))
             del history[:-2]
-            prescriptions[item.exercise_id] = item.prescription
-    return {key: next_load(prescriptions[key], history) for key, history in records.items()}
+            previous[item.exercise_id] = item.name_vi, item.prescription
+    return {
+        key: LoadChange(key, name, records[key][-1].day, dose, next_load(dose, records[key]))
+        for key, (name, dose) in previous.items()
+    }

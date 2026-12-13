@@ -65,8 +65,13 @@ class HealthStore(Protocol):
         self, plan_id: UUID, session_id: UUID, items: tuple[PlanItem, ...],
     ) -> None: ...
     async def workout(self, plan_id: UUID, day: date) -> Workout | None: ...
+    # nnkienn: kiểm tra vận động tự do trước lúc kết thúc buổi
+    async def activity_minutes_before(
+        self, profile_id: UUID, day: date, before: datetime,
+    ) -> int: ...
+    # nnkienn: giới hạn lịch sử theo bài đang xem
     async def training_workouts(
-        self, profile_id: UUID, before: date,
+        self, profile_id: UUID, before: date, exercise_id: str | None = None,
     ) -> list[tuple[date, Workout]]: ...
     async def save_workout(
         self, plan_id: UUID, day: date, workout: Workout, now: datetime

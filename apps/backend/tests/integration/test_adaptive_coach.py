@@ -50,11 +50,15 @@ async def test_plan_carries_progress_from_real_sets(auth_case, monkeypatch):
     ready = (await client.get(WORKOUT, headers=headers)).json()
     started = await step(client, headers, ready, "start")
     assert started.status_code == 200, started.text
+    assert started.json()["exercise"]["needs_initial_load"]
+    assert started.json()["exercise"]["previous_sets"] == []
     exercise_id = started.json()["exercise"]["exercise_id"]
     recorded = await step(client, headers, started.json(), "record_set", reps=8,
                           initial_load={"sets": 1, "rep_min": 6, "rep_max": 8})
     assert recorded.status_code == 200, recorded.text
     assert recorded.json()["exercise"]["sets"] == [{"reps": 8, "weight_kg": None}]
+    assert not recorded.json()["exercise"]["needs_initial_load"]
+    assert recorded.json()["remaining_sets"] == 0 and recorded.json()["primary_action"] == "next"
     progress = recorded.json()
     while progress["status"] in ("exercise", "rest"):
         next_item = await step(client, headers, progress, "next")
@@ -69,9 +73,17 @@ async def test_plan_carries_progress_from_real_sets(auth_case, monkeypatch):
                 if item["exercise_id"] == exercise_id]
     assert captured and captured[0]["prescription"]["rep_max"] == 10
     assert captured[0]["load_reason"]
+    change, = new.json()["load_changes"]
+    assert change["exercise_id"] == exercise_id and change["previous"]["rep_max"] == 8
+    assert change["decision"]["next"] == captured[0]["prescription"]
+    assert change["decision"]["action"] == "increase"
+    assert (await client.get(plan_url, headers=headers)).json()["load_changes"] == [change]
 
     current = (await client.get(WORKOUT, headers=headers)).json()
     active = (await step(client, headers, current, "start")).json()
+    assert active["exercise"]["previous_sets"] == recorded.json()["exercise"]["sets"]
+    assert active["exercise"]["load_reason"] == captured[0]["load_reason"]
+    assert active["remaining_sets"] == 1 and not active["exercise"]["needs_initial_load"]
     preview = await client.post("/coach/messages", headers=headers,
                                 json={"message": "Tôi đau vai"})
     assert preview.json()["status"] == "review", preview.text
