@@ -6,12 +6,14 @@ import { useFitCopy } from "@/i18n/copy";
 const portionSteps = [0.5, 1, 1.5, 2];
 
 // nnkienn: ô khẩu phần kèm nút chọn nhanh ½–2 lần lượng gợi ý, calo vẫn do backend tính khi xem trước
-export function PortionField({ label, unit, base, initial, disabled }: {
-  label: string; unit: string; base: number; initial?: number; disabled: boolean;
+export function PortionField({ label, unit, base, initial, disabled, value, onChange }: {
+  label: string; unit: string; base: number; initial?: number; disabled: boolean; value?: string; onChange?: (amount: string) => void;
 }) {
   const { t, locale } = useFitCopy();
   const number = new Intl.NumberFormat(locale);
-  const [amount, setAmount] = useState(initial === undefined ? "" : String(initial));
+  const [localAmount, setLocalAmount] = useState(String(initial ?? ""));
+  const amount = value ?? localAmount;
+  const setAmount = onChange ?? setLocalAmount;
   return <div className="fit-portion">
     <label>{label}<input type="number" name="amount" inputMode="decimal" min="0.01" max={3000} step="any" required
       disabled={disabled} value={amount} onChange={event => setAmount(event.currentTarget.value)} /></label>

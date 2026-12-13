@@ -7,6 +7,7 @@ import { Button, ButtonSurface, Notice, useFitStyles } from "@/components/ui/pri
 import { Text, TextInput } from "@/components/ui/typography";
 import type { DishSeed } from "../hooks/use-journal";
 import { DishEstimate } from "./dish-estimate";
+import { ManualMeal } from "./manual-meal";
 import { readCatalog, searchOfflineDishes } from "../services/offline-store";
 
 // nnkienn: chọn khẩu phần của kho cho bản nháp, chỉ ước tính khi có số đã lưu của khẩu phần đó
@@ -137,4 +138,21 @@ export function DishPicker({ seed, offline, busy, onPick, onEstimate, onManual }
         }} />
     </>}
   </View>;
+}
+
+// nnkienn: giữ kết quả ước tính, nhập nhãn hoặc chọn lại từ kho trong đúng dòng của bữa
+export function OtherDish({ name, busy, offline, onStart, onPick }: {
+  name: string; busy: boolean; onStart: () => void; offline: boolean; onPick: (item: DraftItem, display: MealItemDisplay) => void;
+}) {
+  const [manual, setManual] = useState<string>();
+  const [catalog, setCatalog] = useState<string>();
+  // nnkienn: chỉ thêm món đang xử lý vào bữa
+  const pick = ([item]: DraftItem[], [display]: MealItemDisplay[]) => onPick(item, display);
+  if (catalog) return <DishPicker seed={{ id: catalog }} busy={busy} offline={offline}
+    onPick={(item, name) => onPick(item, { name, amount: item.quantity, unit: item.unit ?? undefined })}
+    onEstimate={pick} onManual={setManual} />;
+  return <>
+    <DishEstimate onStart={onStart} name={name} busy={busy} offline={offline} onPick={pick} onManual={setManual} onCatalog={setCatalog} />
+    {manual && <ManualMeal inMeal busy={busy} suggestedName={manual} onPreview={pick} />}
+  </>;
 }

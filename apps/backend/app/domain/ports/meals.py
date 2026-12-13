@@ -34,6 +34,8 @@ class MealStore(Protocol):
     async def confirmed(
         self, profile_id: UUID, day: date, limit: int, offset: int
     ) -> tuple[int, MealMacros, int, tuple[Meal, ...], tuple[MealGroup, ...]]: ...
+    # nnkienn: bữa đã xác nhận mới nhất trên mọi ngày, để ghi lại nhanh
+    async def recent_confirmed(self, profile_id: UUID, limit: int) -> tuple[Meal, ...]: ...
 
 
     # nnkienn: đọc trạng thái gợi ý cùng chế độ hiển thị hiện tại của hồ sơ

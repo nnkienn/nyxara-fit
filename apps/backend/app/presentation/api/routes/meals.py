@@ -404,6 +404,16 @@ async def list_meals(
     return await service.history(actor, day, limit, offset)
 
 
+# nnkienn: bữa quen gần đây, khác nhau về món hoặc lượng, để ghi lại bằng một lần bấm
+@router.get("/meals/recent", operation_id="listRecentMeals")
+async def list_recent_meals(
+    actor: CurrentActor, service: Meals, response: Response,
+    limit: Annotated[int, Query(ge=1, le=10)] = 5,
+) -> list[Meal]:
+    response.headers["Cache-Control"] = "no-store"
+    return list(await service.recent(actor, limit))
+
+
 # nnkienn: đọc chi tiết bữa đã lưu hoặc bản nháp của chính chủ
 @router.get("/meals/{meal_id}", operation_id="getMeal")
 async def get_meal(meal_id: UUID, actor: CurrentActor, service: Meals, response: Response) -> Meal:

@@ -3,8 +3,8 @@ import { useFitCopy } from "@/i18n/copy";
 import type { DraftItem, MealItemDisplay } from "@nyxara-fit/shared";
 
 // nnkienn: nhập số trên nhãn theo khẩu phần và gửi backend tính bản xem trước
-export function ManualMeal({ busy, onPreview, suggestedName }: {
-  busy: boolean; onPreview: (items: DraftItem[], names: MealItemDisplay[]) => void; suggestedName?: string;
+export function ManualMeal({ busy, onPreview, suggestedName, inMeal }: {
+  busy: boolean; onPreview: (items: DraftItem[], names: MealItemDisplay[]) => void; suggestedName?: string; inMeal?: boolean;
 }) {
   const { t } = useFitCopy();
   const details = useRef<HTMLDetailsElement>(null);
@@ -32,7 +32,7 @@ export function ManualMeal({ busy, onPreview, suggestedName }: {
         max="10000" step="any" disabled={busy} /></label>
       <label>{t.journal.amount} ({t.journal.units.serving})<input name="amount" type="number" required min=".01"
         max="3000" step="any" disabled={busy} /></label>
-      <button className="secondary" disabled={busy}>{t.journal.preview}</button>
+      <button className="secondary" disabled={busy}>{inMeal ? t.nutrition.addToMeal : t.journal.preview}</button>
     </form>
   </details>;
 }

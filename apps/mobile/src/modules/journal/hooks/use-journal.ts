@@ -6,7 +6,7 @@ import { router,useFocusEffect,useNavigation } from "expo-router";
 import { useCallback,useEffect,useEffectEvent,useLayoutEffect,useRef,useState,type ComponentRef } from "react";
 import { Linking,ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { apiData, dishItem, recognizedItem, mealWarningText, writeMeal, type MealItemDisplay, type MealWarning, type DishItem, type Dish, type DishServing, type DraftItem, type components } from "@nyxara-fit/shared";
+import { apiData, recognizedItem, mealWarningText, writeMeal, type MealItemDisplay, type MealWarning, type DishItem, type DishServing, type DraftItem, type components } from "@nyxara-fit/shared";
 import { nativeApi, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
 import { useFitStyles } from "@/components/ui/primitives";
@@ -19,12 +19,11 @@ import { useJournalData } from "./use-journal-data";
 import { useNutritionQueue } from "./use-nutrition-queue";
 
 export type Meal = components["schemas"]["Meal"];
-type Suggestion = components["schemas"]["MealSuggestion"];
 type MealLog = components["schemas"]["MealLog"];
 type WeighIn = components["schemas"]["WeighIn"];
-type FoodChoice = { suggestion: Suggestion; id: string; amount: string; dish?: Dish; portion?: DishServing };
+type FoodChoice = Parameters<typeof recognizedItem>[0];
 type Preview = Extract<QueueEntry["data"], { kind: "meal" | "repeat" }>;
-export type DishSeed = { id: string; serving: DishServing };
+export type DishSeed = { id: string; serving?: DishServing };
 export type Section = "meal" | "water" | "weight";
 export type MealType = NonNullable<Meal["meal_type"]>;
 export const mealTypes = ["breakfast", "lunch", "dinner", "snack"] as const satisfies readonly MealType[];
@@ -172,7 +171,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
       setFoods(result.suggestions.map(suggestion => {
         const portion = suggestion.portions?.find(part => part.size === suggestion.size && part.unit === suggestion.unit);
         return { suggestion, portion, id: suggestion.food_id ?? "",
-          amount: (suggestion.dish_id || suggestion.alternatives?.length
+          amount: (suggestion.dish_id || (simple && suggestion.alternatives?.length)
             ? suggestion.unit === "g" ? undefined : suggestion.quantity : suggestion.amount_g)?.toString() ?? "" };
       }));
       return;
@@ -318,7 +317,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
   }
 
   // nnkienn: thay món hoặc khẩu phần trong mẫu hiện tại
-  function changeFood(index: number, values: Partial<Pick<FoodChoice, "id" | "amount" | "dish" | "portion">>) {
+  function changeFood(index: number, values: Partial<Omit<FoodChoice, "suggestion">>) {
     setFoods(current => current?.map((food, position) => position === index ? { ...food, ...values } : food));
   }
 
@@ -338,27 +337,26 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
     }));
   }
 
+  const selectedFoods = foods?.filter(food => !food.skipped).map(food => recognizedItem(food, t.plan.gram));
+
   // nnkienn: gửi món đã chọn lên backend để xem trước dinh dưỡng
   function preview(items?: DraftItem[], names?: readonly MealItemDisplay[]) {
     if (offline) { setError(t.offline); return; }
-    const selected = items ?? foods?.map(food => {
-      const amount = Number(food.amount.replace(",", "."));
-      const dish = food.dish?.id ?? food.suggestion.dish_id;
-      return dish && food.portion ? dishItem(dish, food.portion, amount) : recognizedItem(food.suggestion, food.id, amount);
-    });
-    if (!selected?.length || (!day && !simple)) return;
-    const logDay = !items && review?.data.kind === "review" ? review.data.result.day ?? day : day;
-    const labels = names ?? foods?.map(food => ({
-      name: food.dish?.name_vi ?? food.suggestion.candidates?.find(candidate => candidate.id === food.id)?.label.name ?? food.suggestion.name,
-      amount: Number(food.amount.replace(",", ".")), unit: food.portion?.unit ?? t.plan.gram,
-    })) ?? [];
-    const body = { day: logDay, meal_type: mealType, items: selected, photo_review_id: items ? undefined : photoReviewId };
+    const fromRecognition = !items;
+    if (!items) {
+      if (!selectedFoods?.every(entry => entry !== undefined)) return;
+      items = selectedFoods.map(entry => entry.item);
+      names = selectedFoods.map(entry => entry.display);
+    }
+    if (!items.length || (!day && !simple)) return;
+    const logDay = fromRecognition && review?.data.kind === "review" ? review.data.result.day ?? day : day;
+    const body = { day: logDay, meal_type: mealType, items, photo_review_id: fromRecognition ? photoReviewId : undefined };
     void run(async () => {
       accepted.current = new Set();
       pendingDraft.current = undefined;
       const created = await writeMeal(async confirm_unusual => apiData(await nativeApi.POST("/meals/drafts", {
         body: { ...body, confirm_unusual },
-      })), warnings => checkWarnings(warnings, labels), accepted.current);
+      })), warnings => checkWarnings(warnings, names ?? []), accepted.current);
       if (created) setDraft(created);
     });
   }
@@ -596,7 +594,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
   return {
     simple, top, loadError, t, load, foods, foodIndex, setError, draft, cancelSimpleDraft, setFoodIndex, setFoods,
     describeMeal, message, undoable, setDescribeMeal, easy, dialog, styles, error, copy, busy, finishMeal, undo,
-    changeFood, preview, mealText, setMealText, ui, analyze, mealType, setMealType, weights, day, section, composer,
+    changeFood, preview, selectedFoods, mealText, setMealText, ui, analyze, mealType, setMealType, weights, day, section, composer,
     meals, setCamera, setComposer, openMeal, number, setOpenMeal, theme, time, grams, editingMeal, setEditingMeal,
     savePortions, confirmRemove, refreshing, refreshDay, today, selectDay, days, locale, weekday, entry, setSection,
     water, closeComposer, camera, recognizePhoto, openCamera, mealLimit, setMealLimit, saveWater, setEditingWater,

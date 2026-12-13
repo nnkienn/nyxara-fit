@@ -5,8 +5,8 @@ import { Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 
 // nnkienn: tra món ngoài kho, giữ mã ước tính và chuyển sang nhập tay khi máy chủ yêu cầu
-export function DishEstimate({ name, busy, onPick, onManual, onCatalog }: {
-  name: string; busy: boolean; onPick: (item: DraftItem, display: MealItemDisplay) => void;
+export function DishEstimate({ name, busy, onPick, onManual, onCatalog, onStart }: {
+  name: string; onStart?: () => void; busy: boolean; onPick: (item: DraftItem, display: MealItemDisplay) => void;
   onManual: (name: string) => void; onCatalog: (id: string) => void;
 }) {
   const { t, locale } = useFitCopy();
@@ -37,6 +37,7 @@ export function DishEstimate({ name, busy, onPick, onManual, onCatalog }: {
   // nnkienn: gửi lượng gram nếu đã nhập, lấy toàn bộ số xem trước từ backend
   async function estimate() {
     if (!navigator.onLine || loading || busy || (amount !== "" && !valid)) return;
+    onStart?.();
     setLoading(true);
     setError("");
     try {
@@ -62,11 +63,11 @@ export function DishEstimate({ name, busy, onPick, onManual, onCatalog }: {
       <p className="muted">{t.nutrition.estimateBasis.replace("{amount}", new Intl.NumberFormat(locale).format(item.amount)).replace("{unit}", unit)}</p>
     </>}
     {quote?.status !== "manual" && <>
-      <label>{t.journal.amount} ({unit})<input type="number" min=".01" max="3000" step="any"
-        value={amount} disabled={busy || loading} onChange={event => setAmount(event.target.value)} /></label>
+      {(!onStart || item) && <label>{t.journal.amount} ({unit})<input type="number" min=".01" max="3000" step="any"
+        value={amount} disabled={busy || loading} onChange={event => setAmount(event.target.value)} /></label>}
       {item ? <button className="button" type="button" disabled={!online || busy || loading || !selection}
         onClick={() => { if (selection) onPick(selection, { name: item.food.name, amount: quantity, unit }); }}>
-        {t.journal.preview}
+        {onStart ? t.nutrition.addToMeal : t.journal.preview}
       </button> : <button className="secondary" type="button" disabled={!online || busy || loading || (amount !== "" && !valid)}
         onClick={estimate}>{loading ? t.loading : t.nutrition.estimateDish}</button>}
     </>}
