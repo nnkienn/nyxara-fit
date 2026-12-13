@@ -4,6 +4,7 @@ import { useFitCopy } from "@/i18n/copy";
 import { useRouter } from "@/i18n/navigation";
 import { useEffect, useRef, useState } from "react";
 import { simpleTodayChoices, todayAction, type components } from "@nyxara-fit/shared";
+import { WeightJournal } from "@/modules/journal/components/weight-journal";
 import { FreeActivity } from "@/modules/workout/components/free-activity";
 import { Loading, Notice } from "@/components/layout/shell";
 import { useActivityReport, weekProgressText } from "@/modules/journal/use-activity-report";
@@ -23,9 +24,10 @@ export function SimpleHome({ profileId, health }: { profileId: string; health: c
   const habit = useHabitTree(`${today?.status}:${water?.total_ml}:${attempt}`);
   const caution = health.screening && health.screening.result !== "ok" && health.screening.advice;
   const activity = today && todayAction(t, today.status, true);
-  const choices = simpleTodayChoices(t, easy.settings, !activity && !error ? t.loading : today?.status === "no_plan" ? easy.makePlan : activity?.label);
+  const choices = { ...simpleTodayChoices(t, easy.settings, !activity && !error ? t.loading : today?.status === "no_plan" ? easy.makePlan : activity?.label),
+    weight: t.dashboard.logWeight };
   const [choice, setChoice] = useState<keyof typeof choices>("workout");
-  const [step, setStep] = useState<"water" | "activity" | "home">("home");
+  const [step, setStep] = useState<"water" | "activity" | "weight" | "home">("home");
   const [saved, setSaved] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, [step]);
@@ -33,12 +35,15 @@ export function SimpleHome({ profileId, health }: { profileId: string; health: c
   // nnkienn: chỉ mở bước tạo lịch khi người dùng chọn buổi tập
   function open() {
     setSaved(false);
-    if (choice === "water" || choice === "activity") setStep(choice);
+    if (choice === "water" || choice === "activity" || choice === "weight") setStep(choice);
     else if (choice === "settings") router.push("/account");
     else if (choice === "meal") router.push("/app/journal");
     else if (activity) router.push(activity.destination === "week" ? "/app/reports" : "/app/workout");
     else setAttempt(value => value + 1);
   }
+
+  const day = today?.day ?? water?.day;
+  if (step === "weight" && day) return <WeightJournal day={day} simple onBack={() => setStep("home")} />;
 
   return <div className="simple-home">
     <section className="flow simple-home-card">
@@ -69,7 +74,7 @@ export function SimpleHome({ profileId, health }: { profileId: string; health: c
             {choices[key]}
           </label>)}
         </fieldset>
-        <button className="button" onClick={open} disabled={choice === "workout" && !activity && !error}>
+        <button className="button" onClick={open} disabled={choice === "weight" ? !day : choice === "workout" && !activity && !error}>
           {choices[choice]}
         </button>
       </>}

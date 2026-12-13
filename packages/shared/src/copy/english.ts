@@ -6,6 +6,13 @@ type Translated<T> = { [Key in keyof T]: T[Key] extends string ? string : Transl
 export type InterfaceCopy = Translated<typeof standard>;
 
 const english: InterfaceCopy = {
+  weightPhoto: {
+    choose: "Take or choose a scale photo",
+    hint: "I’ll read the display so you can check the number before saving.",
+    review: "I read {weight} kg. Please check it and make any changes.",
+    invalid: "I couldn’t read the scale. Try another photo or enter your weight.",
+    limited: "Too many photos at once. Try again shortly or enter your weight.",
+  },
   billing: {
     title: "Your plan", free: "Free", pro: "Pro", until: "Pro until", remaining: "Remaining today",
     photos: "Meal and scale photos", coach: "Coach messages", estimates: "Dish estimates",
@@ -805,6 +812,14 @@ const english: InterfaceCopy = {
 };
 
 const englishSimple: Translated<typeof simple> = {
+  weightPhoto: {
+    choose: "Take or choose a scale photo",
+    hint: "I can read the number on your scale.",
+    review: "I read {weight} kg. Please check the number.",
+    invalid: "I couldn’t read it. Enter the number or try another photo.",
+    limited: "Enter your weight or try again later.",
+    confirm: "Save {weight} kg?",
+  },
   billing: {
     title: "Your plan", remaining: "You have these left today", photos: "Meal or scale photos",
     coach: "Messages to me", estimates: "Dish estimates",

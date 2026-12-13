@@ -1,8 +1,10 @@
+import re
+from collections.abc import Sequence
 from hashlib import sha256
 from pathlib import Path
 from typing import Annotated
 
-from pydantic import BaseModel, Field, TypeAdapter
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -77,6 +79,8 @@ class DishPortionRecord(BaseModel):
 
 # nnkienn: kiểm trường công thức khi nạp danh mục
 class DishRecord(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
     id: str
     name_vi: str
     aliases: tuple[str, ...]
@@ -89,7 +93,7 @@ class DishRecord(BaseModel):
 
 
 # nnkienn: tính các cỡ từ công thức khi nạp để dùng cho mọi consumer
-def build_dishes(records: list[DishRecord], foods: dict[str, CatalogFood]) -> dict[str, Dish]:
+def build_dishes(records: Sequence[DishRecord], foods: dict[str, CatalogFood]) -> dict[str, Dish]:
     if not records:
         raise ValueError("Kho món Việt trống.")
     labels = {key: food.label for key, food in foods.items()}
@@ -117,15 +121,59 @@ def build_dishes(records: list[DishRecord], foods: dict[str, CatalogFood]) -> di
     return dishes
 
 
+# nnkienn: kho biên tập tách khỏi các công thức approved- do quản trị viên duyệt trong DB
+class FixtureDish(DishRecord):
+    steps: Annotated[tuple[str, ...], Field(min_length=3, max_length=5)]
+
+    # nnkienn: tránh trùng miền mã do kho quản trị cấp
+    @field_validator("id")
+    @classmethod
+    def fixture_id(cls, value: str) -> str:
+        if not value.strip() or value.startswith("approved-"):
+            raise ValueError(f"Mã món biên tập không hợp lệ: {value}")
+        return value
+
+
+# nnkienn: kiểm cả nguyên liệu chỉ có trong tuỳ chọn trước khi tính khẩu phần
+def seeded_ids(records: Sequence[DishRecord], foods: dict[str, CatalogFood]) -> set[int]:
+    ids = set()
+    for row in records:
+        for group in (row, *row.options):
+            for part in group.ingredients:
+                key = part.food_id
+                if key in foods:
+                    continue
+                match = re.fullmatch(r"usda-([1-9][0-9]*)", key)
+                if not match:
+                    raise ValueError(f"{row.id}: thiếu food_id {key}")
+                ids.add(int(match[1]))
+    return ids
+
+
+# nnkienn: lấy đúng nhãn đủ bốn chỉ số đã nạp bằng seed_usda
+async def seeded_foods(db: AsyncSession, ids: set[int]) -> dict[str, CatalogFood]:
+    if not ids:
+        return {}
+    c = usda_foods.c
+    rows = await db.execute(select(c.fdc_id, c.name, c.kcal, c.protein_g, c.fat_g, c.carb_g).where(
+        c.fdc_id.in_(ids), c.kcal.is_not(None), c.protein_g.is_not(None),
+        c.fat_g.is_not(None), c.carb_g.is_not(None),
+    ))
+    foods = {f"usda-{item.fdc_id}": CatalogFood(f"usda-{item.fdc_id}", item.label, ())
+             for item in map(usda_food, rows)}
+    missing = {f"usda-{key}" for key in ids} - foods.keys()
+    if missing:
+        raise ValueError(f"Thiếu food_id hoặc dinh dưỡng USDA: {', '.join(sorted(missing))}")
+    return foods
+
 
 # nnkienn: cập nhật các dòng từ công thức biên tập rồi đọc bản ghi đang phát hành
 async def load_dishes(
     db: AsyncSession, path: Path, foods: dict[str, CatalogFood],
 ) -> dict[str, Dish]:
-    schema = TypeAdapter(list[DishRecord])
+    schema = TypeAdapter(list[FixtureDish])
     records = schema.validate_json(path.read_bytes())
-    if any(len(record.steps) < 3 for record in records):
-        raise ValueError("Công thức biên tập cần ít nhất ba bước.")
+    foods.update(await seeded_foods(db, seeded_ids(records, foods)))
     checked = build_dishes(records, foods)
     await upsert_catalog_rows(
         db, dishes_table, "id",
@@ -152,9 +200,5 @@ async def approved_dishes(db: AsyncSession) -> dict[str, Dish]:
     records = [DishRecord.model_validate(dict(row)) for row in rows.mappings()]
     if not records:
         return {}
-    ids = {int(part.food_id.removeprefix("usda-"))
-           for record in records for part in record.ingredients}
-    rows = await db.execute(select(usda_foods).where(usda_foods.c.fdc_id.in_(ids)))
-    foods = {f"usda-{item.fdc_id}": CatalogFood(f"usda-{item.fdc_id}", item.label, ())
-             for item in map(usda_food, rows)}
+    foods = await seeded_foods(db, seeded_ids(records, {}))
     return build_dishes(records, foods)

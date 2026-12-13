@@ -93,6 +93,33 @@ Khi tạo tuần mới, backend xét buổi đã hoàn thành trước tuần đ
 | `PUT /meals/{meal_id}/portions` | Sửa lượng của bữa đã xác nhận và tính lại kcal, macro theo nhãn lưu sẵn. |
 | `DELETE /meals/{meal_id}` | Bỏ bản nháp hoặc xóa bữa đã ghi |
 
+### Kho món
+
+API nạp `data/fixtures/dishes.json` khi khởi động. Mọi công thức trong
+`dish_drafts.json`, kể cả món đã đánh dấu `approved`, vẫn nằm ngoài kho cho tới khi chuyển tệp.
+Từ `apps/backend`, dùng môi trường Python của backend để chạy
+`python -m app.presentation.cli.review_dishes`. Lệnh mặc định chỉ đọc.
+
+Dành **15–30 phút/món** để kiểm tra các điểm sau.
+
+1. Đối chiếu từng `food_id` với `foods.json`, đúng phần ăn được và trạng thái sống hoặc chín.
+   Mã `usda-<fdc_id>` cần bản ghi đủ bốn chỉ số trong Postgres đã nạp bằng `seed_usda`.
+   Kiểm tra cả dầu, đường, nước dùng và lượng thêm bớt trong tùy chọn.
+2. Cân lại khẩu phần quán, kiểm tra đơn vị, tổng gram, 3–5 bước và tên có dấu, không dấu.
+   Xử lý cảnh báo trùng tên với thực phẩm, món đã phát hành hoặc bản nháp khác.
+3. Đối chiếu bảng kcal, đạm, béo và carb của từng khẩu phần vừa do `recipe_label()` và
+   `dish_serving()` tính. CLI cảnh báo khi kcal nằm ngoài `reference_kcal_range` dạng
+   `[thấp, cao]` nếu có. Khoảng này chỉ để rà soát, không dùng làm số dinh dưỡng.
+4. Ghi nhận xét ở `review.reviewer_note`. Khi đạt, cập nhật `source` để ghi rõ nguồn và các
+   nguyên liệu thay thế, bỏ chữ “chờ người duyệt” rồi đổi `review.status` thành `approved`.
+
+Chạy lại lệnh kiểm tra, sau đó chạy `python -m app.presentation.cli.review_dishes --promote`
+trên bản làm việc có quyền ghi (Compose mặc định gắn thư mục công thức chỉ đọc).
+Lệnh nối món đã duyệt theo thứ tự, bỏ thông tin duyệt và khoảng tham chiếu, giữ các nháp còn lại.
+Mã trùng hoặc lỗi dữ liệu sẽ chặn chuyển tệp. Kiểm tra diff hai tệp. Từ gốc repo chạy
+`make up` nếu API đang tắt, hoặc `docker compose restart api` nếu đang chạy, để nạp lại kho.
+Kiểm tra món vừa chuyển qua `GET /dishes/{dish_id}`.
+
 ### Xem trước và xác nhận bữa
 
 1. Backend tách `{name, quantity, unit}` theo mẫu và tra kho trước. Khi đã khớp hết món, backend trả kết quả ngay. Chỉ khi còn món chưa khớp mới dùng model nếu đã cấu hình và đối chiếu với nội dung người dùng. Kho Việt ưu tiên khi trùng tên hoặc biệt danh. Khẩu phần thông dụng của nguyên liệu dùng số đã lưu theo hồ sơ, rồi bảng khẩu phần USDA.

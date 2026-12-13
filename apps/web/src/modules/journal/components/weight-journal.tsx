@@ -5,12 +5,39 @@ import { apiData, formatPlanDate, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { NavIcon, Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
+import { QuotaNotice, quotaExceeded } from "@/modules/settings/components/billing-plan";
 
 type WeighIn = components["schemas"]["WeighIn"];
 
+// nnkienn: chỉ gửi điểm ảnh đã thu nhỏ, bỏ EXIF và tên tệp trước khi tải lên
+async function scaleImage(file: File) {
+  if (file.size > 20 * 1024 * 1024) throw new Error();
+  const bitmap = await createImageBitmap(file);
+  const canvas = document.createElement("canvas");
+  try {
+    const scale = Math.min(1, 768 / Math.max(bitmap.width, bitmap.height));
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) throw new Error();
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  } finally {
+    bitmap.close();
+  }
+  const image = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/jpeg", 0.85));
+  if (!image || image.size > 1_000_000) throw new Error();
+  return image;
+}
+
 // nnkienn: lưu cân nặng sau khi xác nhận mốc gần nhất nếu máy chủ yêu cầu
-export function WeightJournal({ day, onWeightChange }: { day: string; onWeightChange: () => void }) {
-  const { t, locale } = useFitCopy();
+export function WeightJournal({ day, onWeightChange, simple = false, onBack }: {
+  day: string; onWeightChange?: () => void; simple?: boolean; onBack?: () => void;
+}) {
+  const { t, easy, locale } = useFitCopy();
+  const photo = simple ? easy.weightPhoto : t.weightPhoto;
+  const [weight, setWeight] = useState("");
+  const [fromPhoto, setFromPhoto] = useState(false);
+  const [photoQuota, setPhotoQuota] = useState(false);
   const copy = t.journal;
   const [history, setHistory] = useState<WeighIn[]>();
   const [trend, setTrend] = useState<components["schemas"]["WeightTrend"]>();
@@ -43,10 +70,11 @@ export function WeightJournal({ day, onWeightChange }: { day: string; onWeightCh
   }, [day, t.error]);
 
   useEffect(() => {
+    if (simple) return;
     const controller = new AbortController();
     void load(controller.signal);
     return () => controller.abort();
-  }, [load]);
+  }, [load, simple]);
 
   // nnkienn: đặt tiêu điểm vào số cân và xóa lỗi từ lần nhập trước
   function openForm() {
@@ -62,15 +90,44 @@ export function WeightJournal({ day, onWeightChange }: { day: string; onWeightCh
   function resetForm() {
     setConfirmation(undefined);
     setError("");
-    composer.current?.querySelector("form")?.reset();
+    setWeight("");
+    setFromPhoto(false);
+    setPhotoQuota(false);
     trigger.current?.focus();
+  }
+
+  // nnkienn: đọc ảnh vào ô sửa, không ghi nhật ký khi chưa được xác nhận
+  async function recognizePhoto(file: File) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    setPhotoQuota(false);
+    setConfirmation(undefined);
+    if (fromPhoto) setWeight("");
+    setFromPhoto(false);
+    try {
+      const image = await scaleImage(file);
+      const result = await browserApi.POST("/weight-logs/recognition/photo", {
+        headers: { "Content-Type": image.type }, body: "", bodySerializer: () => image,
+      });
+      if (quotaExceeded(result.error)) { setPhotoQuota(true); return; }
+      if (result.response.status === 429) { setError(photo.limited); return; }
+      const { weight_kg } = apiData(result);
+      if (weight_kg == null) { setError(photo.invalid); return; }
+      setWeight(String(weight_kg));
+      setFromPhoto(true);
+    } catch (failure) {
+      setError(errorText(failure, photo.invalid, t.offline));
+    } finally {
+      setBusy(false);
+    }
   }
 
   // nnkienn: gửi lại đúng mốc API vừa trả khi người dùng chấp nhận số cân mới
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    const weight_kg = String(new FormData(event.currentTarget).get("weight"));
+    const weight_kg = weight;
     const confirmed_previous = confirmation?.weight === weight_kg ? confirmation.previous : undefined;
     const params = { path: { day } };
     setBusy(true);
@@ -83,10 +140,10 @@ export function WeightJournal({ day, onWeightChange }: { day: string; onWeightCh
         return;
       }
       apiData(result);
-      onWeightChange();
+      onWeightChange?.();
       composer.current?.close();
       setMessage(copy.weightSaved);
-      await load();
+      if (!simple) await load();
     } catch (failure) {
       setError(errorText(failure, t.error));
     } finally {
@@ -103,7 +160,7 @@ export function WeightJournal({ day, onWeightChange }: { day: string; onWeightCh
     try {
       apiData(await browserApi.DELETE("/weight-logs/{day}", { params: { path: { day: record.day } } }));
       setDeletingDay(undefined);
-      onWeightChange();
+      onWeightChange?.();
       await load();
     } catch (failure) {
       setError(errorText(failure, t.error));
@@ -113,6 +170,54 @@ export function WeightJournal({ day, onWeightChange }: { day: string; onWeightCh
   }
 
   const latest = history?.[0];
+  const reviewing = simple || fromPhoto || !!confirmation;
+  const form = <form className={simple ? "flow" : "fit-weight-edit"} onSubmit={save} aria-busy={busy}>
+    <label>{simple ? copy.weightValue : copy.weight}
+      <span className={simple ? undefined : "fit-weight-input"}>
+        <input name="weight" type="number" inputMode="decimal" required min={30} max={250} step=".01"
+          disabled={busy} value={weight} onChange={event => {
+            setWeight(event.currentTarget.value);
+            setFromPhoto(false);
+            setConfirmation(undefined);
+            setError("");
+          }} aria-label={copy.weightValue} aria-describedby={confirmation ? "weight-confirmation" : undefined} />
+        {!simple && <span aria-hidden="true">{copy.kg}</span>}
+      </span>
+    </label>
+    {latest && !confirmation && <p className="fit-weight-last">{copy.recentWeight} <strong>{number.format(latest.weight_kg)} {copy.kg}</strong></p>}
+    {!confirmation && (!simple || !weight) && !photoQuota && <div className="flow">
+      <p id="weight-photo-hint">{photo.hint}</p>
+      <input id="weight-photo" className="fit-meal-photo-input" type="file" accept="image/*"
+        aria-describedby="weight-photo-hint" disabled={busy} onChange={event => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = "";
+          if (file) void recognizePhoto(file);
+        }} />
+      <label className="secondary fit-meal-photo-label" htmlFor="weight-photo"><NavIcon name="camera" />{photo.choose}</label>
+    </div>}
+    {photoQuota && (simple ? <Notice status="alert">{easy.billing.exhausted}</Notice> : <QuotaNotice />)}
+    {confirmation ? <p className={simple ? undefined : "fit-weight-confirmation"} id="weight-confirmation" role="status">
+      {copy.weightConfirm.replace("{weight}", number.format(confirmation.previous.weight_kg)).replace("{newWeight}", number.format(Number(confirmation.weight)))}
+    </p> : reviewing && weight && <Notice>
+      {(fromPhoto ? photo.review : easy.weightPhoto.confirm).replace("{weight}", number.format(Number(weight)))}
+    </Notice>}
+    {error && <Notice status="alert">{error}</Notice>}
+    <div className={simple ? "flow" : "actions"}>
+      {simple && !weight ? <button type="button" className="secondary" disabled={busy} onClick={onBack}>{easy.back}</button>
+        : <button type="button" className="secondary" disabled={busy} onClick={simple ? resetForm : () => composer.current?.close()}>{copy.cancel}</button>}
+      {(!simple || weight) && <button className="button" disabled={busy || !weight}>
+        {busy ? copy.working : reviewing ? copy.confirmWeight : copy.saveWeight}
+      </button>}
+    </div>
+    {simple && busy && !weight && <Notice>{copy.working}</Notice>}
+  </form>;
+
+  if (simple) return <section className="panel narrow flow" id="weight-entry">
+      <h1>{t.dashboard.logWeight}</h1>
+      <time dateTime={day}>{formatPlanDate(day, locale)}</time>
+      {message ? <><Notice>{message}</Notice><button className="button" onClick={onBack}>{easy.done}</button></> : form}
+  </section>;
+
   return <section className="fit-nutrition-card fit-nutrition-weight" id="weight-entry" tabIndex={-1} aria-labelledby="weight-title">
     <header className="fit-weight-heading">
       <h2 id="weight-title">{copy.weight}</h2>
@@ -142,25 +247,7 @@ export function WeightJournal({ day, onWeightChange }: { day: string; onWeightCh
         </div>
         <button className="secondary icon-button" type="button" aria-label={copy.closeWeight} disabled={busy} onClick={() => composer.current?.close()}><NavIcon name="close" /></button>
       </header>
-      <form className="fit-weight-edit" onSubmit={save}>
-        <label>{copy.weight}
-          <span className="fit-weight-input">
-            <input name="weight" type="number" inputMode="decimal" required min={30} max={250} step=".01"
-              disabled={busy} onChange={() => setConfirmation(undefined)} aria-label={copy.weightValue}
-              aria-describedby={confirmation ? "weight-confirmation" : undefined} />
-            <span aria-hidden="true">{copy.kg}</span>
-          </span>
-        </label>
-        {latest && !confirmation && <p className="fit-weight-last">{copy.recentWeight} <strong>{number.format(latest.weight_kg)} {copy.kg}</strong></p>}
-        {confirmation && <p className="fit-weight-confirmation" id="weight-confirmation" role="status">
-          {copy.weightConfirm.replace("{weight}", number.format(confirmation.previous.weight_kg)).replace("{newWeight}", number.format(Number(confirmation.weight)))}
-        </p>}
-        {error && <Notice status="alert">{error}</Notice>}
-        <div className="actions">
-          <button type="button" className="secondary" disabled={busy} onClick={() => composer.current?.close()}>{copy.cancel}</button>
-          <button className="button" disabled={busy}>{busy ? copy.working : confirmation ? copy.confirmWeight : copy.saveWeight}</button>
-        </div>
-      </form>
+      {form}
     </dialog>
     {error && deletingDay && <Notice status="alert">{error}</Notice>}
     {message && <Notice>{message}</Notice>}

@@ -1,0 +1,2758 @@
+[
+  {
+    "id": "com-ga-xoi-mo",
+    "name_vi": "Cơm gà xối mỡ",
+    "aliases": [
+      "com ga xoi mo",
+      "cơm gà chiên giòn",
+      "com ga chien gion"
+    ],
+    "ingredients": [
+      {
+        "food_id": "com-trang",
+        "grams": 210
+      },
+      {
+        "food_id": "uc-ga-nuong",
+        "grams": 125
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 18
+      },
+      {
+        "food_id": "dua-leo",
+        "grams": 60
+      },
+      {
+        "food_id": "toi-tuoi",
+        "grams": 5
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 10
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 6
+      }
+    ],
+    "portions": [
+      {
+        "unit": "phần",
+        "grams": 434
+      }
+    ],
+    "options": [
+      {
+        "id": "it-com",
+        "name_vi": "Ít cơm",
+        "ingredients": [
+          {
+            "food_id": "com-trang",
+            "grams": -70
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Nướng gà đến chín.",
+      "Xối dầu nóng cho vàng mặt, để ráo.",
+      "Pha nước mắm tỏi đường, dọn cùng cơm và dưa leo."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      550,
+      850
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "com-bo-luc-lac",
+    "name_vi": "Cơm bò lúc lắc",
+    "aliases": [
+      "com bo luc lac",
+      "cơm bò xào ớt chuông",
+      "com bo xao ot chuong"
+    ],
+    "ingredients": [
+      {
+        "food_id": "com-trang",
+        "grams": 200
+      },
+      {
+        "food_id": "bo-hong-nuong",
+        "grams": 110
+      },
+      {
+        "food_id": "ot-chuong-vang-tuoi",
+        "grams": 65
+      },
+      {
+        "food_id": "hanh-tay-tuoi",
+        "grams": 40
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 10
+      },
+      {
+        "food_id": "toi-tuoi",
+        "grams": 4
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 7
+      }
+    ],
+    "portions": [
+      {
+        "unit": "đĩa",
+        "grams": 436
+      }
+    ],
+    "options": [
+      {
+        "id": "them-trung",
+        "name_vi": "Thêm trứng",
+        "ingredients": [
+          {
+            "food_id": "trung-ga-trang",
+            "grams": 55
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Cắt bò và ớt chuông thành miếng vuông.",
+      "Phi tỏi rồi đảo bò cho chín.",
+      "Xào cùng hành tây và ớt, nêm nước mắm rồi dọn với cơm."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      500,
+      750
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "com-ca-thu-kho-gung",
+    "name_vi": "Cơm cá thu kho gừng",
+    "aliases": [
+      "com ca thu kho gung",
+      "cơm cá thu kho",
+      "com ca thu kho"
+    ],
+    "ingredients": [
+      {
+        "food_id": "com-trang",
+        "grams": 190
+      },
+      {
+        "food_id": "ca-thu-thai-binh-duong-nuong",
+        "grams": 100
+      },
+      {
+        "food_id": "gung-tuoi",
+        "grams": 8
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 12
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 7
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 5
+      },
+      {
+        "food_id": "bap-cai-luoc",
+        "grams": 90
+      }
+    ],
+    "portions": [
+      {
+        "unit": "phần",
+        "grams": 412
+      }
+    ],
+    "options": [
+      {
+        "id": "them-bap-cai",
+        "name_vi": "Thêm bắp cải",
+        "ingredients": [
+          {
+            "food_id": "bap-cai-luoc",
+            "grams": 50
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Áp chảo cá với dầu.",
+      "Kho cùng gừng thái sợi, nước mắm và đường cho thấm.",
+      "Dọn với cơm và bắp cải luộc."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      450,
+      700
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "com-dau-hu-nam",
+    "name_vi": "Cơm đậu hũ nấm",
+    "aliases": [
+      "com dau hu nam",
+      "cơm đậu phụ xào nấm",
+      "com dau phu xao nam"
+    ],
+    "ingredients": [
+      {
+        "food_id": "com-trang",
+        "grams": 180
+      },
+      {
+        "food_id": "dau-phu",
+        "grams": 150
+      },
+      {
+        "food_id": "nam-huong-nau-chin",
+        "grams": 70
+      },
+      {
+        "food_id": "cai-thia-luoc",
+        "grams": 80
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 10
+      },
+      {
+        "food_id": "toi-tuoi",
+        "grams": 4
+      }
+    ],
+    "portions": [
+      {
+        "unit": "phần",
+        "grams": 494
+      }
+    ],
+    "options": [
+      {
+        "id": "them-dau-hu",
+        "name_vi": "Thêm đậu hũ",
+        "ingredients": [
+          {
+            "food_id": "dau-phu",
+            "grams": 60
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Cắt đậu hũ rồi áp chảo.",
+      "Phi tỏi, xào nấm chín cùng cải thìa.",
+      "Đảo chung với đậu rồi xếp lên cơm."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      380,
+      600
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "com-chien-hai-san",
+    "name_vi": "Cơm chiên hải sản",
+    "aliases": [
+      "com chien hai san",
+      "cơm rang hải sản",
+      "com rang hai san"
+    ],
+    "ingredients": [
+      {
+        "food_id": "com-trang",
+        "grams": 220
+      },
+      {
+        "food_id": "tom-nau-bang-nhiet-am",
+        "grams": 55
+      },
+      {
+        "food_id": "muc-nang-nau-bang-nhiet-am",
+        "grams": 55
+      },
+      {
+        "food_id": "trung-ga-song",
+        "grams": 50
+      },
+      {
+        "food_id": "ca-rot-luoc",
+        "grams": 35
+      },
+      {
+        "food_id": "dau-ha-lan-dong-lanh-da-luoc",
+        "grams": 30
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 12
+      },
+      {
+        "food_id": "hanh-la-tuoi",
+        "grams": 5
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 8
+      }
+    ],
+    "portions": [
+      {
+        "unit": "đĩa",
+        "grams": 470
+      }
+    ],
+    "options": [
+      {
+        "id": "it-dau",
+        "name_vi": "Ít dầu",
+        "ingredients": [
+          {
+            "food_id": "dau-hat-cai",
+            "grams": -6
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Cắt nhỏ cà rốt và mực chín.",
+      "Đảo trứng với dầu đến chín rồi cho cơm vào rang.",
+      "Thêm tôm, mực, rau củ, nước mắm và hành lá."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      500,
+      750
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "com-suon-chua-ngot",
+    "name_vi": "Cơm sườn chua ngọt",
+    "aliases": [
+      "com suon chua ngot",
+      "cơm sườn xào chua ngọt",
+      "com suon xao chua ngot"
+    ],
+    "ingredients": [
+      {
+        "food_id": "com-trang",
+        "grams": 200
+      },
+      {
+        "food_id": "suon-cot-let-nuong",
+        "grams": 115
+      },
+      {
+        "food_id": "dua",
+        "grams": 55
+      },
+      {
+        "food_id": "ot-chuong-vang-tuoi",
+        "grams": 40
+      },
+      {
+        "food_id": "giam-chung-cat",
+        "grams": 10
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 12
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 10
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 9
+      }
+    ],
+    "portions": [
+      {
+        "unit": "phần",
+        "grams": 451
+      }
+    ],
+    "options": [
+      {
+        "id": "it-com",
+        "name_vi": "Ít cơm",
+        "ingredients": [
+          {
+            "food_id": "com-trang",
+            "grams": -60
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Cắt sườn chín bỏ xương thành miếng.",
+      "Đảo dứa và ớt chuông với dầu, thêm giấm, đường và nước mắm.",
+      "Rim sườn trong sốt rồi dọn cùng cơm."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      500,
+      800
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "com-ga-xe-tron",
+    "name_vi": "Cơm gà xé trộn",
+    "aliases": [
+      "com ga xe tron",
+      "cơm gỏi gà xé",
+      "com goi ga xe"
+    ],
+    "ingredients": [
+      {
+        "food_id": "com-trang",
+        "grams": 185
+      },
+      {
+        "food_id": "uc-ga-chin-nhiet-am",
+        "grams": 110
+      },
+      {
+        "food_id": "hanh-tay-tuoi",
+        "grams": 35
+      },
+      {
+        "food_id": "ca-rot-tuoi",
+        "grams": 30
+      },
+      {
+        "food_id": "rau-mui-tuoi",
+        "grams": 6
+      },
+      {
+        "food_id": "chanh-xanh-tuoi",
+        "grams": 12
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 10
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 7
+      },
+      {
+        "food_id": "lac-rang",
+        "grams": 12
+      }
+    ],
+    "portions": [
+      {
+        "unit": "đĩa",
+        "grams": 407
+      }
+    ],
+    "options": [
+      {
+        "id": "them-ga",
+        "name_vi": "Thêm gà",
+        "ingredients": [
+          {
+            "food_id": "uc-ga-chin-nhiet-am",
+            "grams": 50
+          }
+        ]
+      }
+    ],
+    "suggestible": true,
+    "steps": [
+      "Luộc gà chín rồi xé sợi.",
+      "Trộn gà với hành tây, cà rốt và nước mắm chanh đường.",
+      "Xếp lên cơm, rắc lạc và rau mùi."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      430,
+      650
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "com-tom-rim-man-ngot",
+    "name_vi": "Cơm tôm rim mặn ngọt",
+    "aliases": [
+      "com tom rim man ngot",
+      "cơm tôm rang",
+      "com tom rang"
+    ],
+    "ingredients": [
+      {
+        "food_id": "com-trang",
+        "grams": 190
+      },
+      {
+        "food_id": "tom-nau-bang-nhiet-am",
+        "grams": 110
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 12
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 10
+      },
+      {
+        "food_id": "hanh-tim-tuoi",
+        "grams": 8
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 8
+      },
+      {
+        "food_id": "cai-thia-luoc",
+        "grams": 90
+      }
+    ],
+    "portions": [
+      {
+        "unit": "phần",
+        "grams": 428
+      }
+    ],
+    "options": [
+      {
+        "id": "them-trung-luoc",
+        "name_vi": "Thêm trứng luộc",
+        "ingredients": [
+          {
+            "food_id": "trung-luoc",
+            "grams": 50
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Phi hành tím với dầu.",
+      "Rim tôm bóc vỏ cùng nước mắm và đường cho chín.",
+      "Ăn kèm cơm và cải thìa luộc."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      400,
+      630
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "com-thit-nuong-mo-hanh",
+    "name_vi": "Cơm thịt nướng mỡ hành",
+    "aliases": [
+      "com thit nuong mo hanh",
+      "cơm heo nướng mỡ hành",
+      "com heo nuong mo hanh"
+    ],
+    "ingredients": [
+      {
+        "food_id": "com-trang",
+        "grams": 210
+      },
+      {
+        "food_id": "thit-than-heo-nuong",
+        "grams": 120
+      },
+      {
+        "food_id": "hanh-la-tuoi",
+        "grams": 15
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 12
+      },
+      {
+        "food_id": "dua-leo",
+        "grams": 55
+      },
+      {
+        "food_id": "ca-rot-tuoi",
+        "grams": 25
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 12
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 8
+      }
+    ],
+    "portions": [
+      {
+        "unit": "phần",
+        "grams": 457
+      }
+    ],
+    "options": [
+      {
+        "id": "it-mo-hanh",
+        "name_vi": "Ít mỡ hành",
+        "ingredients": [
+          {
+            "food_id": "dau-hat-cai",
+            "grams": -7
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Ướp thịt với nước mắm và đường rồi nướng chín.",
+      "Làm nóng dầu, cho hành lá thái nhỏ vào.",
+      "Rưới dầu hành lên thịt, ăn với cơm, dưa leo và cà rốt."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      450,
+      720
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "com-trung-cuon-rau-cu",
+    "name_vi": "Cơm trứng cuộn rau củ",
+    "aliases": [
+      "com trung cuon rau cu",
+      "cơm trứng cuộn cà rốt",
+      "com trung cuon ca rot"
+    ],
+    "ingredients": [
+      {
+        "food_id": "com-trang",
+        "grams": 180
+      },
+      {
+        "food_id": "trung-ga-song",
+        "grams": 100
+      },
+      {
+        "food_id": "ca-rot-luoc",
+        "grams": 40
+      },
+      {
+        "food_id": "hanh-la-tuoi",
+        "grams": 8
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 8
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 5
+      },
+      {
+        "food_id": "dua-leo",
+        "grams": 60
+      }
+    ],
+    "portions": [
+      {
+        "unit": "phần",
+        "grams": 401
+      }
+    ],
+    "options": [
+      {
+        "id": "them-com",
+        "name_vi": "Thêm cơm",
+        "ingredients": [
+          {
+            "food_id": "com-trang",
+            "grams": 60
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Đánh trứng với nước mắm, cà rốt băm và hành lá.",
+      "Tráng từng lớp với dầu, cuộn lại và chiên chín.",
+      "Cắt khoanh, dùng với cơm và dưa leo."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      400,
+      600
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "bun-thit-nuong",
+    "name_vi": "Bún thịt nướng",
+    "aliases": [
+      "bun thit nuong",
+      "bún heo nướng",
+      "bun heo nuong"
+    ],
+    "ingredients": [
+      {
+        "food_id": "bun-gao",
+        "grams": 200
+      },
+      {
+        "food_id": "thit-than-heo-nuong",
+        "grams": 105
+      },
+      {
+        "food_id": "xa-lach-bup-tuoi",
+        "grams": 35
+      },
+      {
+        "food_id": "dua-leo",
+        "grams": 50
+      },
+      {
+        "food_id": "lac-rang",
+        "grams": 15
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 8
+      },
+      {
+        "food_id": "hanh-la-tuoi",
+        "grams": 8
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 15
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 12
+      },
+      {
+        "food_id": "chanh-xanh-tuoi",
+        "grams": 12
+      }
+    ],
+    "portions": [
+      {
+        "unit": "tô",
+        "grams": 460
+      }
+    ],
+    "options": [
+      {
+        "id": "it-bun",
+        "name_vi": "Ít bún",
+        "ingredients": [
+          {
+            "food_id": "bun-gao",
+            "grams": -60
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Nướng chín thịt, làm dầu hành.",
+      "Xếp bún, rau, dưa leo và thịt vào tô.",
+      "Rưới nước mắm chanh đường, thêm dầu hành và lạc."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      430,
+      680
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "bun-bo-nam-bo",
+    "name_vi": "Bún bò Nam Bộ",
+    "aliases": [
+      "bun bo nam bo",
+      "bún bò xào Nam Bộ",
+      "bun bo xao nam bo"
+    ],
+    "ingredients": [
+      {
+        "food_id": "bun-gao",
+        "grams": 195
+      },
+      {
+        "food_id": "bo-hong-nuong",
+        "grams": 95
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 9
+      },
+      {
+        "food_id": "toi-tuoi",
+        "grams": 6
+      },
+      {
+        "food_id": "gia-dau-than-luoc",
+        "grams": 45
+      },
+      {
+        "food_id": "xa-lach-bup-tuoi",
+        "grams": 40
+      },
+      {
+        "food_id": "lac-rang",
+        "grams": 14
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 15
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 10
+      },
+      {
+        "food_id": "chanh-xanh-tuoi",
+        "grams": 12
+      }
+    ],
+    "portions": [
+      {
+        "unit": "tô",
+        "grams": 441
+      }
+    ],
+    "options": [
+      {
+        "id": "them-bo",
+        "name_vi": "Thêm bò",
+        "ingredients": [
+          {
+            "food_id": "bo-hong-nuong",
+            "grams": 40
+          }
+        ]
+      }
+    ],
+    "suggestible": true,
+    "steps": [
+      "Phi tỏi với dầu rồi xào bò đến chín.",
+      "Xếp bún lên rau và giá đã chần.",
+      "Thêm bò, lạc và nước mắm chanh đường."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      430,
+      680
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "bun-mang-ga",
+    "name_vi": "Bún măng gà",
+    "aliases": [
+      "bun mang ga",
+      "bún gà măng tươi",
+      "bun ga mang tuoi"
+    ],
+    "ingredients": [
+      {
+        "food_id": "bun-gao",
+        "grams": 185
+      },
+      {
+        "food_id": "uc-ga-chin-nhiet-am",
+        "grams": 90
+      },
+      {
+        "food_id": "mang-tre-luoc",
+        "grams": 70
+      },
+      {
+        "food_id": "nuoc-dung-ga",
+        "grams": 270
+      },
+      {
+        "food_id": "hanh-la-tuoi",
+        "grams": 8
+      },
+      {
+        "food_id": "gung-tuoi",
+        "grams": 6
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 8
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 5
+      }
+    ],
+    "portions": [
+      {
+        "unit": "tô",
+        "grams": 642
+      }
+    ],
+    "options": [
+      {
+        "id": "them-mang",
+        "name_vi": "Thêm măng",
+        "ingredients": [
+          {
+            "food_id": "mang-tre-luoc",
+            "grams": 40
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Xào măng đã luộc kỹ với dầu.",
+      "Nấu măng trong nước dùng gà với gừng và nước mắm.",
+      "Chan lên bún và gà luộc xé, rắc hành lá."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      320,
+      520
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "pho-ga-xe",
+    "name_vi": "Phở gà xé",
+    "aliases": [
+      "pho ga xe",
+      "phở gà ta xé",
+      "pho ga ta xe"
+    ],
+    "ingredients": [
+      {
+        "food_id": "bun-gao",
+        "grams": 210
+      },
+      {
+        "food_id": "uc-ga-chin-nhiet-am",
+        "grams": 100
+      },
+      {
+        "food_id": "nuoc-dung-ga",
+        "grams": 300
+      },
+      {
+        "food_id": "hanh-tay-tuoi",
+        "grams": 25
+      },
+      {
+        "food_id": "hanh-la-tuoi",
+        "grams": 8
+      },
+      {
+        "food_id": "gung-tuoi",
+        "grams": 5
+      },
+      {
+        "food_id": "rau-mui-tuoi",
+        "grams": 5
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 8
+      }
+    ],
+    "portions": [
+      {
+        "unit": "tô",
+        "grams": 661
+      }
+    ],
+    "options": [
+      {
+        "id": "them-trung-chan",
+        "name_vi": "Thêm trứng chần",
+        "ingredients": [
+          {
+            "food_id": "trung-ga-chan",
+            "grams": 50
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Đun nước dùng với gừng, hành tây và nước mắm.",
+      "Trụng bánh phở, xếp gà luộc xé lên trên.",
+      "Chan nước dùng và thêm hành lá, rau mùi."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      340,
+      530
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "pho-bo-xao-rau-cai",
+    "name_vi": "Phở bò xào rau cải",
+    "aliases": [
+      "pho bo xao rau cai",
+      "phở xào bò",
+      "pho xao bo"
+    ],
+    "ingredients": [
+      {
+        "food_id": "bun-gao",
+        "grams": 235
+      },
+      {
+        "food_id": "bo-hong-nuong",
+        "grams": 100
+      },
+      {
+        "food_id": "cai-thia-luoc",
+        "grams": 85
+      },
+      {
+        "food_id": "hanh-tay-tuoi",
+        "grams": 40
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 14
+      },
+      {
+        "food_id": "toi-tuoi",
+        "grams": 5
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 10
+      }
+    ],
+    "portions": [
+      {
+        "unit": "đĩa",
+        "grams": 489
+      }
+    ],
+    "options": [
+      {
+        "id": "them-cai",
+        "name_vi": "Thêm cải",
+        "ingredients": [
+          {
+            "food_id": "cai-thia-luoc",
+            "grams": 60
+          }
+        ]
+      }
+    ],
+    "suggestible": true,
+    "steps": [
+      "Xào chín bò với tỏi và dầu rồi để riêng.",
+      "Đảo bánh phở với cải, hành tây và nước mắm.",
+      "Cho bò trở lại chảo, đảo đều."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      450,
+      700
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "mi-xao-hai-san",
+    "name_vi": "Mì xào hải sản",
+    "aliases": [
+      "mi xao hai san",
+      "mì xào tôm mực",
+      "mi xao tom muc"
+    ],
+    "ingredients": [
+      {
+        "food_id": "mi-trung-nau-chin",
+        "grams": 210
+      },
+      {
+        "food_id": "tom-nau-bang-nhiet-am",
+        "grams": 60
+      },
+      {
+        "food_id": "muc-nang-nau-bang-nhiet-am",
+        "grams": 60
+      },
+      {
+        "food_id": "cai-thia-luoc",
+        "grams": 65
+      },
+      {
+        "food_id": "ca-rot-luoc",
+        "grams": 35
+      },
+      {
+        "food_id": "toi-tuoi",
+        "grams": 5
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 12
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 8
+      }
+    ],
+    "portions": [
+      {
+        "unit": "đĩa",
+        "grams": 455
+      }
+    ],
+    "options": [
+      {
+        "id": "it-mi",
+        "name_vi": "Ít mì",
+        "ingredients": [
+          {
+            "food_id": "mi-trung-nau-chin",
+            "grams": -60
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Luộc mì rồi để ráo.",
+      "Phi tỏi với dầu và xào tôm mực cho chín.",
+      "Đảo mì cùng hải sản, rau củ và nước mắm."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      450,
+      720
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "mi-ga-nam",
+    "name_vi": "Mì gà nấm",
+    "aliases": [
+      "mi ga nam",
+      "mì gà nấm hương",
+      "mi ga nam huong"
+    ],
+    "ingredients": [
+      {
+        "food_id": "mi-trung-nau-chin",
+        "grams": 170
+      },
+      {
+        "food_id": "uc-ga-chin-nhiet-am",
+        "grams": 95
+      },
+      {
+        "food_id": "nuoc-dung-ga",
+        "grams": 260
+      },
+      {
+        "food_id": "nam-huong-nau-chin",
+        "grams": 55
+      },
+      {
+        "food_id": "cai-thia-luoc",
+        "grams": 50
+      },
+      {
+        "food_id": "hanh-la-tuoi",
+        "grams": 6
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 8
+      }
+    ],
+    "portions": [
+      {
+        "unit": "tô",
+        "grams": 644
+      }
+    ],
+    "options": [
+      {
+        "id": "them-mi",
+        "name_vi": "Thêm mì",
+        "ingredients": [
+          {
+            "food_id": "mi-trung-nau-chin",
+            "grams": 60
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Nấu nấm hương chín trong nước dùng, nêm nước mắm.",
+      "Trụng mì và cải thìa.",
+      "Xếp gà chín lên mì, chan nước và rắc hành."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      370,
+      560
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "mi-y-tom-toi",
+    "name_vi": "Mì Ý tôm tỏi",
+    "aliases": [
+      "mi y tom toi",
+      "mì Ý xào tôm",
+      "mi y xao tom"
+    ],
+    "ingredients": [
+      {
+        "food_id": "mi-y-nau-chin",
+        "grams": 220
+      },
+      {
+        "food_id": "tom-nau-bang-nhiet-am",
+        "grams": 95
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 14
+      },
+      {
+        "food_id": "toi-tuoi",
+        "grams": 10
+      },
+      {
+        "food_id": "ot-do-tuoi",
+        "grams": 3
+      },
+      {
+        "food_id": "rau-mui-tuoi",
+        "grams": 5
+      }
+    ],
+    "portions": [
+      {
+        "unit": "đĩa",
+        "grams": 347
+      }
+    ],
+    "options": [
+      {
+        "id": "them-tom",
+        "name_vi": "Thêm tôm",
+        "ingredients": [
+          {
+            "food_id": "tom-nau-bang-nhiet-am",
+            "grams": 40
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Luộc mì vừa chín rồi để ráo.",
+      "Phi tỏi và ớt với dầu, cho tôm bóc vỏ vào xào chín.",
+      "Đảo mì với tôm, rắc rau mùi."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      450,
+      700
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "banh-mi-trung",
+    "name_vi": "Bánh mì trứng",
+    "aliases": [
+      "banh mi trung",
+      "bánh mì ốp la",
+      "banh mi op la"
+    ],
+    "ingredients": [
+      {
+        "food_id": "banh-mi-kieu-phap",
+        "grams": 90
+      },
+      {
+        "food_id": "trung-ga-song",
+        "grams": 55
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 6
+      },
+      {
+        "food_id": "dua-leo",
+        "grams": 30
+      },
+      {
+        "food_id": "rau-mui-tuoi",
+        "grams": 4
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 4
+      }
+    ],
+    "portions": [
+      {
+        "unit": "ổ",
+        "grams": 189
+      }
+    ],
+    "options": [
+      {
+        "id": "them-trung",
+        "name_vi": "Thêm trứng",
+        "ingredients": [
+          {
+            "food_id": "trung-ga-song",
+            "grams": 55
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Làm nóng ổ bánh rồi rạch dọc.",
+      "Chiên trứng với dầu cho chín.",
+      "Kẹp trứng, dưa leo và rau mùi, thêm nước mắm."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      300,
+      490
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "xoi-ga-xe",
+    "name_vi": "Xôi gà xé",
+    "aliases": [
+      "xoi ga xe",
+      "xôi gà hành phi",
+      "xoi ga hanh phi"
+    ],
+    "ingredients": [
+      {
+        "food_id": "xoi-trang",
+        "grams": 220
+      },
+      {
+        "food_id": "uc-ga-chin-nhiet-am",
+        "grams": 85
+      },
+      {
+        "food_id": "hanh-tim-tuoi",
+        "grams": 12
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 12
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 7
+      },
+      {
+        "food_id": "lac-rang",
+        "grams": 12
+      }
+    ],
+    "portions": [
+      {
+        "unit": "hộp",
+        "grams": 348
+      }
+    ],
+    "options": [
+      {
+        "id": "them-xoi",
+        "name_vi": "Thêm xôi",
+        "ingredients": [
+          {
+            "food_id": "xoi-trang",
+            "grams": 60
+          }
+        ]
+      }
+    ],
+    "suggestible": true,
+    "steps": [
+      "Đồ xôi cho dẻo.",
+      "Luộc gà chín, xé nhỏ rồi trộn nước mắm.",
+      "Phi hành với dầu, rải lên xôi cùng gà và lạc."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      360,
+      580
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "chao-ga-nam",
+    "name_vi": "Cháo gà nấm",
+    "aliases": [
+      "chao ga nam",
+      "cháo gà xé nấm hương",
+      "chao ga xe nam huong"
+    ],
+    "ingredients": [
+      {
+        "food_id": "chao-trang",
+        "grams": 350
+      },
+      {
+        "food_id": "uc-ga-chin-nhiet-am",
+        "grams": 80
+      },
+      {
+        "food_id": "nam-huong-nau-chin",
+        "grams": 45
+      },
+      {
+        "food_id": "gung-tuoi",
+        "grams": 6
+      },
+      {
+        "food_id": "hanh-la-tuoi",
+        "grams": 8
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 8
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 5
+      }
+    ],
+    "portions": [
+      {
+        "unit": "tô",
+        "grams": 502
+      }
+    ],
+    "options": [
+      {
+        "id": "them-trung-ga",
+        "name_vi": "Thêm trứng gà",
+        "ingredients": [
+          {
+            "food_id": "trung-luoc",
+            "grams": 50
+          }
+        ]
+      }
+    ],
+    "suggestible": true,
+    "steps": [
+      "Nấu cháo trắng với gừng.",
+      "Xào nấm với dầu đến chín, trút vào cháo.",
+      "Thêm gà luộc xé, nêm nước mắm và rắc hành lá."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      240,
+      410
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "banh-mi-ca-moi",
+    "name_vi": "Bánh mì cá mòi",
+    "aliases": [
+      "banh mi ca moi",
+      "bánh mì cá hộp",
+      "banh mi ca hop"
+    ],
+    "ingredients": [
+      {
+        "food_id": "banh-mi-kieu-phap",
+        "grams": 95
+      },
+      {
+        "food_id": "ca-moi-dai-tay-duong-hop-ngam-dau",
+        "grams": 80
+      },
+      {
+        "food_id": "dua-leo",
+        "grams": 35
+      },
+      {
+        "food_id": "hanh-tay-tuoi",
+        "grams": 20
+      },
+      {
+        "food_id": "rau-mui-tuoi",
+        "grams": 4
+      },
+      {
+        "food_id": "ot-do-tuoi",
+        "grams": 3
+      }
+    ],
+    "portions": [
+      {
+        "unit": "ổ",
+        "grams": 237
+      }
+    ],
+    "options": [
+      {
+        "id": "them-ca-moi",
+        "name_vi": "Thêm cá mòi",
+        "ingredients": [
+          {
+            "food_id": "ca-moi-dai-tay-duong-hop-ngam-dau",
+            "grams": 30
+          }
+        ]
+      }
+    ],
+    "suggestible": true,
+    "steps": [
+      "Làm ấm cá mòi với hành tây.",
+      "Nướng giòn bánh rồi rạch dọc.",
+      "Kẹp cá, dưa leo, rau mùi và ớt."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      360,
+      540
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "banh-mi-bo-trung",
+    "name_vi": "Bánh mì bơ trứng",
+    "aliases": [
+      "banh mi bo trung",
+      "bánh mì nguyên cám kẹp bơ trứng",
+      "banh mi nguyen cam kep bo trung"
+    ],
+    "ingredients": [
+      {
+        "food_id": "banh-mi-lua-mi-nguyen-cam",
+        "grams": 75
+      },
+      {
+        "food_id": "bo",
+        "grams": 75
+      },
+      {
+        "food_id": "trung-luoc",
+        "grams": 50
+      },
+      {
+        "food_id": "chanh-xanh-tuoi",
+        "grams": 5
+      },
+      {
+        "food_id": "me-rang",
+        "grams": 5
+      }
+    ],
+    "portions": [
+      {
+        "unit": "phần",
+        "grams": 210
+      }
+    ],
+    "options": [
+      {
+        "id": "them-bo",
+        "name_vi": "Thêm bơ",
+        "ingredients": [
+          {
+            "food_id": "bo",
+            "grams": 35
+          }
+        ]
+      }
+    ],
+    "suggestible": true,
+    "steps": [
+      "Nướng hai lát bánh mì.",
+      "Nghiền bơ với chanh rồi phết lên bánh.",
+      "Xếp trứng luộc cắt lát và rắc mè."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      310,
+      480
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "xoi-lac",
+    "name_vi": "Xôi lạc",
+    "aliases": [
+      "xoi lac",
+      "xôi đậu phộng",
+      "xoi dau phong"
+    ],
+    "ingredients": [
+      {
+        "food_id": "xoi-trang",
+        "grams": 210
+      },
+      {
+        "food_id": "lac-rang",
+        "grams": 25
+      },
+      {
+        "food_id": "me-rang",
+        "grams": 8
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 8
+      }
+    ],
+    "portions": [
+      {
+        "unit": "gói",
+        "grams": 251
+      }
+    ],
+    "options": [
+      {
+        "id": "it-duong",
+        "name_vi": "Ít đường",
+        "ingredients": [
+          {
+            "food_id": "duong-cat",
+            "grams": -5
+          }
+        ]
+      }
+    ],
+    "suggestible": true,
+    "steps": [
+      "Đồ nếp đến chín dẻo.",
+      "Giã lạc rang cùng mè rồi trộn đường.",
+      "Xới xôi và rắc hỗn hợp lên trên."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      320,
+      520
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "ca-phe-sua-tuoi",
+    "name_vi": "Cà phê sữa tươi",
+    "aliases": [
+      "ca phe sua tuoi",
+      "cà phê sữa tươi có đường",
+      "ca phe sua tuoi co duong"
+    ],
+    "ingredients": [
+      {
+        "food_id": "ca-phe-pha-khong-phu-gia",
+        "grams": 65
+      },
+      {
+        "food_id": "sua-bo-nguyen-kem-bo-sung-vitamin-d",
+        "grams": 160
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 14
+      }
+    ],
+    "portions": [
+      {
+        "unit": "ly",
+        "grams": 239
+      }
+    ],
+    "options": [
+      {
+        "id": "it-duong",
+        "name_vi": "Ít đường",
+        "ingredients": [
+          {
+            "food_id": "duong-cat",
+            "grams": -9
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Pha cà phê đậm.",
+      "Khuấy tan đường trong cà phê nóng.",
+      "Rót cà phê lên sữa tươi lạnh."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      95,
+      210
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "sinh-to-bo-sua",
+    "name_vi": "Sinh tố bơ sữa",
+    "aliases": [
+      "sinh to bo sua",
+      "sinh tố bơ sữa tươi",
+      "sinh to bo sua tuoi"
+    ],
+    "ingredients": [
+      {
+        "food_id": "bo",
+        "grams": 130
+      },
+      {
+        "food_id": "sua-bo-nguyen-kem-bo-sung-vitamin-d",
+        "grams": 145
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 18
+      }
+    ],
+    "portions": [
+      {
+        "unit": "ly",
+        "grams": 293
+      }
+    ],
+    "options": [
+      {
+        "id": "khong-duong",
+        "name_vi": "Không đường",
+        "ingredients": [
+          {
+            "food_id": "duong-cat",
+            "grams": -18
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Lấy thịt bơ chín.",
+      "Thêm sữa lạnh và đường.",
+      "Xay mịn rồi rót ra ly."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      260,
+      420
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "sinh-to-xoai-sua-chua",
+    "name_vi": "Sinh tố xoài sữa chua",
+    "aliases": [
+      "sinh to xoai sua chua",
+      "xoài xay sữa chua",
+      "xoai xay sua chua"
+    ],
+    "ingredients": [
+      {
+        "food_id": "xoai",
+        "grams": 165
+      },
+      {
+        "food_id": "sua-chua-nguyen-kem",
+        "grams": 100
+      },
+      {
+        "food_id": "sua-bo-nguyen-kem-bo-sung-vitamin-d",
+        "grams": 60
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 10
+      }
+    ],
+    "portions": [
+      {
+        "unit": "ly",
+        "grams": 335
+      }
+    ],
+    "options": [
+      {
+        "id": "it-duong",
+        "name_vi": "Ít đường",
+        "ingredients": [
+          {
+            "food_id": "duong-cat",
+            "grams": -7
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Cắt thịt xoài chín thành miếng.",
+      "Cho sữa chua, sữa tươi và đường vào cùng xoài.",
+      "Xay mịn, dùng lạnh."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      170,
+      310
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "sua-dau-nanh-co-duong",
+    "name_vi": "Sữa đậu nành có đường",
+    "aliases": [
+      "sua dau nanh co duong",
+      "sữa đậu nành ngọt",
+      "sua dau nanh ngot"
+    ],
+    "ingredients": [
+      {
+        "food_id": "sua-dau-nanh-khong-duong",
+        "grams": 280
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 15
+      }
+    ],
+    "portions": [
+      {
+        "unit": "ly",
+        "grams": 295
+      }
+    ],
+    "options": [
+      {
+        "id": "it-ngot",
+        "name_vi": "Ít ngọt",
+        "ingredients": [
+          {
+            "food_id": "duong-cat",
+            "grams": -10
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Đun ấm sữa đậu nành đã nấu chín.",
+      "Khuấy cho tan đường.",
+      "Rót ra ly dùng ấm hoặc để lạnh."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      105,
+      190
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "sinh-to-dau-chuoi",
+    "name_vi": "Sinh tố dâu chuối",
+    "aliases": [
+      "sinh to dau chuoi",
+      "sinh tố chuối dâu tây",
+      "sinh to chuoi dau tay"
+    ],
+    "ingredients": [
+      {
+        "food_id": "dau-tay-tuoi",
+        "grams": 105
+      },
+      {
+        "food_id": "chuoi",
+        "grams": 100
+      },
+      {
+        "food_id": "sua-bo-nguyen-kem-bo-sung-vitamin-d",
+        "grams": 135
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 8
+      }
+    ],
+    "portions": [
+      {
+        "unit": "ly",
+        "grams": 348
+      }
+    ],
+    "options": [
+      {
+        "id": "khong-duong",
+        "name_vi": "Không đường",
+        "ingredients": [
+          {
+            "food_id": "duong-cat",
+            "grams": -8
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Rửa dâu và bỏ cuống.",
+      "Cắt chuối rồi cho vào máy cùng dâu, sữa và đường.",
+      "Xay nhuyễn và rót ra ly."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      170,
+      290
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "sua-chua-ca-phe",
+    "name_vi": "Sữa chua cà phê",
+    "aliases": [
+      "sua chua ca phe",
+      "cà phê sữa chua",
+      "ca phe sua chua"
+    ],
+    "ingredients": [
+      {
+        "food_id": "sua-chua-nguyen-kem",
+        "grams": 165
+      },
+      {
+        "food_id": "ca-phe-pha-khong-phu-gia",
+        "grams": 55
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 15
+      }
+    ],
+    "portions": [
+      {
+        "unit": "ly",
+        "grams": 235
+      }
+    ],
+    "options": [
+      {
+        "id": "it-ngot",
+        "name_vi": "Ít ngọt",
+        "ingredients": [
+          {
+            "food_id": "duong-cat",
+            "grams": -10
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Pha cà phê rồi hòa đường.",
+      "Để cà phê nguội.",
+      "Đánh mịn sữa chua lạnh rồi rót cà phê lên."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      120,
+      230
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "banh-trang-tron",
+    "name_vi": "Bánh tráng trộn",
+    "aliases": [
+      "banh trang tron",
+      "bánh tráng trộn trứng cút",
+      "banh trang tron trung cut"
+    ],
+    "ingredients": [
+      {
+        "food_id": "banh-trang-gao",
+        "grams": 48
+      },
+      {
+        "food_id": "xoai",
+        "grams": 55
+      },
+      {
+        "food_id": "trung-cut-dong-hop",
+        "grams": 27
+      },
+      {
+        "food_id": "lac-rang",
+        "grams": 12
+      },
+      {
+        "food_id": "hanh-tim-tuoi",
+        "grams": 8
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 8
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 10
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 6
+      },
+      {
+        "food_id": "ot-do-tuoi",
+        "grams": 3
+      },
+      {
+        "food_id": "chanh-xanh-tuoi",
+        "grams": 10
+      }
+    ],
+    "portions": [
+      {
+        "unit": "bịch",
+        "grams": 187
+      }
+    ],
+    "options": [
+      {
+        "id": "them-trung-cut",
+        "name_vi": "Thêm trứng cút",
+        "ingredients": [
+          {
+            "food_id": "trung-cut-dong-hop",
+            "grams": 18
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Cắt sợi bánh tráng và bào xoài.",
+      "Phi hành với dầu, pha nước mắm chanh ớt đường.",
+      "Trộn đều với trứng cút và lạc rang."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      300,
+      490
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "bap-xao-trung",
+    "name_vi": "Bắp xào trứng",
+    "aliases": [
+      "bap xao trung",
+      "ngô xào trứng",
+      "ngo xao trung"
+    ],
+    "ingredients": [
+      {
+        "food_id": "bap-ngot-vang-luoc",
+        "grams": 170
+      },
+      {
+        "food_id": "trung-ga-song",
+        "grams": 50
+      },
+      {
+        "food_id": "hanh-la-tuoi",
+        "grams": 10
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 9
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 5
+      }
+    ],
+    "portions": [
+      {
+        "unit": "hộp",
+        "grams": 244
+      }
+    ],
+    "options": [
+      {
+        "id": "it-dau",
+        "name_vi": "Ít dầu",
+        "ingredients": [
+          {
+            "food_id": "dau-hat-cai",
+            "grams": -5
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Tách hạt bắp đã luộc.",
+      "Xào bắp với dầu và hành lá.",
+      "Đập trứng vào, nêm nước mắm và đảo đến chín."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      235,
+      400
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "trai-cay-to-sua-chua",
+    "name_vi": "Trái cây tô sữa chua",
+    "aliases": [
+      "trai cay to sua chua",
+      "hoa quả dầm sữa chua",
+      "hoa qua dam sua chua"
+    ],
+    "ingredients": [
+      {
+        "food_id": "sua-chua-nguyen-kem",
+        "grams": 100
+      },
+      {
+        "food_id": "xoai",
+        "grams": 55
+      },
+      {
+        "food_id": "dua-hau",
+        "grams": 65
+      },
+      {
+        "food_id": "mit-tuoi",
+        "grams": 40
+      },
+      {
+        "food_id": "du-du",
+        "grams": 50
+      },
+      {
+        "food_id": "lac-rang",
+        "grams": 10
+      }
+    ],
+    "portions": [
+      {
+        "unit": "tô",
+        "grams": 320
+      }
+    ],
+    "options": [
+      {
+        "id": "them-sua-chua",
+        "name_vi": "Thêm sữa chua",
+        "ingredients": [
+          {
+            "food_id": "sua-chua-nguyen-kem",
+            "grams": 50
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Cắt nhỏ xoài, dưa hấu và đu đủ.",
+      "Xé múi mít rồi trộn cùng trái cây.",
+      "Rưới sữa chua và rắc lạc rang."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      160,
+      310
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "banh-trang-nuong-trung",
+    "name_vi": "Bánh tráng nướng trứng",
+    "aliases": [
+      "banh trang nuong trung",
+      "bánh tráng nướng hành trứng",
+      "banh trang nuong hanh trung"
+    ],
+    "ingredients": [
+      {
+        "food_id": "banh-trang-gao",
+        "grams": 24
+      },
+      {
+        "food_id": "trung-ga-song",
+        "grams": 50
+      },
+      {
+        "food_id": "hanh-la-tuoi",
+        "grams": 12
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 5
+      },
+      {
+        "food_id": "pho-mai-mozzarella-sua-nguyen-kem",
+        "grams": 20
+      }
+    ],
+    "portions": [
+      {
+        "unit": "cái",
+        "grams": 111
+      }
+    ],
+    "options": [
+      {
+        "id": "them-pho-mai",
+        "name_vi": "Thêm phô mai",
+        "ingredients": [
+          {
+            "food_id": "pho-mai-mozzarella-sua-nguyen-kem",
+            "grams": 15
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Đặt bánh tráng trên chảo nóng.",
+      "Phết dầu hành và dàn trứng đều mặt bánh.",
+      "Thêm phô mai, nướng đến khi trứng chín và bánh giòn."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      180,
+      340
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "xoai-lac-mam-ot",
+    "name_vi": "Xoài lắc mắm ớt",
+    "aliases": [
+      "xoai lac mam ot",
+      "xoài lắc cay",
+      "xoai lac cay"
+    ],
+    "ingredients": [
+      {
+        "food_id": "xoai",
+        "grams": 200
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 15
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 7
+      },
+      {
+        "food_id": "ot-do-tuoi",
+        "grams": 4
+      }
+    ],
+    "portions": [
+      {
+        "unit": "ly",
+        "grams": 226
+      }
+    ],
+    "options": [
+      {
+        "id": "it-duong",
+        "name_vi": "Ít đường",
+        "ingredients": [
+          {
+            "food_id": "duong-cat",
+            "grams": -10
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Gọt xoài và cắt miếng.",
+      "Khuấy đường với nước mắm và ớt băm.",
+      "Lắc đều xoài với hỗn hợp rồi dùng ngay."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      120,
+      240
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "com-gao-lut-uc-ga",
+    "name_vi": "Cơm gạo lứt ức gà",
+    "aliases": [
+      "com gao lut uc ga",
+      "cơm lứt gà nướng bông cải",
+      "com lut ga nuong bong cai"
+    ],
+    "ingredients": [
+      {
+        "food_id": "com-gao-lut",
+        "grams": 155
+      },
+      {
+        "food_id": "uc-ga-nuong",
+        "grams": 150
+      },
+      {
+        "food_id": "sup-lo-xanh-luoc",
+        "grams": 105
+      },
+      {
+        "food_id": "ca-rot-luoc",
+        "grams": 55
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 6
+      },
+      {
+        "food_id": "me-rang",
+        "grams": 5
+      }
+    ],
+    "portions": [
+      {
+        "unit": "hộp",
+        "grams": 476
+      }
+    ],
+    "options": [
+      {
+        "id": "them-uc-ga",
+        "name_vi": "Thêm ức gà",
+        "ingredients": [
+          {
+            "food_id": "uc-ga-nuong",
+            "grams": 50
+          }
+        ]
+      }
+    ],
+    "suggestible": true,
+    "steps": [
+      "Nấu gạo lứt cho mềm.",
+      "Phết dầu lên ức gà rồi nướng chín.",
+      "Thái gà và xếp cùng cơm, rau luộc, rắc mè."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      400,
+      650
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "salad-ca-ngu-trung",
+    "name_vi": "Salad cá ngừ trứng",
+    "aliases": [
+      "salad ca ngu trung",
+      "xà lách cá ngừ trứng luộc",
+      "xa lach ca ngu trung luoc"
+    ],
+    "ingredients": [
+      {
+        "food_id": "ca-ngu-hop-ngam-nuoc-khong-muoi",
+        "grams": 115
+      },
+      {
+        "food_id": "trung-luoc",
+        "grams": 55
+      },
+      {
+        "food_id": "xa-lach-bup-tuoi",
+        "grams": 80
+      },
+      {
+        "food_id": "dua-leo",
+        "grams": 65
+      },
+      {
+        "food_id": "bap-ngot-vang-luoc",
+        "grams": 55
+      },
+      {
+        "food_id": "chanh-vang-tuoi",
+        "grams": 12
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 8
+      }
+    ],
+    "portions": [
+      {
+        "unit": "tô",
+        "grams": 390
+      }
+    ],
+    "options": [
+      {
+        "id": "them-trung",
+        "name_vi": "Thêm trứng",
+        "ingredients": [
+          {
+            "food_id": "trung-luoc",
+            "grams": 50
+          }
+        ]
+      }
+    ],
+    "suggestible": true,
+    "steps": [
+      "Để ráo cá ngừ, cắt trứng luộc.",
+      "Trộn rau, dưa leo và bắp với dầu và chanh.",
+      "Xếp cá và trứng lên trên."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      260,
+      460
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "khoai-lang-uc-ga",
+    "name_vi": "Khoai lang ức gà",
+    "aliases": [
+      "khoai lang uc ga",
+      "ức gà luộc khoai lang",
+      "uc ga luoc khoai lang"
+    ],
+    "ingredients": [
+      {
+        "food_id": "khoai-lang-luoc",
+        "grams": 190
+      },
+      {
+        "food_id": "uc-ga-chin-nhiet-am",
+        "grams": 145
+      },
+      {
+        "food_id": "sup-lo-xanh-luoc",
+        "grams": 100
+      },
+      {
+        "food_id": "trung-luoc",
+        "grams": 50
+      }
+    ],
+    "portions": [
+      {
+        "unit": "hộp",
+        "grams": 485
+      }
+    ],
+    "options": [
+      {
+        "id": "them-khoai",
+        "name_vi": "Thêm khoai",
+        "ingredients": [
+          {
+            "food_id": "khoai-lang-luoc",
+            "grams": 75
+          }
+        ]
+      }
+    ],
+    "suggestible": true,
+    "steps": [
+      "Luộc khoai và bông cải cho chín.",
+      "Luộc chín ức gà và trứng.",
+      "Cắt miếng rồi chia vào hộp cùng rau và khoai."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      350,
+      550
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "com-gao-lut-ca-hoi",
+    "name_vi": "Cơm gạo lứt cá hồi",
+    "aliases": [
+      "com gao lut ca hoi",
+      "cơm lứt cá hồi nướng",
+      "com lut ca hoi nuong"
+    ],
+    "ingredients": [
+      {
+        "food_id": "com-gao-lut",
+        "grams": 160
+      },
+      {
+        "food_id": "ca-hoi-dai-tay-duong-nuoi-nuong",
+        "grams": 130
+      },
+      {
+        "food_id": "mang-tay-luoc",
+        "grams": 100
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 6
+      },
+      {
+        "food_id": "chanh-vang-tuoi",
+        "grams": 12
+      },
+      {
+        "food_id": "me-rang",
+        "grams": 5
+      }
+    ],
+    "portions": [
+      {
+        "unit": "phần",
+        "grams": 413
+      }
+    ],
+    "options": [
+      {
+        "id": "it-com",
+        "name_vi": "Ít cơm",
+        "ingredients": [
+          {
+            "food_id": "com-gao-lut",
+            "grams": -50
+          }
+        ]
+      }
+    ],
+    "suggestible": true,
+    "steps": [
+      "Nấu cơm gạo lứt.",
+      "Phết dầu rồi nướng cá hồi chín.",
+      "Dọn với măng tây luộc và cơm, thêm chanh và mè."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      440,
+      690
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "sua-chua-hy-lap-chuoi-hanh-nhan",
+    "name_vi": "Sữa chua Hy Lạp chuối hạnh nhân",
+    "aliases": [
+      "sua chua hy lap chuoi hanh nhan",
+      "sữa chua Hy Lạp chuối hạt chia",
+      "sua chua hy lap chuoi hat chia"
+    ],
+    "ingredients": [
+      {
+        "food_id": "sua-chua-hy-lap-khong-beo-nguyen-vi",
+        "grams": 200
+      },
+      {
+        "food_id": "chuoi",
+        "grams": 100
+      },
+      {
+        "food_id": "hanh-nhan-nguyen-hat",
+        "grams": 15
+      },
+      {
+        "food_id": "hat-chia-kho",
+        "grams": 10
+      }
+    ],
+    "portions": [
+      {
+        "unit": "tô",
+        "grams": 325
+      }
+    ],
+    "options": [
+      {
+        "id": "them-sua-chua",
+        "name_vi": "Thêm sữa chua",
+        "ingredients": [
+          {
+            "food_id": "sua-chua-hy-lap-khong-beo-nguyen-vi",
+            "grams": 80
+          }
+        ]
+      }
+    ],
+    "suggestible": true,
+    "steps": [
+      "Trộn hạt chia với sữa chua và chờ hạt nở.",
+      "Cắt chuối thành lát.",
+      "Xếp chuối lên sữa chua rồi thêm hạnh nhân."
+    ],
+    "source": "Bản nháp do AI soạn, chờ người duyệt; dinh dưỡng tính từ USDA FoodData Central",
+    "reference_kcal_range": [
+      270,
+      430
+    ],
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  }
+]

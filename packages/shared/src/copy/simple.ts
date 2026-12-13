@@ -1,4 +1,12 @@
 export const simple = {
+  weightPhoto: {
+    choose: "Chụp hoặc chọn ảnh cân",
+    hint: "Mình có thể đọc số trên cân giúp bạn.",
+    review: "Mình đọc được {weight} kg. Bạn xem lại nhé.",
+    invalid: "Mình chưa đọc được. Bạn nhập số hoặc thử ảnh khác nhé.",
+    limited: "Bạn nhập số cân hoặc thử lại sau nhé.",
+    confirm: "Mình lưu {weight} kg nhé?",
+  },
   billing: {
     title: "Gói của bạn", remaining: "Hôm nay bạn còn", photos: "Lần đọc ảnh món ăn hoặc ảnh cân",
     coach: "Lần nhắn cho mình", estimates: "Lần ước tính món ăn",

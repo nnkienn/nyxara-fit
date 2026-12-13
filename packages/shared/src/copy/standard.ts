@@ -1,4 +1,11 @@
 export const standard = {
+  weightPhoto: {
+    choose: "Chụp hoặc chọn ảnh mặt cân",
+    hint: "Mình sẽ đọc số trên mặt cân để bạn kiểm tra trước khi lưu.",
+    review: "Mình đọc được {weight} kg. Bạn xem lại và sửa nếu cần nhé!",
+    invalid: "Mình chưa đọc được số cân. Bạn thử ảnh khác hoặc nhập tay nhé.",
+    limited: "Mình vừa nhận nhiều ảnh quá. Bạn chờ một chút hoặc nhập số cân nhé.",
+  },
   billing: {
     title: "Gói của bạn", free: "Free", pro: "Pro", until: "Pro đến", remaining: "Lượt còn lại hôm nay",
     photos: "Ảnh món và ảnh cân", coach: "Tin nhắn cho mình", estimates: "Ước tính món",
