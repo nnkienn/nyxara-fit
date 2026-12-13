@@ -285,3 +285,11 @@ health check gọi /api/health vào docs/deploy.md.
 - Báo cáo ưu tiên sửa ghi nước sai, ghi trùng, hoàn tác mất cân cũ và lọt nội dung nhạy cảm qua lịch sử hoặc API dự phòng trước khi mở rộng coach. Chưa nên nới kiểm số nhỏ.
 - Độ phân tán ba lượt gọi model chưa đo được sai số thật. Đã có thử nghiệm LoRA nhỏ cho định tuyến, chưa đủ căn cứ triển khai.
 - Chủ sản phẩm chốt model sau E6, điều kiện đồng ý gửi bên thứ ba, cơ chế xem trước bữa và xác nhận ghi đè cân, quyền dùng riêng ảnh và bản chỉnh tự nguyện. Chưa công bố độ chính xác.
+
+### Đợt J · 13/12/2026 · PASS tài liệu
+
+- **Commit.** Main lúc bắt đầu là `f23a2d7`, cây làm việc sạch. Commit `docs(ai): define the beta AI rollout and quality gates` chờ runner nhận `.worktrees/main-J.msg`.
+- **Đã làm.** Chốt hiện trạng, lỗi ưu tiên, kỹ thuật, tiêu chí beta và phạm vi K–P. Giữ nguyên bài rà độc lập, thêm bảng đối chiếu và thêm một dòng trỏ tới tài liệu 04 ở AGENTS.md §8. [Tài liệu 04](product/04-ky-thuat-ai.md) · [Báo cáo nghiên cứu](research/2026-12-13-ky-thuat-ai.md)
+- **Kiểm tra.** `git diff --check` và kiểm bằng `python3` đều PASS. Bài rà gốc khớp 142.019 byte, liên kết nội bộ và bảng Markdown hợp lệ, trình tự K–P và hai mã migration khớp §3. Kiểm nguồn CRAG, Nutrition5k, USDA, Ragas và nghiên cứu ước tính từ ảnh. Đợt J chỉ sửa và kiểm tra tài liệu.
+- **Còn lại.** K xử lý lỗi coach ghi sai/trùng, hoàn tác cân và lọt lịch sử khẩn cấp. L giữ quan sát của ảnh cho món ngoài kho và thay nhãn `±X%`. O còn phải đo E6/benchmark model, số đo chưa công bố.
+- **Chủ sản phẩm quyết.** Chọn cấu hình model sau phép đo, chuẩn bị ảnh tự cân cho E6 và duyệt riêng nếu thay cách gửi sang API ngoài hoặc dùng ảnh/câu hỏi/bản chỉnh để cải thiện AI.

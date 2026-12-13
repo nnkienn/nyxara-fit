@@ -110,6 +110,7 @@
 - **Nguồn:** kết luận chung Claude + Codex ở [docs/product/02-thi-truong.md](docs/product/02-thi-truong.md) (§10 các quyết định đã
   chốt, §11 đo vận động và kho món). Báo cáo gốc của từng vòng rà soát ở [docs/research/](docs/research/). Khi báo cáo gốc và
   02 lệch nhau thì 02 thắng.
+- **Kỹ thuật AI:** đọc [docs/product/04-ky-thuat-ai.md](docs/product/04-ky-thuat-ai.md) trước khi triển khai hoặc duyệt các đợt K–P.
 - **Luật vẫn giữ:** §1–§2 vẫn áp dụng nguyên văn. Sàng lọc đã chuyển sang lúc xin lộ trình theo docs/product/01 US2 và §3.1.
   Căn cứ pháp lý ở §1 đã cập nhật sang Luật 91/2025/QH15 và NĐ 356/2025.
 - **Thứ tự việc đã thống nhất (đợt A):**
