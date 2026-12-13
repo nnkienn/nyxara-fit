@@ -21,6 +21,95 @@
   ghi vào docs/product/, báo cáo gốc lưu ở docs/research/ đặt tên `YYYY-MM-DD-<chủ-đề>.md`, ghi rõ chỗ hai bên lệch và cách chốt.
 - Docs chưa commit thì worktree mới của Codex không thấy. Muốn Codex dùng nghiên cứu khi triển khai thì phải commit docs trước.
 
+## Rà soát kỹ thuật AI (13/12/2026, chờ rà cùng Codex)
+
+Đây là phân tích của Claude, **chưa chốt**. Bước tiếp theo: Codex rà độc lập theo `.worktrees/photo-ai-review.prompt.md` (chỉ đọc,
+có tra web), Claude đối chiếu, tranh luận bằng `codex exec resume`, chủ sản phẩm duyệt. Kết luận ghi vào `docs/product/04-ky-thuat-ai.md`,
+báo cáo gốc ở `docs/research/2026-12-13-ky-thuat-ai.md`, rồi thêm một dòng ở AGENTS.md §8 để Codex dùng khi triển khai. Chỉ sửa code
+sau khi chủ sản phẩm duyệt bản chốt. Không đưa phần này cho Codex trước khi nó rà xong, để hai bên độc lập.
+
+### Chủ sản phẩm báo
+
+- Chụp ảnh món phải ra calo đáng tin. Test bằng Ollama trên máy chưa thuyết phục.
+- Coach trả lời **không thân thiện** và **không linh hoạt**.
+- Kỹ thuật AI chưa theo cách làm chuẩn (RAG, CRAG, fine-tune) mà người dùng đang học.
+
+### Hiện trạng trong code
+
+**Đang đúng hướng:** tra hướng dẫn bài tập dùng RAG lai BM25 + `bge-m3` + RRF + reranker
+([exercise_retrieval.py](apps/backend/app/application/training/exercise_retrieval.py)). Tìm món kết hợp chữ với embedding, ngưỡng 0.58
+([food_search.py](apps/backend/app/application/nutrition/food_search.py)). Coach là agent gọi công cụ. Model chỉ nhận diện, code tính calo.
+Câu khẩn cấp bị chặn trước model.
+
+**Ảnh món** ([meals.py](apps/backend/app/application/nutrition/meals.py) `recognize_photo`, `meal_photo_schema`, `DishRecognition`):
+1. «Ước tính món này» (`DishEstimator.analyze`) đoán nguyên liệu và gram **chỉ từ tên món, bỏ mất ảnh**. Đây là lỗi nặng nhất.
+2. Kho chỉ có 10 món, nên phần lớn ảnh thật rơi vào `other`, tức là rơi vào lỗi 1.
+3. Model không chọn được tuỳ chọn món (thêm trứng, thêm bò) dù dữ liệu món có `options`.
+4. Khẩu phần chỉ có 3 cỡ. Không có độ tin cậy, không có khoảng kcal, không hỏi lại khi model không chắc.
+5. Phần khó thấy (dầu mỡ, nước dùng, sốt, đường trong đồ uống) không được hỏi.
+6. Đo sai chỗ: dev dùng `qwen3-vl:4b-instruct` cho cả chat lẫn vision, không phải model chạy thật. Ảnh trên mạng không có gram cân,
+   nên không đo được sai số calo.
+
+**Coach** ([coach.py](apps/backend/app/application/coach.py), [prompts/coach.py](apps/backend/app/application/prompts/coach.py)):
+- *Không thân thiện:* `run_agent` trả `None` ngay sau khi chạy công cụ ghi hoặc tra số, nên người dùng chỉ nhận câu mẫu khô do code
+  viết, kiểu «Hôm nay bạn đã ăn X trên Y kcal, còn Z kcal.». Câu dự phòng trong `combine` («Mình có thể ghi bữa ăn, cân nặng…») nghe
+  như máy. `reply_problems` loại cả câu ấm chỉ vì có một số không nằm trong nguồn, rồi rơi về câu mẫu. Model 4B viết tiếng Việt cứng.
+- *Không linh hoạt:* chỉ có 8 công cụ. Chat không ghi được vận động tự do, không tra calo món mà không ghi, không sửa hay xoá bữa vừa ghi,
+  không xem ngày khác, không dời buổi, không đánh dấu ngày nghỉ, không xem vườn hay lượt AI. Luật cấm số chặn câu hỏi thường gặp có số.
+  Chỉ nhớ 8 lượt, không tóm tắt, không viết lại câu hỏi theo ngữ cảnh. Luồng không LLM chỉ hiểu vài câu lệnh.
+- *Về kỹ thuật:* chưa có CRAG (chấm độ liên quan, sửa truy vấn khi truy xuất kém). Coach dán nguyên đoạn hướng dẫn sau
+  «Theo hướng dẫn trong kho bài tập:» chứ không viết câu trả lời bám tài liệu có trích nguồn. Chưa có chỉ số kiểu RAGAS hay
+  LLM-as-judge. Chưa fine-tune gì.
+
+### Kỹ thuật đề xuất
+
+| Luồng | Kỹ thuật | Khi nào |
+|---|---|---|
+| Ghi bữa bằng chữ | Structured output (JSON schema) + regex dự phòng. Khớp món bằng hybrid retrieval (BM25 + `bge-m3` + RRF) + reranker. Điểm thấp thì hỏi lại bằng 3 lựa chọn. CRAG nhẹ: truy xuất kém mới cho LLM viết lại truy vấn (không dấu, teencode, tên gọi khác). Code tính calo. | Trước beta |
+| Ảnh món | Nhận diện có truy xuất 2 bước: VLM mô tả món, thành phần, dấu hiệu khẩu phần → lấy top-k món ứng viên → VLM chọn món, tuỳ chọn, hệ số khẩu phần (0,5–2) kèm độ tin cậy. Không chắc thì hỏi 1 câu. Món ngoài kho: VLM tách nguyên liệu + gram **nhìn từ ảnh** → khớp USDA bằng truy xuất → code tính. Hiện khoảng kcal. | Trước beta |
+| Coach | Agent gọi công cụ (giới hạn vòng), thêm công cụ dùng lại service sẵn có, hỏi xác nhận trước khi sửa hay xoá. Trí nhớ: N lượt cuối + tóm tắt cuộn + trạng thái thực thể (bữa vừa ghi) để hiểu «cái lúc nãy». Lớp lời: code điền số vào câu thân thiện có biến thể, model viết câu mở và kết. Nới bộ kiểm số cho số nhỏ không phải số đo. | Trước beta |
+| Tra hướng dẫn bài tập | Giữ RAG lai, thêm CRAG theo điểm reranker. Đúng: model viết câu trả lời bám đoạn, có trích nguồn. Mơ hồ: viết lại hoặc tách câu hỏi rồi truy xuất lại. Sai: nói hướng dẫn chưa có. Không dùng web làm nguồn. | Trước beta |
+| An toàn | Chặn khẩn cấp trước model (đã có). Coi đoạn truy xuất và kết quả công cụ là dữ liệu, không phải lệnh (chống prompt injection). Kiểm đầu ra: số đo, hành động đã ghi. | Trước beta |
+| Đánh giá | Bộ golden cho từng luồng. Chỉ số kiểu RAGAS (context precision/recall, faithfulness, answer relevancy). LLM-as-judge có rubric (đúng, giọng, linh hoạt). Bộ hơn 40 câu đời thường (teencode, không dấu, nhiều việc một tin). Ảnh: Nutrition5k (kiểm giấy phép) + bộ E6 tự chụp và cân món Việt. So nhiều model API trên cùng bộ để chọn model. | Trước beta |
+| Fine-tune | SFT LoRA/QLoRA Qwen nhỏ cho tool calling và tách món tiếng Việt. DPO cho giọng. Fine-tune embedding (contrastive trên cặp tên gọi khác) cho tìm món. LoRA Qwen-VL cho nhận diện món Việt khi có vài nghìn ảnh gán nhãn. Dữ liệu từ lần sửa của người dùng (có đồng ý) và E6. | Sau beta |
+| Không dùng | GraphRAG, multi-agent, RAG từ web, để model tự ra số kcal. | — |
+
+Nguyên tắc giữ nguyên: model nhận diện và chọn, code tính mọi con số. Một ảnh 2D không cho calo chính xác tuyệt đối. Mục tiêu đề xuất:
+nhận đúng món ≥90%, sai số kcal trung vị ≤20–25% sau khi người dùng xác nhận cỡ. Model local chỉ để chạy thử miễn phí, không dùng
+để kết luận. Muốn đo đúng model chạy thật thì cần key API trong biến môi trường máy (không in, không commit).
+
+### Phần còn thiếu để thành app thiên AI
+
+| # | Phần | Ví dụ trong Nyxara | Khi nào |
+|---|---|---|---|
+| 1 | Cá nhân hoá dài hạn | Nhớ sở thích và thói quen («không ăn cay», «sáng hay ăn bánh mì ốp la», «tập buổi tối», «gối hay đau»). Coach và ghi bữa dùng lại. Người dùng xem và xoá được. | Bản gọn trước beta |
+| 2 | AI chủ động | Tối Chủ nhật nhắc theo dữ liệu thật («đạm thiếu 4/7 ngày, thử thêm trứng bữa sáng nha»). Không kê thực đơn. | Sau beta |
+| 3 | Vòng phản hồi (data flywheel) | 👍/👎 dưới lời coach. Lưu lần sửa món hoặc khẩu phần sau khi chụp ảnh (có đồng ý). Đưa vào bộ đo, sau này fine-tune. | Trước beta |
+| 4 | Theo dõi AI (LLMOps) | Mỗi lần gọi ghi phiên bản prompt, model, thời gian, token, chi phí, công cụ đã gọi, có rơi về câu mẫu không. Không ghi nội dung nhạy cảm. Có bảng ở admin. | Trước beta |
+| 5 | Tốc độ và chi phí | Coach hiện chữ dần (streaming). Câu dễ dùng model rẻ, câu khó dùng model mạnh. Cache câu lặp. | Streaming trước beta, chọn model sau beta |
+
+Nếu thiếu thời gian trước 22/12, thứ tự giữ lại: (1) coach thân thiện và linh hoạt + vòng phản hồi, (2) ảnh món có độ tin cậy
+và hỏi lại, (3) theo dõi AI, (4) còn lại sau beta. Care vẫn là ưu tiên.
+
+Sau khi chốt, phần CRAG cho tra hướng dẫn và pipeline fine-tune dạy theo cách 4 hàm lõi: Claude viết, người dùng trace và giải thích.
+
+**Chủ sản phẩm đồng ý (13/12 tối):** Codex làm nốt toàn bộ code còn lại và phần kỹ thuật AI ở trên. Thứ tự: rà hai AI → Claude chốt
+bản kỹ thuật (ghi docs/product/04) → Codex triển khai theo đợt → Claude rà PASS/FAIL, test, gộp `main`. Push vẫn chờ lệnh.
+
+### Triển khai và theo dõi
+
+- **Một server cho cả web và app.** App Expo đóng gói giao diện trong file cài, chỉ gọi cùng API với web (`EXPO_PUBLIC_API_URL`).
+  Server prod theo `compose.prod.yml`. Expo Go không lên store được: sau beta làm EAS Build (`eas.json`), người dùng có Mac để build iOS,
+  cần tài khoản Apple Developer và Google Play. Beta 22/12 dùng PWA; bản Expo chỉ cho vài người thử nội bộ.
+- **Bốn lớp theo dõi:** (1) còn sống: dịch vụ ngoài gọi `/api/health` mỗi phút, báo khi sập; (2) lỗi: Sentry cho FastAPI, Next.js,
+  Expo, tắt gửi nội dung request và dữ liệu người dùng (thêm thư viện cần chủ sản phẩm đồng ý); (3) AI: bảng `ai_calls` trong
+  Postgres (luồng, phiên bản prompt, model, thời gian, token, chi phí, công cụ, có rơi về câu mẫu, 👍/👎), xem ở admin, cảnh báo chi
+  phí hoặc tỷ lệ lỗi; không ghi nội dung chat, bữa ăn, ảnh; không dùng Langfuse hay LangSmith bản cloud vì dữ liệu sức khoẻ;
+  (4) sản phẩm: `/admin/metrics` đã có. Hiện chỉ có bộ đếm AI trong bộ nhớ ([metrics.py](apps/backend/app/infrastructure/adapters/llm/metrics.py)),
+  mất khi khởi động lại.
+- **Mỗi sáng trong beta:** xem cảnh báo → `/admin` (chỉ số, chi phí AI, tỷ lệ rơi về câu mẫu, câu bị 👎) → đưa câu 👎 vào bộ đo và
+  sửa. Sao lưu `make prod-backup` hằng ngày bằng cron, thỉnh thoảng thử khôi phục.
+
 ## Rà soát giao diện từ hai app tham khảo
 
 Đối chiếu ngày 06/12/2026 từ 12 ảnh trong `/home/nnkienn/Documents/UI tham khảo`, mã Nyxara Fit web/PWA và Expo, cùng ảnh chụp web ở kích thước điện thoại. Hai nhóm ảnh được gọi theo luồng nhìn thấy trên màn hình. Bảng dưới đây là thứ tự đề xuất cho các task UI tiếp theo. Phạm vi P0 và các ràng buộc về chế độ hiển thị vẫn theo đặc tả. [Phạm vi P0](docs/product/01-p0-mvp.md) · [Hai chế độ giao diện](docs/product/00-tong-quan.md#5-giao-diện-theo-người-dùng)
