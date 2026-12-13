@@ -231,6 +231,16 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
     });
   }
 
+  // nnkienn: đổi dấu yêu thích và đọc lại trạng thái của bữa từ máy chủ
+  function toggleFavorite(entry: Meal) {
+    void run(async () => {
+      const params = { path: { meal_id: entry.id } };
+      if (entry.is_favorite) apiData(await browserApi.DELETE("/meals/{meal_id}/favorite", { params }));
+      else apiData(await browserApi.PUT("/meals/{meal_id}/favorite", { params }));
+      await load();
+    });
+  }
+
   // nnkienn: lấy lại bữa cũ thành bản nháp trước khi xác nhận
   function repeat(entry: Meal) {
     openComposer(entry.meal_type ?? undefined);
@@ -319,7 +329,7 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
   return {
     composer, busy, draft, copy, mealType, setMealType, analyzePhoto, analyze, suggestions, preview, t, photo,
     number, confirm, remove, error, daily, history, loadError, load, openComposer, message, undoable, undo, rescue,
-    macroGrams, rescueError, time, editing, savePortions, setEditing, offset, setOffset, repeat,
+    macroGrams, rescueError, time, editing, savePortions, setEditing, offset, setOffset, repeat, toggleFavorite,
     dishSeed, composerVersion, rescueIndex, setRescueIndex, dismissRescue, locale, recognitionVersion,
     confirmation, mealConfirmation: meal.confirmation, photoReviewId,
   };

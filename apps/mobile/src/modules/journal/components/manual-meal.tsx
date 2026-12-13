@@ -2,17 +2,21 @@ import { useEffect, useState } from "react";
 import { View } from "react-native";
 import type { DraftItem, MealItemDisplay } from "@nyxara-fit/shared";
 import { useLanguage } from "@/components/localization/language";
-import { Button, useFitStyles } from "@/components/ui/primitives";
+import { Button, ButtonSurface, useFitStyles } from "@/components/ui/primitives";
 import { Text, TextInput } from "@/components/ui/typography";
 
 // nnkienn: nhập tay số trên nhãn khi ảnh không nhận diện được hoặc không tìm thấy món
-export function ManualMeal({ busy, onPreview, suggestedName, inMeal }: {
+export function ManualMeal({ busy, onPreview, suggestedName, inMeal, barcode, upc_e }: {
+  barcode?: string; upc_e?: boolean;
   busy: boolean; onPreview: (items: DraftItem[], names: MealItemDisplay[]) => void; suggestedName?: string; inMeal?: boolean;
 }) {
   const { t } = useLanguage();
   const styles = useFitStyles();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!barcode);
   const [name, setName] = useState("");
+  const copy = t.nutrition;
+  const [unit, setUnit] = useState<Extract<DraftItem, { source: "manual" }>["unit"]>("serving");
+  const [macros, setMacros] = useState({ protein_g: "", fat_g: "", carb_g: "" });
   const [reference, setReference] = useState("");
   const [quantity, setQuantity] = useState("1");
   useEffect(() => {
@@ -23,22 +27,46 @@ export function ManualMeal({ busy, onPreview, suggestedName, inMeal }: {
   }, [suggestedName]);
   const reference_kcal = Number(reference.replace(",", "."));
   const amount = Number(quantity.replace(",", "."));
-  const valid = name.trim() && reference.trim() && reference_kcal >= 0 && reference_kcal <= 10_000 && amount > 0 && amount <= 3000;
+  // nnkienn: giữ ô trống khác với 0 g khi nhập nhãn
+  const grams = (value: string) => value.trim() ? Number(value.replace(",", ".")) : null;
+  const reference_macros = {
+    protein_g: grams(macros.protein_g), fat_g: grams(macros.fat_g), carb_g: grams(macros.carb_g),
+  };
+  const valid = Object.values(reference_macros).every(value => value == null || (value >= 0 && value <= (unit === "g" ? 100 : 3000)))
+    && name.trim() && reference.trim() && reference_kcal >= 0 && reference_kcal <= 10_000 && amount > 0 && amount <= 3000;
   return <View style={styles.row}>
     <Button title={open ? t.journal.cancel : t.nutrition.manual} variant="secondary" disabled={busy} onPress={() => setOpen(!open)} />
     {open && <>
+      {barcode && <><Text style={styles.body}>{copy.barcode}</Text>
+        <TextInput accessibilityLabel={copy.barcode} value={barcode} editable={false} style={styles.input} /></>}
       <Text style={styles.body}>{t.nutrition.query}</Text>
       <TextInput accessibilityLabel={t.nutrition.query} value={name} onChangeText={setName} style={styles.input}
         maxLength={160} editable={!busy} />
-      <Text style={styles.body}>{t.nutrition.referenceCalories}</Text>
+      <Text style={styles.body}>{copy.labelBasis}</Text>
+      <View accessibilityRole="radiogroup" accessibilityLabel={copy.labelBasis} style={styles.row}>
+        {(["serving", "g", "ml"] as const).map(value => <ButtonSurface key={value} disabled={busy}
+          accessibilityRole="radio" accessibilityState={{ checked: unit === value }}
+          style={[styles.button, styles.secondary, unit === value && styles.controlSelected]}
+          onPress={() => { if (value !== unit) { setUnit(value); setQuantity(value === "serving" ? "1" : ""); } }}>
+          <Text style={styles.body}>{copy.labelUnits[value]}</Text>
+        </ButtonSurface>)}
+      </View>
+      <Text style={styles.body}>{copy.referenceCalories}</Text>
       <TextInput accessibilityLabel={t.nutrition.referenceCalories} value={reference} onChangeText={setReference}
         keyboardType="decimal-pad" maxLength={8} style={styles.input} editable={!busy} />
-      <Text style={styles.body}>{t.journal.amount} ({t.journal.units.serving})</Text>
-      <TextInput accessibilityLabel={t.journal.amount} value={quantity} onChangeText={setQuantity}
+      <Text style={styles.muted}>{copy.optionalMacros}</Text>
+      {([["protein_g", t.plan.protein], ["fat_g", t.plan.fat], ["carb_g", t.plan.carbs]] as const).map(([key, label]) =>
+        <View key={key}>
+          <Text style={styles.body}>{label} ({t.plan.gram})</Text>
+          <TextInput accessibilityLabel={label} value={macros[key]} onChangeText={value => setMacros({ ...macros, [key]: value })}
+            keyboardType="decimal-pad" maxLength={8} style={styles.input} editable={!busy} />
+        </View>)}
+      <Text style={styles.body}>{copy.consumedAmount} ({t.journal.units[unit]})</Text>
+      <TextInput accessibilityLabel={copy.consumedAmount} value={quantity} onChangeText={setQuantity}
         keyboardType="decimal-pad" maxLength={8} style={styles.input} editable={!busy} />
       <Button title={inMeal ? t.nutrition.addToMeal : t.journal.preview} disabled={busy || !valid} onPress={() => onPreview([{
-        source: "manual", unit: "serving", name: name.trim(), reference_kcal, amount,
-      }], [{ name: name.trim(), amount, unit: t.journal.units.serving }])} />
+        source: "manual", unit, barcode, upc_e, name: name.trim(), reference_kcal, reference_macros, amount,
+      }], [{ name: name.trim(), amount, unit: t.journal.units[unit] }])} />
     </>}
   </View>;
 }

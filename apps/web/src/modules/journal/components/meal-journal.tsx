@@ -126,6 +126,9 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
             </li>;
           })}</ul>
           <div className="actions">
+            <button className="secondary" disabled={busy} onClick={() => model.toggleFavorite(meal)}>
+              {meal.is_favorite ? t.nutrition.removeFavorite : t.nutrition.addFavorite}
+            </button>
             <button className="secondary" onClick={() => repeat(meal)} disabled={busy || !!draft}>{t.nutrition.repeat}</button>
             <button className="secondary" onClick={() => setEditing(meal)} disabled={busy}>{copy.edit}</button>
             <button className="danger-button" onClick={() => remove(meal)} disabled={busy}>{copy.remove}</button>

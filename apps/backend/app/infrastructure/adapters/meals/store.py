@@ -1,19 +1,27 @@
 from dataclasses import asdict
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import get_args
 from uuid import UUID
 
 from pydantic import TypeAdapter
-from sqlalchemy import Numeric, Select, case, delete, func, insert, select, update
+from sqlalchemy import Numeric, Select, case, delete, func, insert, select, text, update
 from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.auth.accounts import UIMode
 from app.domain.errors import NotFound
 from app.domain.nutrition.meal_rescue import RescueState
-from app.domain.nutrition.meals import Meal, MealGroup, MealMacros, MealPortion, MealType
+from app.domain.nutrition.meals import (
+    Meal,
+    MealGroup,
+    MealMacros,
+    MealPortion,
+    MealType,
+    MissingDish,
+)
 from app.infrastructure.adapters.auth.models import profiles
 from app.infrastructure.adapters.meals.models import (
+    meal_favorites,
     meal_logs,
     meal_portions,
     meal_rescue_preferences,
@@ -21,6 +29,9 @@ from app.infrastructure.adapters.meals.models import (
 
 meal_schema = TypeAdapter(Meal)
 macro_schema = TypeAdapter(MealMacros)
+meal_query = select(
+    meal_logs, meal_favorites.c.meal_id.is_not(None).label("is_favorite"),
+).outerjoin(meal_favorites)
 GROUP_ORDER = (*get_args(MealType), None)
 
 
@@ -52,7 +63,7 @@ class SQLMealStore:
 
     # nnkienn: lưu giá trị đã tính để không tra lại nguồn khi xác nhận
     async def add(self, profile_id: UUID, meal: Meal, client_id: UUID | None = None) -> None:
-        values = meal_schema.dump_python(meal)
+        values = meal_schema.dump_python(meal, exclude={"is_favorite"})
         values.update(meal_schema.dump_python(meal, mode="json", include={"items", "macros"}))
         await self.db.execute(insert(meal_logs).values(
             profile_id=profile_id, client_id=client_id, **values,
@@ -60,14 +71,14 @@ class SQLMealStore:
 
     # nnkienn: lấy lại bản ghi cũ của đúng hồ sơ khi thiết bị gửi lại
     async def by_client_id(self, profile_id: UUID, client_id: UUID) -> Meal | None:
-        row = (await self.db.execute(select(meal_logs).where(
+        row = (await self.db.execute(meal_query.where(
             meal_logs.c.profile_id == profile_id, meal_logs.c.client_id == client_id,
         ))).mappings().one_or_none()
         return meal_schema.validate_python(dict(row)) if row is not None else None
 
     # nnkienn: đọc đúng bữa của hồ sơ kể cả khi bữa vẫn là bản nháp
     async def get(self, profile_id: UUID, meal_id: UUID) -> Meal:
-        row = (await self.db.execute(select(meal_logs).where(
+        row = (await self.db.execute(meal_query.where(
             meal_logs.c.id == meal_id, meal_logs.c.profile_id == profile_id,
         ))).mappings().one_or_none()
         if row is None:
@@ -140,7 +151,7 @@ class SQLMealStore:
             confirmed_meal_totals(profile_id).where(meal_logs.c.day == day)
         )).mappings().one()
         rows = (await self.db.execute(
-            select(meal_logs).where(*conditions)
+            meal_query.where(*conditions)
             .order_by(meal_logs.c.created_at.desc(), meal_logs.c.id.desc())
             .limit(limit).offset(offset)
         )).mappings()
@@ -160,11 +171,60 @@ class SQLMealStore:
             )),
         )
 
+    # nnkienn: đếm trực tiếp trong Postgres, không lưu thêm mã hồ sơ hay bản sao nhật ký
+    async def missing_dishes(
+        self, known: set[str], now: datetime, limit: int,
+    ) -> tuple[MissingDish, ...]:
+        rows = await self.db.execute(text("""
+            WITH names AS (
+                SELECT profile_id, confirmed_at,
+                       lower(normalize(item->'food'->>'name', NFKD)) AS raw_name
+                FROM meal_logs CROSS JOIN LATERAL jsonb_array_elements(items) AS item
+                WHERE confirmed_at <= :now
+                  AND item->'food'->>'nutrition_source' IN ('manual', 'ai_estimate')
+            ), normalized AS (
+                SELECT profile_id, confirmed_at, trim(regexp_replace(
+                    regexp_replace(replace(raw_name, 'đ', 'd'), :marks, '', 'g'),
+                    '[^a-z0-9]+', ' ', 'g'
+                )) AS name
+                FROM names
+                WHERE raw_name !~ '[@]|([0-9][ .+-]*){7}'
+            )
+            SELECT name, count(DISTINCT profile_id) AS profile_count,
+                   count(*) FILTER (WHERE confirmed_at > :week) AS count_7d,
+                   count(*) FILTER (WHERE confirmed_at > :month) AS count_30d
+            FROM normalized
+            WHERE name ~ '[a-z]' AND name <> ALL(:known)
+            GROUP BY name
+            ORDER BY profile_count DESC, count_30d DESC, count_7d DESC, name
+            LIMIT :limit
+        """), {
+            "now": now, "week": now - timedelta(days=7), "month": now - timedelta(days=30),
+            "marks": "[\u0300-\u036f]", "known": list(known), "limit": limit,
+        })
+        return tuple(MissingDish(**row) for row in rows.mappings())
+
+    # nnkienn: đánh dấu sau khi khóa hồ sơ và kiểm tra bữa chính chủ
+    async def set_favorite(self, meal_id: UUID, enabled: bool) -> None:
+        if enabled:
+            await self.db.execute(upsert(meal_favorites).values(
+                meal_id=meal_id,
+            ).on_conflict_do_nothing())
+        else:
+            await self.db.execute(delete(meal_favorites).where(meal_favorites.c.meal_id == meal_id))
+
+    # nnkienn: lấy bữa yêu thích mới đánh dấu trước
+    async def favorites(self, profile_id: UUID) -> tuple[Meal, ...]:
+        rows = (await self.db.execute(meal_query.where(
+            meal_logs.c.profile_id == profile_id, meal_logs.c.confirmed_at.is_not(None),
+            meal_favorites.c.meal_id.is_not(None),
+        ).order_by(meal_favorites.c.created_at.desc(), meal_logs.c.id.desc()))).mappings()
+        return tuple(meal_schema.validate_python(dict(row)) for row in rows)
 
     # nnkienn: bữa đã xác nhận mới nhất trên mọi ngày, để ghi lại nhanh
     async def recent_confirmed(self, profile_id: UUID, limit: int) -> tuple[Meal, ...]:
         rows = (await self.db.execute(
-            select(meal_logs).where(
+            meal_query.where(
                 meal_logs.c.profile_id == profile_id, meal_logs.c.confirmed_at.is_not(None),
             ).order_by(meal_logs.c.confirmed_at.desc(), meal_logs.c.id.desc()).limit(limit)
         )).mappings()

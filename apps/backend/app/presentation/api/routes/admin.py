@@ -1,11 +1,12 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Query, Response
 from pydantic import BaseModel, Field, StrictBool
 
 from app.application.auth.authorization import authorize
 from app.domain.nutrition.estimates import DishCandidate, PhotoQuality
+from app.domain.nutrition.meals import MissingDish
 from app.domain.training.catalog import CatalogExercise
 from app.infrastructure.adapters.llm.metrics import prometheus_text
 from app.presentation.api.auth_dependencies import CurrentActor
@@ -78,6 +79,16 @@ async def update_video(
 # nnkienn: lệnh duyệt công thức phải là lựa chọn rõ ràng của người quản trị
 class DishReviewInput(BaseModel):
     approved: StrictBool
+
+
+# nnkienn: xếp món ngoài kho theo số hồ sơ độc lập rồi số lượt xác nhận
+@router.get("/missing-dishes", operation_id="listMissingDishes")
+async def list_missing_dishes(
+    response: Response, actor: CurrentActor, service: Meals,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> tuple[MissingDish, ...]:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.missing_dishes(actor, limit)
 
 
 # nnkienn: xem công thức chờ đủ lượt, chỉ trả số liệu tổng hợp

@@ -38,15 +38,20 @@ export function recognizedItem(choice: FoodChoice, gram: string): Selection | un
     display: { name, amount, unit: gram } };
 }
 
+// nnkienn: hiển thị các chất đã có số liệu, giữ cả giá trị 0 g
+function macroLabels(item: components["schemas"]["MealItem"], t: InterfaceCopy, n: Intl.NumberFormat) {
+  const macros = [[t.plan.protein, item.macros?.protein_g], [t.plan.carbs, item.macros?.carb_g],
+    [t.plan.fat, item.macros?.fat_g]] as const;
+  return macros.flatMap(([label, value]) => value == null ? [] : [`${label} ${n.format(value)} ${t.plan.gram}`]);
+}
+
 // nnkienn: hiển thị dinh dưỡng ước tính của từng khẩu phần do kho trả
 export function servingText(part: DishServing, t: InterfaceCopy, locale: string) {
   const n = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
   const { item, unit, size } = part;
-  const macros = [[t.plan.protein, item.macros?.protein_g], [t.plan.carbs, item.macros?.carb_g],
-    [t.plan.fat, item.macros?.fat_g]] as const;
   return [`${unit} ${t.nutrition.sizes[size]} · ${n.format(item.amount)} ${t.plan.gram}`,
     `${n.format(item.calories)} ${t.plan.calorieUnit}`,
-    ...macros.flatMap(([label, value]) => value == null ? [] : [`${label} ${n.format(value)} ${t.plan.gram}`])].join(" · ");
+    ...macroLabels(item, t, n)].join(" · ");
 }
 
 // nnkienn: dịch nhãn tổng kết và giữ nguyên quyết định từ backend
@@ -85,7 +90,8 @@ export function mealItemNutrition(item: components["schemas"]["MealItem"], t: In
 
   const value = error?.low_confidence && error.min_kcal != null && error.max_kcal != null
     ? `${n.format(error.min_kcal)}–${n.format(error.max_kcal)}` : n.format(item.calories);
-  return { source, energy: `${value} ${t.plan.calorieUnit}` };
+  return { source, energy: `${value} ${t.plan.calorieUnit}`,
+    macros: simple ? "" : macroLabels(item, t, n).join(" · ") };
 }
 
 // nnkienn: chuyển phản hồi tra món sang mã và lượng mà API ghi bữa nhận

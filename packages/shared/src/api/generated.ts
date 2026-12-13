@@ -1390,6 +1390,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/meals/favorites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Favorite Meals */
+        get: operations["listFavoriteMeals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/meals/{meal_id}/favorite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Add Favorite Meal */
+        put: operations["addFavoriteMeal"];
+        post?: never;
+        /** Remove Favorite Meal */
+        delete: operations["removeFavoriteMeal"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/meals/recent": {
         parameters: {
             query?: never;
@@ -1676,6 +1711,23 @@ export interface paths {
         get?: never;
         /** Update Video */
         put: operations["updateVideoReview"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/missing-dishes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Missing Dishes */
+        get: operations["listMissingDishes"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -2595,6 +2647,13 @@ export interface components {
              * @enum {string}
              */
             source: "manual";
+            /** Barcode */
+            barcode?: string | null;
+            /**
+             * Upc E
+             * @default false
+             */
+            upc_e?: boolean;
             /** Name */
             name: string;
             /** Reference Kcal */
@@ -2637,6 +2696,11 @@ export interface components {
             meal_type?: ("breakfast" | "lunch" | "dinner" | "snack") | null;
             /** Photo First Changed */
             photo_first_changed?: boolean | null;
+            /**
+             * Is Favorite
+             * @default false
+             */
+            is_favorite?: boolean;
         };
         /** MealGroup */
         MealGroup: {
@@ -2866,6 +2930,17 @@ export interface components {
             code: string;
             /** Challenge */
             challenge: string;
+        };
+        /** MissingDish */
+        MissingDish: {
+            /** Name */
+            name: string;
+            /** Profile Count */
+            profile_count: number;
+            /** Count 7D */
+            count_7d: number;
+            /** Count 30D */
+            count_30d: number;
         };
         /** NextWorkout */
         NextWorkout: {
@@ -6402,7 +6477,9 @@ export interface operations {
     };
     getFoodByBarcode: {
         parameters: {
-            query?: never;
+            query?: {
+                upc_e?: boolean;
+            };
             header?: never;
             path: {
                 barcode: string;
@@ -6623,6 +6700,84 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MealHistoryDay"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listFavoriteMeals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Meal"][];
+                };
+            };
+        };
+    };
+    addFavoriteMeal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    removeFavoriteMeal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -7259,6 +7414,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VideoReview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listMissingDishes: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissingDish"][];
                 };
             };
             /** @description Validation Error */

@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.application.nutrition.estimates import DishEstimator
 from app.application.nutrition.food_search import FoodSearch
 from app.config import FIXTURE_DIRECTORY, get_settings
-from app.domain.nutrition.estimates import estimate_eval_metrics
+from app.domain.nutrition.estimates import DishEstimate, estimate_eval_metrics
 from app.infrastructure.adapters.llm.openai_compatible import (
     OpenAICompatibleEmbedder,
     OpenAICompatibleLLM,
@@ -49,8 +49,15 @@ async def main() -> None:
                       f"{result.recipe.label.kcal if result else 'chưa đủ dữ liệu'}")
     finally:
         await engine.dispose()
+    check_results(results)
+
+
+# nnkienn: E7 phải trả đủ kết quả hợp lệ trước khi xét sai số trung vị
+def check_results(results: list[tuple[int, DishEstimate | None]]) -> None:
     error, valid_rate, low_rate = estimate_eval_metrics(results)
-    print(f"E7 | sai số trung vị {error} | qua kiểm {valid_rate:.1%} | tin thấp {low_rate:.1%}")
+    print(f"E7 | sai số trung vị {error} | hợp lệ {valid_rate:.1%} | tin thấp {low_rate:.1%}")
+    if valid_rate < 0.9:
+        raise SystemExit("E7 chưa đạt tỷ lệ món có kết quả hợp lệ ≥ 90%.")
     if error is None or error > 20:
         raise SystemExit("E7 chưa đạt ngưỡng sai số trung vị ≤ 20%.")
 

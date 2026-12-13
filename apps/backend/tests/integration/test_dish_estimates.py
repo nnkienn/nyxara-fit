@@ -109,6 +109,9 @@ async def test_estimate_cache_and_admin_review(auth_case):
 
     app.dependency_overrides[current_actor] = admin_actor
     try:
+        assert (await client.get("/admin/missing-dishes", headers=headers)).json() == [
+            {"name": "cha mau", "profile_count": 5, "count_7d": 6, "count_30d": 6},
+        ]
         assert (await client.get(admin, headers=headers)).json() == []
         for decision in (True, False):
             blocked = await client.put(f"{admin}/{key}", headers=headers, json={
@@ -151,6 +154,7 @@ async def test_estimate_cache_and_admin_review(auth_case):
                 assert waiting[0]["median_grams"] == 110
                 reviewed = await client.put(f"{admin}/{key}", headers=headers,
                                             json={"approved": True})
+                assert (await client.get("/admin/missing-dishes", headers=headers)).json() == []
                 assert reviewed.status_code == 200 and reviewed.json()["status"] == "approved"
                 assert (await client.get(admin, headers=headers)).json() == []
             finally:

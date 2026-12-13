@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import httpx
@@ -7,8 +7,10 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.nutrition import meals as meal_application
+from app.domain.auth.accounts import Actor
 from app.infrastructure.adapters.meals.models import dishes, meal_logs
 from app.infrastructure.adapters.meals.open_food_facts import OpenFoodFacts
+from app.presentation.api.auth_dependencies import current_actor
 
 MOBILE = {"X-Client": "mobile"}
 BARCODE = "3017620422003"
@@ -310,3 +312,135 @@ async def test_meal_unusual_amount_requires_acknowledgement(auth_case):
     assert warning.status_code == 409
     assert warning.json()["warnings"][0]["code"] == "day_over_5000"
     assert (await client.put(confirm + "?confirm_unusual=true", headers=headers)).status_code == 200
+
+
+# nnkienn: kiểm quyền, thử lại, ăn lại và xóa bữa yêu thích
+@pytest.mark.anyio
+async def test_meal_favorites(auth_case):
+    client, mailbox, _ = auth_case
+    owner, headers = await sign_in(client, mailbox)
+    await prepare_health(client, owner, headers)
+    other, foreign = await sign_in(client, mailbox)
+    await prepare_health(client, other, foreign)
+    meal = (await client.post("/meals/drafts", headers=headers, json={"items": [MANUAL]})).json()
+    url = f"/meals/{meal['id']}"
+    star = url + "/favorite"
+    assert (await client.put(star, headers=headers)).status_code == 409
+    assert (await client.put(url + "/confirmation", headers=headers)).status_code == 200
+    assert (await client.put(star, headers=foreign)).status_code == 404
+    for _ in range(2):
+        assert (await client.put(star, headers=headers)).status_code == 204
+    assert (await client.delete(star, headers=foreign)).status_code == 404
+    assert (await client.get("/meals/favorites", headers=foreign)).json() == []
+    favorite, = (await client.get("/meals/favorites", headers=headers)).json()
+    assert favorite["is_favorite"] and favorite["id"] == meal["id"]
+    assert (await client.get("/meals/today", headers=headers)).json()["meals"] == [favorite]
+    draft = (await client.post(url + "/repeat", headers=headers, json={})).json()
+    assert draft["items"] == favorite["items"] and not draft["is_favorite"]
+    assert draft["confirmed_at"] is None
+    assert (await client.delete(star, headers=headers)).status_code == 204
+    assert (await client.get("/meals/favorites", headers=headers)).json() == []
+    await client.put(star, headers=headers)
+    assert (await client.delete(url, headers=headers)).status_code == 204
+    assert (await client.get("/meals/favorites", headers=headers)).json() == []
+
+
+# nnkienn: nhãn theo khối lượng, thể tích và khẩu phần đều tính theo lượng đã ăn
+@pytest.mark.anyio
+async def test_label_portions(auth_case):
+    client, mailbox, _ = auth_case
+    owner, headers = await sign_in(client, mailbox)
+    await prepare_health(client, owner, headers)
+    items = [
+        {**MANUAL, "unit": unit, "amount": amount,
+         "reference_macros": {"protein_g": 6, "fat_g": 0, "carb_g": None}}
+        for unit, amount in (("g", 50), ("ml", 50), ("serving", 0.5))
+    ]
+    draft = await client.post("/meals/drafts", headers=headers, json={"items": items})
+    assert draft.status_code == 201
+    for item in draft.json()["items"]:
+        assert item["calories"] == 51
+        assert item["macros"] == {"protein_g": 3, "fat_g": 0, "carb_g": None}
+
+
+# nnkienn: phân biệt EAN-8 và UPC-E, giữ mã của nhãn nhập tay khi không có sản phẩm
+@pytest.mark.anyio
+async def test_scanned_barcodes(auth_case):
+    client, mailbox, _ = auth_case
+    owner, headers = await sign_in(client, mailbox)
+    await prepare_health(client, owner, headers)
+    looked_up = []
+
+    # nnkienn: chỉ ghi mã giả của test vào bộ nhớ
+    def missing(request):
+        looked_up.append(request.url.path)
+        return httpx.Response(404)
+
+    async with httpx.AsyncClient(
+        base_url="https://example.org", transport=httpx.MockTransport(missing),
+    ) as off:
+        client._transport.app.state.food_catalog = OpenFoodFacts(off)
+        for raw, expected in (
+            ("96385074", "96385074"), ("036000291452", "0036000291452"),
+            ("04252614?upc_e=true", "0042100005264"), (BARCODE, BARCODE),
+        ):
+            response = await client.get("/foods/barcodes/" + raw, headers=headers)
+            assert response.status_code == 404
+            assert looked_up[-1] == f"/api/v2/product/{expected}.json"
+        manual = {**MANUAL, "barcode": "04252614", "upc_e": True}
+        draft = await client.post("/meals/drafts", headers=headers, json={"items": [manual]})
+        food = draft.json()["items"][0]["food"]
+        assert food["barcode"] == "0042100005264" and food["nutrition_source"] == "manual"
+        assert len(looked_up) == 4
+
+
+# nnkienn: chỉ đếm món ngoài kho đã xác nhận, không trả mã hồ sơ hay dữ liệu nhãn
+@pytest.mark.anyio
+async def test_missing_dishes(auth_case):
+    client, mailbox, db = auth_case
+    owner, headers = await sign_in(client, mailbox)
+    await prepare_health(client, owner, headers)
+    other, foreign = await sign_in(client, mailbox)
+    await prepare_health(client, other, foreign)
+    url = "/admin/missing-dishes"
+    assert (await client.get(url, headers=headers)).status_code == 403
+    first = {**MANUAL, "name": "Đậu - mẫu", "barcode": BARCODE}
+    draft = (await client.post("/meals/drafts", headers=headers, json={"items": [first]})).json()
+    for person, label, age in (
+        (headers, first, 0), (headers, {**MANUAL, "name": "DAU  mau"}, 8),
+        (foreign, first, 31), (foreign, MANUAL, 0),
+        (headers, {**MANUAL, "name": "Chuối"}, 0),
+        (headers, {**MANUAL, "name": "test@example.org"}, 0),
+    ):
+        saved = await client.post("/meals/log/selection", headers=person, json={"items": [label]})
+        assert saved.status_code == 200
+        key = UUID(saved.json()["meal"]["id"])
+        if age:
+            async with AsyncSession(db, join_transaction_mode="create_savepoint") as session:
+                async with session.begin():
+                    await session.execute(update(meal_logs).where(meal_logs.c.id == key).values(
+                        confirmed_at=datetime.now(UTC) - timedelta(days=age),
+                    ))
+    assert draft["confirmed_at"] is None
+    app = client._transport.app
+
+    # nnkienn: kiểm cả yêu cầu xác thực hai bước của quản trị
+    async def admin_actor():
+        return Actor(uuid4(), uuid4(), UUID(owner), True, frozenset(), True, "admin", verified)
+
+    app.dependency_overrides[current_actor] = admin_actor
+    try:
+        verified = False
+        assert (await client.get(url, headers=headers)).status_code == 403
+        verified = True
+        result = await client.get(url, headers=headers)
+        assert result.headers["cache-control"] == "no-store"
+        expected = [
+            {"name": "dau mau", "profile_count": 2, "count_7d": 1, "count_30d": 2},
+            {"name": "nhan mau", "profile_count": 1, "count_7d": 1, "count_30d": 1},
+        ]
+        assert result.json() == expected
+        assert (await client.get(url + "?limit=1", headers=headers)).json() == expected[:1]
+        assert (await client.get(url + "?limit=0", headers=headers)).status_code == 422
+    finally:
+        app.dependency_overrides.pop(current_actor)

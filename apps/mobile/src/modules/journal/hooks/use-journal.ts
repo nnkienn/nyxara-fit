@@ -47,7 +47,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
   const [draft, setDraft] = useState<Meal>();
   const [photoReviewId, setPhotoReviewId] = useState<string>();
   const accepted = useRef(new Set<string>());
-  const [camera, setCamera] = useState<"meal" | "weight">();
+  const [camera, setCamera] = useState<"meal" | "weight" | "barcode">();
   const [section, setSection] = useState<"meal" | "water">("meal");
   const [composer, setComposer] = useState<Section | "report">();
   const [openMeal, setOpenMeal] = useState<string>();
@@ -215,8 +215,8 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
     });
   }
 
-  // nnkienn: xin quyền camera sau khi người dùng chọn chụp món hoặc mặt cân
-  async function openCamera(kind: "meal" | "weight") {
+  // nnkienn: xin quyền sau khi chọn chụp ảnh hoặc quét mã
+  async function openCamera(kind: "meal" | "weight" | "barcode") {
     setError("");
     try {
       const access = permission?.granted ? permission : await requestPermission();
@@ -442,6 +442,16 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
     });
   }
 
+  // nnkienn: đổi dấu yêu thích và đọc lại trạng thái của bữa từ máy chủ
+  function toggleFavorite(entry: Meal) {
+    void run(async () => {
+      const params = { path: { meal_id: entry.id } };
+      if (entry.is_favorite) apiData(await nativeApi.DELETE("/meals/{meal_id}/favorite", { params }));
+      else apiData(await nativeApi.PUT("/meals/{meal_id}/favorite", { params }));
+      await load();
+    });
+  }
+
   // nnkienn: lặp lại bữa cũ với ngày đang ghi và xác nhận trước khi đưa vào hàng đợi
   function repeat(meal: Meal, targetDay = day) {
     setSection("meal");
@@ -602,7 +612,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
     setWeightAmount, weightConfirmation, saveWeight, weightHistory, setWeightHistory,
     underlogged: day === data.classified?.day && data.classified?.status === "possibly_underlogged",
     profileId, offline, catalogError: data.catalogError, entries, syncing, queueError, reviewPhoto, discard,
-    pending, setPending, savePending: () => pending && run(() => savePending(pending)), repeat, previewDish,
+    pending, setPending, savePending: () => pending && run(() => savePending(pending)), repeat, toggleFavorite, previewDish,
     discardEntry, confirmQueued, queueEdit, setQueueEdit, saveQueuedAmount, validQueuedAmount, review, dishSeed, setDishSeed, rescue: data.rescue, rescueIndex, setRescueIndex, dismissRescue,
   };
 }

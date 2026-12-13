@@ -7,6 +7,7 @@ from app.domain.nutrition.dishes import Ingredient
 from app.domain.nutrition.energy import nutrition_day, summarize_nutrition
 from app.domain.nutrition.estimates import accepts_candidate, checked_trial, summarize_estimate
 from app.domain.nutrition.meals import FoodLabel, MealMacros, meal_item, meal_warnings
+from app.presentation.cli.eval_dish_estimates import check_results
 
 LABEL = FoodLabel("Mẫu", 200, 100, "g", macros=MealMacros(10, 5, 20))
 
@@ -32,6 +33,17 @@ def test_estimate_median_and_plausibility():
     with pytest.raises(ValueError):
         checked_trial("Mẫu", "soup", ingredients(100),
                       {"sample": FoodLabel("Mẫu", 201, 100, "g", macros=MealMacros(1, 1, 1))})
+
+
+# nnkienn: E7 loại mẫu ít kết quả dù sai số bằng 0, nhận đúng biên 90% và 20%
+def test_e7_valid_rate():
+    trial = checked_trial("Mẫu", "solid", (Ingredient("sample", 100),), {"sample": LABEL})
+    estimate = summarize_estimate(uuid4(), (trial, trial, trial))
+    with pytest.raises(SystemExit, match="90%"):
+        check_results([(200, estimate)] * 8 + [(200, None)] * 2)
+    check_results([(250, estimate)] * 9 + [(250, None)])
+    with pytest.raises(SystemExit, match="20%"):
+        check_results([(300, estimate)] * 10)
 
 
 # nnkienn: cờ nhập vượt biên và ngày có thể ghi thiếu chỉ áp dụng ngày đã qua
