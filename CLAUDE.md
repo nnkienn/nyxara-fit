@@ -7,7 +7,7 @@
 
 - **Codex** triển khai phần lớn code theo số task trong docs/product/01 §7.
 - **Claude** viết và sửa đặc tả, review báo cáo + diff của Codex (đặc biệt AGENTS.md §2 sức khoẻ và chế độ Đơn giản), viết bộ đo,
-  viết 4 hàm lõi trong buổi học và dạy luồng nghiệp vụ.
+  viết 4 hàm lõi trong buổi học và dạy luồng nghiệp vụ. Từ 13/12/2026 Claude và Codex được sửa 4 hàm lõi theo AGENTS.md §6.
 - **Người dùng** trace, tìm lỗi và giải thích 4 hàm ở docs/product/01 §4, hiểu luồng (agent, tool calling, deploy) đủ để trả lời phỏng vấn.
 - Hạn 22/12/2026. Project chạy song song với Nyxara Care, Care vẫn là ưu tiên: không để project này ăn giờ của Care.
 

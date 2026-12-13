@@ -236,8 +236,8 @@ quyết định của `adjust_calories`. Lời nhắn do AI viết, mọi số d
 
 Các hàm này nằm ở `apps/backend/app/domain/`: `nutrition/targets.py` (`calc_targets`), `training/exercises.py`
 (`select_exercises`), `training/progression.py` (`next_load`) và `nutrition/calories.py` (`adjust_calories`). Codex tạo **kiểu dữ liệu, stub `raise NotImplementedError` và test** (để đỏ) ở
-`apps/backend/tests/hand_coded/`, rồi nối dây xung quanh. **Codex không viết thân 4 hàm này.** Claude viết thân hàm trong buổi học,
-có cài lỗi; người dùng chạy, trace, tìm lỗi và giải thích (CLAUDE.md). Hàm chỉ được commit khi lỗi đã sửa và test xanh.
+`apps/backend/tests/hand_coded/`, rồi nối dây xung quanh. Thân 4 hàm đã viết xong. Từ 13/12/2026 chủ sản phẩm cho phép Claude và
+Codex sửa 4 hàm này; mọi thay đổi luật phải sửa đặc tả mục này và test `tests/hand_coded/` trong cùng thay đổi.
 
 Mọi phép làm tròn dùng `round_half_up(x, ndigits=0)` (Codex viết sẵn trong `app/domain/numbers.py`, **không** dùng `round()` của
 Python vì `round(210.5) == 210`).
@@ -361,7 +361,8 @@ class LoadDecision:
 
 1. Chưa có buổi nào → `hold`, giữ nguyên.
 2. Buổi cuối có `pain` → `swap`, giữ nguyên `Prescription`. Bên gọi tự đổi bài bằng `select_exercises` với `excluded_ids`.
-3. Buổi cuối **đạt**, nghĩa là số set ≥ `sets`, mọi set có `reps >= rep_max` và `effort <= 2` → `increase`:
+3. Buổi cuối **đạt**, nghĩa là số set ≥ `sets`, mọi set có `reps >= rep_max`, với bài có tạ mọi set còn ghi `weight_kg >= weight_kg`
+   được giao (thiếu kg thì chưa tính đạt), và `effort <= 2` → `increase`:
    - có tạ: `weight_kg + weight_step_kg`;
    - không tạ: `rep_min + 2`, `rep_max + 2`. Nếu `rep_max` mới vượt 20 → `hold`, lý do "cần đổi sang biến thể khó hơn".
 4. **Hai buổi cuối đều trượt**, mỗi buổi có ít nhất một trong các dấu hiệu: thiếu set, có set `reps < rep_min`, hoặc `effort == 3`
