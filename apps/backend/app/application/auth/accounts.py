@@ -6,6 +6,7 @@ from typing import Literal
 from uuid import UUID, uuid4
 
 from app.application.auth.authorization import authorize
+from app.application.health.profile import HEALTH_CONSENT_VERSION
 from app.domain.auth.accounts import (
     Account,
     Actor,
@@ -42,6 +43,7 @@ from app.domain.ports.auth import (
     Passwords,
     TotpCodes,
 )
+from app.domain.ports.meals import PhotoReviewStore
 
 FORGOT_MESSAGE = "Nếu email tồn tại, chúng tôi đã gửi hướng dẫn."
 REGISTER_MESSAGE = "Nếu có thể đăng ký địa chỉ này, chúng tôi đã gửi mã xác minh."
@@ -536,7 +538,7 @@ class AuthService:
         authorize(actor, "family", actor.profile_id)
         async with self.store.transaction():
             await self._active_session(actor.user_id, actor.session_id)
-            return await self.store.managed_profiles(actor.user_id)
+            return await self.store.managed_profiles(actor.user_id, HEALTH_CONSENT_VERSION)
 
     # nnkienn: tạo hồ sơ không cần email cho người thân
     async def create_managed_profile(self, actor: Actor, name: str) -> ManagedProfile:
@@ -576,14 +578,18 @@ class AuthService:
                     return ManagedInvitation(code, token, expires_at)
             raise InvalidAuthInput("Chưa cấp được mã đăng nhập. Vui lòng thử lại.")
 
-    # nnkienn: cấp phiên 180 ngày đúng một lần cho mã QR hoặc mã nhập tay
-    async def login_managed(self, code: str) -> TokenPair:
-        reservation = await self.limiter.reserve_login("managed-login", self.client.ip)
-        digest = (
+    # nnkienn: cùng một bằng chứng ghép máy cho đăng nhập và xác thực lại
+    def _invite_digest(self, code: str) -> str:
+        return (
             self.tokens.code_digest(PAIRING_NAMESPACE, code)
             if len(code) == 6
             else token_digest(code)
         )
+
+    # nnkienn: cấp phiên 180 ngày đúng một lần cho mã QR hoặc mã nhập tay
+    async def login_managed(self, code: str) -> TokenPair:
+        reservation = await self.limiter.reserve_login("managed-login", self.client.ip)
+        digest = self._invite_digest(code)
         async with self.store.transaction():
             user_id = await self.store.managed_invite(digest, datetime.now(UTC))
             if user_id is None:
@@ -657,17 +663,53 @@ class AuthService:
         authorize(actor, "session", actor.profile_id)
         await self.limiter.reserve_login(f"delete-account:{actor.user_id}", self.client.ip)
         async with self.store.transaction():
-            account = await self.store.account(actor.user_id, lock=True)
-            await self._active_session(actor.user_id, actor.session_id)
-            if account is None or not any(
-                linked.provider == identity.provider and linked.subject == identity.subject
-                for linked in await self.store.identities(actor.user_id)
-            ):
-                raise InvalidAuthInput(
-                    "Hãy xác minh bằng phương thức đã liên kết với tài khoản này."
-                )
-            await self._require_current_factor(actor.user_id, code)
+            await self._reauthenticate_identity(actor, identity, code)
             await self._delete_account(actor.user_id)
+
+    # nnkienn: đối chiếu tài khoản liên kết và yếu tố thứ hai trong cùng giao dịch
+    async def _reauthenticate_identity(
+        self, actor: Actor, identity: ExternalIdentity, code: str | None,
+    ) -> None:
+        account = await self.store.account(actor.user_id, lock=True)
+        await self._active_session(actor.user_id, actor.session_id)
+        if account is None or not any(
+            linked.provider == identity.provider and linked.subject == identity.subject
+            for linked in await self.store.identities(actor.user_id)
+        ):
+            raise InvalidAuthInput(
+                "Hãy xác minh bằng phương thức đã liên kết với tài khoản này."
+            )
+        await self._require_current_factor(actor.user_id, code)
+
+    # nnkienn: chỉ chính chủ xác thực lại mới xoá dữ liệu, giữ nguyên tài khoản và phiên
+    async def withdraw_consent(
+        self, actor: Actor, profile_id: UUID, photos: PhotoReviewStore, *,
+        password: str | None = None, code: str | None = None,
+        identity: ExternalIdentity | None = None, pairing: str | None = None,
+    ) -> None:
+        authorize(actor, "withdraw_consent", profile_id)
+        scope = "managed-login" if pairing else f"withdraw:{actor.user_id}"
+        reservation = await self.limiter.reserve_login(scope, self.client.ip)
+        async with self.store.transaction():
+            if identity:
+                await self._reauthenticate_identity(actor, identity, code)
+            elif pairing:
+                account = await self.store.account(actor.user_id, lock=True)
+                await self._active_session(actor.user_id, actor.session_id)
+                if (
+                    account is None or account.email is not None
+                    or await self.store.managed_invite(
+                        self._invite_digest(pairing), datetime.now(UTC), consume=True,
+                    ) != actor.user_id
+                ):
+                    raise InvalidAuthInput(INVALID_PAIRING)
+            elif password:
+                await self._reauthenticate(actor, password, code)
+            else:
+                raise InvalidAuthInput(INVALID_LOGIN)
+            await self.store.reset_profile(profile_id)
+            await photos.clear_profile(profile_id)
+        await self.limiter.release_login(scope, self.client.ip, reservation)
 
     # nnkienn: thu hồi quyền Apple trước khi xóa bản ghi mã hóa duy nhất
     async def _delete_account(self, user_id: UUID) -> None:

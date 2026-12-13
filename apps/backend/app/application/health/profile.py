@@ -1,3 +1,5 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from math import ceil
@@ -52,6 +54,15 @@ async def require_health(store: HealthStore, profile_id: UUID) -> tuple[HealthPr
     return record
 
 
+# nnkienn: khoá ngắn khi ghi ảnh đã xử lý, tránh ghi lại sau lúc rút đồng ý
+@asynccontextmanager
+async def photo_write(store: HealthStore, profile_id: UUID) -> AsyncIterator[None]:
+    async with store.transaction():
+        await store.lock_profile(profile_id)
+        await require_health(store, profile_id)
+        yield
+
+
 # nnkienn: mục tiêu hiệu lực dùng chung cho trang chỉ số và tổng nhật ký bữa ăn
 async def effective_targets(
     store: HealthStore, profile_id: UUID, profile: HealthProfile, revision: UUID, today: date,
@@ -85,6 +96,13 @@ class HealthProfileService:
     # nnkienn: dùng kho hồ sơ cho các bước sức khỏe
     def __init__(self, store: HealthStore) -> None:
         self.store = store
+
+    # nnkienn: khoá hồ sơ để bản tải về không lẫn dữ liệu trước và sau khi rút đồng ý
+    async def export_data(self, actor: Actor, profile_id: UUID) -> dict[str, object]:
+        authorize(actor, "export_data", profile_id)
+        async with self.store.transaction():
+            await self.store.lock_profile(profile_id)
+            return await self.store.export_data(profile_id)
 
     # nnkienn: trả bước tiếp theo và dữ liệu sức khỏe đã lưu theo quyền phiên
     async def status(self, actor: Actor, profile_id: UUID) -> HealthStatus:

@@ -21,10 +21,11 @@ export async function availableProviders() {
 }
 
 // nnkienn: giữ verifier trong bộ nhớ và dùng trình duyệt hệ thống hoặc Apple native
-async function authorize(provider: Provider, purpose: "login" | "delete") {
+export async function authorize(provider: Provider, purpose: "login" | "delete" | "withdraw") {
   const native_apple = provider === "apple";
   const headers = await loginHeaders();
-  const path = purpose === "login" ? "/auth/oauth/{provider}/start" : "/auth/oauth/{provider}/delete";
+  const path = purpose === "login" ? "/auth/oauth/{provider}/start"
+    : purpose === "withdraw" ? "/auth/oauth/{provider}/withdraw" : "/auth/oauth/{provider}/delete";
   const flow = apiData(await nativeApi.POST(path, {
     params: { path: { provider } }, body: { native_apple }, headers,
   }));

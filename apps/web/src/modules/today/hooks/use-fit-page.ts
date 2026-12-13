@@ -28,7 +28,7 @@ export function useFitPage({ settings = false }: { settings?: boolean }) {
   const [family, setFamily] = useState(false);
   const [familyError, setFamilyError] = useState("");
   const [familyAttempt, setFamilyAttempt] = useState(0);
-  const [simpleAccount, setSimpleAccount] = useState(false);
+  const [dataPage, setDataPage] = useState<"data" | "withdraw">();
   const [edit, setEdit] = useState<"profile" | "screening">();
   const [verify, setVerify] = useState(false);
   const modeDialog = useRef<HTMLDialogElement>(null);
@@ -43,7 +43,7 @@ export function useFitPage({ settings = false }: { settings?: boolean }) {
   const plan = snapshot?.plan;
   const simple = profile?.ui_mode === "simple";
   const stage = status?.stage;
-  const screen = `${settings}:${simple}:${simpleAccount}:${edit ?? stage}:${verify}:${creating}:${planReady}:${Boolean(plan)}`;
+  const screen = `${settings}:${simple}:${dataPage}:${edit ?? stage}:${verify}:${creating}:${planReady}:${Boolean(plan)}`;
 
   // nnkienn: chỉ hiển thị bước mới sau khi đọc đủ dữ liệu cho bước đó
   const load = useCallback(async () => {
@@ -158,7 +158,7 @@ export function useFitPage({ settings = false }: { settings?: boolean }) {
   }
 
   return {
-    simple, simpleAccount, t, easy, error, busy, modeDialog, setSimpleAccount, family, stage, setProfileEdit,
+    simple, dataPage, t, easy, error, busy, modeDialog, setDataPage, family, stage, setProfileEdit,
     setEdit, status, familyError, setFamilyAttempt, profile, locale, settings, load, edit, verify, setVerify,
     profileSaved, snapshot, creating, plan, planReady, setPlanReady, generate, setSnapshot, setError, content,
     changeMode,

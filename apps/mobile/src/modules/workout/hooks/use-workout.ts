@@ -2,7 +2,7 @@ import { router,useFocusEffect,useLocalSearchParams,useNavigation } from "expo-r
 import { useCallback,useEffect,useRef,useState } from "react";
 import { BackHandler,useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { apiData,FitApiError,previewWorkoutSwap,type components } from "@nyxara-fit/shared";
+import { apiData,FitApiError,previewWorkoutSwap, savePlanChange,type components } from "@nyxara-fit/shared";
 import { useFitAppearance,useThemeStyle } from "@/components/ui/appearance";
 import { nativeApi,nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
@@ -166,13 +166,23 @@ export function useWorkout() {
   }
 
   // nnkienn: lưu một thao tác và đọc lại khi buổi đã đổi trên thiết bị khác
-  async function send(command: Command, version: WorkoutVersion | undefined = workout) {
-    if (!version?.plan_id || sending.current) return;
+  async function send(command: Command | "pullForward", version: WorkoutVersion | undefined = workout) {
+    if (sending.current) return;
     sending.current = true;
     setBusy(true);
     setError("");
     setNotice("");
     try {
+      if (command === "pullForward") {
+        if (!profileId || !workout?.pull_forward_session_id) return;
+        setPlan(await savePlanChange(nativeApi, {
+          path: { profile_id: profileId, session_id: workout.pull_forward_session_id },
+          revision: workout.revision ?? 0,
+        }, workout.day));
+        await load();
+        return;
+      }
+      if (!version?.plan_id) return;
       const next = apiData(await nativeApi.POST("/workouts/today/actions", {
         params: { query: { preview: simple === false } },
         body: { ...command, plan_id: version.plan_id, day: version.day, revision: version.revision ?? 0 },

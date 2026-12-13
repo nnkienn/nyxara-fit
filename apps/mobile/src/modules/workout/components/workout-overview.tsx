@@ -78,6 +78,8 @@ export function WorkoutOverview({ model, workout, updateWeekPlan }: {
         </View>
         {error ? <Notice text={error} alert /> : null}
         {notice ? <Notice text={notice} /> : null}
+        {!week && workout.pull_forward_session_id && <Button title={copy.pullForward}
+          disabled={busy} onPress={() => send("pullForward")} />}
         {!week && <FreeActivity key={workout.day} onChange={progress.retry} />}
         {week && !!weekChangeError && <Notice text={weekChangeError} alert />}
         {week ? weekError ? <><Notice text={weekError} alert /><Button title={t.retry} variant="secondary" onPress={loadWeek} /></>

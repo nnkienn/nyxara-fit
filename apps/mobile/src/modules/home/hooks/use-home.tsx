@@ -46,7 +46,7 @@ export function useHome(training: boolean) {
   const settingsShortcut = parseStringParam(useLocalSearchParams().view, ["settings"]);
   const [mode, setMode] = useState<Mode>("standard");
   const [askConfirmation, dialog] = useConfirmDialog();
-  const [view, setView] = useState<"home" | "settings" | "account" | "device" | "report">("home");
+  const [view, setView] = useState<"home" | "settings" | "account" | "device" | "report" | "data" | "withdraw">("home");
   const [id, setId] = useState<string>();
   const [status, setStatus] = useState<Status>();
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -65,7 +65,7 @@ export function useHome(training: boolean) {
   const [waterError, setWaterError] = useState("");
   const pendingGlass = useRef<{ id: string; day: string; profile: string }>(undefined);
   const writingGlass = useRef(false);
-  const { online } = useNutritionQueue();
+  const { online, clearProfile } = useNutritionQueue();
   const [offlineHome, setOfflineHome] = useState(false);
   // nnkienn: vườn nhỏ — tải lại cây mỗi lần Tổng quan tải lại hoặc ghi nước
   const habit = useHabitTree(overview);
@@ -135,6 +135,23 @@ export function useHome(training: boolean) {
       setBusy(false);
     }
   }, [online, t]);
+
+  // nnkienn: dọn dữ liệu máy sau khi API đã xoá, kể cả khi chưa tải lại được hồ sơ
+  async function finishWithdrawal(profile: string) {
+    setOverview(undefined);
+    setStatus(undefined);
+    setPlan(null);
+    setPlanReady(false);
+    setView("home");
+    setBusy(true);
+    try {
+      await clearProfile(profile);
+      await load("saved");
+    } catch (failure) {
+      setError(nativeError(failure, t));
+      setBusy(false);
+    }
+  }
 
   // nnkienn: chỉ đóng bước đang sửa khi vừa lưu thành công
   async function finishSetup() {
@@ -220,7 +237,8 @@ export function useHome(training: boolean) {
   const inSession = training && !!plan && !creating && !planReady && !edit;
   useLayoutEffect(() => {
     if (inSession) return;
-    const parent = view === "device" && mode === "simple" ? "account" : view === "account" || view === "device" ? "settings" : "home";
+    const parent = view === "withdraw" ? "data" : view === "data" ? "settings"
+      : view === "device" && mode === "simple" ? "account" : view === "account" || view === "device" ? "settings" : "home";
     navigation.setOptions({
       title: training ? t.workout.title : view === "report" ? t.journal.reports : view === "home" ? t.brand : easy.settings,
       headerShown: !dashboard,
@@ -317,7 +335,7 @@ export function useHome(training: boolean) {
     offlineHome,
     t, id, status, busy, error, load, mode, view, styles, week, plan, edit, verify, finishSetup, setVerify, setEdit,
     planReadFailed, creating, planReady, setPlanReady, generate, easy, dialog, settingsStyles,
-    changeMode, setView, confirmSignOut, lock, setError, managed, locale, askConfirmation, changeLanguage,
+    changeMode, setView, finishWithdrawal, confirmSignOut, lock, setError, managed, locale, askConfirmation, changeLanguage,
     overviewStyles, overview, habit, refreshOverview, refreshing, top, theme,
     waterError, waterSaving, logGlass,
   };

@@ -594,7 +594,19 @@ export const standard = {
     currentPeriod: "Kỳ hiện tại", comparison: "Kỳ trước", workouts: "Buổi theo lộ trình",
     sets: "Hiệp đã hoàn thành", painReports: "Lần báo đau", data: "Chi tiết từng ngày",
   },
+  myData: {
+    title: "Dữ liệu của tôi",
+    download: "Tải dữ liệu",
+    saved: "Đã lưu tệp dữ liệu.",
+    withdraw: "Rút lại đồng ý",
+    details: "Khi bạn rút lại đồng ý, Nyxara Fit sẽ xoá thông tin sức khoẻ, bữa ăn, nước uống, cân nặng, lịch tập, nhật ký tập luyện, vận động và bản xem trước ảnh. Tài khoản của bạn vẫn còn. Bạn có thể đồng ý lại để bắt đầu từ đầu.",
+    before: "Nếu muốn giữ một bản, hãy tải dữ liệu trước khi tiếp tục.",
+    confirm: "Rút lại đồng ý và xoá dữ liệu? Bạn sẽ không thể khôi phục dữ liệu đã xoá.",
+    pairing: "Nhờ người quản lý tạo mã đăng nhập mới. Nhập mã trên máy của bạn để xác nhận.",
+    unavailable: "Hãy đăng nhập trên web để xác nhận bằng tài khoản đã liên kết.",
+  },
   consent: {
+    waiting: "Chờ {name} tự đồng ý trên máy của mình",
     title: "Đồng ý xử lý dữ liệu sức khỏe",
     body: "Nyxara Fit lưu thông tin thể chất và câu trả lời sàng lọc trên máy chủ của dự án để tính chỉ số và tạo lộ trình. Bước này chỉ dùng dữ liệu trong Nyxara Fit.",
     choice: "Tôi đồng ý xử lý dữ liệu sức khỏe cho các mục đích trên.",
@@ -760,6 +772,8 @@ export const standard = {
     empty: "Hôm nay bạn chưa ghi hoạt động nào.", confirm: "Xóa hoạt động này?",
   },
   workout: {
+    pullForward: "Tập luôn buổi kế tiếp",
+    moreActivity: "Bạn đã tập xong buổi hôm nay. Nếu muốn vận động thêm, bạn có thể ghi lại ở đây.",
     // nnkienn: chữ hiển thị ở bản xem trước buổi tập
     sessionPosition: "Buổi {number} trên {total}", completedSets: "Hiệp đã xong: {count}",
     wholeWeek: "Cả tuần", startTraining: "Bắt đầu tập", prescription: "{sets} hiệp × {reps} lần",

@@ -94,6 +94,8 @@ async def test_reschedule_checks_dates_and_stale_workout(auth_case, monday):
     rest_day = (await client.get(WORKOUT, headers=owner)).json()
     assert rest_day["status"] == "rest_day" and rest_day["next"] is None
     upcoming = (await client.get(WORKOUT, headers=owner, params={"preview": True})).json()
+    assert rest_day["pull_forward_session_id"] == upcoming["pull_forward_session_id"] == first["id"]
+    assert upcoming["revision"] == 1
     assert upcoming["preview"] is None and upcoming["day"] == today
     assert upcoming["next"]["day"] == next_day
     preview = upcoming["next"]["preview"]
@@ -122,6 +124,78 @@ async def test_reschedule_checks_dates_and_stale_workout(auth_case, monday):
     assert (await client.put(second_schedule, headers=owner, json={
         "day": "2026-12-10", "revision": 3,
     })).status_code == 409
+
+
+# nnkienn: dùng mã và phiên bản từ màn hôm nay, kiểm lại sàng lọc trước khi dời
+@pytest.mark.anyio
+@pytest.mark.parametrize("screening", ["ok", "caution", "stop"])
+async def test_pull_forward(auth_case, monday, screening):
+    client, _, owner, url, plan = await make_plan(auth_case)
+    base = "/profiles/" + url.removeprefix("/plans/")
+    if screening == "caution":
+        monday.instant = MONDAY.replace(minute=1)
+        await client.post(base + "/screening", headers=owner, json={
+            **asdict(ANSWERS), "takes_medication": True,
+        })
+        plan = (await client.post(url, headers=owner)).json()
+        assert plan["screening"] == "caution"
+    monday.instant = datetime(2026, 12, 8, 3, tzinfo=UTC)
+    view = (await client.get(WORKOUT + "?preview=true", headers=owner)).json()
+    target = view["pull_forward_session_id"]
+    assert target == plan["sessions"][1]["id"]
+    if screening == "stop":
+        await client.post(base + "/screening", headers=owner, json={
+            **asdict(ANSWERS), "chest_pain": True,
+        })
+    moved = await client.put(f"{url}/sessions/{target}/schedule", headers=owner, json={
+        "revision": view["revision"], "day": view["day"],
+    })
+    current = (await client.get(WORKOUT + "?preview=true", headers=owner)).json()
+    assert current["pull_forward_session_id"] is None
+    if screening == "stop":
+        assert moved.status_code == 409 and current["status"] == "stopped"
+        assert current["next"] is None
+    else:
+        assert moved.status_code == 200 and current["status"] == "ready"
+        assert moved.json()["today_session"]["id"] == target
+        assert len(moved.json()["sessions"]) == len(plan["sessions"])
+        assert current["preview"]["exercises"] == view["next"]["preview"]["exercises"]
+
+
+# nnkienn: nghỉ rồi đổi ý vẫn kéo được buổi kế tiếp kể cả khi tuần kín lịch
+@pytest.mark.anyio
+@pytest.mark.parametrize("full", [False, True])
+async def test_pull_forward_after_skip(auth_case, monday, full):
+    client, _, owner, url, plan = await make_plan(auth_case)
+    if full:
+        base = "/profiles/" + url.removeprefix("/plans/")
+        saved = await client.put(base + "/health", headers=owner, json={
+            **PROFILE, "setting": "home", "equipment": ["wall", "chair", "mat"],
+            "sessions_per_week": 7,
+        })
+        assert saved.status_code == 204
+        plan = (await client.post(url, headers=owner)).json()
+        assert not plan["available_days"]
+    first, second = plan["sessions"][:2]
+    skipped = await client.put(f"{url}/sessions/{first['id']}/rest", headers=owner, json={
+        "skipped": True, "revision": plan["revision"],
+    })
+    assert skipped.status_code == 200
+    view = (await client.get(WORKOUT + "?preview=true", headers=owner)).json()
+    assert view["status"] == "skipped" and view["pull_forward_session_id"] == second["id"]
+    schedule = f"{url}/sessions/{second['id']}/schedule"
+    payload = {"day": view["day"], "revision": view["revision"]}
+    moved = await client.put(schedule, headers=owner, json=payload)
+    assert moved.status_code == 200, moved.text
+    assert moved.json() == (await client.get(url, headers=owner)).json()
+    sessions = moved.json()["sessions"]
+    assert len(sessions) == len(plan["sessions"])
+    assert sessions[0]["id"] == second["id"] and sessions[0]["status"] == "today"
+    assert sessions[1]["id"] == first["id"] and sessions[1]["status"] == "upcoming"
+    assert sessions[1]["items"] == first["items"] and sessions[1]["day"] == second["day"]
+    assert (await client.put(schedule, headers=owner, json=payload)).status_code == 409
+    ready = (await client.get(WORKOUT, headers=owner)).json()
+    assert ready["status"] == "ready" and ready["pull_forward_session_id"] is None
 
 
 # nnkienn: không gợi ý buổi kế tiếp khi dừng vì an toàn
@@ -158,6 +232,7 @@ async def test_next_workout_for_terminal_or_empty_session(auth_case, monday, sta
             assert result.json()["next"]["day"] == plan["sessions"][1]["day"]
     today = (await client.get(WORKOUT, **options)).json()
     assert today["status"] == status
+    assert today["pull_forward_session_id"] is None
     assert today["preview"] is None
     if status == "stopped":
         assert today["next"] is None
@@ -178,6 +253,16 @@ async def test_next_workout_for_terminal_or_empty_session(auth_case, monday, sta
         assert not tree["goals"]["workout"]["done"] and not tree["can_water"]
         assert (await client.post("/habit-tree/water", headers=owner)).status_code == 409
         assert not current["today_session"]["can_reschedule"]
+    if status == "complete":
+        monday.instant = MONDAY.replace(minute=1)
+        base = "/profiles/" + url.removeprefix("/plans/")
+        await client.post(base + "/screening", headers=owner, json=asdict(ANSWERS))
+        rebuilt = (await client.post(url, headers=owner)).json()
+        assert rebuilt["id"] != plan["id"]
+        after = (await client.get(WORKOUT, **options)).json()
+        assert after["status"] == "complete" and after["completed_sets"] == today["completed_sets"]
+        assert after["pull_forward_session_id"] is None
+        assert (await step(client, owner, after, "start")).status_code == 409
     assert current["sessions"][0]["status"] == current["today_session"]["status"]
     monday.instant = datetime(2026, 12, 9, 18, tzinfo=UTC)
     later = (await client.get(url, headers=owner)).json()
@@ -263,18 +348,15 @@ async def test_managed_profile_session_can_record_set(auth_case, monday):
 
     base = f"/profiles/{profile_id}"
     status = (await client.get(f"{base}/health", headers=manager)).json()
-    consent = await client.put(f"{base}/health-consent", headers=manager, json={
+    assert created.json()["awaiting_consent"]
+    assert (await client.get(root, headers=manager)).json()[0]["awaiting_consent"]
+    assert (await client.put(f"{base}/health-consent", headers=manager, json={
         "version": status["consent_version"],
-    })
-    assert consent.status_code == 204
-    saved = await client.put(f"{base}/health", headers=manager, json={
-        **PROFILE, "setting": "home", "equipment": ["wall", "chair", "mat"],
-    })
-    assert saved.status_code == 204
-    screened = await client.post(f"{base}/screening", headers=manager, json=asdict(ANSWERS))
-    assert screened.status_code == 200
-    assert (await client.post(f"/plans/{profile_id}", headers=manager)).status_code == 200
-
+    })).status_code == 404
+    assert (await client.put(f"{base}/health", headers=manager, json=PROFILE)).status_code == 409
+    assert (await client.post(
+        f"{base}/screening", headers=manager, json=asdict(ANSWERS),
+    )).status_code == 409
     invite = await client.post(f"{root}/{profile_id}/invite", headers=manager)
     assert invite.status_code == 200
     login = await client.post("/auth/managed-login", headers=MOBILE, json={
@@ -284,12 +366,38 @@ async def test_managed_profile_session_can_record_set(auth_case, monday):
     session = login.json()
     assert session["managed_profile"] is True and session["profile_id"] == profile_id
     headers = {"Authorization": f"Bearer {session['access_token']}"}
+    assert (await client.get(f"{base}/health", headers=headers)).json()["stage"] == "consent"
+    consent = await client.put(f"{base}/health-consent", headers=headers, json={
+        "version": status["consent_version"],
+    })
+    assert consent.status_code == 204
+    assert not (await client.get(root, headers=manager)).json()[0]["awaiting_consent"]
+    saved = await client.put(f"{base}/health", headers=manager, json={
+        **PROFILE, "setting": "home", "equipment": ["wall", "chair", "mat"],
+    })
+    assert saved.status_code == 204
+    screened = await client.post(f"{base}/screening", headers=manager, json=asdict(ANSWERS))
+    assert screened.status_code == 200
+    assert (await client.post(f"/plans/{profile_id}", headers=manager)).status_code == 200
+
     ready = (await client.get(WORKOUT, headers=headers)).json()
     started = await step(client, headers, ready, "start")
     assert started.status_code == 200
     recorded = await step(client, headers, started.json(), "record_set")
     assert recorded.status_code == 200 and recorded.json()["completed_sets"] == 1
     assert (await client.get(WORKOUT, headers=headers)).json() == recorded.json()
+    data = (await client.get(f"{base}/data", headers=headers)).json()
+    assert data["plans"] and data["plan_sessions"] and data["plan_items"] and data["workout_logs"]
+    assert data["screenings"] and data["profile"]["display_name"] == "Bác Hoa"
+    fresh = await client.post(f"{root}/{profile_id}/invite", headers=manager)
+    proof = {"code": fresh.json()["code"]}
+    assert (await client.post(
+        f"{base}/withdraw-consent", headers=headers, json=proof,
+    )).status_code == 204
+    assert (await client.post("/auth/managed-login", headers=MOBILE, json=proof)).status_code == 401
+    assert (await client.get(root, headers=manager)).json()[0]["awaiting_consent"]
+    empty = (await client.get(f"{base}/data", headers=headers)).json()
+    assert empty.pop("profile") == data["profile"] and not any(empty.values())
 
 
 # nnkienn: sửa mốc tải, thêm, đổi thứ tự và bỏ bài của buổi sắp tới

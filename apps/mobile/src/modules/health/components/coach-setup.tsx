@@ -73,9 +73,13 @@ export function CoachConsent({ id, version, simple, onSaved }: SaveProps & { ver
   const { t } = useLanguage();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [confirm, dialog] = useConfirmDialog();
   // nnkienn: ghi đúng phiên bản đồng ý khi người dùng bấm xác nhận
   async function agree() {
     if (busy) return;
+    if (simple && await confirm({
+      title: t.consent.choice, actionLabel: t.consent.action, cancelLabel: t.security.cancel, large: true,
+    }) !== "confirmed") return;
     setBusy(true);
     setError("");
     try {
@@ -91,7 +95,8 @@ export function CoachConsent({ id, version, simple, onSaved }: SaveProps & { ver
   }
 
   return <CoachWizard>
-    <Text accessibilityRole="header" style={coach.title}>{t.consent.title}</Text>
+    {dialog}
+    <Text accessibilityRole="header" style={simple ? styles.title : coach.title}>{t.consent.title}</Text>
     <Text style={simple ? styles.simpleBody : styles.body}>{t.consent.body}</Text>
     {error ? <Notice text={error} alert large={simple} /> : null}
     <Button title={busy ? t.loading : t.consent.action} onPress={agree} disabled={busy} large={simple} />

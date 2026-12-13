@@ -3,13 +3,14 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { AppState } from "react-native";
 import { FitApiError } from "@nyxara-fit/shared";
 import { storedSession } from "@/client/api";
-import { cleanPhotoCache, prunePhotos, putQueue, readQueue, removeQueue, type QueueEntry } from "../services/offline-store";
+import { cleanPhotoCache, clearOfflineProfile, prunePhotos, putQueue, readQueue, removeQueue, type QueueEntry } from "../services/offline-store";
 import { syncNutrition } from "../services/nutrition-sync";
 
 type QueueView = { profile?: string; entries: QueueEntry[]; revision: number };
 
 const NutritionQueue = createContext<{
   state: QueueView; online: boolean; syncing: boolean; error: boolean;
+  clearProfile: (profile: string) => Promise<void>;
   approve: (id: string) => Promise<void>; refresh: () => Promise<void>; enqueue: (entry: QueueEntry) => Promise<void>; discard: (entry: QueueEntry) => Promise<void>;
 } | undefined>(undefined);
 
@@ -72,6 +73,13 @@ export function NutritionQueueProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(timer);
   }, [online, waiting, refresh]);
 
+  // nnkienn: chờ đồng bộ đang chạy, xoá cả ảnh, bản lưu và hàng đợi trong bộ nhớ
+  const clearProfile = useCallback((profile: string) => operate(async () => {
+    await clearOfflineProfile(profile);
+    setState(current => current.profile === profile
+      ? { profile, entries: [], revision: current.revision + 1 } : current);
+  }), [operate]);
+
   // nnkienn: lưu tác vụ trước khi báo đã ghi trên máy
   async function enqueue(entry: QueueEntry) {
     const profile = (await storedSession())?.profile_id;
@@ -120,7 +128,7 @@ export function NutritionQueueProvider({ children }: { children: ReactNode }) {
     });
   }
 
-  return <NutritionQueue.Provider value={{ state, online, syncing, error, refresh, enqueue, discard, approve }}>{children}</NutritionQueue.Provider>;
+  return <NutritionQueue.Provider value={{ state, online, syncing, error, refresh, enqueue, discard, approve, clearProfile }}>{children}</NutritionQueue.Provider>;
 }
 
 // nnkienn: theo dõi tác vụ lưu bữa từ các màn của app

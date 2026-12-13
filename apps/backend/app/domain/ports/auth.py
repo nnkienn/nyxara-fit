@@ -43,6 +43,9 @@ class AuthStore(Protocol):
     # nnkienn: xóa tài khoản và toàn bộ dữ liệu thuộc tài khoản trong giao dịch
     async def delete_account(self, user_id: UUID) -> None: ...
 
+    # nnkienn: xoá dữ liệu phụ thuộc nhưng giữ danh tính hồ sơ
+    async def reset_profile(self, profile_id: UUID) -> None: ...
+
     # nnkienn: tra tài khoản theo subject đã xác minh, độc lập với email
     async def identity_account(self, identity: ExternalIdentity) -> Account | None: ...
 
@@ -110,7 +113,9 @@ class AuthStore(Protocol):
     async def managed_profile_ids(self, user_id: UUID) -> frozenset[UUID]: ...
 
     # nnkienn: quản lý hồ sơ con trong phạm vi hộ của chính chủ
-    async def managed_profiles(self, manager_id: UUID) -> list[ManagedProfile]: ...
+    async def managed_profiles(
+        self, manager_id: UUID, consent_version: str,
+    ) -> list[ManagedProfile]: ...
 
     # nnkienn: tạo hồ sơ chế độ Đơn giản và gắn vào hộ trong một giao dịch
     async def create_managed_profile(

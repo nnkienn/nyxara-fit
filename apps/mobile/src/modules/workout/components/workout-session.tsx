@@ -229,6 +229,7 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
       <DoneBadge total={number.format(workout?.completed_sets ?? 0)} label={copy.totalRounds} simple />{back}
     </> : <>
       <DoneBadge total={number.format(workout?.completed_sets ?? 0)} label={copy.totalSets} />
+      <Text style={styles.body}>{copy.moreActivity}</Text>
       <FreeActivity onChange={progress.retry} />
       <View style={ui.completionWeek}>
         <Text style={styles.header}>{t.dashboard.weekTitle}</Text>

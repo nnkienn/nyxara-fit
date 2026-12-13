@@ -131,11 +131,12 @@ class Profile:
     display_name: str | None = None
 
 
-# nnkienn: chỉ trả danh tính hồ sơ và nhãn dùng trong màn quản lý gia đình
+# nnkienn: danh tính và trạng thái chờ chính chủ đồng ý trên màn gia đình
 @dataclass(frozen=True)
 class ManagedProfile:
     id: UUID
     display_name: str | None
+    awaiting_consent: bool
 
 
 # nnkienn: QR và mã nhập tay dùng chung đúng một lượt ghép hồ sơ

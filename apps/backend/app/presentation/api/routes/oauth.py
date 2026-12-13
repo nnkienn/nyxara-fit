@@ -120,6 +120,19 @@ async def start_delete(
     )
 
 
+# nnkienn: bằng chứng rút đồng ý không dùng để xoá tài khoản
+@router.post("/{provider}/withdraw")
+async def start_withdrawal(
+    provider: Provider, payload: OAuthStartRequest, request: Request, response: Response,
+    oauth: OAuth, service: Auth, actor: CurrentActor,
+) -> OAuthStart:
+    if provider not in (await service.sign_in_methods(actor)).providers:
+        raise InvalidAuthInput("Phương thức này chưa được liên kết với tài khoản.")
+    return await start_flow(
+        provider, "withdraw", payload, request, response, oauth, service, str(actor.session_id)
+    )
+
+
 # nnkienn: chỉ HTTPS callback cố định từ Google, server kiểm state và PKCE
 @router.get("/google/callback", include_in_schema=False)
 async def google_callback(

@@ -1,5 +1,5 @@
 from dataclasses import asdict
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from uuid import UUID, uuid4
 
 from pydantic import TypeAdapter
@@ -19,7 +19,7 @@ from app.domain.health.profile import (
 from app.domain.nutrition.calories import CalorieAdjustment, CalorieReview
 from app.domain.training.catalog import CatalogExercise
 from app.domain.training.progression import Prescription
-from app.domain.training.workout import Phase, StopReason, Workout
+from app.domain.training.workout import Phase, Workout
 from app.infrastructure.adapters.auth.models import profiles
 from app.infrastructure.adapters.exercises.catalog import query_catalog
 from app.infrastructure.adapters.exercises.models import exercise_guides, exercises
@@ -34,12 +34,23 @@ from app.infrastructure.adapters.health.models import (
     third_party_ai_consents,
     workout_logs,
 )
-from app.infrastructure.adapters.tracking.models import weigh_ins
+from app.infrastructure.adapters.meals.models import (
+    dish_candidate_votes,
+    meal_favorites,
+    meal_logs,
+    meal_portions,
+    meal_rescue_preferences,
+)
+from app.infrastructure.adapters.tracking.models import (
+    activity_logs,
+    habit_waterings,
+    water_logs,
+    weigh_ins,
+)
 
 health_schema = TypeAdapter(HealthProfile)
 workout_schema = TypeAdapter(Workout)
 prescription_schema = TypeAdapter(Prescription)
-stop_schema = TypeAdapter(StopReason)
 
 
 # nnkienn: một dòng plan_items cho cả lúc tạo lộ trình và lúc sửa buổi
@@ -71,6 +82,34 @@ class SQLHealthStore:
         )
         if key is None:
             raise NotFound("Không tìm thấy hồ sơ.")
+
+    # nnkienn: xuất các bảng cá nhân, lọc bảng con theo khoá ngoại của bữa và lộ trình
+    async def export_data(self, profile_id: UUID) -> dict[str, object]:
+        profile = (await self.db.execute(
+            select(profiles.c.id, profiles.c.display_name, profiles.c.ui_mode)
+            .where(profiles.c.id == profile_id)
+        )).mappings().one()
+        data: dict[str, object] = {"profile": dict(profile)}
+        meals = select(meal_logs.c.id).where(meal_logs.c.profile_id == profile_id)
+        owned = select(plans.c.id).where(plans.c.profile_id == profile_id)
+        sessions = select(plan_sessions.c.id).where(plan_sessions.c.plan_id.in_(owned))
+        queries = {
+            table.name: select(table).where(table.c.profile_id == profile_id)
+            for table in (
+                health_profiles, health_consents, third_party_ai_consents, screenings,
+                calorie_adjustments, meal_logs, meal_portions, meal_rescue_preferences,
+                dish_candidate_votes, water_logs, weigh_ins, habit_waterings, plans, activity_logs,
+            )
+        }
+        queries.update(
+            meal_favorites=select(meal_favorites).where(meal_favorites.c.meal_id.in_(meals)),
+            plan_sessions=select(plan_sessions).where(plan_sessions.c.plan_id.in_(owned)),
+            plan_items=select(plan_items).where(plan_items.c.session_id.in_(sessions)),
+            workout_logs=select(workout_logs).where(workout_logs.c.plan_id.in_(owned)),
+        )
+        for name, query in queries.items():
+            data[name] = [dict(row) for row in (await self.db.execute(query)).mappings()]
+        return data
 
     # nnkienn: đọc phiên bản đồng ý đã được lưu
     async def consent_version(self, profile_id: UUID) -> str | None:
@@ -310,17 +349,30 @@ class SQLHealthStore:
         if skipped_on is not None:
             await self.save_workout(plan_id, day, Workout((), skipped_on=skipped_on), now)
         else:
-            await self.db.execute(delete(workout_logs).where(
-                workout_logs.c.plan_id == plan_id, workout_logs.c.day == day,
-                workout_logs.c.details["skipped_on"].as_string().is_not(None),
-            ))
+            await self._clear_rest(plan_id, day)
         await self._bump_plan_revision(plan_id)
 
-    # nnkienn: đổi ngày của buổi chưa tập và giữ nguyên mã cùng các bài trong buổi
-    async def reschedule(self, plan_id: UUID, session_id: UUID, new_day: date) -> None:
-        await self.db.execute(update(plan_sessions).where(
-            plan_sessions.c.id == session_id, plan_sessions.c.plan_id == plan_id,
-        ).values(day=new_day))
+    # nnkienn: không đụng tới nhật ký tập khi bỏ trạng thái nghỉ
+    async def _clear_rest(self, plan_id: UUID, day: date) -> None:
+        await self.db.execute(delete(workout_logs).where(
+            workout_logs.c.plan_id == plan_id, workout_logs.c.day == day,
+            workout_logs.c.details["skipped_on"].as_string().is_not(None),
+        ))
+
+    # nnkienn: đổi ngày trong một giao dịch, giữ mã và bài tập của cả hai buổi
+    async def reschedule(
+        self, plan_id: UUID, session: PlanSession, new_day: date, swap_id: UUID | None,
+    ) -> None:
+        move = update(plan_sessions).where(plan_sessions.c.plan_id == plan_id)
+        if swap_id:
+            await self._clear_rest(plan_id, new_day)
+            # UNIQUE theo ngày trong tuần, tạm đưa buổi nghỉ ra ngoài tuần đến khi đổi xong.
+            await self.db.execute(move.where(plan_sessions.c.id == swap_id).values(
+                day=new_day + timedelta(weeks=1),
+            ))
+        await self.db.execute(move.where(plan_sessions.c.id == session.id).values(day=new_day))
+        if swap_id:
+            await self.db.execute(move.where(plan_sessions.c.id == swap_id).values(day=session.day))
         await self._bump_plan_revision(plan_id)
 
     # nnkienn: ghi lại toàn bộ bài của một buổi và tăng phiên bản để từ chối yêu cầu cũ
@@ -371,18 +423,15 @@ class SQLHealthStore:
             set_={"details": details, "updated_at": now},
         ))
 
-    # nnkienn: giữ chặn trong ngày ngay cả khi hồ sơ tạo revision lộ trình mới
-    async def workout_stop(self, profile_id: UUID, day: date) -> StopReason | None:
-        stopped = workout_logs.c.details["stopped"].as_string()
-        reasons = await self.db.scalars(
-            select(stopped).join(plans, workout_logs.c.plan_id == plans.c.id).where(
-                plans.c.profile_id == profile_id, workout_logs.c.day == day,
-                stopped.in_(("urgent", "pain")),
-            )
+    # nnkienn: đọc nhật ký hôm nay trên mọi phiên bản lộ trình của cùng hồ sơ
+    async def workouts_on(self, profile_id: UUID, day: date) -> dict[UUID, Workout]:
+        logs = workout_logs.c
+        rows = await self.db.execute(
+            select(logs.plan_id, logs.details).join(plans, logs.plan_id == plans.c.id)
+            .where(plans.c.profile_id == profile_id, logs.day == day)
+            .order_by(logs.updated_at.desc())
         )
-        values = set(reasons.all())
-        reason = "urgent" if "urgent" in values else "pain" if "pain" in values else None
-        return stop_schema.validate_python(reason) if reason else None
+        return {key: workout_schema.validate_python(details) for key, details in rows}
 
     # nnkienn: lấy chính xác các mã bài đã báo đau để loại khỏi lựa chọn sau
     async def pain_exercise_ids(self, profile_id: UUID) -> frozenset[str]:

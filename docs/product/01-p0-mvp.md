@@ -614,8 +614,9 @@ thì **không tự gộp**, mà phải đăng nhập bằng cách cũ rồi bấ
 - Một hàm duy nhất `authorize(actor, action, profile_id)` ở `application`, mọi use case đều gọi. Không kiểm tra quyền rải rác trong router.
 - Tài khoản có email chưa xác minh nhận 403 khi ghi hồ sơ sức khỏe, sàng lọc, cân nặng, bữa
   ăn, nước uống hoặc buổi tập (`write_workout`). Hồ sơ được quản lý không có email nên không bị chặn.
-- Người quản lý đã xác minh được ghi đồng ý, hồ sơ sức khỏe, sàng lọc, tạo và chỉnh lộ trình cho hồ sơ
-  được quản lý. Bữa ăn, nước uống, cân nặng và buổi tập chỉ do chính người tập ghi bằng phiên của mình.
+- Chính chủ hồ sơ được quản lý tự đồng ý trên máy mình sau khi đăng nhập bằng QR hoặc mã 6 số.
+  Người quản lý đã xác minh được tạo hồ sơ và cấp mã, chỉ được ghi hồ sơ sức khỏe, sàng lọc, tạo và chỉnh
+  lộ trình sau khi chính chủ đã đồng ý. Chỉ chính chủ được tải dữ liệu và rút lại đồng ý. Bữa ăn, nước uống, cân nặng và buổi tập chỉ do chính người tập ghi bằng phiên của mình.
 - Nhật ký sự kiện bảo mật (`auth_events`): đăng ký, đăng nhập thành công/thất bại, đổi mật khẩu, đổi email, bật/tắt 2FA, thu hồi
   phiên, phát hiện dùng lại refresh token. Chỉ lưu id, loại sự kiện, IP rút gọn, thiết bị; không lưu mật khẩu hay mã.
 - Email báo người dùng khi: đăng nhập từ máy mới, đổi mật khẩu, đổi email, tắt 2FA.

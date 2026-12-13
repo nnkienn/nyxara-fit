@@ -25,7 +25,7 @@ export default function FitPage({ settings = false }: { settings?: boolean }) {
   const {
     profile, status, easy, t, error, load, edit, stage, verify, locale, setVerify, profileSaved, simple, setEdit,
     snapshot, busy, creating, plan, planReady, setPlanReady, generate, setProfileEdit, setError,
-    simpleAccount, setSimpleAccount, content, modeDialog, changeMode,
+    dataPage, setDataPage, content, modeDialog, changeMode,
   } = model;
 
   let body;
@@ -53,7 +53,7 @@ export default function FitPage({ settings = false }: { settings?: boolean }) {
           ? <ScreeningForm id={profile.id} onSaved={load} />
           : <ConsentForm id={profile.id} version={status.consent_version} onSaved={load} />}
     </>;
-    body = !edit && (stage === "consent" || stage === "profile")
+    body = !simple && !edit && (stage === "consent" || stage === "profile")
       ? <PlanSetup step={setupStep[stage]}>{form}</PlanSetup> : form;
   } else if (!plan && status.plan_status === "stopped") {
     body = <section className="panel setup-card flow">
@@ -104,7 +104,7 @@ export default function FitPage({ settings = false }: { settings?: boolean }) {
       }
       setError("");
     }}>{simple ? easy.back : settings ? easy.settings : t.setup.cancelEdit}</button>
-      : simple && simpleAccount ? <button className="secondary" type="button" onClick={() => setSimpleAccount(false)}>{easy.back}</button>
+      : dataPage ? <button className="secondary" type="button" onClick={() => setDataPage(dataPage === "withdraw" ? "data" : undefined)}>{easy.back}</button>
         : simple || (!settings && !plan) ? <Link className={simple ? "text-button" : "secondary"} href={settings ? "/app" : "/account"}>
           {settings ? easy.back : easy.settings}
         </Link> : undefined

@@ -2,7 +2,7 @@ from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
 Provider = Literal["google", "apple"]
-OAuthPurpose = Literal["login", "link", "delete"]
+OAuthPurpose = Literal["login", "link", "delete", "withdraw"]
 
 
 # nnkienn: danh tính đã xác minh với mã Apple mã hóa, chỉ adapter đọc được mã

@@ -8,10 +8,10 @@ from app.application.training.exercise_swaps import (
     replace_painful_exercises,
     swap_current_exercise,
 )
-from app.application.training.training_plan import Plan, active_plan_locked
+from app.application.training.training_plan import Plan, PlanSession, active_plan_locked
 from app.domain.auth.accounts import Actor
 from app.domain.errors import HealthConflict
-from app.domain.health.profile import HealthProfile, PlanSession
+from app.domain.health.profile import HealthProfile
 from app.domain.ports.health import HealthStore
 from app.domain.training.progression import Prescription, SetLog
 from app.domain.training.workout import (
@@ -44,12 +44,12 @@ def workout_items(session: PlanSession, excluded: frozenset[str]) -> tuple[Worko
 # nnkienn: tìm buổi gần nhất sau ngày địa phương có ít nhất một bài có thể tập
 def select_next_workout(
     plan: Plan, today: date, excluded: frozenset[str],
-) -> tuple[date, tuple[WorkoutExercise, ...]] | None:
+) -> tuple[PlanSession, tuple[WorkoutExercise, ...]] | None:
     for session in sorted(plan.sessions, key=lambda session: session.day):
-        if session.day > today and session.status != "skipped" and (
+        if session.day > today and session.status == "upcoming" and (
             items := workout_items(session, excluded)
         ):
-            return session.day, items
+            return session, items
     return None
 
 
@@ -65,14 +65,16 @@ class TodayWorkoutService:
         async with self.store.transaction():
             await self.store.lock_profile(actor.profile_id)
             view, workout, health, plan = await self.workout_locked(actor.profile_id)
-            if not preview or health is None or plan is None:
+            if health is None or plan is None:
                 return view
-            return await self._with_preview(actor.profile_id, view, workout, health, plan)
+            if not preview and view.status not in ("rest_day", "skipped"):
+                return view
+            return await self._with_preview(actor.profile_id, view, workout, health, plan, preview)
 
     # nnkienn: dùng dữ liệu đã khóa cho bản xem trước ngày tập và ngày kế tiếp
     async def _with_preview(
         self, profile_id: UUID, view: TodayWorkout, workout: Workout | None,
-        health: HealthProfile, plan: Plan,
+        health: HealthProfile, plan: Plan, preview: bool = True,
     ) -> TodayWorkout:
         if workout is not None and view.status in ("ready", "rest"):
             return replace(view, preview=await self._preview(health, plan, view.day, workout.items))
@@ -81,10 +83,13 @@ class TodayWorkoutService:
                 plan, view.day, await self.store.pain_exercise_ids(profile_id),
             )
             if upcoming:
-                day, items = upcoming
-                return replace(view, next=NextWorkout(
-                    day, await self._preview(health, plan, day, items),
-                ))
+                session, items = upcoming
+                if plan.can_pull_forward(session, view.day):
+                    view = replace(view, pull_forward_session_id=session.id, revision=plan.revision)
+                if preview:
+                    return replace(view, next=NextWorkout(
+                        session.day, await self._preview(health, plan, session.day, items),
+                    ))
         return view
 
     # nnkienn: dùng chung minh họa, vị trí buổi và liều tập trong bản xem trước
@@ -208,16 +213,21 @@ class TodayWorkoutService:
         self, profile_id: UUID
     ) -> tuple[TodayWorkout, Workout | None, HealthProfile | None, Plan | None]:
         health, screening, day, plan = await active_plan_locked(self.store, profile_id)
-        stop = await self.store.workout_stop(profile_id, day) if health else None
+        logged = await self.store.workouts_on(profile_id, day) if health else {}
+        reasons = {record.stopped for record in logged.values()}
+        stop = "urgent" if "urgent" in reasons else "pain" if "pain" in reasons else None
         if stop or screening and screening.result == "stop":
             return TodayWorkout(day, "stopped", stopped=stop or "screening"), None, health, plan
+        for plan_id, record in logged.items():
+            if record.phase() == "complete":
+                return workout_view(day, plan_id, record), None, health, plan
         if plan is None:
             return TodayWorkout(day, "no_plan"), None, health, None
         if plan.today_session is None:
             return TodayWorkout(day, "rest_day"), None, health, plan
         if plan.today_session.status == "skipped":
             return TodayWorkout(day, "skipped", plan.id, plan.revision), None, health, plan
-        workout = await self.store.workout(plan.id, day)
+        workout = logged.get(plan.id)
         if workout is None:
             excluded = await self.store.pain_exercise_ids(profile_id)
             items = workout_items(plan.today_session, excluded)
