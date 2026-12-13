@@ -29,14 +29,14 @@ export function WeeklyShare({ profileId, day }: { profileId: string; day: string
     }
   }
 
-  return card ? <ShareOptions card={card} close={() => setCard(undefined)} /> : <>
+  return card ? <ShareOptions profileId={profileId} card={card} close={() => setCard(undefined)} /> : <>
     {error && <Notice text={error} alert />}
     <Button title={t.shareWeek.open} variant="water" busy={busy} onPress={open} />
   </>;
 }
 
 // nnkienn: chỉ chia sẻ đúng những dòng đã xem trước, không lưu tên vào hồ sơ
-function ShareOptions({ card, close }: { card: Card; close: () => void }) {
+function ShareOptions({ profileId, card, close }: { profileId: string; card: Card; close: () => void }) {
   const { t, locale } = useLanguage();
   const copy = t.shareWeek;
   const styles = useFitStyles();
@@ -62,7 +62,12 @@ function ShareOptions({ card, close }: { card: Card; close: () => void }) {
     setFailed(false);
     try {
       const result = await Share.share({ message });
-      if (result.action === Share.sharedAction) close();
+      if (result.action === Share.sharedAction) {
+        void nativeApiForProfile(profileId).POST("/profiles/{profile_id}/events", {
+          params: { path: { profile_id: profileId } }, body: { kind: "card_shared" },
+        }).catch(() => undefined);
+        close();
+      }
     } catch {
       setFailed(true);
     } finally {

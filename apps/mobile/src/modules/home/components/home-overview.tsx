@@ -2,13 +2,11 @@ import { useState } from "react";
 import { router } from "expo-router";
 import { View,RefreshControl,useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Text, TextInput } from "@/components/ui/typography";
-import { apiData, formatPlanDate, simpleActivity, simpleTodayChoices, todayAction, todayBriefText, type components } from "@nyxara-fit/shared";
-import { ButtonSurface,Button,Icon,Notice,Screen,useFitStyles } from "@/components/ui/primitives";
+import { Text } from "@/components/ui/typography";
+import { formatPlanDate, simpleTodayChoices, todayAction, todayBriefText } from "@nyxara-fit/shared";
+import { ButtonSurface,Button,Icon,Notice,Screen } from "@/components/ui/primitives";
 import { FitTabBar } from "@/components/navigation/fit-tab-bar";
 import { FitTopBar } from "@/components/navigation/fit-top-bar";
-import { nativeApi, nativeError } from "@/client/api";
-import { useLanguage } from "@/components/localization/language";
 import { WorkoutChoice } from "@/modules/workout/components/workout-controls";
 import { NutritionSummary,NutritionSkeleton } from "@/modules/journal/components/nutrition-summary";
 
@@ -68,7 +66,7 @@ export function HomeOverview({ model }: { model: ReturnType<typeof useHome> & { 
     <View style={[styles.panel, { marginTop: top }]}>
       <Text accessibilityRole="header" style={ui.simpleTitle}>{choices[step]}</Text>
       {caution}
-      {step === "activity" ? <SimpleActivity back={() => setStep("home")} saved={() => {
+      {step === "activity" ? <FreeActivity simple back={() => setStep("home")} onChange={() => {
         habit.retry(); week.retry(); setSaved(true); setStep("home");
       }} /> : <>
         {waterError && <Notice text={waterError} alert large />}
@@ -179,56 +177,4 @@ export function HomeOverview({ model }: { model: ReturnType<typeof useHome> & { 
     </Screen>
     <FitTabBar active="today" />
   </View>;
-}
-
-
-// nnkienn: lựa chọn chữ lớn cho một lần ghi vận động, không mở danh sách xóa
-function SimpleActivity({ back, saved }: { back: () => void; saved: () => void }) {
-  const { t, easy } = useLanguage();
-  const styles = useFitStyles();
-  const copy = t.freeActivity;
-  const [kind, setKind] = useState<components["schemas"]["ActivityInput"]["kind"]>("walking");
-  const [level, setLevel] = useState<components["schemas"]["ActivityInput"]["intensity"]>(null);
-  const [name, setName] = useState("");
-  const [minutes, setMinutes] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const { kinds, levels, body } = simpleActivity(t, kind, minutes, level, name);
-
-  // nnkienn: chờ xác nhận lưu rồi trở về Hôm nay
-  async function save() {
-    if (!body || busy) return;
-    setBusy(true);
-    try {
-      apiData(await nativeApi.POST("/activity-logs", { body }));
-      saved();
-    } catch (failure) {
-      setError(nativeError(failure, t));
-      setBusy(false);
-    }
-  }
-
-  return <>
-    <Text style={styles.simpleBody}>{copy.kind}</Text>
-    <View accessibilityRole="radiogroup" accessibilityLabel={copy.kind} style={{ gap: 8 }}>
-      {kinds.map(key => <WorkoutChoice large key={key} label={copy.kinds[key]} checked={kind === key}
-        disabled={busy} onPress={() => { setKind(key); setLevel(null); }} />)}
-    </View>
-    {kind === "other" && <>
-      <Text style={styles.simpleBody}>{copy.name}</Text>
-      <TextInput style={[styles.input, styles.simpleInput]} accessibilityLabel={copy.name} maxLength={60}
-        editable={!busy} value={name} onChangeText={setName} />
-    </>}
-    <Text style={styles.simpleBody}>{copy.duration}</Text>
-    <TextInput style={[styles.input, styles.simpleInput]} accessibilityLabel={copy.duration} keyboardType="number-pad"
-      editable={!busy} value={minutes} onChangeText={setMinutes} />
-    <Text style={styles.simpleBody}>{copy.intensity}</Text>
-    <View accessibilityRole="radiogroup" accessibilityLabel={copy.intensity} style={{ gap: 8 }}>
-      {levels.map(key => <WorkoutChoice large key={key ?? "none"} label={key ? copy.levels[key] : copy.clear}
-        checked={key === level} disabled={busy} onPress={() => setLevel(key)} />)}
-    </View>
-    {error && <Notice text={error} alert large />}
-    <Button title={copy.save} large busy={busy} disabled={!body} onPress={save} />
-    <Button title={easy.back} large variant="secondary" disabled={busy} onPress={back} />
-  </>;
 }

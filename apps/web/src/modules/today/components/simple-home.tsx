@@ -3,15 +3,13 @@
 import { useFitCopy } from "@/i18n/copy";
 import { useRouter } from "@/i18n/navigation";
 import { useEffect, useRef, useState } from "react";
-import { apiData, simpleActivity, simpleTodayChoices, todayAction, type components } from "@nyxara-fit/shared";
-import { browserApi, errorText } from "@/client/api";
+import { simpleTodayChoices, todayAction, type components } from "@nyxara-fit/shared";
+import { FreeActivity } from "@/modules/workout/components/free-activity";
 import { Loading, Notice } from "@/components/layout/shell";
 import { useActivityReport, weekProgressText } from "@/modules/journal/use-activity-report";
 import { useTodayWorkout } from "@/modules/workout/use-today-workout";
 import { useQuickWater } from "./dashboard";
 import { HabitTreeCard, useHabitTree } from "./habit-tree";
-
-type Activity = components["schemas"]["ActivityInput"];
 
 // nnkienn: một lựa chọn, một nút mở và một nút tưới khi đủ việc
 export function SimpleHome({ profileId, health }: { profileId: string; health: components["schemas"]["HealthStatus"] }) {
@@ -46,7 +44,7 @@ export function SimpleHome({ profileId, health }: { profileId: string; health: c
     <section className="flow simple-home-card">
       <h1 ref={heading} tabIndex={-1}>{step === "home" ? easy.home : choices[step]}</h1>
       {caution && <Notice status="alert">{caution}</Notice>}
-      {step === "activity" && <SimpleActivity back={() => setStep("home")} saved={() => {
+      {step === "activity" && <FreeActivity simple back={() => setStep("home")} onChange={() => {
         habit.retry(); retry(); setSaved(true); setStep("home");
       }} />}
       {step === "water" && <>
@@ -86,51 +84,4 @@ export function SimpleHome({ profileId, health }: { profileId: string; health: c
       </section>
     </>}
   </div>;
-}
-
-// nnkienn: nhập bằng lựa chọn và ô số, chỉ có Lưu và Quay lại
-function SimpleActivity({ back, saved }: { back: () => void; saved: () => void }) {
-  const { t, easy } = useFitCopy();
-  const copy = t.freeActivity;
-  const [kind, setKind] = useState<Activity["kind"]>("walking");
-  const [level, setLevel] = useState<Activity["intensity"]>(null);
-  const [name, setName] = useState("");
-  const [minutes, setMinutes] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const { kinds, levels, body } = simpleActivity(t, kind, minutes, level, name);
-
-  // nnkienn: chỉ làm mới vườn sau khi máy chủ đã lưu
-  async function save() {
-    if (!body || busy) return;
-    setBusy(true);
-    try {
-      apiData(await browserApi.POST("/activity-logs", { body }));
-      saved();
-    } catch (failure) {
-      setError(errorText(failure, t.error, t.offline));
-      setBusy(false);
-    }
-  }
-
-  return <form className="flow" onSubmit={event => { event.preventDefault(); void save(); }}>
-    <fieldset disabled={busy}><legend>{copy.kind}</legend>
-      {kinds.map(key => <label className="check" key={key}>
-        <input type="radio" name="kind" checked={key === kind} onChange={() => { setKind(key); setLevel(null); }} />
-        {copy.kinds[key]}
-      </label>)}
-    </fieldset>
-    {kind === "other" && <label>{copy.name}<input required disabled={busy} maxLength={60} value={name} onChange={event => setName(event.target.value)} /></label>}
-    <label>{copy.duration}<input type="number" inputMode="numeric" min={1} max={600} required disabled={busy}
-      value={minutes} onChange={event => setMinutes(event.target.value)} /></label>
-    <fieldset disabled={busy}><legend>{copy.intensity}</legend>
-      {levels.map(key => <label className="check" key={key ?? "none"}>
-        <input type="radio" name="level" checked={key === level} onChange={() => setLevel(key)} />
-        {key ? copy.levels[key] : copy.clear}
-      </label>)}
-    </fieldset>
-    {error && <Notice status="alert">{error}</Notice>}
-    <button className="button" disabled={!body || busy}>{copy.save}</button>
-    <button className="secondary" type="button" disabled={busy} onClick={back}>{easy.back}</button>
-  </form>;
 }

@@ -17,6 +17,7 @@ import { useConfirmDialog } from "@/components/ui/confirm-dialog";
 import { authorize, availableProviders, type Provider } from "@/modules/auth/services/provider-login";
 import { useNutritionQueue } from "@/modules/journal/hooks/use-nutrition-queue";
 import { resumeQueuedPhotos } from "@/modules/journal/services/nutrition-sync";
+import { LegalLinks } from "@/modules/health/components/legal-links";
 import { RescuePreference } from "./rescue-preference";
 
 // nnkienn: cả hàng có thể bấm và trạng thái nhấn rõ trên thiết bị cảm ứng
@@ -90,6 +91,7 @@ export function HomeSettings({ model }: { model: ReturnType<typeof useHome> & { 
             <SettingRow divided title={t.logout} detail={t.settings.logoutHint} onPress={confirmSignOut} disabled={busy} />
           </View>
         </View>
+        <LegalLinks simple={false} />
       </> : view === "device" && <View style={[styles.panel, settingsStyles.list]}>
         <SettingRow title={lock.enabled ? t.security.disableBiometrics : t.security.enableBiometrics}
           onPress={async () => { setError(await lock.toggle()); }} disabled={busy} />
@@ -123,6 +125,7 @@ export function HomeSettings({ model }: { model: ReturnType<typeof useHome> & { 
       <Text accessibilityRole="header" style={styles.title}>{title}</Text>
       {!!error && <Notice text={error} alert large />}
       {view === "settings" && <Text style={styles.simpleBody}>{t.entry.simple}</Text>}
+      {view === "settings" && <LegalLinks simple />}
       <SimpleSettings key={view} title={title} choices={choices} busy={busy} />
     </Screen>;
 }

@@ -50,6 +50,7 @@ services:
     environment:
       FIT_API_URL: http://api:8000
       AUTH_PUBLIC_WEB_URL: ${AUTH_PUBLIC_WEB_URL}
+      FIT_CONTACT_EMAIL: ${FIT_CONTACT_EMAIL:-}
       # Next chỉ lấy IP người dùng từ CF-Connecting-IP khi request đến từ cloudflared.
       FIT_WEB_TRUSTED_PROXIES: 10.89.40.11
     depends_on:

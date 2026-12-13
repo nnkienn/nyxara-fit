@@ -118,5 +118,9 @@ export default function LandingPage({ locale }: { locale: Locale }) {
         <PublicEntryLink locale={locale} label={copy.startPlan} />
       </div>
     </section>
+    <footer className="landing-wrap actions py-4">
+      <Link href={localizedPaths.privacy[locale]} className="landing-text-link">{t.legal.privacy.title}</Link>
+      <Link href={localizedPaths.terms[locale]} className="landing-text-link">{t.legal.terms.title}</Link>
+    </footer>
   </PublicShell>;
 }

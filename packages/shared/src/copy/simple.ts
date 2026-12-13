@@ -4,6 +4,7 @@ export const simple = {
     coach: "Lần nhắn cho mình", estimates: "Lần ước tính món ăn",
     exhausted: "Hôm nay đã hết lượt, mai mình thử lại nhé!",
   },
+  freeActivity: { confirm: "Mình lưu lần vận động này nhé?" },
   home: "Hôm nay bạn muốn làm gì?",
   start: "Bắt đầu",
   back: "Quay lại",

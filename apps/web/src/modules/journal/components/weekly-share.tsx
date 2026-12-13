@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { apiData } from "@nyxara-fit/shared";
 import { browserApi } from "@/client/api";
 import { NavIcon, Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
@@ -60,6 +61,14 @@ function ShareOptions({ day, close }: { day: string; close: () => void }) {
   </form>;
 }
 
+// nnkienn: gửi riêng loại sự kiện, không chờ mạng trong thao tác chia sẻ
+async function recordShare() {
+  const profile = apiData(await browserApi.GET("/profiles/me"));
+  await browserApi.POST("/profiles/{profile_id}/events", {
+    params: { path: { profile_id: profile.id } }, body: { kind: "card_shared" },
+  });
+}
+
 // nnkienn: dùng đúng tệp đang xem trước và hủy ảnh cũ ngay khi đổi lựa chọn
 function CardPreview({ body, story }: { body: string; story: boolean }) {
   const { t } = useFitCopy();
@@ -114,9 +123,11 @@ function CardPreview({ body, story }: { body: string; story: boolean }) {
     {canShare && !shareFailed ? <button type="button" className="button" onClick={async () => {
       try {
         await navigator.share({ files });
+        void recordShare().catch(() => undefined);
       } catch (failure) {
         if (!(failure instanceof DOMException && failure.name === "AbortError")) setShareFailed(true);
       }
-    }}>{copy.share}</button> : <a className="button" href={image.url} download={image.file.name}>{copy.download}</a>}
+    }}>{copy.share}</button> : <a className="button" href={image.url} download={image.file.name}
+      onClick={() => void recordShare().catch(() => undefined)}>{copy.download}</a>}
   </>;
 }

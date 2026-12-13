@@ -88,7 +88,7 @@ class WorkoutSwapInput(WorkoutActionInput):
 async def get_today_workout(
     actor: CurrentActor, service: TodayWorkouts, preview: bool = False,
 ) -> TodayWorkout:
-    return await service.today_workout(actor, preview)
+    return await service.today_workout(actor, preview, mark_active=True)
 
 
 # nnkienn: đọc danh sách thay thế cho bài đang mở ở buổi tập hôm nay

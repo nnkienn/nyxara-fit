@@ -175,3 +175,34 @@ def summarize(days: tuple[ReportDay, ...]) -> ReportTotals:
         pain_reports=(None if any(day.pain_reports is None for day in days)
                       else sum(day.pain_reports or 0 for day in days)),
     )
+
+
+EventKind = Literal["card_shared", "invite_sent"]
+
+
+# nnkienn: số đăng ký tính từ thứ Hai
+@dataclass(frozen=True)
+class WeeklyRegistrations:
+    week_start: date
+    registrations: int
+
+
+# nnkienn: để trống tỷ lệ khi nhóm chưa tới ngày đo
+@dataclass(frozen=True)
+class RetentionCohort:
+    day: date
+    registrations: int
+    d1_pct: float | None
+    d7_pct: float | None
+    d30_pct: float | None
+
+
+# nnkienn: chỉ trả số tổng hợp cho quản trị viên
+@dataclass(frozen=True)
+class ProductMetrics:
+    dau: int
+    wau: int
+    meal_and_movement_pct: float | None
+    card_shared_pct: float | None
+    weekly: list[WeeklyRegistrations]
+    cohorts: list[RetentionCohort]
