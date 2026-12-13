@@ -5,6 +5,8 @@ from app.domain.auth.accounts import Actor
 from app.domain.errors import EmailVerificationRequired, Forbidden, NotFound
 
 ProfileAction = Literal[
+    "export_data",
+    "withdraw_consent",
     "read",
     "update",
     "family",
@@ -46,7 +48,6 @@ MANAGED_PROFILE_ACTIONS: set[ProfileAction] = {
     "family",
     "read_report",
     "managed_account",
-    "write_health_consent",
     "write_health_profile",
     "write_screening",
     "create_plan",

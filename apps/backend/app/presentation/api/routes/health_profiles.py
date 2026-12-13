@@ -2,7 +2,7 @@ from datetime import date, time
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field, StrictBool, StringConstraints, field_validator
 
 from app.domain.health.profile import (
@@ -15,8 +15,10 @@ from app.domain.health.profile import (
 )
 from app.domain.nutrition.targets import ActivityLevel, Goal, Sex, Targets
 from app.domain.training.exercises import Joint
-from app.presentation.api.auth_dependencies import CurrentActor
+from app.presentation.api.auth_dependencies import Auth, CurrentActor, is_mobile
 from app.presentation.api.dependencies import HealthProfiles
+from app.presentation.api.routes.auth import DeleteAccountRequest, ManagedLoginRequest
+from app.presentation.api.routes.oauth import OAuth, OAuthCompleteRequest
 
 router = APIRouter(tags=["Sức khỏe"])
 
@@ -79,6 +81,40 @@ async def get_health(
     profile_id: UUID, actor: CurrentActor, service: HealthProfiles,
 ) -> HealthStatus:
     return await service.status(actor, profile_id)
+
+
+# nnkienn: tệp riêng tư trả thẳng cho chính chủ, không lưu trên máy chủ hay bộ nhớ đệm
+@router.get("/profiles/{profile_id}/data", operation_id="downloadMyData")
+async def download_data(
+    profile_id: UUID, actor: CurrentActor, service: HealthProfiles, response: Response,
+) -> dict[str, object]:
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Content-Disposition"] = 'attachment; filename="nyxara-fit.json"'
+    return await service.export_data(actor, profile_id)
+
+
+# nnkienn: nhận bằng chứng đăng nhập lại theo phương thức của chính chủ
+@router.post("/profiles/{profile_id}/withdraw-consent", status_code=204,
+             operation_id="withdrawHealthConsent")
+async def withdraw_consent(
+    profile_id: UUID, actor: CurrentActor, service: Auth, request: Request, oauth: OAuth,
+    payload: DeleteAccountRequest | OAuthCompleteRequest | ManagedLoginRequest,
+) -> None:
+    photos = request.app.state.photo_cache
+    if isinstance(payload, ManagedLoginRequest):
+        await service.withdraw_consent(actor, profile_id, photos, pairing=payload.code)
+        return
+    code = payload.code.get_secret_value() if payload.code else None
+    if isinstance(payload, OAuthCompleteRequest):
+        identity = await oauth.complete(
+            payload.state, payload.verifier, "withdraw", session_id=str(actor.session_id),
+            mobile=is_mobile(request), apple_code=payload.apple_code,
+        )
+        await service.withdraw_consent(actor, profile_id, photos, identity=identity, code=code)
+    else:
+        await service.withdraw_consent(
+            actor, profile_id, photos, password=payload.password.get_secret_value(), code=code,
+        )
 
 
 # nnkienn: xác nhận đồng ý trước khi hỏi dữ liệu sức khỏe

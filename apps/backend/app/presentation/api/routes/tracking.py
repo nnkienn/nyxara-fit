@@ -7,6 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from app.application.health.profile import photo_write
 from app.application.nutrition.food_tracking_photos import WeightPhotoReading
 from app.application.tracking.today_brief import TodayBrief
 from app.application.tracking.weekly_card import WeeklyCard, weekly_card
@@ -186,6 +187,7 @@ async def recognize_weight_photo(
     return await request.app.state.photo_cache.recognize(
         actor.profile_id, "weight-v1", image, WeightPhotoReading,
         partial(service.recognize_photo, vision, image),
+        photo_write(service.health, actor.profile_id),
     )
 
 

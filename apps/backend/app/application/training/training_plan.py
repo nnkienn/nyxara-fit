@@ -36,6 +36,7 @@ from app.domain.training.progression import Prescription
 from app.domain.training.workout import ExerciseAlternative, ExerciseAlternatives
 
 NO_EXERCISE = "Chưa có bài phù hợp cho phần này."
+CANNOT_MOVE = "Buổi này đã bắt đầu hoặc tuần này không còn ngày trống."
 STALE_PLAN = "Lộ trình vừa thay đổi. Hãy tải lại để tiếp tục."
 ADDED_EXPLANATION = "Bài bạn tự thêm, đã lọc theo hồ sơ, sàng lọc và dụng cụ."
 MAX_SESSION_ITEMS = 8
@@ -57,6 +58,13 @@ class Plan(StoredPlan):
     available_days: tuple[date, ...]
     sessions: tuple[PlanSession, ...]
     today_session: PlanSession | None = None
+
+    # nnkienn: chỉ kéo buổi chưa tập về ngày trống hoặc ngày vừa chủ động chọn nghỉ
+    def can_pull_forward(self, session: PlanSession, today: date) -> bool:
+        return session.status == "upcoming" and session.editable and (
+            today in self.available_days
+            or (self.today_session is not None and self.today_session.can_undo_skip)
+        )
 
 
 # nnkienn: buổi đã hoàn thành luôn được ghi nhận, kể cả ngay hôm nay
@@ -92,7 +100,7 @@ async def with_today(store: HealthStore, profile_id: UUID, plan: StoredPlan, tod
             item.day, item.items, item.id,
             editable=item.day >= today and unlocked,
             can_reschedule=bool(available) and unlocked,
-            can_undo_skip=skipped_on == today,
+            can_undo_skip=skipped_on == today and not phases,
             status="skipped" if skipped_on else session_status(
                 item.day, today, "complete" in phases, "ended" in phases,
             ),
@@ -251,8 +259,6 @@ class TrainingPlanService:
         session = next((session for session in plan.sessions if session.id == session_id), None)
         if session is None:
             raise NotFound("Không tìm thấy buổi tập trong lộ trình hiện hành.")
-        if moving and not session.can_reschedule:
-            raise HealthConflict("Buổi này đã bắt đầu hoặc tuần này không còn ngày trống.")
         if undo_skip and not session.can_undo_skip:
             raise HealthConflict("Chỉ hoàn tác được trong ngày bạn chọn nghỉ.")
         if not moving and not undo_skip and not session.editable:
@@ -286,6 +292,8 @@ class TrainingPlanService:
             _, _, plan, session = await self._editable_session(
                 profile_id, session_id, moving=True,
             )
+            if not session.can_reschedule:
+                raise HealthConflict(CANNOT_MOVE)
             return SessionSchedule(
                 plan.id, plan.revision, session.id, session.day, plan.available_days,
             )
@@ -301,14 +309,22 @@ class TrainingPlanService:
             )
             if plan.revision != revision:
                 raise HealthConflict(STALE_PLAN)
+            swap = (
+                plan.today_session if actor.profile_id == profile_id and new_day == today
+                and plan.can_pull_forward(session, today) else None
+            )
+            if not swap and not session.can_reschedule:
+                raise HealthConflict(CANNOT_MOVE)
             if session.day == new_day and new_day >= today:
                 return plan
-            if new_day not in plan.available_days:
+            if not swap and new_day not in plan.available_days:
                 raise HealthConflict("Hãy chọn một ngày còn trống trong tuần hiện tại.")
-            await self.store.reschedule(plan.id, session.id, new_day)
+            days = {session.id: new_day}
+            if swap:
+                days[swap.id] = session.day
+            await self.store.reschedule(plan.id, session, new_day, swap.id if swap else None)
             sessions = tuple(sorted((
-                replace(item, day=new_day) if item.id == session.id else item
-                for item in plan.sessions
+                replace(item, day=days.get(item.id, item.day)) for item in plan.sessions
             ), key=lambda item: item.day))
             return await with_today(
                 self.store, profile_id,

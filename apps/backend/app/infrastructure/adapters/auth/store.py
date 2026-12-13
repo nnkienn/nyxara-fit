@@ -34,6 +34,7 @@ from app.infrastructure.adapters.auth.models import (
     totp_factors,
     users,
 )
+from app.infrastructure.adapters.health.models import health_consents
 
 
 # nnkienn: lưu tài khoản và khoá các thay đổi phiên theo từng người dùng
@@ -278,6 +279,13 @@ class SQLAuthStore:
                 )
             )
 
+    # nnkienn: dùng cùng CASCADE như xoá tài khoản, giữ mã hồ sơ, tên và chế độ giao diện
+    async def reset_profile(self, profile_id: UUID) -> None:
+        row = (await self.db.execute(
+            delete(profiles).where(profiles.c.id == profile_id).returning(profiles)
+        )).mappings().one()
+        await self.db.execute(insert(profiles).values(row))
+
     # nnkienn: tuần tự hoá đổi mật khẩu và thu hồi phiên theo tài khoản
     async def _get_account(self, query: Select, lock: bool) -> Account | None:
         if lock:
@@ -400,10 +408,18 @@ class SQLAuthStore:
         return frozenset(result)
 
     # nnkienn: chỉ hiện hồ sơ con được quản lý bởi tài khoản đang gọi
-    async def managed_profiles(self, manager_id: UUID) -> list[ManagedProfile]:
+    async def managed_profiles(
+        self, manager_id: UUID, consent_version: str,
+    ) -> list[ManagedProfile]:
         owned = await self.managed_profile_ids(manager_id)
         rows = await self.db.execute(
-            select(profiles.c.id, profiles.c.display_name)
+            select(
+                profiles.c.id, profiles.c.display_name,
+                ~exists(select(1).where(
+                    health_consents.c.profile_id == profiles.c.id,
+                    health_consents.c.version == consent_version,
+                )),
+            )
             .where(profiles.c.id.in_(owned))
             .order_by(profiles.c.display_name, profiles.c.id)
         )
@@ -437,7 +453,7 @@ class SQLAuthStore:
         await self.db.execute(
             insert(household_members).values(household_id=household, user_id=user_id)
         )
-        return ManagedProfile(profile_id, display_name)
+        return ManagedProfile(profile_id, display_name, awaiting_consent=True)
 
     # nnkienn: kiểm lại quan hệ hộ và khóa tài khoản con trước mọi thao tác ghi
     async def managed_account(self, manager_id: UUID, profile_id: UUID) -> Account | None:

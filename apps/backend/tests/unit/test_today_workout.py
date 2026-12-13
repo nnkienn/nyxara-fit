@@ -26,8 +26,8 @@ def test_select_next_workout():
                 available_days=())
     result = select_next_workout(plan, today, frozenset({"pushup"}))
     assert result is not None
-    day, items = result
-    assert day == today + timedelta(days=2)
+    session, items = result
+    assert session.day == today + timedelta(days=2)
     assert [(item.exercise_id, item.prescription) for item in items] == [("wall-pushup", dose)]
     assert select_next_workout(plan, today, frozenset({"pushup", "wall-pushup"})) is None
     assert select_next_workout(plan, today + timedelta(days=3), frozenset()) is None

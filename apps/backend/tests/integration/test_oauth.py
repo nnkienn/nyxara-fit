@@ -91,6 +91,14 @@ async def test_delete_apple_identity_revokes_provider_first(auth_case, monkeypat
     methods = (await client.get("/auth/methods", headers=headers)).json()
     assert methods == {"password": False, "managed": False, "providers": ["apple"]}
 
+    withdraw = await oauth_flow(client, "apple", "withdraw", headers=headers)
+    profile = response.json()["profile_id"]
+    assert (await client.post(
+        f"/profiles/{profile}/withdraw-consent", headers=headers, json=withdraw,
+    )).status_code == 204
+    revoke.assert_not_awaited()
+    assert (await client.get("/auth/methods", headers=headers)).json() == methods
+
     # Apple web form_post dùng chung flow state và liên kết cùng subject.
     delete = await oauth_flow(client, "apple", "delete", headers=headers)
     removed = await client.post("/auth/oauth/complete-delete", headers=headers, json=delete)

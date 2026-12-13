@@ -3,16 +3,26 @@ from datetime import date, datetime
 from typing import Protocol
 from uuid import UUID
 
-from app.domain.health.profile import HealthProfile, Plan, PlanItem, Screening, ScreeningAnswers
+from app.domain.health.profile import (
+    HealthProfile,
+    Plan,
+    PlanItem,
+    PlanSession,
+    Screening,
+    ScreeningAnswers,
+)
 from app.domain.nutrition.calories import CalorieReview
 from app.domain.training.catalog import CatalogExercise
-from app.domain.training.workout import Phase, StopReason, Workout
+from app.domain.training.workout import Phase, Workout
 
 
 # nnkienn: đọc và ghi dữ liệu sức khỏe trong giao dịch
 class HealthStore(Protocol):
     def transaction(self) -> AbstractAsyncContextManager: ...
     async def lock_profile(self, profile_id: UUID) -> None: ...
+    # nnkienn: xuất hồ sơ và toàn bộ nhật ký cá nhân
+    async def export_data(self, profile_id: UUID) -> dict[str, object]: ...
+
     async def consent_version(self, profile_id: UUID) -> str | None: ...
     async def save_consent(self, profile_id: UUID, version: str, now: datetime) -> None: ...
     async def ai_consent(self, profile_id: UUID, notice: str) -> bool | None: ...
@@ -47,7 +57,10 @@ class HealthStore(Protocol):
     async def workout_days(
         self, profile_id: UUID, start: date, end: date,
     ) -> dict[date, set[Phase]]: ...
-    async def reschedule(self, plan_id: UUID, session_id: UUID, new_day: date) -> None: ...
+    # nnkienn: dời buổi và đổi chỗ với buổi vừa chọn nghỉ nếu có
+    async def reschedule(
+        self, plan_id: UUID, session: PlanSession, new_day: date, swap_id: UUID | None,
+    ) -> None: ...
     async def save_session_items(
         self, plan_id: UUID, session_id: UUID, items: tuple[PlanItem, ...],
     ) -> None: ...
@@ -58,5 +71,6 @@ class HealthStore(Protocol):
     async def save_workout(
         self, plan_id: UUID, day: date, workout: Workout, now: datetime
     ) -> None: ...
-    async def workout_stop(self, profile_id: UUID, day: date) -> StopReason | None: ...
+    # nnkienn: kiểm tra buổi đã dừng hoặc hoàn thành trên mọi phiên bản trong ngày
+    async def workouts_on(self, profile_id: UUID, day: date) -> dict[UUID, Workout]: ...
     async def pain_exercise_ids(self, profile_id: UUID) -> frozenset[str]: ...

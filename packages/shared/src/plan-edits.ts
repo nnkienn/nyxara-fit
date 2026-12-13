@@ -53,7 +53,7 @@ export async function previewPlanChange(
 }
 
 // nnkienn: áp dụng lựa chọn vào đúng buổi hoặc vị trí với revision từ phản hồi xem trước
-export async function savePlanChange(api: FitApi, change: PlanChange, value: string) {
+export async function savePlanChange(api: FitApi, change: Omit<PlanChange, "options">, value: string) {
   const { path, position, revision } = change;
   if (position === undefined) {
     return apiData(await api.PUT("/plans/{profile_id}/sessions/{session_id}/schedule", {

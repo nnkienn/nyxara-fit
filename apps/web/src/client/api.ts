@@ -39,7 +39,7 @@ async function transport(request: Request): Promise<Response> {
     path === "/api/auth/2fa" || path.startsWith("/api/auth/2fa/") ||
     path === "/api/auth/events" || path.startsWith("/api/auth/change-email") ||
     path === "/api/auth/methods" ||
-    (path.startsWith("/api/auth/oauth/") && ["/link", "/delete", "/complete-link", "/complete-delete"].some(
+    (path.startsWith("/api/auth/oauth/") && ["/link", "/delete", "/withdraw", "/complete-link", "/complete-delete"].some(
       (suffix) => path.endsWith(suffix),
     )) ||
     path.startsWith("/api/auth/managed-profiles") ||

@@ -1,4 +1,5 @@
 from collections.abc import Awaitable, Callable
+from contextlib import AbstractAsyncContextManager
 from hashlib import sha256
 from typing import TypeVar
 from uuid import UUID
@@ -18,10 +19,17 @@ class RedisPhotoCache:
     def __init__(self, redis: Redis) -> None:
         self.redis = redis
 
+    # nnkienn: chỉ xoá kết quả và lựa chọn của hồ sơ này, không xoá khoá đang giữ
+    async def clear_profile(self, profile_id: UUID) -> None:
+        for prefix in ("photo", "meal-photo-first"):
+            async for key in self.redis.scan_iter(match=f"fit:{prefix}:{profile_id}:*"):
+                if not key.endswith(b":lock"):
+                    await self.redis.delete(key)
+
     # nnkienn: khóa theo băm để ảnh gửi đồng thời chỉ gọi model một lần
     async def recognize(
         self, profile_id: UUID, kind: str, image: bytes, result_type: type[Result],
-        read: Callable[[], Awaitable[Result]],
+        read: Callable[[], Awaitable[Result]], write: AbstractAsyncContextManager[None],
     ) -> Result:
         key = f"fit:photo:{profile_id}:{kind}:{sha256(image).hexdigest()}"
         schema = TypeAdapter(result_type)
@@ -34,7 +42,8 @@ class RedisPhotoCache:
                 if cached is not None:
                     return schema.validate_json(cached)
                 result = await read()
-                await self.redis.set(key, schema.dump_json(result), ex=600)
+                async with write:
+                    await self.redis.set(key, schema.dump_json(result), ex=600)
                 return result
         except LockError as error:
             raise PhotoUnavailable("Tạm chưa đọc được ảnh, bạn nhập tay giúp nhé.") from error

@@ -765,7 +765,9 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
 .brand { min-height: 44px; }
 .fit-brand-mascot { width: 32px; height: auto; flex: none; }
 .brand .fit-app-wordmark { font-size: 1.25rem; }
-.simple-mode .bar .actions > :is(.button, .secondary, .text-button) { font-size: 1.25rem; }
+.simple-mode .bar .actions > :is(.button, .secondary, .text-button) { font-size: 1em; }
+.simple-mode fieldset .check { display: flex; align-items: center; gap: .5rem; }
+.simple-mode .check input { min-height: 0; width: 1em; height: 1em; accent-color: var(--fit-primaryStrong); }
 .simple-mode .bar .text-button { --button-border: var(--fit-text); --button-fill: var(--fit-surface); padding-inline: 16px; text-decoration: none; }
 .app-shell .bar .actions { justify-content: flex-end; min-width: 0; }
 .app-shell .bar .secondary { text-align: center; }

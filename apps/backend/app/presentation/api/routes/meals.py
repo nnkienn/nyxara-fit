@@ -15,6 +15,7 @@ from pydantic import (
     model_validator,
 )
 
+from app.application.health.profile import photo_write
 from app.application.nutrition.estimates import NutritionQuote
 from app.application.nutrition.meals import (
     BarcodePortion,
@@ -268,6 +269,7 @@ async def log_meal_photo(
     preview = await state.photo_cache.recognize(
         actor.profile_id, f"meal-v2:{service.dish_catalog.version}", image, MealLog,
         partial(service.recognize_photo, actor, image, state.food_tracking_vision, backup),
+        photo_write(service.health, actor.profile_id),
     )
     review_id = None
     if preview.suggestions:
@@ -275,7 +277,8 @@ async def log_meal_photo(
         first = preview.suggestions[0]
         choice = ("dish:" + first.dish_id if first.dish_id
                   else "name:" + " ".join(terms(first.name)))
-        await state.photo_cache.remember_first_photo_choice(actor.profile_id, review_id, choice)
+        async with photo_write(service.health, actor.profile_id):
+            await state.photo_cache.remember_first_photo_choice(actor.profile_id, review_id, choice)
     return replace(preview, day=day, meal_type=meal_type, photo_review_id=review_id)
 
 

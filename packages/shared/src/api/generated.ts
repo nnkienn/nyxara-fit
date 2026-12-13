@@ -550,6 +550,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/oauth/{provider}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Withdrawal */
+        post: operations["start_withdrawal_auth_oauth__provider__withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/oauth/complete": {
         parameters: {
             query?: never;
@@ -820,6 +837,40 @@ export interface paths {
         /** Save Health */
         put: operations["saveHealthProfile"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profiles/{profile_id}/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Data */
+        get: operations["downloadMyData"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profiles/{profile_id}/withdraw-consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw Consent */
+        post: operations["withdrawHealthConsent"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2758,6 +2809,8 @@ export interface components {
             id: string;
             /** Display Name */
             display_name: string | null;
+            /** Awaiting Consent */
+            awaiting_consent: boolean;
         };
         /** ManagedProfileRequest */
         ManagedProfileRequest: {
@@ -3850,6 +3903,8 @@ export interface components {
             skipped?: boolean;
             preview?: components["schemas"]["WorkoutPreview"] | null;
             next?: components["schemas"]["NextWorkout"] | null;
+            /** Pull Forward Session Id */
+            pull_forward_session_id?: string | null;
         };
         /** TotpDisableRequest */
         TotpDisableRequest: {
@@ -5171,6 +5226,41 @@ export interface operations {
             };
         };
     };
+    start_withdrawal_auth_oauth__provider__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "google" | "apple";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OAuthStartRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OAuthStart"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     complete_login_auth_oauth_complete_post: {
         parameters: {
             query?: never;
@@ -5718,6 +5808,72 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["HealthProfileInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    downloadMyData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdrawHealthConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteAccountRequest"] | components["schemas"]["OAuthCompleteRequest"] | components["schemas"]["ManagedLoginRequest"];
             };
         };
         responses: {

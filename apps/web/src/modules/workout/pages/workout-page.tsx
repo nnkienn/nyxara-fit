@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { Link, useRouter } from "@/i18n/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { apiData, FitApiError, formatPlanDate, formatRestTime, previewWorkoutSwap, shiftCalendarDay, workoutDose, type components } from "@nyxara-fit/shared";
+import { apiData, FitApiError, formatPlanDate, formatRestTime, previewWorkoutSwap, savePlanChange, shiftCalendarDay, workoutDose, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { ConfirmDialog } from "@/components/layout/confirm-dialog";
 import { WorkoutStreak } from "@/modules/journal/components/weekly-nutrition";
@@ -162,13 +162,23 @@ function WorkoutContent() {
   }
 
   // nnkienn: gửi một thao tác, đồng bộ lại khi thiết bị khác đã cập nhật buổi tập
-  async function send(command: Command, version: WorkoutVersion | undefined = workout) {
-    if (!version?.plan_id || sending.current) return;
+  async function send(command: Command | "pullForward", version: WorkoutVersion | undefined = workout) {
+    if (sending.current) return;
     sending.current = true;
     setBusy(true);
     setError("");
     setNotice("");
     try {
+      if (command === "pullForward") {
+        if (!profileId || !workout?.pull_forward_session_id) return;
+        setPlan(await savePlanChange(browserApi, {
+          path: { profile_id: profileId, session_id: workout.pull_forward_session_id },
+          revision: workout.revision ?? 0,
+        }, workout.day));
+        await load();
+        return;
+      }
+      if (!version?.plan_id) return;
       const next = apiData(await browserApi.POST("/workouts/today/actions", {
         params: { query: { preview: !simple } },
         body: { ...command, plan_id: version.plan_id, day: version.day, revision: version.revision ?? 0 },
@@ -504,6 +514,9 @@ function WorkoutContent() {
         </div>
         {error && <Notice status="alert">{error}</Notice>}
         {notice && <Notice>{notice}</Notice>}
+        {!week && workout.pull_forward_session_id && <button type="button" className="button"
+          disabled={busy} onClick={() => send("pullForward")}>{copy.pullForward}</button>}
+        {!week && status === "complete" && <p>{copy.moreActivity}</p>}
         {!week && <FreeActivity key={workout.day} onChange={progress.retry} />}
         {week ? <>
           <section className="panel fit-week-progress" aria-label={copy.weekProgressTitle}>

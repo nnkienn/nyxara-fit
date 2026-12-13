@@ -62,7 +62,13 @@ export default function FamilySettings() {
     setRequiresCode(apiData(factor).enabled);
   }
 
-  useEffect(() => { void load().catch((failure: unknown) => setError(errorText(failure, t.error))); }, []);
+  useEffect(() => {
+    // nnkienn: cập nhật trạng thái khi quay lại sau khi người thân đã đồng ý trên máy khác
+    const refresh = () => { void load().catch((failure: unknown) => setError(errorText(failure, t.error))); };
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [t.error]);
 
   // nnkienn: hiển thị lỗi của đúng thao tác và ngăn gửi đồng thời từ màn này
   async function run(action: () => Promise<void>) {
@@ -139,13 +145,14 @@ export default function FamilySettings() {
       {members.length === 0 && <p className="panel muted">{t.settings.familyEmpty}</p>}
       {members.map((profile) => <section className="panel flow" key={profile.id}>
         <h2>{profile.display_name ?? t.profile}</h2>
+        {profile.awaiting_consent && <Notice>{t.consent.waiting.replace("{name}", profile.display_name ?? t.profile)}</Notice>}
         <div className="actions">
-          <button className="secondary" disabled={busy} aria-expanded={planProfile === profile.id}
+          {!profile.awaiting_consent && <><button className="secondary" disabled={busy} aria-expanded={!profile.awaiting_consent && planProfile === profile.id}
             onClick={() => setPlanProfile(current => current === profile.id ? undefined : profile.id)}>
             {t.planEdit.manage}
           </button>
-          <button className="secondary" disabled={busy} aria-expanded={reportProfile === profile.id}
-            onClick={() => setReportProfile(current => current === profile.id ? undefined : profile.id)}>{t.journal.reports}</button>
+          <button className="secondary" disabled={busy} aria-expanded={!profile.awaiting_consent && reportProfile === profile.id}
+            onClick={() => setReportProfile(current => current === profile.id ? undefined : profile.id)}>{t.journal.reports}</button></>}
           <button className="secondary" disabled={busy} onClick={() => createInvite(profile)}>{t.security.managedInvite}</button>
           <button className="secondary" disabled={busy} onClick={() => revoke(profile)}>{t.security.revokeAll}</button>
           <button className="danger-button" disabled={busy} onClick={() => setRemove(profile)}>{t.security.deleteManaged}</button>

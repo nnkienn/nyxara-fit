@@ -12,6 +12,7 @@ from app.domain.errors import EmailVerificationRequired, NotFound
 @pytest.mark.parametrize(
     ("action", "allowed"),
     [
+        ("write_health_consent", False),
         ("write_meal", False),
         ("write_weight", False),
         ("write_water", False),

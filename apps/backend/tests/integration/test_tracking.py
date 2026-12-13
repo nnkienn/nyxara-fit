@@ -227,12 +227,18 @@ async def test_managed_report_hides_private_nutrition(auth_case):
     created = await client.post(root, headers=manager, json={"display_name": "Bác Hoa"})
     assert created.status_code == 201
     profile_id = created.json()["id"]
-    await prepare_health(client, profile_id, manager)
     invite = await client.post(f"{root}/{profile_id}/invite", headers=manager)
     session = await client.post(
         "/auth/managed-login", headers=MOBILE, json={"code": invite.json()["qr_token"]},
     )
     owner = {"Authorization": f"Bearer {session.json()['access_token']}"}
+    await prepare_health(client, profile_id, owner)
+    data = f"/profiles/{profile_id}/data"
+    for denied in (manager, stranger):
+        assert (await client.get(data, headers=denied)).status_code == 404
+        assert (await client.post(
+            f"/profiles/{profile_id}/withdraw-consent", headers=denied, json={"password": "x"},
+        )).status_code == 404
     activity = await client.post("/activity-logs", headers=owner, json={
         "kind": "pickleball", "minutes": 15,
     })

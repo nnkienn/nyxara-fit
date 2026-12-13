@@ -345,7 +345,19 @@ const english: InterfaceCopy = {
       shoulder_press_machine: "Shoulder press machine",
     },
   },
+  myData: {
+    title: "My data",
+    download: "Download data",
+    saved: "Your data file has been saved.",
+    withdraw: "Withdraw consent",
+    details: "Withdrawing consent deletes your health information, meals, water, weight, training plans, workout and activity logs and photo previews. You keep your account and can give consent again to start over.",
+    before: "Download your data first if you’d like to keep a copy.",
+    confirm: "Withdraw consent and delete your data? This cannot be undone.",
+    pairing: "Ask your family manager for a new sign-in code. Enter it on your device to confirm.",
+    unavailable: "Please sign in on the web to confirm with your linked account.",
+  },
   consent: {
+    waiting: "Waiting for {name} to give consent on their own device",
     title: "Consent to use health information",
     body: "Nyxara Fit stores your health information and screening answers on its servers to calculate targets and build your plan. This step uses your data within Nyxara Fit.",
     choice: "I agree to the use of my health information for these purposes.",
@@ -630,6 +642,8 @@ const english: InterfaceCopy = {
     empty: "You haven’t logged any activities today.", confirm: "Delete this activity?",
   },
   workout: {
+    pullForward: "Do the next workout now",
+    moreActivity: "You’ve finished today’s workout. You can log any extra activity here.",
     // nnkienn: chữ hiển thị ở bản xem trước buổi tập
     sessionPosition: "Workout {number} of {total}", completedSets: "Sets completed: {count}",
     wholeWeek: "This week", startTraining: "Start workout", prescription: "{sets} sets × {reps} reps",

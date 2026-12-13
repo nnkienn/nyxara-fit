@@ -60,4 +60,7 @@ class EstimateStore(Protocol):
 
 # nnkienn: nhận diện ảnh giữ mã xem trước theo đúng hồ sơ, không giữ byte ảnh
 class PhotoReviewStore(Protocol):
+    # nnkienn: xoá mọi bản xem trước khi chủ hồ sơ rút đồng ý
+    async def clear_profile(self, profile_id: UUID) -> None: ...
+
     async def first_photo_choice(self, profile_id: UUID, key: UUID) -> str | None: ...

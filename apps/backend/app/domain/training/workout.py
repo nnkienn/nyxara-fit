@@ -164,6 +164,7 @@ class TodayWorkout:
     skipped: bool = False
     preview: WorkoutPreview | None = None
     next: NextWorkout | None = None
+    pull_forward_session_id: UUID | None = None
 
 
 # nnkienn: lựa chọn thay cùng nhóm động tác để frontend hiện danh sách đã lọc

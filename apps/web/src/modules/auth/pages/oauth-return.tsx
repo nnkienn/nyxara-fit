@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { apiData, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { Notice, Shell } from "@/components/layout/shell";
+import { withdrawConsent } from "@/modules/settings/withdraw-consent";
 import { takeOAuthProof, type OAuthProof } from "../services/oauth";
 
 // nnkienn: nhận lại quyền điều khiển sau xác thực mà không chuyền token qua URL
@@ -38,7 +39,7 @@ export default function OAuthReturn() {
         if (state.purpose === "link") {
           apiData(await browserApi.POST("/auth/oauth/complete-link", { body }));
           window.location.replace(getPathname({ locale, href: "/account/security" }));
-        } else if (state.purpose === "delete") {
+        } else if (state.purpose === "delete" || state.purpose === "withdraw") {
           setRequiresCode(apiData(await browserApi.GET("/auth/2fa")).enabled);
         } else {
           acceptLogin(apiData(await browserApi.POST("/auth/oauth/complete", { body })), state.next);
@@ -56,11 +57,16 @@ export default function OAuthReturn() {
     event.preventDefault();
     if (!proof) return;
     const code = String(new FormData(event.currentTarget).get("code") ?? "").trim();
+    if (proof.purpose === "withdraw" && !await requestConfirmation(t.myData.confirm, t.myData.withdraw)) return;
     if (proof.purpose === "delete" && !await requestConfirmation(t.security.deleteConfirm, t.security.deleteAccount, true)) return;
     setBusy(true);
     setError("");
     try {
-      if (proof.purpose === "delete") {
+      if (proof.purpose === "withdraw" && proof.profileId) {
+        await withdrawConsent(proof.profileId, locale, {
+          state: proof.state, verifier: proof.verifier, code: requiresCode ? code : undefined,
+        });
+      } else if (proof.purpose === "delete") {
         apiData(await browserApi.POST("/auth/oauth/complete-delete", { body: {
           state: proof.state, verifier: proof.verifier, code: requiresCode ? code : undefined,
         } }));
@@ -77,18 +83,20 @@ export default function OAuthReturn() {
   }
 
   const removing = proof?.purpose === "delete" && requiresCode !== undefined;
-  return <Shell><section className="panel narrow flow">
-    <h1>{removing || done ? t.security.deleteTitle : challenge ? t.security.twoFactor : t.login}</h1>
+  const withdrawing = proof?.purpose === "withdraw";
+  return <Shell simple={withdrawing}><section className="panel narrow flow">
+    <h1>{withdrawing ? t.myData.withdraw : removing || done ? t.security.deleteTitle : challenge ? t.security.twoFactor : t.login}</h1>
     {error && <Notice status="alert">{error}</Notice>}
     {done && <Notice>{t.security.deleteDone}</Notice>}
     {busy && <Notice>{t.security.providerWaiting}</Notice>}
-    {(removing || challenge) && !done && <form method="post" className="flow" onSubmit={submit}>
+    {(removing || challenge || (withdrawing && requiresCode !== undefined)) && !done && <form method="post" className="flow" onSubmit={submit}>
+      {withdrawing && <p>{t.myData.details}</p>}
       {removing && <p>{t.security.deleteDetails}</p>}
       {(challenge || requiresCode) && <label>{t.security.twoFactorCode}<input name="code"
         autoComplete="one-time-code" minLength={6} maxLength={16} required /></label>}
-      <button className={removing ? "danger-button" : "button"} disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined}>{removing ? t.security.deleteAccount : t.confirmCode}</button>
+      <button className={removing ? "danger-button" : "button"} disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined}>{withdrawing ? t.myData.withdraw : removing ? t.security.deleteAccount : t.confirmCode}</button>
     </form>}
-    <Link href={removing ? "/delete-account" : "/login"}>{t.back}</Link>
+    <Link className={withdrawing ? "secondary" : undefined} href={withdrawing ? "/account" : removing ? "/delete-account" : "/login"}>{t.back}</Link>
     {confirmation}
   </section></Shell>;
 }

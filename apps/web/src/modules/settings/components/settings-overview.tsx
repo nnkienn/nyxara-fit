@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { MyData } from "./my-data";
 import { localizedPaths } from "@/app/localized-paths";
 import { Link } from "@/i18n/navigation";
 import { NavIcon,Notice } from "@/components/layout/shell";
@@ -16,20 +18,28 @@ import { RescuePreference } from "./rescue-preference";
 // nnkienn: hiển thị tổng quan cài đặt theo chế độ
 export function SettingsOverview({ model }: { model: ReturnType<typeof useFitPage> & { status: NonNullable<ReturnType<typeof useFitPage>["status"]>; profile: NonNullable<ReturnType<typeof useFitPage>["profile"]> } }) {
   const {
-    simple, simpleAccount, t, easy, error, busy, modeDialog, setSimpleAccount, family, stage, setProfileEdit,
+    simple, dataPage, t, easy, error, busy, modeDialog, setDataPage, family, stage, setProfileEdit,
     setEdit, status, familyError, setFamilyAttempt, profile, locale,
   } = model;
+  const [choice, setChoice] = useState("");
+  if (dataPage) return <MyData key={dataPage} id={profile.id} simple={simple} withdraw={dataPage === "withdraw"}
+    onWithdraw={() => setDataPage("withdraw")} />;
   return simple ? <section className="panel setup-card flow">
-    <h1 tabIndex={-1}>{simpleAccount ? t.settings.account : easy.settings}</h1>
+    <h1 tabIndex={-1}>{easy.settings}</h1>
     {error && <Notice status="alert">{error}</Notice>}
-    {simpleAccount ? <>
-      <Link className="secondary" href="/account/security">{t.security.title}</Link>
-      <SignOutButton />
-    </> : <>
-      <p>{t.entry.simple}</p>
-      <button className="button" disabled={busy} aria-haspopup="dialog" onClick={() => modeDialog.current?.showModal()}>{t.entry.changeMode}</button>
-      <button className="secondary" type="button" onClick={() => setSimpleAccount(true)}>{t.settings.account}</button>
-    </>}
+    <fieldset className="flow">
+      <legend>{t.choose}</legend>
+      {[
+        ["mode", t.entry.changeMode], ["data", t.myData.title],
+        ["security", t.security.title], ["logout", t.logout],
+      ].map(([value, label]) => <label key={value} className="check">
+        <input type="radio" name="setting" checked={choice === value} onChange={() => setChoice(value)} />{label}
+      </label>)}
+    </fieldset>
+    {choice === "logout" ? <SignOutButton /> : choice === "security"
+      ? <Link className="button" href="/account/security">{t.coach.continue}</Link>
+      : <button className="button" disabled={busy || !choice}
+          onClick={() => choice === "data" ? setDataPage("data") : modeDialog.current?.showModal()}>{t.coach.continue}</button>}
   </section> : <SettingsLayout section="overview" title={easy.settings} description={t.settings.description} family={family}>
     {error && <Notice status="alert">{error}</Notice>}
     {stage === "ready" && <section className="fit-setting-group" aria-labelledby="fit-settings-health">
@@ -59,6 +69,9 @@ export function SettingsOverview({ model }: { model: ReturnType<typeof useFitPag
     <section className="fit-setting-group" aria-labelledby="fit-settings-account">
       <h2 id="fit-settings-account">{t.settings.account}</h2>
       <div className="fit-setting-list">
+        <button className="fit-setting-row" type="button" onClick={() => setDataPage("data")}>
+          <strong>{t.myData.title}</strong><NavIcon name="forward" />
+        </button>
         <Link className="fit-setting-row" href="/account/security">
           <span><strong>{t.security.title}</strong><small>{t.settings.securityHint}</small></span><NavIcon name="forward" />
         </Link>
