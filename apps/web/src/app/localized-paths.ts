@@ -6,6 +6,8 @@ export const guidePathnames = { vi: "/huong-dan-bat-dau", en: "/getting-started"
 export const localizedPaths = {
   home: { vi: "/", en: "/en" },
   guide: { vi: guidePathnames.vi, en: `/en${guidePathnames.en}` },
+  privacy: { vi: "/privacy", en: "/en/privacy" },
+  terms: { vi: "/terms", en: "/en/terms" },
   login: { vi: "/login", en: "/en/login" },
   forgot: { vi: "/forgot-password", en: "/en/forgot-password" },
   managed: { vi: "/managed-login", en: "/en/managed-login" },
@@ -13,7 +15,7 @@ export const localizedPaths = {
 } as const;
 
 // nnkienn: canonical và hreflang đối ứng cho các URL công khai
-export function localizedAlternates(page: "home" | "guide", locale: Locale) {
+export function localizedAlternates(page: "home" | "guide" | "privacy" | "terms", locale: Locale) {
   const origin = publicSiteUrl();
   if (!origin) return undefined;
   const { vi, en } = localizedPaths[page];

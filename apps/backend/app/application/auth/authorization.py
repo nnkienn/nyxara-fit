@@ -5,6 +5,7 @@ from app.domain.auth.accounts import Actor
 from app.domain.errors import EmailVerificationRequired, Forbidden, NotFound
 
 ProfileAction = Literal[
+    "record_event",
     "export_data",
     "withdraw_consent",
     "read",

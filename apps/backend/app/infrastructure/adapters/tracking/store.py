@@ -1,15 +1,26 @@
 from collections import defaultdict
 from dataclasses import asdict, replace
 from datetime import date, datetime, timedelta
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.errors import NotFound
+from app.domain.numbers import round_half_up
 from app.domain.nutrition.calories import WeighIn
-from app.domain.tracking import FreeActivity, NutritionTotals, ReportDay, WaterDay, WaterEntry
+from app.domain.tracking import (
+    EventKind,
+    FreeActivity,
+    NutritionTotals,
+    ProductMetrics,
+    ReportDay,
+    RetentionCohort,
+    WaterDay,
+    WaterEntry,
+    WeeklyRegistrations,
+)
 from app.domain.training.workout import Workout
 from app.infrastructure.adapters.health.models import plans, workout_logs
 from app.infrastructure.adapters.health.store import workout_schema
@@ -18,6 +29,7 @@ from app.infrastructure.adapters.meals.store import confirmed_meal_totals, macro
 from app.infrastructure.adapters.tracking.models import (
     activity_logs,
     habit_waterings,
+    product_events,
     water_logs,
     weigh_ins,
 )
@@ -251,3 +263,84 @@ class SQLTrackingStore:
                 partial_workouts=sum(session.is_partial() for session in sessions),
             ))
         return tuple(points)
+
+    # nnkienn: sự kiện không có nội dung thẻ hoặc thông tin thiết bị
+    async def record_event(
+        self, profile_id: UUID, kind: EventKind, day: date, now: datetime,
+    ) -> None:
+        await self.db.execute(product_events.insert().values(
+            id=uuid4(), profile_id=profile_id, kind=kind, day=day, created_at=now,
+        ))
+
+    # nnkienn: nhóm theo ngày đăng ký, tính từng hồ sơ đúng một lần trong bảy ngày
+    async def product_metrics(self, now: datetime) -> ProductMetrics:
+        # Đăng ký mật khẩu và đăng nhập liên kết đều ghi registered vào nhật ký tài khoản.
+        registrations = await self.db.execute(text("""
+            WITH registered AS (
+                SELECT user_id, min(created_at) AS created_at
+                FROM auth_events WHERE kind = 'registered' GROUP BY user_id
+            ), cohort AS (
+                SELECT p.id, timezone(zone, r.created_at)::date AS day,
+                       timezone(zone, :now)::date AS today
+                FROM registered r JOIN profiles p ON p.user_id = r.user_id
+                LEFT JOIN health_profiles h ON p.id = h.profile_id
+                CROSS JOIN LATERAL (
+                    SELECT coalesce(h.details->>'timezone', 'Asia/Ho_Chi_Minh') AS zone
+                ) z
+            )
+            SELECT c.day, count(*) AS registrations,
+                CASE WHEN min(c.today) >= c.day + 1
+                     THEN round(100.0 * count(d1.day) / count(*), 2) END AS d1_pct,
+                CASE WHEN min(c.today) >= c.day + 7
+                     THEN round(100.0 * count(d7.day) / count(*), 2) END AS d7_pct,
+                CASE WHEN min(c.today) >= c.day + 30
+                     THEN round(100.0 * count(d30.day) / count(*), 2) END AS d30_pct
+            FROM cohort c
+            LEFT JOIN active_days d1 ON d1.profile_id = c.id AND d1.day = c.day + 1
+            LEFT JOIN active_days d7 ON d7.profile_id = c.id AND d7.day = c.day + 7
+            LEFT JOIN active_days d30 ON d30.profile_id = c.id AND d30.day = c.day + 30
+            GROUP BY c.day ORDER BY c.day DESC
+        """), {"now": now})
+        cohorts = [RetentionCohort(**row) for row in registrations.mappings()]
+        weekly: dict[date, int] = defaultdict(int)
+        for cohort in cohorts:
+            weekly[cohort.day - timedelta(days=cohort.day.weekday())] += cohort.registrations
+
+        active = await self.db.execute(text("""
+            WITH local_days AS (
+                SELECT profile_id,
+                       timezone(coalesce(details->>'timezone', 'Asia/Ho_Chi_Minh'), :now)::date
+                           AS today
+                FROM health_profiles
+            ), active AS (
+                SELECT profile_id, today, bool_or(day = today) AS daily
+                FROM active_days JOIN local_days USING (profile_id)
+                WHERE day BETWEEN today - 6 AND today GROUP BY profile_id, today
+            )
+            SELECT daily,
+                EXISTS (SELECT FROM product_events e WHERE e.profile_id = a.profile_id
+                        AND e.kind = 'card_shared' AND e.day BETWEEN today - 6 AND today) AS shared,
+                EXISTS (SELECT FROM meal_logs m WHERE m.profile_id = a.profile_id
+                        AND m.confirmed_at IS NOT NULL
+                        AND m.day BETWEEN today - 6 AND today) AS ate,
+                EXISTS (SELECT FROM activity_logs l WHERE l.profile_id = a.profile_id
+                        AND l.day BETWEEN today - 6 AND today) AS moved,
+                ARRAY(SELECT w.details FROM workout_logs w JOIN plans p ON w.plan_id = p.id
+                      WHERE p.profile_id = a.profile_id AND w.day BETWEEN today - 6 AND today
+                ) AS workouts
+            FROM active a
+        """), {"now": now})
+        dau = wau = both = shared = 0
+        for row in active:
+            wau += 1
+            dau += row.daily
+            shared += row.shared
+            if row.ate and (row.moved or any(
+                workout_schema.validate_python(log).phase() == "complete" for log in row.workouts
+            )):
+                both += 1
+        return ProductMetrics(
+            dau, wau, round_half_up(100 * both / wau, 2) if wau else None,
+            round_half_up(100 * shared / wau, 2) if wau else None,
+            [WeeklyRegistrations(day, count) for day, count in weekly.items()], cohorts,
+        )

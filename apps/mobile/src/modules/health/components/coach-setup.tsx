@@ -11,6 +11,7 @@ import { useFitAppearance, useThemeStyle } from "@/components/ui/appearance";
 import { nativeApi, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
 import { ButtonSurface, Button, dawnGradient, Icon, Notice, Screen, useFitStyles } from "@/components/ui/primitives";
+import { LegalLinks } from "./legal-links";
 import { fitMascot, FitMascotActivity } from "./fit-mascot-activity";
 
 type Status = components["schemas"]["HealthStatus"];
@@ -98,6 +99,7 @@ export function CoachConsent({ id, version, simple, onSaved }: SaveProps & { ver
     {dialog}
     <Text accessibilityRole="header" style={simple ? styles.title : coach.title}>{t.consent.title}</Text>
     <Text style={simple ? styles.simpleBody : styles.body}>{t.consent.body}</Text>
+    <LegalLinks simple={simple} />
     {error ? <Notice text={error} alert large={simple} /> : null}
     <Button title={busy ? t.loading : t.consent.action} onPress={agree} disabled={busy} large={simple} />
   </CoachWizard>;

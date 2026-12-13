@@ -31,12 +31,15 @@ export function SettingsOverview({ model }: { model: ReturnType<typeof useFitPag
       <legend>{t.choose}</legend>
       {[
         ["mode", t.entry.changeMode], ["data", t.myData.title],
+        ["privacy", t.legal.privacy.title], ["terms", t.legal.terms.title],
         ["security", t.security.title], ["logout", t.logout],
       ].map(([value, label]) => <label key={value} className="check">
         <input type="radio" name="setting" checked={choice === value} onChange={() => setChoice(value)} />{label}
       </label>)}
     </fieldset>
-    {choice === "logout" ? <SignOutButton /> : choice === "security"
+    {choice === "privacy" || choice === "terms"
+      ? <a className="button" href={localizedPaths[choice][locale]}>{t.coach.continue}</a>
+      : choice === "logout" ? <SignOutButton /> : choice === "security"
       ? <Link className="button" href="/account/security">{t.coach.continue}</Link>
       : <button className="button" disabled={busy || !choice}
           onClick={() => choice === "data" ? setDataPage("data") : modeDialog.current?.showModal()}>{t.coach.continue}</button>}
@@ -87,6 +90,8 @@ export function SettingsOverview({ model }: { model: ReturnType<typeof useFitPag
     <section className="fit-setting-group" aria-labelledby="fit-settings-help">
       <h2 id="fit-settings-help">{t.settings.help}</h2>
       <div className="fit-setting-list">
+        <a className="fit-setting-row" href={localizedPaths.privacy[locale]}><strong>{t.legal.privacy.title}</strong><NavIcon name="forward" /></a>
+        <a className="fit-setting-row" href={localizedPaths.terms[locale]}><strong>{t.legal.terms.title}</strong><NavIcon name="forward" /></a>
         <a className="fit-setting-row" href={localizedPaths.guide[locale]}><strong>{t.entry.guide}</strong><NavIcon name="forward" /></a>
       </div>
     </section>

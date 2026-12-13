@@ -63,11 +63,15 @@ class TodayWorkoutService:
         self.store = store
 
     # nnkienn: lấy buổi tập trong ngày từ phiên của chính người đang tập
-    async def today_workout(self, actor: Actor, preview: bool = False) -> TodayWorkout:
+    async def today_workout(
+        self, actor: Actor, preview: bool = False, *, mark_active: bool = False,
+    ) -> TodayWorkout:
         authorize(actor, "read", actor.profile_id)
         async with self.store.transaction():
             await self.store.lock_profile(actor.profile_id)
             view, workout, health, plan = await self.workout_locked(actor.profile_id)
+            if mark_active and health:
+                await self.store.mark_active(actor.profile_id, view.day)
             return await self._response(actor.profile_id, view, workout, health, plan, preview)
 
     # nnkienn: lấy lịch sử cho phản hồi đọc và ghi, không chép hiệp buổi trước vào nhật ký

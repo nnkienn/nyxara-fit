@@ -772,6 +772,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/profiles/{profile_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record Event */
+        post: operations["recordProductEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/profiles/me/ai-preferences": {
         parameters: {
             query?: never;
@@ -1898,6 +1915,23 @@ export interface paths {
         };
         /** Dish Photo Quality */
         get: operations["getDishPhotoQuality"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Product Metrics */
+        get: operations["getProductMetrics"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3465,6 +3499,29 @@ export interface components {
             /** Weight Kg */
             weight_kg: number | string;
         };
+        /** ProductEventInput */
+        ProductEventInput: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "card_shared" | "invite_sent";
+        };
+        /** ProductMetrics */
+        ProductMetrics: {
+            /** Dau */
+            dau: number;
+            /** Wau */
+            wau: number;
+            /** Meal And Movement Pct */
+            meal_and_movement_pct: number | null;
+            /** Card Shared Pct */
+            card_shared_pct: number | null;
+            /** Weekly */
+            weekly: components["schemas"]["WeeklyRegistrations"][];
+            /** Cohorts */
+            cohorts: components["schemas"]["RetentionCohort"][];
+        };
         /** ProfileResponse */
         ProfileResponse: {
             /**
@@ -3723,6 +3780,22 @@ export interface components {
              * Format: password
              */
             password: string;
+        };
+        /** RetentionCohort */
+        RetentionCohort: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Registrations */
+            registrations: number;
+            /** D1 Pct */
+            d1_pct: number | null;
+            /** D7 Pct */
+            d7_pct: number | null;
+            /** D30 Pct */
+            d30_pct: number | null;
         };
         /** Screening */
         Screening: {
@@ -4150,6 +4223,16 @@ export interface components {
             net_calories: number | null;
             /** Days */
             days: components["schemas"]["NutritionDay"][];
+        };
+        /** WeeklyRegistrations */
+        WeeklyRegistrations: {
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+            /** Registrations */
+            registrations: number;
         };
         /** WeeklySummary */
         WeeklySummary: {
@@ -5754,6 +5837,39 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recordProductEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductEventInput"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             204: {
@@ -8169,6 +8285,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PhotoQuality"];
+                };
+            };
+        };
+    };
+    getProductMetrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductMetrics"];
                 };
             };
         };

@@ -50,10 +50,12 @@ from app.domain.tracking import (
     ActivityEntry,
     ActivityKind,
     ActivityReport,
+    EventKind,
     FreeActivity,
     Intensity,
     NutritionTotals,
     Period,
+    ProductMetrics,
     ReportWindow,
     WaterDay,
     WaterEntry,
@@ -92,6 +94,18 @@ class TrackingService:
             await self.health.lock_profile(profile_id)
             profile, _ = await require_health(self.health, profile_id)
             yield profile, datetime.now(UTC)
+
+    # nnkienn: dùng ngày hồ sơ và đồng hồ máy chủ, chỉ nhận loại sự kiện
+    async def record_event(self, actor: Actor, profile_id: UUID, kind: EventKind) -> None:
+        async with self._profile(actor, "record_event", profile_id) as (profile, now):
+            day = now.astimezone(ZoneInfo(profile.timezone)).date()
+            await self.store.record_event(profile_id, kind, day, now)
+
+    # nnkienn: kiểm quyền quản trị và xác thực hai bước trước khi tổng hợp
+    async def product_metrics(self, actor: Actor) -> ProductMetrics:
+        authorize(actor, "admin", actor.profile_id)
+        async with self.health.transaction():
+            return await self.store.product_metrics(datetime.now(UTC))
 
     # nnkienn: dùng tuổi và số cân hiệu lực vào đúng ngày hoạt động
     async def _activity_entries(

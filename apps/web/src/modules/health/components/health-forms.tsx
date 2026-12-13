@@ -1,5 +1,6 @@
 "use client";
 
+import { Link } from "@/i18n/navigation";
 import Image from "next/image";
 import { useFitCopy } from "@/i18n/copy";
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
@@ -70,6 +71,7 @@ export function ConsentForm({ id, version, onSaved }: { id: string; version: str
     <header className="setup-heading">
       <h1 tabIndex={-1}>{t.consent.title}</h1>
       <p>{t.consent.body}</p>
+      <p><Link className="underline" href="/privacy">{t.legal.privacy.title}</Link> · <Link className="underline" href="/terms">{t.legal.terms.title}</Link></p>
     </header>
     <form method="post" className="flow" onSubmit={submit} aria-busy={busy}>
       <label className="check coach-consent"><input type="checkbox" required />{t.consent.choice}</label>

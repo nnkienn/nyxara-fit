@@ -21,6 +21,7 @@ export default function AdminPage() {
   const { t } = useFitCopy();
   const copy = t.admin;
   const router = useRouter();
+  const [metrics, setMetrics] = useState<components["schemas"]["ProductMetrics"]>();
   const [videos, setVideos] = useState<Video[]>();
   const [selected, setSelected] = useState<Video>();
   const [query, setQuery] = useState("");
@@ -43,6 +44,7 @@ export default function AdminPage() {
         return;
       }
       setVideos(apiData(await browserApi.GET("/admin/videos")));
+      setMetrics(apiData(await browserApi.GET("/admin/metrics")));
     } catch (failure) {
       if (failure instanceof FitApiError && failure.status === 401) router.replace("/login");
       else setError(errorText(failure, t.error));
@@ -104,6 +106,8 @@ export default function AdminPage() {
       {error && <Notice status="alert">{error}</Notice>}
       {notice && <Notice>{notice}</Notice>}
       {!videos && (error ? <button className="secondary" onClick={load}>{t.retry}</button> : <Loading />)}
+      {metrics && <MetricsTable data={metrics} />}
+      {videos && !metrics && error && <button className="secondary" onClick={load}>{t.retry}</button>}
       {videos && <div className="admin-grid">
         <section className="panel flow">
           <h2>{copy.all}</h2>
@@ -138,4 +142,42 @@ export default function AdminPage() {
     </div>
     {confirmation}
   </Shell>;
+}
+
+// nnkienn: chỉ định dạng tỷ lệ đã tính trên máy chủ
+function MetricsTable({ data }: { data: components["schemas"]["ProductMetrics"] }) {
+  const { t: { metrics: copy }, locale } = useFitCopy();
+  const number = new Intl.NumberFormat(locale);
+  // nnkienn: phân biệt chưa đến mốc với không có người quay lại
+  const percent = (value: number | null) => value === null ? "—" : number.format(value) + "%";
+  return <section className="panel flow">
+    <h2>{copy.title}</h2>
+    <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div><dt>{copy.dau}</dt><dd>{number.format(data.dau)}</dd></div>
+      <div><dt>{copy.wau}</dt><dd>{number.format(data.wau)}</dd></div>
+      <div><dt>{copy.both}</dt><dd>{percent(data.meal_and_movement_pct)}</dd></div>
+      <div><dt>{copy.shared}</dt><dd>{percent(data.card_shared_pct)}</dd></div>
+    </dl>
+    <p>{copy.hint}</p>
+    <div className="grid gap-6 md:grid-cols-[1fr_2fr] items-start">
+      <div className="max-h-80 overflow-auto">
+        <table className="w-full text-right tabular-nums">
+          <thead><tr><th className="text-left">{copy.week}</th><th>{copy.total}</th></tr></thead>
+          <tbody>{data.weekly.map(row => <tr key={row.week_start}>
+            <th scope="row" className="text-left">{row.week_start}</th><td>{row.registrations}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+      <div className="max-h-80 overflow-auto">
+        <table className="w-full text-right tabular-nums" aria-label={copy.retention}>
+          <thead><tr><th className="text-left">{copy.day}</th><th>{copy.total}</th>
+            <th>{copy.d1}</th><th>{copy.d7}</th><th>{copy.d30}</th></tr></thead>
+          <tbody>{data.cohorts.map(row => <tr key={row.day}>
+            <th scope="row" className="text-left whitespace-nowrap">{row.day}</th><td>{row.registrations}</td>
+            <td>{percent(row.d1_pct)}</td><td>{percent(row.d7_pct)}</td><td>{percent(row.d30_pct)}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+    </div>
+  </section>;
 }

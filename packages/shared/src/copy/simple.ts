@@ -1,4 +1,5 @@
 export const simple = {
+  freeActivity: { confirm: "Mình lưu lần vận động này nhé?" },
   home: "Hôm nay bạn muốn làm gì?",
   start: "Bắt đầu",
   back: "Quay lại",

@@ -3,12 +3,27 @@ from typing import Protocol
 from uuid import UUID
 
 from app.domain.nutrition.calories import WeighIn
-from app.domain.tracking import FreeActivity, ReportDay, WaterDay, WaterEntry
+from app.domain.tracking import (
+    EventKind,
+    FreeActivity,
+    ProductMetrics,
+    ReportDay,
+    WaterDay,
+    WaterEntry,
+)
 from app.domain.training.workout import Workout
 
 
 # nnkienn: ghi nhật ký và đọc số liệu đã lưu để tổng hợp báo cáo
 class TrackingStore(Protocol):
+    # nnkienn: lưu sự kiện do chính chủ gửi
+    async def record_event(
+        self, profile_id: UUID, kind: EventKind, day: date, now: datetime,
+    ) -> None: ...
+
+    # nnkienn: tổng hợp theo ngày địa phương
+    async def product_metrics(self, now: datetime) -> ProductMetrics: ...
+
     # nnkienn: thêm một lần vận động ngoài lộ trình
     async def add_activity(self, profile_id: UUID, activity: FreeActivity) -> None: ...
 

@@ -7,10 +7,11 @@ from pydantic import BaseModel, Field, StrictBool
 from app.application.auth.authorization import authorize
 from app.domain.nutrition.estimates import DishCandidate, PhotoQuality
 from app.domain.nutrition.meals import MissingDish
+from app.domain.tracking import ProductMetrics
 from app.domain.training.catalog import CatalogExercise
 from app.infrastructure.adapters.llm.metrics import prometheus_text
 from app.presentation.api.auth_dependencies import CurrentActor
-from app.presentation.api.dependencies import Meals, VideoReviews
+from app.presentation.api.dependencies import Meals, Tracking, VideoReviews
 
 router = APIRouter(prefix="/admin", tags=["Quản trị"])
 
@@ -116,3 +117,12 @@ async def dish_photo_quality(
 ) -> PhotoQuality:
     response.headers["Cache-Control"] = "no-store"
     return await service.photo_quality(actor)
+
+
+# nnkienn: không lưu cache số liệu quản trị
+@router.get("/metrics", operation_id="getProductMetrics")
+async def product_metrics(
+    response: Response, actor: CurrentActor, service: Tracking,
+) -> ProductMetrics:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.product_metrics(actor)

@@ -72,3 +72,22 @@ activity_logs = Table(
     ),
     Index("ix_activity_logs_profile_day", "profile_id", "day", "created_at"),
 )
+
+# nnkienn: một ngày địa phương duy nhất cho mỗi hồ sơ
+active_days = Table(
+    "active_days", Base.metadata,
+    Column("profile_id", ForeignKey(profiles.c.id, ondelete="CASCADE"), primary_key=True),
+    Column("day", Date, primary_key=True),
+)
+
+# nnkienn: chỉ lưu loại sự kiện và thời điểm
+product_events = Table(
+    "product_events", Base.metadata,
+    Column("id", Uuid, primary_key=True),
+    Column("profile_id", ForeignKey(profiles.c.id, ondelete="CASCADE"), nullable=False),
+    Column("kind", String, nullable=False),
+    Column("day", Date, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    CheckConstraint("kind IN ('card_shared', 'invite_sent')", name="ck_product_events_kind"),
+    Index("ix_product_events_profile_day", "profile_id", "day"),
+)

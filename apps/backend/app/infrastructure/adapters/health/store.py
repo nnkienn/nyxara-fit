@@ -42,8 +42,10 @@ from app.infrastructure.adapters.meals.models import (
     meal_rescue_preferences,
 )
 from app.infrastructure.adapters.tracking.models import (
+    active_days,
     activity_logs,
     habit_waterings,
+    product_events,
     water_logs,
     weigh_ins,
 )
@@ -96,6 +98,7 @@ class SQLHealthStore:
         queries = {
             table.name: select(table).where(table.c.profile_id == profile_id)
             for table in (
+                active_days, product_events,
                 health_profiles, health_consents, third_party_ai_consents, screenings,
                 calorie_adjustments, meal_logs, meal_portions, meal_rescue_preferences,
                 dish_candidate_votes, water_logs, weigh_ins, habit_waterings, plans, activity_logs,
@@ -110,6 +113,12 @@ class SQLHealthStore:
         for name, query in queries.items():
             data[name] = [dict(row) for row in (await self.db.execute(query)).mappings()]
         return data
+
+    # nnkienn: nhiều thiết bị cùng mở Hôm nay chỉ tạo một dòng
+    async def mark_active(self, profile_id: UUID, day: date) -> None:
+        await self.db.execute(
+            insert(active_days).values(profile_id=profile_id, day=day).on_conflict_do_nothing()
+        )
 
     # nnkienn: đọc phiên bản đồng ý đã được lưu
     async def consent_version(self, profile_id: UUID) -> str | None:

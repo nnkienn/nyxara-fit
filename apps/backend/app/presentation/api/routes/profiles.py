@@ -5,7 +5,9 @@ from pydantic import BaseModel, ConfigDict
 
 from app.application.auth.authorization import authorize
 from app.domain.auth.accounts import UIMode
+from app.domain.tracking import EventKind
 from app.presentation.api.auth_dependencies import Auth, CurrentActor
+from app.presentation.api.dependencies import Tracking
 
 router = APIRouter(prefix="/profiles", tags=["Hồ sơ"])
 
@@ -47,3 +49,17 @@ async def update_profile(
 @router.get("/{profile_id}/family-access", status_code=204)
 def family_access(profile_id: UUID, actor: CurrentActor) -> None:
     authorize(actor, "family", profile_id)
+
+
+# nnkienn: từ chối trường tự do và nội dung thẻ
+class ProductEventInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: EventKind
+
+
+# nnkienn: ghi sự kiện trên hồ sơ của người đang đăng nhập
+@router.post("/{profile_id}/events", status_code=204, operation_id="recordProductEvent")
+async def record_event(
+    profile_id: UUID, payload: ProductEventInput, actor: CurrentActor, service: Tracking,
+) -> None:
+    await service.record_event(actor, profile_id, payload.kind)
