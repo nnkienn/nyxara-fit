@@ -8,10 +8,12 @@ from sqlalchemy import Numeric, Select, case, delete, func, insert, select, text
 from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.application.nutrition.recipes import LabelRef, Recipe, RecipeIngredient, RecipeLine
 from app.domain.auth.accounts import UIMode
 from app.domain.errors import NotFound
 from app.domain.nutrition.meal_rescue import RescueState
 from app.domain.nutrition.meals import (
+    FoodLabel,
     Meal,
     MealGroup,
     MealMacros,
@@ -25,8 +27,11 @@ from app.infrastructure.adapters.meals.models import (
     meal_logs,
     meal_portions,
     meal_rescue_preferences,
+    personal_recipe_items,
+    personal_recipes,
 )
 
+label_schema = TypeAdapter(FoodLabel)
 meal_schema = TypeAdapter(Meal)
 macro_schema = TypeAdapter(MealMacros)
 meal_query = select(
@@ -181,6 +186,7 @@ class SQLMealStore:
                        lower(normalize(item->'food'->>'name', NFKD)) AS raw_name
                 FROM meal_logs CROSS JOIN LATERAL jsonb_array_elements(items) AS item
                 WHERE confirmed_at <= :now
+                  AND item->'food'->>'recipe_id' IS NULL
                   AND item->'food'->>'nutrition_source' IN ('manual', 'ai_estimate')
             ), normalized AS (
                 SELECT profile_id, confirmed_at, trim(regexp_replace(
@@ -249,3 +255,66 @@ class SQLMealStore:
         await self.db.execute(statement.on_conflict_do_update(
             index_elements=[meal_rescue_preferences.c.profile_id], set_=values,
         ))
+
+    # nnkienn: đọc món và thành phần trong một truy vấn, theo thứ tự đã lưu
+    async def recipes(self, profile_id: UUID, ids: set[UUID] | None = None) -> list[Recipe]:
+        recipes, items = personal_recipes, personal_recipe_items
+        query = select(recipes, items).join(items).where(recipes.c.profile_id == profile_id)
+        if ids is not None:
+            query = query.where(recipes.c.id.in_(ids))
+        rows = await self.db.execute(query.order_by(
+            recipes.c.updated_at.desc(), recipes.c.id, items.c.position,
+        ))
+        grouped: dict[tuple[UUID, str, int], list[RecipeLine]] = {}
+        for row in rows:
+            grouped.setdefault((row.id, row.name, row.servings), []).append(RecipeLine(
+                row.food_id, label_schema.validate_python(row.label),
+                row.grams or row.other_amount, row.item_id,
+            ))
+        return [Recipe(*key, tuple(lines)) for key, lines in grouped.items()]
+
+    # nnkienn: mỗi nhãn nhập theo gram lấy lần xác nhận gần nhất của chính hồ sơ
+    async def labels(self, profile_id: UUID) -> list[RecipeIngredient]:
+        rows = await self.db.execute(text("""
+            SELECT DISTINCT ON (item->'food') id, pos - 1 AS position, item->'food' AS label
+            FROM meal_logs CROSS JOIN LATERAL
+                jsonb_array_elements(items) WITH ORDINALITY AS parts(item, pos)
+            WHERE profile_id = :profile AND confirmed_at IS NOT NULL
+              AND item->'food'->>'nutrition_source' = 'manual'
+              AND item->'food'->>'unit' = 'g'
+            ORDER BY item->'food', confirmed_at DESC, id, pos
+        """), {"profile": profile_id})
+        return [RecipeIngredient(LabelRef(meal_id=row.id, position=row.position),
+                                 label_schema.validate_python(row.label), 100) for row in rows]
+
+    # nnkienn: thay nguyên liệu dưới khoá hồ sơ, giữ nguyên thời điểm tạo
+    async def save_recipe(self, profile_id: UUID, recipe: Recipe, editing: bool) -> None:
+        recipes, items = personal_recipes, personal_recipe_items
+        values = dict(name=recipe.name, servings=recipe.servings, updated_at=func.now())
+        if editing:
+            updated = await self.db.scalar(update(recipes).where(
+                recipes.c.profile_id == profile_id, recipes.c.id == recipe.id,
+            ).values(**values).returning(recipes.c.id))
+            if updated is None:
+                raise NotFound("Không tìm thấy món nhà mình.")
+            await self.db.execute(delete(items).where(items.c.recipe_id == recipe.id))
+        else:
+            await self.db.execute(insert(recipes).values(
+                id=recipe.id, profile_id=profile_id, created_at=func.now(), **values,
+            ))
+        await self.db.execute(insert(items), [
+            dict(recipe_id=recipe.id, item_id=line.item_id, position=i, food_id=line.food_id,
+                 label=label_schema.dump_python(line.label, mode="json"),
+                 grams=line.amount if line.label.unit == "g" else None,
+                 other_amount=line.amount if line.label.unit != "g" else None)
+            for i, line in enumerate(recipe.items)
+        ])
+
+    # nnkienn: giới hạn xoá theo hồ sơ, khoá ngoại xoá các dòng con
+    async def delete_recipe(self, profile_id: UUID, recipe_id: UUID) -> None:
+        table = personal_recipes
+        deleted = await self.db.scalar(delete(table).where(
+            table.c.profile_id == profile_id, table.c.id == recipe_id,
+        ).returning(table.c.id))
+        if deleted is None:
+            raise NotFound("Không tìm thấy món nhà mình.")

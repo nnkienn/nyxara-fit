@@ -7,6 +7,7 @@ import { NavIcon,Notice } from "@/components/layout/shell";
 import { mealTypes } from "../use-meal-actions";
 
 import { QuotaNotice } from "@/modules/settings/components/billing-plan";
+import { RecipeBook } from "./recipes";
 import { DishPicker } from "./dish-picker";
 import { LabelEntry } from "./manual-meal";
 import { MealRecognition } from "./meal-recognition";
@@ -50,6 +51,8 @@ export function MealComposer({ model }: { model: ReturnType<typeof useMealJourna
       <label>{copy.mealInput}<textarea name="meal" placeholder={copy.mealExample} maxLength={800} rows={2} required disabled={busy} /></label>
       <button className="button" disabled={busy}>{copy.analyze}</button>
     </form>}
+    {!!composerVersion && !draft && !dishSeed && !suggestions?.length &&
+      <RecipeBook key={composerVersion} onPick={(item, name) => preview([item], [name])} />}
     {!!composerVersion && !busy && !draft && !dishSeed && !suggestions?.length && <div key={composerVersion} className="flow">
       <QuickMeals model={model} favorites />
       <QuickMeals model={model} />
@@ -68,7 +71,7 @@ export function MealComposer({ model }: { model: ReturnType<typeof useMealJourna
       <ul>{draft.items.map((item, index) => {
         const nutrition = mealItemNutrition(item, t, locale);
         return <li key={index}>
-          {item.food.name} · {number.format(item.amount)} {copy.units[item.food.unit]} · {nutrition.energy} · {nutrition.source}
+          {item.food.name} · {number.format(item.amount)} {copy.units[item.food.unit]} · {nutrition.energy} · {item.food.recipe_id ? t.recipes.title : nutrition.source}
           {nutrition.macros && <div className="muted">{nutrition.macros}</div>}
         </li>;
       })}</ul>

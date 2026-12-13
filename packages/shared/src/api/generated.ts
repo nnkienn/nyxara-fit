@@ -1596,6 +1596,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/recipes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Recipes */
+        get: operations["listPersonalRecipes"];
+        put?: never;
+        /** Create Recipe */
+        post: operations["createPersonalRecipe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recipes/ingredients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search Ingredients */
+        get: operations["searchRecipeIngredients"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recipes/{recipe_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Recipe */
+        put: operations["updatePersonalRecipe"];
+        post?: never;
+        /** Delete Recipe */
+        delete: operations["deletePersonalRecipe"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/activity-logs": {
         parameters: {
             query?: never;
@@ -2203,6 +2256,11 @@ export interface components {
             /** Unit */
             unit?: string | null;
         };
+        /** CatalogRef */
+        CatalogRef: {
+            /** Food Id */
+            food_id: string;
+        };
         /** ChangeEmailRequest */
         ChangeEmailRequest: {
             /**
@@ -2511,7 +2569,7 @@ export interface components {
         /** DraftInput */
         DraftInput: {
             /** Items */
-            items: (components["schemas"]["ManualItemInput"] | components["schemas"]["BarcodeItemInput"] | components["schemas"]["CatalogItemInput"] | components["schemas"]["DishItemInput"] | components["schemas"]["EstimateItemInput"])[];
+            items: (components["schemas"]["ManualItemInput"] | components["schemas"]["BarcodeItemInput"] | components["schemas"]["CatalogItemInput"] | components["schemas"]["DishItemInput"] | components["schemas"]["EstimateItemInput"] | components["schemas"]["RecipeSelection"])[];
             /** Photo Review Id */
             photo_review_id?: string | null;
             /** Client Id */
@@ -2654,6 +2712,8 @@ export interface components {
             /** Nutrition Source */
             nutrition_source?: ("dish_catalog" | "usda" | "barcode" | "ai_estimate" | "manual") | null;
             estimate_error?: components["schemas"]["EstimateError"] | null;
+            /** Recipe Id */
+            recipe_id?: string | null;
         };
         /** FoodPortion */
         FoodPortion: {
@@ -2903,6 +2963,16 @@ export interface components {
             weight_kg?: number | null;
             /** Weight Step Kg */
             weight_step_kg?: number | null;
+        };
+        /** LabelRef */
+        LabelRef: {
+            /**
+             * Meal Id
+             * Format: uuid
+             */
+            meal_id: string;
+            /** Position */
+            position: number;
         };
         /** LoadChange */
         LoadChange: {
@@ -3177,7 +3247,7 @@ export interface components {
             /** Photo Review Id */
             photo_review_id?: string | null;
             /** Items */
-            items: (components["schemas"]["DishSelection"] | (components["schemas"]["ManualItemInput"] | components["schemas"]["BarcodeItemInput"] | components["schemas"]["CatalogItemInput"] | components["schemas"]["DishItemInput"] | components["schemas"]["EstimateItemInput"]))[];
+            items: (components["schemas"]["DishSelection"] | (components["schemas"]["ManualItemInput"] | components["schemas"]["BarcodeItemInput"] | components["schemas"]["CatalogItemInput"] | components["schemas"]["DishItemInput"] | components["schemas"]["EstimateItemInput"] | components["schemas"]["RecipeSelection"]))[];
         };
         /** MealSuggestion */
         MealSuggestion: {
@@ -3216,6 +3286,8 @@ export interface components {
              * @default []
              */
             alternatives?: components["schemas"]["Dish"][];
+            /** Recipe Id */
+            recipe_id?: string | null;
         };
         /** MealTextInput */
         MealTextInput: {
@@ -3408,6 +3480,21 @@ export interface components {
             created_at: string;
             /** Last Used At */
             last_used_at: string | null;
+        };
+        /** PersonalRecipe */
+        PersonalRecipe: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Servings */
+            servings: number;
+            /** Items */
+            items: components["schemas"]["RecipeIngredient"][];
+            serving: components["schemas"]["MealItem"];
         };
         /** PersonalRecord */
         PersonalRecord: {
@@ -3644,6 +3731,57 @@ export interface components {
             used: number;
             /** Remaining */
             remaining: number;
+        };
+        /** RecipeFromMeal */
+        RecipeFromMeal: {
+            /** Name */
+            name: string;
+            /** Servings */
+            servings: number;
+            /**
+             * Meal Id
+             * Format: uuid
+             */
+            meal_id: string;
+        };
+        /** RecipeIngredient */
+        RecipeIngredient: {
+            /** Ref */
+            ref: components["schemas"]["CatalogRef"] | components["schemas"]["LabelRef"] | components["schemas"]["SavedRef"];
+            label: components["schemas"]["FoodLabel"];
+            /** Amount */
+            amount: number;
+        };
+        /** RecipeInput */
+        RecipeInput: {
+            /** Name */
+            name: string;
+            /** Servings */
+            servings: number;
+            /** Items */
+            items: components["schemas"]["RecipePart"][];
+        };
+        /** RecipePart */
+        RecipePart: {
+            /** Ref */
+            ref: components["schemas"]["CatalogRef"] | components["schemas"]["LabelRef"] | components["schemas"]["SavedRef"];
+            /** Amount */
+            amount: number;
+        };
+        /** RecipeSelection */
+        RecipeSelection: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            source: "recipe";
+            /**
+             * Recipe Id
+             * Format: uuid
+             */
+            recipe_id: string;
+            /** Quantity */
+            quantity: number;
         };
         /** RecipeTrial */
         RecipeTrial: {
@@ -3883,6 +4021,14 @@ export interface components {
             d7_pct: number | null;
             /** D30 Pct */
             d30_pct: number | null;
+        };
+        /** SavedRef */
+        SavedRef: {
+            /**
+             * Saved Id
+             * Format: uuid
+             */
+            saved_id: string;
         };
         /** Screening */
         Screening: {
@@ -6961,7 +7107,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CatalogFood"][];
+                    "application/json": (components["schemas"]["CatalogFood"] | components["schemas"]["PersonalRecipe"])[];
                 };
             };
             /** @description Validation Error */
@@ -6994,7 +7140,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Dish"][];
+                    "application/json": (components["schemas"]["Dish"] | components["schemas"]["PersonalRecipe"])[];
                 };
             };
             /** @description Validation Error */
@@ -7662,6 +7808,154 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Meal"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listPersonalRecipes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalRecipe"][];
+                };
+            };
+        };
+    };
+    createPersonalRecipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeInput"] | components["schemas"]["RecipeFromMeal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalRecipe"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    searchRecipeIngredients: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeIngredient"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updatePersonalRecipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recipe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalRecipe"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deletePersonalRecipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recipe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

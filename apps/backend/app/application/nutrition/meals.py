@@ -25,6 +25,18 @@ from app.application.health.ai_preferences import AIBackup
 from app.application.health.profile import effective_nutrition, require_health, tracking_day
 from app.application.nutrition.estimates import DishEstimator, NutritionQuote
 from app.application.nutrition.food_search import FoodSearch
+from app.application.nutrition.recipes import (
+    CatalogRef,
+    LabelRef,
+    PersonalRecipe,
+    Recipe,
+    RecipeFromMeal,
+    RecipeIngredient,
+    RecipeInput,
+    RecipeLine,
+    RecipeSelection,
+    RecipeStore,
+)
 from app.application.prompts.food_tracking import MEAL_LOG_PHOTO_V2, MEAL_LOG_V1
 from app.domain.auth.accounts import Actor
 from app.domain.errors import (
@@ -71,6 +83,7 @@ from app.domain.nutrition.meals import (
     normalize_barcode,
     remaining_macro,
     sum_macros,
+    total_meal_calories,
 )
 from app.domain.ports.health import HealthStore
 from app.domain.ports.llm import LLMClient, LLMUnavailable, VisionClient
@@ -80,7 +93,7 @@ from app.domain.text import terms
 
 
 # nnkienn: bổ sung món hay ăn và thống kê món thiếu cho kho nhật ký
-class MealJournalStore(MealStore, Protocol):
+class MealJournalStore(MealStore, RecipeStore, Protocol):
     # nnkienn: thống kê món thiếu không đưa mã hồ sơ ra khỏi cơ sở dữ liệu
     async def missing_dishes(
         self, known: set[str], now: datetime, limit: int,
@@ -158,6 +171,7 @@ class MealSuggestion:
     size: DishSize | None = None
     portions: tuple[DishServing, ...] = ()
     alternatives: tuple[Dish, ...] = ()
+    recipe_id: UUID | None = None
 
 
 # nnkienn: kết quả ghi bữa: đã lưu (kèm calo còn lại hôm nay) hoặc cần người dùng chọn lại
@@ -255,10 +269,12 @@ MEAL_MENTIONS_SCHEMA = {
         },
     }}},
 }
-UNIT_ALIASES = {"bát": "chén", "trái": "quả", "cốc": "ly", "thìa": "muỗng",
+UNIT_ALIASES = {"phan": "phần", "suat": "suất",
+                "bát": "chén", "trái": "quả", "cốc": "ly", "thìa": "muỗng",
                 "gam": "g", "gram": "g", "gr": "g"}
 UNITS = ("g", "gam", "gram", "gr", "ml", "chén", "bát", "tô", "ly", "cốc", "quả", "trái", "cái",
-         "lát", "cuốn", "bắp", "muỗng", "thìa", "miếng", "phần", "suất", "đĩa", "dĩa", "hộp", "ổ")
+         "lát", "cuốn", "bắp", "muỗng", "thìa", "miếng", "phần", "suất", "phan", "suat",
+         "đĩa", "dĩa", "hộp", "ổ")
 WORD_NUMBERS = {"nửa": 0.5, "một": 1.0, "hai": 2.0, "ba": 3.0, "bốn": 4.0, "năm": 5.0}
 NUMBER = r"\d+(?:[.,]\d+)?|nửa|một|hai|ba|bốn|năm"
 STATED_NUMBER = re.compile(
@@ -293,11 +309,34 @@ def stated_meal_type(text: str) -> MealType | None:
 
 
 # nnkienn: tách món không cần LLM, dùng khi model không có hoặc gián đoạn
-def text_mentions(text: str) -> list[MealMention]:
+def text_mentions(text: str, recipes: dict[str, Recipe]) -> list[MealMention]:
     text = EATING_PREFIX.sub("", text.strip())
+    boundaries = [(m.start(), m.end()) for m in MEAL_SEPARATOR.finditer(text)]
+    boundaries.append((len(text), len(text)))
     result = []
-    for part in (part.strip(" .") for part in MEAL_SEPARATOR.split(text)):
-        match = MENTION.fullmatch(part) if part else None
+    start = 0
+    for i, (end, following) in enumerate(boundaries):
+        if end < start:
+            continue
+        part = text[start:end].strip(" .")
+        # Ưu tiên tên dài nhất để giữ "và", "với" và dấu phẩy trong tên món nhà.
+        if recipes and part:
+            for stop, after in boundaries[i + 1:]:
+                if stop - start > 120:
+                    break
+                candidate = text[start:stop].strip(" .")
+                full = MENTION.fullmatch(candidate)
+                if full and (" ".join(terms(candidate)) in recipes
+                             or " ".join(terms(full["name"])) in recipes):
+                    part, following = candidate, after
+        start = following
+        if not part:
+            continue
+        key = " ".join(terms(part))
+        if key and key in recipes:
+            result.append(MealMention(name=recipes[key].name, quantity=None, unit=None))
+            continue
+        match = MENTION.fullmatch(part)
         if match is None:
             continue
         number, unit = match["quantity"], match["unit"]
@@ -465,12 +504,99 @@ class MealService:
             return False
         return await self.search_backup.backup_for(actor, actor.profile_id) is not None
 
+    # nnkienn: tìm theo tên không dấu trong phạm vi hồ sơ, không đưa vào chỉ mục chung
+    async def recipes(self, actor: Actor, query: str | None = None) -> list[PersonalRecipe]:
+        authorize(actor, "read", actor.profile_id)
+        async with self.meals.transaction():
+            rows = await self.meals.recipes(actor.profile_id)
+            if rows or query is None:
+                await require_health(self.health, actor.profile_id)
+        if query is not None:
+            needle = " ".join(terms(query))
+            if not needle:
+                return []
+            matches = [(row, " ".join(terms(row.name))) for row in rows]
+            rows = [row for row, name in matches if name == needle]
+            rows.extend(row for row, name in matches if needle in name and name != needle)
+        return [row.detail() for row in rows]
+
+    # nnkienn: tìm nguyên liệu theo tên kho hoặc nhãn nhập tay, chỉ nhận đơn vị gram
+    async def ingredients(self, actor: Actor, query: str) -> list[RecipeIngredient]:
+        await self.require_recognition(actor)
+        await self.limit_search(str(actor.profile_id))
+        async with self.meals.transaction():
+            labels = await self.meals.labels(actor.profile_id)
+        needle = " ".join(terms(query))
+        exact, partial = self.search.lexical(query)
+        return [row for row in labels if needle and needle in " ".join(terms(row.label.name))] + [
+            RecipeIngredient(CatalogRef(food_id=key), self.foods[key].label, 100)
+            for key in exact + partial if self.foods[key].label.unit == "g"
+        ]
+
+    # nnkienn: lấy nhãn gốc trong giao dịch của hồ sơ, không nhận dinh dưỡng từ thiết bị
+    async def save_recipe(
+        self, actor: Actor, data: RecipeInput | RecipeFromMeal, recipe_id: UUID | None = None,
+    ) -> PersonalRecipe:
+        profile = actor.profile_id
+        authorize(actor, "write_meal", profile)
+        async with self.meals.transaction():
+            await self.health.lock_profile(profile)
+            await require_health(self.health, profile)
+            previous: dict[UUID, RecipeLine] = {}
+            if recipe_id is not None:
+                owned = await self.meals.recipes(profile, {recipe_id})
+                if not owned:
+                    raise NotFound("Không tìm thấy món nhà mình.")
+                previous = {row.item_id: row for row in owned[0].items}
+            lines = []
+            if isinstance(data, RecipeFromMeal):
+                meal = await self.meals.get(profile, data.meal_id)
+                if not meal.confirmed_at or len(meal.items) < 2:
+                    raise InvalidMeal("Chọn bữa đã xác nhận có ít nhất hai món nhé.")
+                lines = [RecipeLine(None, item.food, item.amount) for item in meal.items]
+            else:
+                for part in data.items:
+                    ref = part.ref
+                    if isinstance(ref, CatalogRef):
+                        food = self.foods.get(ref.food_id)
+                        if food is None or food.label.unit != "g":
+                            raise InvalidMeal("Nguyên liệu không có trong kho.")
+                        lines.append(RecipeLine(food.id, food.label, part.amount))
+                    elif isinstance(ref, LabelRef):
+                        meal = await self.meals.get(profile, ref.meal_id)
+                        if not meal.confirmed_at or ref.position >= len(meal.items):
+                            raise InvalidMeal("Chọn nhãn trong bữa đã xác nhận nhé.")
+                        label = meal.items[ref.position].food
+                        if label.nutrition_source != "manual" or label.unit != "g":
+                            raise InvalidMeal("Chọn nhãn nhập theo gram nhé.")
+                        lines.append(RecipeLine(None, label, part.amount))
+                    else:
+                        original = previous.pop(ref.saved_id, None)
+                        if original is None:
+                            raise InvalidMeal("Nguyên liệu đã thay đổi. Bạn mở lại món nhé.")
+                        lines.append(replace(original, amount=part.amount))
+            recipe = Recipe(recipe_id or uuid4(), data.name, data.servings, tuple(lines))
+            await self.meals.save_recipe(profile, recipe, recipe_id is not None)
+            return recipe.detail()
+
+    # nnkienn: xoá món riêng, giữ nguyên bản chụp trong nhật ký
+    async def delete_recipe(self, actor: Actor, recipe_id: UUID) -> None:
+        authorize(actor, "write_meal", actor.profile_id)
+        async with self.meals.transaction():
+            await self.health.lock_profile(actor.profile_id)
+            await require_health(self.health, actor.profile_id)
+            await self.meals.delete_recipe(actor.profile_id, recipe_id)
+
     # nnkienn: tra tên và biệt danh để sửa món chưa khớp sau khi nhận dạng
     async def find_foods(
         self, actor: Actor, query: str, limit: int, offset: int,
-    ) -> list[CatalogFood]:
+    ) -> list[CatalogFood | PersonalRecipe]:
         authorize(actor, "read", actor.profile_id)
         await self.limit_search(str(actor.profile_id))
+        recipes = await self.recipes(actor, query)
+        if recipes:
+            exact, partial = self.search.lexical(query)
+            return (recipes + [self.foods[key] for key in exact + partial])[offset:offset + limit]
         keys = await self.search.search(
             query, limit, offset, allow_backup=await self._allow_backup_search(actor),
         )
@@ -482,13 +608,15 @@ class MealService:
         return self.dish_catalog
 
     # nnkienn: tra kho món Việt theo tên và biệt danh, dùng cùng chỉ mục chữ với nhật ký
-    async def find_dishes(self, actor: Actor, query: str, limit: int, offset: int) -> list[Dish]:
+    async def find_dishes(
+        self, actor: Actor, query: str, limit: int, offset: int,
+    ) -> list[Dish | PersonalRecipe]:
         authorize(actor, "read", actor.profile_id)
         await self.limit_search(str(actor.profile_id))
         exact, partial = self.search.lexical(query)
-        return [self.dishes[key] for key in exact + partial if key in self.dishes][
-            offset:offset + limit
-        ]
+        recipes = await self.recipes(actor, query)
+        dishes = [self.dishes[key] for key in exact + partial if key in self.dishes]
+        return (recipes + dishes)[offset:offset + limit]
 
     # nnkienn: trả công thức và calo từng cỡ, tính lại nếu chọn cách nấu hay ăn kèm
     def dish(self, actor: Actor, dish_id: str, option_ids: tuple[str, ...] = ()) -> Dish:
@@ -608,10 +736,10 @@ class MealService:
         self, actor: Actor, text: str, local: LLMClient | None, backup: AIBackup | None,
         day: date | None = None, meal_type: MealType | None = None,
     ) -> MealLog:
-        parsed = text_mentions(text)
         meal_type = meal_type or stated_meal_type(text)
-        preview = await self.log_mentions(actor, parsed, day, meal_type, candidates=False)
-        if all(item.food_id for item in preview.suggestions):
+        preview = await self.log_mentions(actor, text, day, meal_type, candidates=False)
+        if (any(item.recipe_id for item in preview.suggestions)
+                or all(item.food_id for item in preview.suggestions)):
             return preview
         mentions = await model_mentions(local, text) if local else None
         if mentions is None and backup is not None:
@@ -681,11 +809,12 @@ class MealService:
     # nnkienn: dùng cùng luồng cho bản xem trước nhận diện và lưu khẩu phần người dùng đã chọn
     async def log_mentions(
         self, actor: Actor,
-        mentions: Sequence[MealMention] = (),
+        mentions: Sequence[MealMention] | str = (),
         day: date | None = None, meal_type: MealType | None = None, *,
         candidates: bool = True,
         selected: Sequence[
             CatalogPortion | DishSelection | ManualPortion | BarcodePortion | EstimatePortion
+            | RecipeSelection
         ] = (),
         client_id: UUID | None = None, confirm_unusual: bool = False,
         photo_review_id: UUID | None = None,
@@ -700,9 +829,27 @@ class MealService:
         await self.require_recognition(actor)
         async with self.meals.transaction():
             personal = await self.meals.portions(actor.profile_id)
+            recipes = await self.meals.recipes(actor.profile_id)
+        by_name = {" ".join(terms(row.name)): row for row in reversed(recipes)}
+        by_name.pop("", None)
+        if isinstance(mentions, str):
+            mentions = text_mentions(mentions, by_name)
         suggestions = []
         for mention in mentions:
             name = " ".join(terms(mention.name))
+            if name and (recipe := by_name.get(name)):
+                quantity = mention.quantity or 1
+                if UNIT_ALIASES.get(mention.unit, mention.unit) not in (None, "phần", "suất"):
+                    quantity = None
+                if quantity and quantity > 20:
+                    raise InvalidMeal("Bạn chọn tối đa 20 phần nhé.")
+                item = recipe.portion(quantity or 1)
+                suggestions.append(MealSuggestion(
+                    recipe.name, food=item.food, recipe_id=recipe.id,
+                    quantity=quantity, unit="phần", calories=item.calories if quantity else None,
+                    macros=item.macros if quantity else None,
+                ))
+                continue
             size = None
             for suffix, value in ((" nho", "small"), (" vua", "medium"), (" lon", "large")):
                 if name.endswith(suffix):
@@ -718,6 +865,15 @@ class MealService:
                 else mention_suggestion(mention, self.foods, self.search, personal)
             )
             suggestions.append(suggestion)
+        if any(item.recipe_id for item in suggestions):
+            # Không gửi tên món riêng hay cả câu có món riêng tới model.
+            for i, item in enumerate(suggestions):
+                if item.recipe_id is None and item.food_id is None:
+                    exact, partial = self.search.lexical(item.name)
+                    suggestions[i] = replace(item, candidates=tuple(
+                        self.foods[key] for key in (exact + partial)[:3]
+                    ))
+            candidates = False
         items = (await self._with_candidates(actor, suggestions) if candidates
                  else tuple(suggestions))
         return MealLog("review", items, day=day, meal_type=meal_type)
@@ -745,6 +901,7 @@ class MealService:
         self, actor: Actor,
         portions: Sequence[
             ManualPortion | BarcodePortion | CatalogPortion | DishSelection | EstimatePortion
+            | RecipeSelection
         ],
         day: date | None = None, meal_type: MealType | None = None, *,
         client_id: UUID | None = None, confirm: bool = False, confirm_unusual: bool = False,
@@ -766,9 +923,17 @@ class MealService:
 
         async with self.meals.transaction():
             personal = await self.meals.portions(profile_id)
+            ids = {p.recipe_id for p in portions if isinstance(p, RecipeSelection)}
+            recipes = {r.id: r for r in await self.meals.recipes(profile_id, ids)} if ids else {}
         labels: dict[str, FoodLabel] = {}
         items = []
         for portion in portions:
+            if isinstance(portion, RecipeSelection):
+                recipe = recipes.get(portion.recipe_id)
+                if recipe is None:
+                    raise NotFound("Không tìm thấy món nhà mình.")
+                items.append(recipe.portion(portion.quantity))
+                continue
             if isinstance(portion, BarcodePortion):
                 if portion.barcode not in labels:
                     await self.limit_lookup(str(actor.profile_id))
@@ -860,7 +1025,7 @@ class MealService:
             if not confirm:
                 await self._check_amounts(profile_id, day, items, confirm_unusual)
             meal = Meal(
-                uuid4(), day, now, items, sum(item.calories for item in items),
+                uuid4(), day, now, items, total_meal_calories(items),
                 macros=sum_macros(item.macros for item in items), meal_type=meal_type,
                 photo_first_changed=photo_first_changed,
             )
@@ -909,6 +1074,9 @@ class MealService:
                 raise HealthConflict("Chỉ chỉnh khẩu phần của bữa đã xác nhận.")
             if len(amounts) != len(meal.items):
                 raise InvalidMeal("Cần gửi đúng số khẩu phần của bữa ăn.")
+            if any(item.food.recipe_id and amount > 20
+                   for item, amount in zip(meal.items, amounts, strict=True)):
+                raise InvalidMeal("Bạn chọn tối đa 20 phần nhé.")
             items = tuple(meal_item(
                 item.food, amount, item.portion, standard_amount=item.standard_amount,
                 estimate_id=item.estimate_id,
@@ -917,7 +1085,7 @@ class MealService:
                 profile_id, meal.day, items, confirm_unusual, previous_calories=meal.calories,
             )
             updated = replace(
-                meal, items=items, calories=sum(item.calories for item in items),
+                meal, items=items, calories=total_meal_calories(items),
                 macros=sum_macros(item.macros for item in items),
             )
             await self.meals.save_portions(profile_id, updated)

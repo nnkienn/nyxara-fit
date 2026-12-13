@@ -9,7 +9,7 @@ type MealDay = components["schemas"]["DailyMeals" | "MealHistoryDay"];
 type MealQuery = Pick<components["schemas"]["MealSelectionInput"], "day" | "meal_type">;
 type Profile = Pick<components["schemas"]["ProfileResponse"], "ui_mode"> & { timezone: string };
 
-type Selection = Omit<components["schemas"]["MealSelectionInput"], "items"> & { items: Exclude<DraftItem, { source: "ai_estimate" }>[] };
+type Selection = Omit<components["schemas"]["MealSelectionInput"], "items"> & { items: Exclude<DraftItem, { source: "ai_estimate" | "recipe" }>[] };
 type QueueMeal = { kind: "meal"; body: Selection; name: string; calories: number | null };
 type QueueRepeat = { kind: "repeat"; body: components["schemas"]["RepeatMealInput"]; meal: components["schemas"]["Meal"] };
 type QueuePhoto = { kind: "photo"; query: MealQuery; file: string };

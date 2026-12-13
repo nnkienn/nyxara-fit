@@ -180,7 +180,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
       setFoods(result.suggestions.map(suggestion => {
         const portion = suggestion.portions?.find(part => part.size === suggestion.size && part.unit === suggestion.unit);
         return { suggestion, portion, id: suggestion.food_id ?? "",
-          amount: (suggestion.dish_id || (simple && suggestion.alternatives?.length)
+          amount: (suggestion.recipe_id || suggestion.dish_id || (simple && suggestion.alternatives?.length)
             ? suggestion.unit === "g" ? undefined : suggestion.quantity : suggestion.amount_g)?.toString() ?? "" };
       }));
       return;
@@ -349,7 +349,14 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
     }));
   }
 
-  const selectedFoods = foods?.filter(food => !food.skipped).map(food => recognizedItem(food, t.plan.gram));
+  const selectedFoods = foods?.filter(food => !food.skipped).map(food => {
+    const { recipe_id, name } = food.suggestion;
+    if (!recipe_id) return recognizedItem(food, t.plan.gram);
+    const quantity = Number(food.amount.replace(",", "."));
+    if (!(quantity > 0 && quantity <= 20)) return;
+    return { item: { source: "recipe" as const, recipe_id, quantity },
+      display: { name, amount: quantity, unit: copy.units.serving } };
+  });
 
   // nnkienn: gửi món đã chọn lên backend để xem trước dinh dưỡng
   function preview(items?: DraftItem[], names?: readonly MealItemDisplay[]) {

@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { apiData, dishItem, servingText, type Dish, type DishItem, type DishServing, type DraftItem, type MealItemDisplay } from "@nyxara-fit/shared";
+import { apiData, dishItem, servingText, type components, type Dish, type DishItem, type DishServing, type DraftItem, type MealItemDisplay } from "@nyxara-fit/shared";
 import { nativeApi, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
 import { Button, ButtonSurface, Notice, useFitStyles } from "@/components/ui/primitives";
 import { Text, TextInput } from "@/components/ui/typography";
 import type { DishSeed } from "../hooks/use-journal";
+import { RecipePicker } from "./recipes";
 import { DishEstimate } from "./dish-estimate";
 import { ManualMeal } from "./manual-meal";
 import { readCatalog, searchOfflineDishes } from "../services/offline-store";
@@ -22,7 +23,7 @@ export function DishPicker({ seed, offline, busy, onPick, onEstimate, onManual }
   const copy = t.nutrition;
   const [q, setQuery] = useState("");
   const [search, setSearch] = useState<{ q: string }>();
-  const [matches, setMatches] = useState<Dish[]>();
+  const [matches, setMatches] = useState<(Dish | components["schemas"]["PersonalRecipe"])[]>();
   const [selected, setSelected] = useState(seed?.id);
   const [dish, setDish] = useState<Dish>();
   const [options, setOptions] = useState<string[]>([]);
@@ -103,7 +104,9 @@ export function DishPicker({ seed, offline, busy, onPick, onEstimate, onManual }
       <Text style={styles.muted}>{copy.noDishes}</Text>
       <DishEstimate key={search.q} name={search.q} busy={busy} offline={offline} onPick={onEstimate} onManual={onManual} onCatalog={setSelected} />
     </>}
-    {!selected && matches?.map(item => <Button key={item.id} title={item.name_vi} variant="secondary"
+    {!selected && matches?.map(item => "serving" in item
+      ? <RecipePicker key={item.id} recipe={item} busy={busy || loading || offline} preview={onEstimate} />
+      : <Button key={item.id} title={item.name_vi} variant="secondary"
       disabled={busy || loading} onPress={() => { setPortion(undefined); setOptions([]); setSelected(item.id); }} />)}
     {dish && <>
       <Text accessibilityRole="header" style={styles.header}>{dish.name_vi}</Text>

@@ -71,14 +71,14 @@ export function SimpleOfflineJournal({ model }: { model: ReturnType<typeof useJo
     title = easy.meal.confirm;
     content = <>
       {displayedMeal?.items.map((item, index) => <Text key={index} style={styles.simpleBody}>
-        {item.food.name} · {mealItemNutrition(item, t, locale, true).source}
+        {item.food.name} · {item.food.recipe_id ? easy.recipes.title : mealItemNutrition(item, t, locale, true).source}
       </Text>) ?? (draftData?.kind === "meal" && <Text style={styles.simpleBody}>{draftData.name}</Text>)}
       {draftData && <Notice text={t.nutrition.temporary} large />}</>;
     next = draft ? () => model.finishMeal(draft, true) : model.savePending;
   } else if (model.message) {
     title = easy.meal.saved;
     content = <Text style={styles.simpleBody}>{displayedMeal?.items.map(item =>
-      `${item.food.name} · ${mealItemNutrition(item, t, locale, true).source}`).join(", ") || model.message}</Text>;
+      `${item.food.name} · ${item.food.recipe_id ? easy.recipes.title : mealItemNutrition(item, t, locale, true).source}`).join(", ") || model.message}</Text>;
   } else if (step === "search") {
     title = t.nutrition.search;
     const matches = catalog && q.trim() ? searchOfflineDishes(catalog, q) : [];

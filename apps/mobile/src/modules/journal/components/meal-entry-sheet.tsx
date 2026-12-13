@@ -7,6 +7,7 @@ import { nativeApiForProfile, nativeError } from "@/client/api";
 import { Button, ButtonSurface, Notice } from "@/components/ui/primitives";
 import { Text, TextInput } from "@/components/ui/typography";
 import { mealTypes, type Meal, type useJournal } from "../hooks/use-journal";
+import { RecipeBook } from "./recipes";
 import { DishPicker, OtherDish } from "./dish-picker";
 import { JournalCamera } from "./journal-camera";
 import { ManualMeal } from "./manual-meal";
@@ -44,6 +45,8 @@ export function MealEntrySheet({ model }: { model: ReturnType<typeof useJournal>
           value={mealText} onChangeText={setMealText} editable={!busy} style={[styles.input, ui.mealText]} />
         <Button title={copy.analyze} disabled={busy || !mealText.trim()} onPress={analyze} />
       </>}
+      {!offline && !camera && !dishSeed && !review && !foods?.length && model.profileId &&
+        <RecipeBook key={model.profileId} busy={busy} profile={model.profileId} preview={preview} />}
       {!offline && !camera && !dishSeed && !busy && !draft && !pending && !review && !foods?.length && model.profileId &&
         <View key={model.profileId} style={ui.form}>
           <QuickMeals profile={model.profileId} model={model} favorites />
@@ -55,7 +58,7 @@ export function MealEntrySheet({ model }: { model: ReturnType<typeof useJournal>
       {foods?.map(({ suggestion, id, amount, dish, portion, picked, skipped }, index) => {
         if (skipped) return null;
         const usesDish = !!suggestion.dish_id || !!dish;
-        const other = !suggestion.dish_id && !suggestion.food_id;
+        const other = !suggestion.recipe_id && !suggestion.dish_id && !suggestion.food_id;
         const portions = dish?.portions ?? suggestion.portions ?? [];
         return <View key={index} style={ui.record}>
           <Text style={styles.header}>{dish?.name_vi ?? suggestion.name}</Text>
@@ -89,9 +92,9 @@ export function MealEntrySheet({ model }: { model: ReturnType<typeof useJournal>
             </ButtonSurface>)}
             {!!suggestion.portion_text && <Text style={styles.muted}>{suggestion.portion_text}</Text>}
           </>}
-          {!picked && (usesDish || !!id) && <>
-            <Text style={styles.body}>{copy.amount}{!usesDish && ` (${t.plan.gram})`}</Text>
-            <TextInput accessibilityLabel={copy.amount + " " + suggestion.name} keyboardType="decimal-pad" maxLength={8}
+          {!picked && (usesDish || !!id || !!suggestion.recipe_id) && <>
+            <Text style={styles.body}>{suggestion.recipe_id ? t.recipes.quantity : copy.amount}{!usesDish && !suggestion.recipe_id && ` (${t.plan.gram})`}</Text>
+            <TextInput accessibilityLabel={(suggestion.recipe_id ? t.recipes.quantity : copy.amount) + " " + suggestion.name} keyboardType="decimal-pad" maxLength={8}
               value={amount} onChangeText={value => changeFood(index, { amount: value })} editable={!busy} style={styles.input} />
           </>}
           {other && !dish && <View style={picked ? { display: "none" } : undefined}>
@@ -113,7 +116,7 @@ export function MealEntrySheet({ model }: { model: ReturnType<typeof useJournal>
         const nutrition = mealItemNutrition(item, t, locale);
         return <View key={index} style={ui.row}>
           <Text style={styles.body}>{item.food.name}</Text>
-          <Text style={ui.label}>{nutrition.source}</Text>
+          <Text style={ui.label}>{item.food.recipe_id ? t.recipes.title : nutrition.source}</Text>
           <Text style={ui.label}>{number.format(item.amount)} {copy.units[item.food.unit]}</Text>
           <Text style={ui.calories}>{nutrition.energy}</Text>
           {!!nutrition.macros && <Text style={ui.label}>{nutrition.macros}</Text>}

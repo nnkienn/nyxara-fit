@@ -27,6 +27,13 @@ from app.application.nutrition.meals import (
     ManualPortion,
     MealLog,
 )
+from app.application.nutrition.recipes import (
+    PersonalRecipe,
+    RecipeFromMeal,
+    RecipeIngredient,
+    RecipeInput,
+    RecipeSelection,
+)
 from app.domain.nutrition.dishes import Dish, DishCatalogExport
 from app.domain.nutrition.meal_rescue import MealRescue, RescuePreference
 from app.domain.nutrition.meals import (
@@ -152,7 +159,8 @@ class EstimateItemInput(BaseModel):
 
 
 ItemInput = Annotated[
-    ManualItemInput | BarcodeItemInput | CatalogItemInput | DishItemInput | EstimateItemInput,
+    ManualItemInput | BarcodeItemInput | CatalogItemInput | DishItemInput | EstimateItemInput
+    | RecipeSelection,
     Field(discriminator="source"),
 ]
 
@@ -189,21 +197,24 @@ class MealPortionsInput(BaseModel):
 # nnkienn: tìm món xác nhận được theo tên hoặc cách gọi địa phương
 @router.get("/foods", operation_id="searchFoods")
 async def search_foods(
-    actor: CurrentActor, service: Meals,
+    actor: CurrentActor, service: Meals, response: Response,
     q: Annotated[str, Query(min_length=1, max_length=120)],
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
-) -> list[CatalogFood]:
+) -> list[CatalogFood | PersonalRecipe]:
+    response.headers["Cache-Control"] = "no-store"
     return await service.find_foods(actor, q, limit, offset)
 
 
 # nnkienn: tìm món Việt theo tên có hoặc không dấu
 @router.get("/dishes", operation_id="searchDishes")
 async def search_dishes(
-    actor: CurrentActor, service: Meals, q: Annotated[str, Query(min_length=1, max_length=120)],
+    actor: CurrentActor, service: Meals, response: Response,
+    q: Annotated[str, Query(min_length=1, max_length=120)],
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
-) -> list[Dish]:
+) -> list[Dish | PersonalRecipe]:
+    response.headers["Cache-Control"] = "no-store"
     return await service.find_dishes(actor, q, limit, offset)
 
 
@@ -309,7 +320,8 @@ async def log_meal_selection(
 ) -> MealLog:
     response.headers["Cache-Control"] = "no-store"
     portions = [
-        item if type(item) is DishSelection else item.portion() for item in payload.items
+        item if type(item) in (DishSelection, RecipeSelection) else item.portion()
+        for item in payload.items
     ]
     return await service.log_mentions(
         actor, day=payload.day, meal_type=payload.meal_type,
@@ -348,7 +360,8 @@ async def draft_meal(
 ) -> Meal:
     response.headers["Cache-Control"] = "no-store"
     return await service.draft(
-        actor, [item.portion() for item in payload.items], payload.day, payload.meal_type,
+        actor, [item if isinstance(item, RecipeSelection) else item.portion()
+                for item in payload.items], payload.day, payload.meal_type,
         client_id=payload.client_id, confirm_unusual=payload.confirm_unusual,
         photo_review_id=payload.photo_review_id,
     )
@@ -473,3 +486,46 @@ async def update_meal_portions(
 @router.delete("/meals/{meal_id}", status_code=204, operation_id="deleteMeal")
 async def delete_meal(meal_id: UUID, actor: CurrentActor, service: Meals) -> None:
     await service.delete(actor, meal_id)
+
+
+# nnkienn: danh sách món nhà của phiên đang dùng
+@router.get("/recipes", operation_id="listPersonalRecipes")
+async def list_recipes(
+    actor: CurrentActor, service: Meals, response: Response,
+) -> list[PersonalRecipe]:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.recipes(actor)
+
+
+# nnkienn: tìm trong kho và nhãn theo gram đã nhập
+@router.get("/recipes/ingredients", operation_id="searchRecipeIngredients")
+async def search_ingredients(
+    actor: CurrentActor, service: Meals, response: Response,
+    q: Annotated[str, Query(min_length=1, max_length=120)],
+) -> list[RecipeIngredient]:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.ingredients(actor, q)
+
+
+# nnkienn: tạo từ nguyên liệu hoặc sao chép một bữa đã xác nhận
+@router.post("/recipes", status_code=201, operation_id="createPersonalRecipe")
+async def create_recipe(
+    payload: RecipeInput | RecipeFromMeal, actor: CurrentActor, service: Meals, response: Response,
+) -> PersonalRecipe:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.save_recipe(actor, payload)
+
+
+# nnkienn: thay đổi tên, số phần và nguyên liệu
+@router.put("/recipes/{recipe_id}", operation_id="updatePersonalRecipe")
+async def update_recipe(
+    recipe_id: UUID, payload: RecipeInput, actor: CurrentActor, service: Meals, response: Response,
+) -> PersonalRecipe:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.save_recipe(actor, payload, recipe_id)
+
+
+# nnkienn: xoá món của chính hồ sơ
+@router.delete("/recipes/{recipe_id}", status_code=204, operation_id="deletePersonalRecipe")
+async def delete_recipe(recipe_id: UUID, actor: CurrentActor, service: Meals) -> None:
+    await service.delete_recipe(actor, recipe_id)
