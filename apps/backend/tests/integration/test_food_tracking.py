@@ -340,14 +340,15 @@ async def test_photo_daily_limit_shared_with_weight(auth_case, monkeypatch, dail
 
 
 
-# nnkienn: thiếu cấu hình trần thì từ chối khởi động model dự phòng
-def test_backup_requires_daily_limit():
+# nnkienn: thiếu cấu hình trần (kể cả biến rỗng từ compose) thì từ chối khởi động model dự phòng
+@pytest.mark.parametrize("daily_limit", [None, ""])
+def test_backup_requires_daily_limit(daily_limit):
     with pytest.raises(ValidationError, match="LLM_BACKUP_DAILY_LIMIT"):
         Settings(
             database_url="postgresql+psycopg://example.invalid/db", redis_url="redis://example.invalid",
             auth_signing_key="x" * 32, llm_backup_api_key="test",
             llm_backup_base_url="https://example.invalid/v1", llm_backup_model="fake",
-            llm_backup_provider="Nhà cung cấp mẫu", llm_backup_daily_limit=None,
+            llm_backup_provider="Nhà cung cấp mẫu", llm_backup_daily_limit=daily_limit,
         )
 
 

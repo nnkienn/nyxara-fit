@@ -15,6 +15,7 @@ theo dữ liệu thật của từng người. LLM chạy local; mọi con số 
 - `packages/shared` chứa hợp đồng OpenAPI, client API, chữ giao diện và theme dùng chung.
 - `data/fixtures` chứa danh mục và ảnh bài tập công khai. `docs` chứa đặc tả, kiến trúc và giấy phép dữ liệu.
 - [Bản đồ backend và API nhật ký bữa ăn](docs/backend.md) chỉ đường từ router đến nghiệp vụ và kho dữ liệu.
+- [Chạy thật](docs/deploy.md): Compose, Cloudflare Tunnel, email, AI qua API và sao lưu.
 - `Makefile`, `compose.yml` và `.github/workflows` điều phối chạy local và CI.
 
 ## Chạy local

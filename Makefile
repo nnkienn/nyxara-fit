@@ -63,3 +63,29 @@ mobile-export:
 
 typecheck:
 	pnpm -r --if-present typecheck
+
+.PHONY: prod-up prod-migrate prod-seed prod-logs prod-backup
+
+# nnkienn: chạy thật bằng compose.prod.yml và .env.production (không commit file env)
+PROD = $(COMPOSE) --env-file .env.production -f compose.yml -f compose.prod.yml
+BACKUP_DIR ?= $(HOME)/nyxara-fit-backups
+
+prod-up:
+	$(PROD) build
+	$(PROD) up -d --wait postgres redis
+	$(MAKE) prod-migrate
+	$(PROD) up -d --wait
+
+prod-migrate:
+	$(PROD) run --rm --no-deps api alembic upgrade head
+
+prod-seed:
+	$(PROD) run --rm --no-deps api python -m app.presentation.cli.seed_exercises
+
+prod-logs:
+	$(PROD) logs -f --tail=200 api web worker
+
+# nnkienn: sao lưu database ra ngoài repo vì chứa dữ liệu sức khỏe
+prod-backup:
+	@mkdir -p "$(BACKUP_DIR)" && chmod 700 "$(BACKUP_DIR)"
+	$(PROD) exec -T postgres pg_dump -U fit -d fit --format=custom > "$(BACKUP_DIR)/fit-$$(date +%Y%m%d-%H%M%S).dump"
