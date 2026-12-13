@@ -24,10 +24,12 @@ export default function Detail() {
 function ExerciseDetail({ exerciseId }: { exerciseId: string }) {
   const { theme } = useFitAppearance();
   const styles = useFitStyles();
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const navigation = useNavigation();
   const { top } = useSafeAreaInsets();
   const [guide, setGuide] = useState<Guide>();
+  const record = guide?.personal_record;
+  const number = new Intl.NumberFormat(locale);
   const [error, setError] = useState("");
   const [notFound, setNotFound] = useState(false);
   const [simpleMode, setSimpleMode] = useState(false);
@@ -64,6 +66,9 @@ function ExerciseDetail({ exerciseId }: { exerciseId: string }) {
     {!guide && !error && <Notice text={t.loading} />}
     {guide && apiUrl && <View style={[styles.panel, simpleMode && { marginTop: top }]}>
       <Text accessibilityRole="header" style={styles.title}>{guide.name_vi}</Text>
+      {record && <Text style={simpleMode ? styles.simpleBody : styles.body}>{t.workout.personalRecord} · {record.weight_kg != null &&
+        t.planEdit.weightValue.replace("{weight}", number.format(record.weight_kg)) + " × "}
+        {t.workout.recordReps.replace("{count}", number.format(record.reps))}</Text>}
       <Image
         accessible accessibilityLabel={`${t.guide.illustration} ${guide.name_vi}`}
         source={{ uri: apiUrl + guide.image_url }}

@@ -1,11 +1,10 @@
 import { router } from "expo-router";
 import { impactAsync,ImpactFeedbackStyle } from "expo-haptics";
-import { useLayoutEffect,type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { Linking, ScrollView, View } from "react-native";
-import { Text } from "@/components/ui/typography";
+import { Text, TextInput } from "@/components/ui/typography";
 import { formatRestTime, workoutDose } from "@nyxara-fit/shared";
 import { FitTabBar } from "@/components/navigation/fit-tab-bar";
-import { LanguageSwitch } from "@/components/localization/language";
 import { ButtonSurface,Button,Icon,Notice,Screen } from "@/components/ui/primitives";
 import { ChangeOptions } from "../components/change-options";
 import { WeekPlan } from "../components/week-plan";
@@ -29,6 +28,12 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
     weeklyGoal, setReportOpen, load, navigation, plan, setPlan, setWeekChangeError, left, right, bottom, reportOpen,
     complete, idle, top, week, setWeek, loadWeek, weekError, profileId, weekChangeError, theme, dialog, fontScale,
   } = model;
+  const [reps, setReps] = useState("");
+  const [weight, setWeight] = useState("");
+  useEffect(() => {
+    setReps("");
+    setWeight("");
+  }, [workout?.plan_id, workout?.day, workout?.revision]);
   const body = simple ? styles.simpleBody : styles.body;
   const status = workout?.status;
   const current = workout?.exercise;
@@ -59,13 +64,25 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
     await send({ action: "next" });
   }
 
+  // nnkienn: chỉ gửi số người tập thực sự nhập, không dùng số dự kiến trong lộ trình
+  function recordSet() {
+    const kg = weight.replace(",", ".");
+    if ((reps || kg) && (!/^\d+$/.test(reps) || Number(reps) < 1 || Number(reps) > 300 ||
+        (kg && (!/^\d+(\.\d+)?$/.test(kg) || Number(kg) <= 0 || Number(kg) > 1000)))) {
+      setError(copy.invalidSet);
+      return;
+    }
+    sendWithFeedback({ action: "record_set", reps: Number(reps) || null, weight_kg: Number(kg) || null });
+  }
+
   // nnkienn: mở cùng bước sàng lọc đau khi đang tập hoặc đang nghỉ
   const reportPain = () => setPainStep("screen");
   const painAction = <Button title={copy.pain} large={simple} variant="destructive" disabled={busy} onPress={reportPain} />;
   // nnkienn: phản hồi chạm cho thao tác ghi hiệp và tiếp tục tập
-  const mainAction = (label: string, command: Command) => <Button title={label} busy={busy}
-    onPress={() => { void impactAsync(ImpactFeedbackStyle.Medium).catch(() => undefined); void send(command); }}
-    minimumHeight={56} />;
+  function sendWithFeedback(command: Command) {
+    void impactAsync(ImpactFeedbackStyle.Medium).catch(() => undefined);
+    void send(command);
+  }
   let actions: ReactNode;
   let pinnedActions: ReactNode;
 
@@ -127,6 +144,19 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
       {current.prescription && <Text style={ui.target}>{workoutDose(t, number, current.prescription).volume}</Text>}
       {setTracker}
       <Text style={ui.tip}>{current.explanation}</Text>
+      <Text style={styles.muted}>{copy.trackRecords}</Text>
+      <View style={ui.actionRow}>
+        <View style={ui.actionColumn}>
+          <Text style={styles.body}>{copy.actualReps}</Text>
+          <TextInput accessibilityLabel={copy.actualReps} style={styles.input} editable={!busy}
+            keyboardType="number-pad" value={reps} onChangeText={setReps} />
+        </View>
+        <View style={ui.actionColumn}>
+          <Text style={styles.body}>{t.planEdit.weight}</Text>
+          <TextInput accessibilityLabel={t.planEdit.weight} style={styles.input} editable={!busy}
+            keyboardType="decimal-pad" value={weight} onChangeText={setWeight} />
+        </View>
+      </View>
       <View style={ui.actionRow}>
         <Button style={ui.actionColumn} title={t.planEdit.replace} variant="secondary" disabled={busy} onPress={openSwap} />
         <Button style={ui.actionColumn} title={nextLabel} variant="secondary" disabled={busy} onPress={goNext} />
@@ -137,7 +167,7 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
     </>;
     pinnedActions = <>
       {simple ? <Button title={copy.recordRound} large busy={busy} onPress={() => send({ action: "record_set" })} />
-        : mainAction(copy.recordSet, { action: "record_set" })}
+        : <Button title={copy.recordSet} busy={busy} minimumHeight={56} onPress={recordSet} />}
       {painAction}
     </>;
   } else if (resting && current && workout?.rest_started_at) {
@@ -152,6 +182,7 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
         </View>
         <Button title={t.coach.continue} large busy={busy} disabled={!afterRestAction}
           onPress={() => afterRestAction === "resume" ? send({ action: "resume" }) : goNext()} />
+        {painAction}
       </>;
     } else {
       actions = simple ? <>
@@ -173,7 +204,7 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
         }} />
         {painAction}
       </> : <>
-        {mainAction(copy.resume, { action: "resume" })}
+        <Button title={copy.resume} busy={busy} minimumHeight={56} onPress={() => sendWithFeedback({ action: "resume" })} />
         <View style={ui.actionRow}>
           <Button style={ui.actionColumn} title={nextLabel} variant="secondary" disabled={busy} onPress={goNext} />
           <View style={ui.actionColumn}>{painAction}</View>
@@ -214,7 +245,7 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
       {back}
     </>;
   } else if (status) {
-    actions = <><Text style={body}>{status === "rest_day" ? copy.restDay : status === "no_exercises" ? copy.noExercises : copy.noPlan}</Text>{back}</>;
+    actions = <><Text style={body}>{status === "skipped" ? copy.overviewTitles.skipped : status === "rest_day" ? copy.restDay : status === "no_exercises" ? copy.noExercises : copy.noPlan}</Text>{back}</>;
   } else {
     actions = error ? <Button title={t.retry} onPress={load} variant="secondary" /> : <Notice text={t.loading} />;
   }
@@ -223,18 +254,10 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
   const overview = custom && !urgent && !painStep && !alternatives
     && (status === "ready" || idle);
   const moving = !urgent && !painStep && !alternatives && (status === "exercise" || status === "rest");
-  const hideHeader = custom || (simple && ((status === "rest" && !chooseAfterRest) || !!painStep));
   const restScreen = moving && resting && !chooseAfterRest;
   useLayoutEffect(() => {
-    navigation.setOptions({
-      headerShown: !hideHeader,
-      headerRight: simple ? () => null : LanguageSwitch,
-      headerLeft: simple && chooseAfterRest ? () => <ButtonSurface accessibilityLabel={t.back} style={ui.guide}
-        onPress={() => setChooseAfterRest(false)}>
-        <Text style={styles.simpleBody}>{t.back}</Text>
-      </ButtonSurface> : undefined,
-    });
-  }, [navigation, hideHeader, simple, chooseAfterRest, styles.simpleBody, t.back, ui.guide]);
+    navigation.setOptions({ headerShown: !workout });
+  }, [navigation, workout]);
 
   // nnkienn: báo lỗi ở mục Cả tuần khi dữ liệu lộ trình đổi
   function updateWeekPlan(next: typeof plan, conflict = "") {
@@ -258,7 +281,7 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
       {!week && <Button title={copy.wholeWeek} variant="secondary" onPress={() => { setWeek(true); void loadWeek(); }} />}
       {week && (weekError ? <><Notice text={weekError} alert /><Button title={t.retry} variant="secondary" onPress={loadWeek} /></>
         : plan && profileId ? <WeekPlan key={plan.id} plan={plan} profileId={profileId} today={workout.day}
-          initialDay={idle ? workout.next?.day ?? workout.day : workout.day}
+          initialDay={idle && status !== "skipped" ? workout.next?.day ?? workout.day : workout.day}
           onChange={updateWeekPlan} />
         : <Notice text={plan === null ? t.plan.empty : t.loading} />)}
       {week && weekChangeError && <Notice text={weekChangeError} alert />}
@@ -301,7 +324,7 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
     </View>;
   }
 
-  return <View style={[styles.background, { flex: 1, paddingTop: hideHeader ? top : 0 }, restScreen && ui.restBackground]}>
+  return <View style={[styles.background, { flex: 1, paddingTop: workout ? top : 0 }, restScreen && ui.restBackground]}>
     {dialog}
     <Screen tabbed={simple === false} style={restScreen ? { backgroundColor: "transparent" } : undefined}><View style={restScreen ? ui.restSession : styles.panel}>
       <Text accessibilityRole="header" style={styles.title}>{title}</Text>

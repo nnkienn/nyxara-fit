@@ -2,7 +2,8 @@ from datetime import date, datetime, timedelta
 from uuid import uuid4
 
 from app.application.tracking.today_brief import part_of_day, today_brief
-from app.domain.health.profile import HealthProfile, Plan, PlanSession
+from app.application.training.training_plan import Plan, PlanSession
+from app.domain.health.profile import HealthProfile
 
 NAM = HealthProfile(
     sex="male", birth_date=date(1998, 3, 10), height_cm=170, weight_kg=78,
@@ -16,8 +17,9 @@ WEDNESDAY_NOON = datetime(2026, 12, 9, 12, 30)
 # nnkienn: lộ trình thứ Hai, thứ Tư, thứ Sáu của anh Nam
 def plan() -> Plan:
     days = (MONDAY + timedelta(days=offset) for offset in (0, 2, 4))
-    sessions = tuple(PlanSession(day, (), uuid4()) for day in days)
-    return Plan(uuid4(), MONDAY, sessions, "ok")
+    flags = dict(status="upcoming", can_reschedule=True, can_undo_skip=False)
+    sessions = tuple(PlanSession(day, (), uuid4(), **flags) for day in days)
+    return Plan(uuid4(), MONDAY, sessions=sessions, screening="ok", available_days=())
 
 
 # nnkienn: buổi kế tiếp sau hôm nay và chuỗi tính cả tuần trước

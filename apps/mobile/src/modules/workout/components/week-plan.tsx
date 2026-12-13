@@ -154,6 +154,18 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange }: WeekP
     });
   }
 
+  // nnkienn: giữ ngày đang xem sau khi chọn nghỉ hoặc hoàn tác
+  function changeRest(session: Session) {
+    const skipped = !session.can_undo_skip;
+    save(skipped ? copy.sessionStatus.skipped : copy.restored, async () => {
+      const next = apiData(await nativeApi.PUT("/plans/{profile_id}/sessions/{session_id}/rest", {
+        params: { path: { profile_id: profileId, session_id: session.id } }, body: { revision, skipped },
+      }));
+      setPicked(session.day);
+      return next;
+    });
+  }
+
   // nnkienn: gửi ngay lựa chọn dời ngày, thêm bài hoặc đổi bài khi người dùng chạm
   function handleChoose(change: PlanChange, value: string) {
     const message = change.position === undefined ? copy.moved : change.position === "add" ? copy.added : copy.replaced;
@@ -244,12 +256,15 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange }: WeekP
       (here.change.position === undefined || here.change.position === "add") ? here.change : undefined;
     const testID = `week-plan.${session.id}`;
     return <View style={ui.session}>
+      {!here && (session.editable || session.can_undo_skip) && <Button {...locked} variant="secondary"
+        title={session.can_undo_skip ? copy.undoSkip : session.status === "today" ? copy.skipToday : copy.skipSession}
+        onPress={() => changeRest(session)} />}
       {session.status === "ended" ? <Text style={styles.muted}>{t.workout.overviewTitles.ended}</Text>
         : session.status === "missed" && session.can_reschedule ? <>
           <Text style={styles.muted}>{copy.missedHint}</Text>
           {sessionChoices ? renderChoices(sessionChoices) : <Button {...locked} title={copy.moveDay} variant="secondary"
             testID={`${testID}.move-button`} onPress={() => handlePreview(session)} />}
-        </> : !session.editable && <Text style={styles.muted}>{copy.locked}</Text>}
+        </> : session.status !== "skipped" && !session.editable && <Text style={styles.muted}>{copy.locked}</Text>}
       {session.items.map((item, index) => {
         const exerciseId = item.exercise_id;
         const pattern = t.plan.patterns[item.pattern];

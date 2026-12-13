@@ -165,6 +165,7 @@ async def test_report_periods_and_totals(auth_case):
     assert current["totals"]["days_with_pain"] == 2
     assert current["totals"]["pain_reports"] is None
     assert [point["pain_reports"] for point in report["days"]] == [None, 2]
+    assert current["totals"]["active_days"] == 1
     assert current["totals"]["completed_workouts"] == 1
     assert current["totals"]["completed_sets"] == 4
     assert current["totals"]["weight_change_kg"] == -0.20
@@ -176,7 +177,12 @@ async def test_report_periods_and_totals(auth_case):
     assert daily["current"]["totals"]["nutrition"]["consumed_macros"] == today_macros
     legacy = await client.get(url, headers=headers, params={"period": "day", "day": "2026-02-28"})
     assert legacy.json()["current"]["totals"]["nutrition"]["consumed_macros"] == unknown_macros
+    logged = await client.post(
+        "/activity-logs", headers=headers, json={"kind": "pickleball", "minutes": 10},
+    )
+    assert logged.status_code == 201
     weekly = (await client.get(url, headers=headers)).json()
+    assert weekly["current"]["totals"]["active_days"] == 1
     assert weekly["current"]["start_day"] == "2026-03-02"
     assert weekly["current"]["end_day"] == "2026-03-08"
     assert weekly["current"]["totals"]["nutrition"]["consumed_macros"] == today_macros
@@ -295,7 +301,7 @@ async def test_habit_tree_watering(auth_case, local_midnight, monkeypatch):
     assert tree.status_code == 200, tree.text
     assert tree.json()["day"] == str(TODAY)
     assert tree.json()["stage"] == "seed" and tree.json()["can_water"] is False
-    assert tree.json()["goals"]["workout"] == {"done": True, "state": "rest"}
+    assert tree.json()["goals"]["workout"] == {"done": False, "state": "pending"}
     assert (await client.post("/habit-tree/water", headers=headers)).status_code == 409
 
     entry = {"day": str(TODAY), "amount_ml": 2000}
@@ -305,6 +311,12 @@ async def test_habit_tree_watering(auth_case, local_midnight, monkeypatch):
         profile_id=UUID(profile_id), id=uuid4(), day=TODAY, created_at=NOW,
         confirmed_at=NOW, items=[], calories=98, macros={"protein_g": 5, "fat_g": 2, "carb_g": 15},
     ))
+    for minutes in (4, 5, 1):
+        activity = {"kind": "pickleball", "minutes": minutes}
+        logged = await client.post("/activity-logs", headers=headers, json=activity)
+        assert logged.status_code == 201
+        tree = (await client.get("/habit-tree", headers=headers)).json()
+        assert tree["can_water"] is (minutes == 1)
     ready = (await client.get("/habit-tree", headers=headers)).json()
     assert ready["can_water"] is True and ready["mood"] == "waiting"
     watered = await client.post("/habit-tree/water", headers=headers)
@@ -367,6 +379,7 @@ async def test_activity_logs(auth_case):
     summary = (await client.get(f"/profiles/{profile}/weekly-summary", headers=owner)).json()
     assert summary["nutrition"]["days"][0]["expended_calories"] == daily["expended_calories"]
     totals = summary["report"]["current"]["totals"]
+    assert totals["active_days"] == 1
     assert totals["activity_minutes"] == summary["report"]["days"][0]["activity_minutes"] == 600
     assert totals["completed_workouts"] == summary["workout_streak_weeks"] == 0
     assert (await client.delete(path, headers=owner)).status_code == 204

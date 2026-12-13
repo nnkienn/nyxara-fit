@@ -15,7 +15,7 @@ from app.application.training.exercise_guidance import ExerciseGuidanceService
 from app.application.training.today_workout import TodayWorkoutService
 from app.application.training.training_plan import TrainingPlanService
 from app.application.training.video_review import VideoReviewService
-from app.domain.ports.health import HealthStore
+from app.domain.training.plan_store import PlanStore
 from app.infrastructure.adapters.health.store import SQLHealthStore
 from app.infrastructure.adapters.meals.catalog import approved_dishes, export_catalog
 from app.infrastructure.adapters.meals.estimates import SQLEstimateStore
@@ -26,12 +26,12 @@ from app.infrastructure.adapters.tracking.store import SQLTrackingStore
 
 
 # nnkienn: chia sẻ kho sức khỏe giữa các service trong cùng request
-async def health_store(request: Request) -> AsyncIterator[HealthStore]:
+async def health_store(request: Request) -> AsyncIterator[PlanStore]:
     async with request.app.state.session_factory() as session:
         yield SQLHealthStore(session)
 
 
-HealthStorage = Annotated[HealthStore, Depends(health_store)]
+HealthStorage = Annotated[PlanStore, Depends(health_store)]
 
 
 # nnkienn: đọc cấu hình model dự phòng cho các luồng cần kiểm đồng ý

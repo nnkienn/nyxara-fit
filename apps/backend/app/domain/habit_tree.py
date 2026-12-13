@@ -3,22 +3,15 @@ from datetime import date, timedelta
 from typing import Literal
 
 from app.domain.tracking import WATER_TRACKING_GOAL_ML
-from app.domain.training.workout import Phase
 
 TreeStage = Literal["seed", "sprout", "sapling", "tree", "blossom", "fruit"]
 TreeMood = Literal["happy", "waiting", "crying"]
-WorkoutGoalState = Literal["pending", "complete", "rest", "stopped"]
+WorkoutGoalState = Literal["pending", "complete", "stopped"]
 # nnkienn: cây thói quen — số ngày tưới (cộng dồn, không cần liên tiếp) để lên từng mốc
 STAGE_DAYS: tuple[tuple[TreeStage, int], ...] = (
     ("seed", 0), ("sprout", 1), ("sapling", 3), ("tree", 7), ("blossom", 14), ("fruit", 21),
 )
 MEAL_GOAL = 1
-# nnkienn: ngày nghỉ theo lộ trình và buổi dừng vì an toàn vẫn tính là xong, không ép tập khi đau
-WORKOUT_GOAL: dict[Phase, WorkoutGoalState] = {
-    "no_plan": "rest", "rest_day": "rest", "no_exercises": "rest", "complete": "complete",
-    "stopped": "stopped", "ready": "pending", "exercise": "pending", "rest": "pending",
-    "effort": "pending", "ended": "pending",
-}
 
 
 # nnkienn: cây thói quen — tiến độ một việc đếm được trong ngày
@@ -30,14 +23,14 @@ class GoalCount:
     remaining: int
 
 
-# nnkienn: cây thói quen — trạng thái buổi tập hôm nay theo lộ trình
+# nnkienn: cây thói quen — trạng thái vận động hôm nay
 @dataclass(frozen=True)
 class WorkoutGoal:
     done: bool
     state: WorkoutGoalState
 
 
-# nnkienn: cây thói quen — ba việc của ngày: nước, ghi bữa, buổi tập theo lịch
+# nnkienn: cây thói quen — ba việc của ngày: nước, ghi bữa, vận động
 @dataclass(frozen=True)
 class HabitGoals:
     water: GoalCount
@@ -66,8 +59,10 @@ class HabitTree:
 
 
 # nnkienn: cây thói quen — chỉ thưởng việc GHI bữa, không thưởng ăn ít
-def habit_goals(water_ml: int, confirmed_meals: int, workout: Phase) -> HabitGoals:
-    state = WORKOUT_GOAL[workout]
+def habit_goals(
+    water_ml: int, confirmed_meals: int, active: bool, *, stopped: bool = False,
+) -> HabitGoals:
+    state: WorkoutGoalState = "stopped" if stopped else "complete" if active else "pending"
     return HabitGoals(
         GoalCount(water_ml >= WATER_TRACKING_GOAL_ML, water_ml, WATER_TRACKING_GOAL_ML,
                   max(0, WATER_TRACKING_GOAL_ML - water_ml)),

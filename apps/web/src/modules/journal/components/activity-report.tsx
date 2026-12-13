@@ -122,6 +122,7 @@ function ReportContent({ report, summary, goal, personal }: {
       {kpis.map(([label, amount, before, icon]) => <div className="panel" key={icon} data-metric={icon}>
         <dt><NavIcon name={icon} />{label}</dt>
         <dd className="fit-number">{amount}</dd>
+        {icon === "workout" && !summary && <dd>{t.freeActivity.days} · {value(totals.active_days)}</dd>}
         {icon === "workout" && !summary && <dd>{t.freeActivity.summary.replace("{count}", value(totals.activity_minutes))}</dd>}
         {icon === "workout" && goal != null && <dd><WorkoutWeekDots completed={totals.completed_workouts} goal={goal} /></dd>}
         {icon === "weight" && totals.last_weight_kg != null && <dd>
@@ -134,6 +135,7 @@ function ReportContent({ report, summary, goal, personal }: {
         <h2>{index === 0 ? copy.currentPeriod : copy.comparison}</h2>
         <p className="muted">{formatPlanDate(window.start_day, locale)} – {formatPlanDate(window.through_day, locale)}</p>
         <dl className="fit-report-values">
+          <div><dt>{t.freeActivity.days}</dt><dd>{value(window.totals.active_days)}</dd></div>
           <div><dt>{copy.workouts}</dt><dd>{value(window.totals.completed_workouts)}</dd></div>
           <div><dt>{copy.sets}</dt><dd>{value(window.totals.completed_sets)}</dd></div>
           <div><dt>{t.freeActivity.label}</dt><dd>{t.freeActivity.minutes.replace("{count}", value(window.totals.activity_minutes))}</dd></div>
@@ -142,6 +144,14 @@ function ReportContent({ report, summary, goal, personal }: {
         </dl>
       </section>)}
     </div>}
+    {report.new_records.length > 0 && <section className="panel flow">
+      <h2>{t.workout.newRecords}</h2>
+      {report.new_records.map(record => <p key={record.exercise_id}>
+        <strong>{record.name_vi}</strong> · {record.weight_kg != null &&
+          t.planEdit.weightValue.replace("{weight}", number.format(record.weight_kg)) + " × "}
+        {t.workout.recordReps.replace("{count}", number.format(record.reps))}
+      </p>)}
+    </section>}
     {personal && pain && <p className="fit-report-pain">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <circle cx="12" cy="12" r="9" /><path d="M12 6v8m0 2v2" />

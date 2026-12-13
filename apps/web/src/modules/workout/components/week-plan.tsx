@@ -13,7 +13,7 @@ type Item = components["schemas"]["PlanItem"];
 // nnkienn: bảng đang mở trong buổi đang xem: dời ngày, thêm bài, hoặc đổi/sửa/bỏ một bài
 type Panel = { kind: "move" | "add" | "replace" | "load" | "remove"; position?: number };
 
-const statusIcons = { ended: "history", done: "check", missed: "history", today: "calendar", upcoming: "forward", rest: "moon" } as const;
+const statusIcons = { skipped: "moon", ended: "history", done: "check", missed: "history", today: "calendar", upcoming: "forward", rest: "moon" } as const;
 
 // nnkienn: hiển thị cùng trạng thái bằng chữ và biểu tượng ở lịch và đầu buổi
 function DayStatus({ status = "rest" }: { status?: Session["status"] | "rest" }) {
@@ -130,6 +130,18 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange, fromWor
     });
   }
 
+  // nnkienn: giữ ngày đang xem sau khi chọn nghỉ hoặc hoàn tác
+  function changeRest(session: Session) {
+    const skipped = !session.can_undo_skip;
+    save(skipped ? copy.sessionStatus.skipped : copy.restored, async () => {
+      const next = apiData(await browserApi.PUT("/plans/{profile_id}/sessions/{session_id}/rest", {
+        params: { path: path(session) }, body: { revision, skipped },
+      }));
+      setSelected(session.day);
+      return next;
+    });
+  }
+
   // nnkienn: đổi chỗ bài với bài liền trước hoặc liền sau
   function reorder(button: HTMLButtonElement, session: Session, index: number, step: -1 | 1) {
     trigger.current = button;
@@ -239,12 +251,16 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange, fromWor
       {!session ? <p className="fit-plan-empty"><NavIcon name="moon" />{copy.restHint}</p> : <>
         {fromWorkout && selected === today && session.status === "today" && !editing &&
           <Link className="button fit-plan-start" href="/app/workout"><NavIcon name="play" />{t.workout.startTraining}</Link>}
+        {!editing && (session.editable || session.can_undo_skip) &&
+          <button type="button" className="secondary" disabled={busy} onClick={() => changeRest(session)}>
+            {session.can_undo_skip ? copy.undoSkip : session.status === "today" ? copy.skipToday : copy.skipSession}
+          </button>}
         {session.status === "ended" ? <p className="fit-plan-hint">{t.workout.overviewTitles.ended}</p>
         : session.status === "missed" && session.can_reschedule ? <>
           <p className="fit-plan-hint">{copy.missedHint}</p>
           {panel?.kind !== "move" && <button type="button" className="secondary" disabled={busy}
             onClick={event => open(event.currentTarget, session, "move")}>{copy.moveDay}</button>}
-        </> : !session.editable && <p className="fit-plan-hint">{copy.locked}</p>}
+        </> : session.status !== "skipped" && !session.editable && <p className="fit-plan-hint">{copy.locked}</p>}
         <ol className="fit-plan-items" data-editing={editing || undefined}>{session.items.map((item, index) => {
           const mine = panel?.position === item.position ? panel : undefined;
           const text = <span className="fit-plan-text">

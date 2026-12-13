@@ -8,10 +8,10 @@ from app.application.training.exercise_swaps import (
     replace_painful_exercises,
     swap_current_exercise,
 )
-from app.application.training.training_plan import active_plan_locked
+from app.application.training.training_plan import Plan, active_plan_locked
 from app.domain.auth.accounts import Actor
 from app.domain.errors import HealthConflict
-from app.domain.health.profile import HealthProfile, Plan, PlanSession
+from app.domain.health.profile import HealthProfile, PlanSession
 from app.domain.ports.health import HealthStore
 from app.domain.training.progression import Prescription, SetLog
 from app.domain.training.workout import (
@@ -27,7 +27,6 @@ from app.domain.training.workout import (
     WorkoutPreview,
     WorkoutPreviewExercise,
     advance_workout,
-    close_exercise_interval,
     workout_view,
 )
 
@@ -47,7 +46,9 @@ def select_next_workout(
     plan: Plan, today: date, excluded: frozenset[str],
 ) -> tuple[date, tuple[WorkoutExercise, ...]] | None:
     for session in sorted(plan.sessions, key=lambda session: session.day):
-        if session.day > today and (items := workout_items(session, excluded)):
+        if session.day > today and session.status != "skipped" and (
+            items := workout_items(session, excluded)
+        ):
             return session.day, items
     return None
 
@@ -75,7 +76,7 @@ class TodayWorkoutService:
     ) -> TodayWorkout:
         if workout is not None and view.status in ("ready", "rest"):
             return replace(view, preview=await self._preview(health, plan, view.day, workout.items))
-        if view.status in ("rest_day", "no_exercises", "complete", "ended", "stopped"):
+        if view.status in ("rest_day", "no_exercises", "complete", "ended", "skipped"):
             upcoming = select_next_workout(
                 plan, view.day, await self.store.pain_exercise_ids(profile_id),
             )
@@ -165,7 +166,7 @@ class TodayWorkoutService:
             if action == "report_pain":
                 if pain is None or view.status not in ("exercise", "rest"):
                     raise HealthConflict("Hãy mở bài đang tập trước khi báo đau.")
-                workout = close_exercise_interval(workout, now)
+                workout = replace(workout, exercise_started_at=now)
                 affected = workout.items[workout.position].exercise_id
                 if expected_pain_exercise_id is not None and affected != expected_pain_exercise_id:
                     raise HealthConflict("Bài đang tập đã thay đổi. Hãy tải lại để tiếp tục.")
@@ -189,7 +190,7 @@ class TodayWorkoutService:
                 choice = next((item for item in choices if item.exercise_id == exercise_id), None)
                 if choice is None:
                     raise HealthConflict("Bài thay thế không còn phù hợp với buổi tập.")
-                workout = swap_current_exercise(close_exercise_interval(workout, now), choice)
+                workout = replace(swap_current_exercise(workout, choice), exercise_started_at=now)
             else:
                 workout = advance_workout(
                     replace(workout, swapped=False, skipped=False), action, now, effort,
@@ -214,6 +215,8 @@ class TodayWorkoutService:
             return TodayWorkout(day, "no_plan"), None, health, None
         if plan.today_session is None:
             return TodayWorkout(day, "rest_day"), None, health, plan
+        if plan.today_session.status == "skipped":
+            return TodayWorkout(day, "skipped", plan.id, plan.revision), None, health, plan
         workout = await self.store.workout(plan.id, day)
         if workout is None:
             excluded = await self.store.pain_exercise_ids(profile_id)

@@ -1,6 +1,6 @@
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from typing import Literal, get_args
 from uuid import UUID, uuid4
@@ -30,6 +30,7 @@ from app.domain.nutrition.targets import calc_targets
 from app.domain.ports.health import HealthStore
 from app.domain.ports.llm import LLMClient
 from app.domain.training.exercises import Pattern, TrainingConstraints, select_exercises
+from app.domain.training.plan_store import PlanStore
 from app.domain.training.planning import build_slots
 from app.domain.training.progression import Prescription
 from app.domain.training.workout import ExerciseAlternative, ExerciseAlternatives
@@ -39,7 +40,7 @@ STALE_PLAN = "Lộ trình vừa thay đổi. Hãy tải lại để tiếp tục
 ADDED_EXPLANATION = "Bài bạn tự thêm, đã lọc theo hồ sơ, sàng lọc và dụng cụ."
 MAX_SESSION_ITEMS = 8
 
-SessionStatus = Literal["done", "ended", "missed", "today", "upcoming"]
+SessionStatus = Literal["done", "ended", "skipped", "missed", "today", "upcoming"]
 
 
 # nnkienn: chỉ gắn trạng thái khi đã biết ngày địa phương và nhật ký của hồ sơ
@@ -47,6 +48,7 @@ SessionStatus = Literal["done", "ended", "missed", "today", "upcoming"]
 class PlanSession(StoredSession):
     status: SessionStatus
     can_reschedule: bool
+    can_undo_skip: bool
 
 
 # nnkienn: bắt buộc trạng thái trong cả lịch tuần và buổi hôm nay trả cho ứng dụng
@@ -77,24 +79,30 @@ async def with_today(store: HealthStore, profile_id: UUID, plan: StoredPlan, tod
     busy = set(logged) | {item.day for item in plan.sessions}
     dates = (start + timedelta(days=offset) for offset in range(7))
     available = tuple(day for day in dates if day >= today and day not in busy)
-    sessions = tuple(
-        PlanSession(
-            session.day, session.items, session.id,
-            editable=session.day >= today and session.day not in logged,
-            can_reschedule=bool(available) and session.day not in logged,
-            status=session_status(
-                session.day, today, "complete" in logged.get(session.day, ()),
-                "ended" in logged.get(session.day, ()),
+    sessions = []
+    for item in plan.sessions:
+        phases = logged.get(item.day, set())
+        skipped_on = None
+        if "skipped" in phases:
+            record = await store.workout(plan.id, item.day)
+            skipped_on = record.skipped_on if record else None
+            phases = phases - {"skipped"}
+        unlocked = not phases and skipped_on is None
+        sessions.append(PlanSession(
+            item.day, item.items, item.id,
+            editable=item.day >= today and unlocked,
+            can_reschedule=bool(available) and unlocked,
+            can_undo_skip=skipped_on == today,
+            status="skipped" if skipped_on else session_status(
+                item.day, today, "complete" in phases, "ended" in phases,
             ),
-        )
-        for session in plan.sessions
-    )
+        ))
     session = next((session for session in sessions if session.day == today), None)
     if session is not None:
         session = replace(
             session, items=tuple(item for item in session.items if item.exercise_id is not None)
         )
-    return Plan(plan.id, start, plan.screening, sessions=sessions, today_session=session,
+    return Plan(plan.id, start, plan.screening, sessions=tuple(sessions), today_session=session,
                 revision=plan.revision, available_days=available)
 
 
@@ -121,7 +129,7 @@ async def active_plan_locked(
 class TrainingPlanService:
     # nnkienn: dùng kho lộ trình và model khi được cấu hình
     def __init__(
-        self, store: HealthStore, llm: LLMClient | None = None, ai_backup: AIBackup | None = None,
+        self, store: PlanStore, llm: LLMClient | None = None, ai_backup: AIBackup | None = None,
     ) -> None:
         self.store = store
         self.llm = llm
@@ -232,7 +240,7 @@ class TrainingPlanService:
 
     # nnkienn: tìm đúng buổi hiện hành của hồ sơ và giữ nguyên buổi đã có hoạt động
     async def _editable_session(
-        self, profile_id: UUID, session_id: UUID, *, moving: bool = False,
+        self, profile_id: UUID, session_id: UUID, *, moving: bool = False, undo_skip: bool = False,
     ) -> tuple[HealthProfile, date, Plan, PlanSession]:
         await self.store.lock_profile(profile_id)
         health, screening, today, plan = await active_plan_locked(self.store, profile_id)
@@ -245,9 +253,29 @@ class TrainingPlanService:
             raise NotFound("Không tìm thấy buổi tập trong lộ trình hiện hành.")
         if moving and not session.can_reschedule:
             raise HealthConflict("Buổi này đã bắt đầu hoặc tuần này không còn ngày trống.")
-        if not moving and not session.editable:
+        if undo_skip and not session.can_undo_skip:
+            raise HealthConflict("Chỉ hoàn tác được trong ngày bạn chọn nghỉ.")
+        if not moving and not undo_skip and not session.editable:
             raise HealthConflict("Chỉ chỉnh được buổi sắp tới hoặc buổi hôm nay chưa bắt đầu.")
         return health, today, plan, session
+
+    # nnkienn: nghỉ chủ động không đổi ngày, hoàn tác trong ngày bấm theo giờ hồ sơ
+    async def set_session_rest(
+        self, actor: Actor, profile_id: UUID, session_id: UUID, revision: int, skipped: bool,
+    ) -> Plan:
+        authorize(actor, "edit_plan", profile_id)
+        async with self.store.transaction():
+            _, today, plan, session = await self._editable_session(
+                profile_id, session_id, undo_skip=not skipped,
+            )
+            if plan.revision != revision:
+                raise HealthConflict(STALE_PLAN)
+            await self.store.set_session_rest(
+                plan.id, session.day, today if skipped else None, datetime.now(UTC),
+            )
+            return await with_today(
+                self.store, profile_id, replace(plan, revision=revision + 1), today,
+            )
 
     # nnkienn: trả danh sách ngày đích hợp lệ để người dùng xem trước khi dời
     async def schedule_options(

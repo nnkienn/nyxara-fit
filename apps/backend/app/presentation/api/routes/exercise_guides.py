@@ -1,9 +1,10 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 from pydantic import BaseModel
 
 from app.domain.training.catalog import CatalogExercise, ImageCredit
+from app.domain.training.workout import PersonalRecord
 from app.presentation.api.auth_dependencies import CurrentActor
-from app.presentation.api.dependencies import ExerciseGuidance
+from app.presentation.api.dependencies import ExerciseGuidance, Tracking
 
 router = APIRouter(tags=["Sức khỏe"])
 
@@ -17,13 +18,16 @@ class ExerciseDetail(BaseModel):
     image_url: str
     image_credit: ImageCredit | None
     video_url: str | None
+    personal_record: PersonalRecord | None
 
     # nnkienn: đóng gói hướng dẫn đã duyệt từ kho
     @classmethod
-    def from_catalog(cls, entry: CatalogExercise) -> "ExerciseDetail":
+    def from_catalog(
+        cls, entry: CatalogExercise, record: PersonalRecord | None,
+    ) -> "ExerciseDetail":
         guide = entry.guide
         return cls(
-            id=entry.exercise.id,
+            id=entry.exercise.id, personal_record=record,
             name_vi=entry.exercise.name_vi,
             steps=guide.steps,
             common_mistake=guide.common_mistake,
@@ -36,6 +40,9 @@ class ExerciseDetail(BaseModel):
 # nnkienn: trả hướng dẫn bài với ảnh và video được duyệt
 @router.get("/exercises/{exercise_id}", operation_id="getExercise")
 async def exercise_detail(
-    exercise_id: str, actor: CurrentActor, service: ExerciseGuidance,
+    exercise_id: str, actor: CurrentActor, service: ExerciseGuidance, tracking: Tracking,
+    response: Response,
 ) -> ExerciseDetail:
-    return ExerciseDetail.from_catalog(await service.exercise(actor, exercise_id))
+    response.headers["Cache-Control"] = "no-store"
+    entry = await service.exercise(actor, exercise_id)
+    return ExerciseDetail.from_catalog(entry, await tracking.personal_record(actor, exercise_id))

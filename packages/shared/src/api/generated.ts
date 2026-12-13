@@ -895,6 +895,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/plans/{profile_id}/sessions/{session_id}/rest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Session Rest */
+        put: operations["setSessionRest"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/plans/{profile_id}/sessions/{session_id}/schedule": {
         parameters: {
             query?: never;
@@ -1837,6 +1854,8 @@ export interface components {
             previous: components["schemas"]["ReportWindow"];
             /** Days */
             days: components["schemas"]["ReportDay"][];
+            /** New Records */
+            new_records: components["schemas"]["PersonalRecord"][];
         };
         /** AssertionCredential */
         AssertionCredential: {
@@ -2355,6 +2374,7 @@ export interface components {
             image_credit: components["schemas"]["ImageCredit"] | null;
             /** Video Url */
             video_url: string | null;
+            personal_record: components["schemas"]["PersonalRecord"] | null;
         };
         /** FinishWorkoutInput */
         FinishWorkoutInput: {
@@ -3074,6 +3094,22 @@ export interface components {
             /** Last Used At */
             last_used_at: string | null;
         };
+        /** PersonalRecord */
+        PersonalRecord: {
+            /** Exercise Id */
+            exercise_id: string;
+            /** Name Vi */
+            name_vi: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Reps */
+            reps: number;
+            /** Weight Kg */
+            weight_kg: number | null;
+        };
         /** PhotoQuality */
         PhotoQuality: {
             /** Total */
@@ -3177,9 +3213,11 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "done" | "ended" | "missed" | "today" | "upcoming";
+            status: "done" | "ended" | "skipped" | "missed" | "today" | "upcoming";
             /** Can Reschedule */
             can_reschedule: boolean;
+            /** Can Undo Skip */
+            can_undo_skip: boolean;
         };
         /** Prescription */
         Prescription: {
@@ -3361,6 +3399,8 @@ export interface components {
         };
         /** ReportTotals */
         ReportTotals: {
+            /** Active Days */
+            active_days: number;
             nutrition: components["schemas"]["NutritionTotals"] | null;
             /** Activity Minutes */
             activity_minutes: number;
@@ -3546,6 +3586,13 @@ export interface components {
             /** Managed Profile */
             managed_profile?: boolean | null;
         };
+        /** SessionRestInput */
+        SessionRestInput: {
+            /** Skipped */
+            skipped: boolean;
+            /** Revision */
+            revision: number;
+        };
         /** SessionSchedule */
         SessionSchedule: {
             /**
@@ -3647,7 +3694,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "no_plan" | "rest_day" | "no_exercises" | "ready" | "exercise" | "rest" | "effort" | "complete" | "ended" | "stopped";
+            status: "no_plan" | "rest_day" | "no_exercises" | "ready" | "exercise" | "rest" | "effort" | "complete" | "ended" | "skipped" | "stopped";
             /** Plan Id */
             plan_id?: string | null;
             /**
@@ -3918,7 +3965,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "pending" | "complete" | "rest" | "stopped";
+            state: "pending" | "complete" | "stopped";
         };
         /** WorkoutPainInput */
         WorkoutPainInput: {
@@ -5697,6 +5744,42 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    setSessionRest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionRestInput"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

@@ -1,5 +1,6 @@
 from dataclasses import dataclass, replace
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
@@ -14,7 +15,7 @@ Pain = Literal["urgent", "ongoing", "knee", "back", "shoulder"]
 Action = Literal["start", "record_set", "resume", "next", "finish", "report_pain", "swap_exercise"]
 Phase = Literal[
     "no_plan", "rest_day", "no_exercises", "ready", "exercise", "rest", "effort", "complete",
-    "ended", "stopped",
+    "ended", "skipped", "stopped",
 ]
 StopReason = Literal["urgent", "pain", "screening"]
 
@@ -52,11 +53,14 @@ class Workout:
     pain_reports: int | None = None
     started_at: datetime | None = None
     exercise_started_at: datetime | None = None
+    skipped_on: date | None = None
 
     # nnkienn: xác định bước theo nhật ký thay vì yêu cầu frontend suy luận
     def phase(self) -> Phase:
         if self.stopped:
             return "stopped"
+        if self.skipped_on:
+            return "skipped"
         if self.finished_at:
             return "complete" if self.completed_sets() > 0 else "ended"
         if self.revision == 0:
@@ -78,6 +82,42 @@ class Workout:
         return None if self.pain_exercise_ids or self.painful_joints or self.stopped in (
             "pain", "urgent",
         ) else 0
+
+
+# nnkienn: giữ số thực tế của một hiệp, độc lập với mức tập trong lộ trình
+@dataclass(frozen=True)
+class PersonalRecord:
+    exercise_id: str
+    name_vi: str
+    day: date
+    reps: int
+    weight_kg: float | None
+
+    # nnkienn: ưu tiên hiệp có tạ, bài không dùng tạ chỉ so số lần
+    def score(self) -> tuple[bool, Decimal]:
+        return self.weight_kg is not None, Decimal(str(self.weight_kg or 1)) * self.reps
+
+
+# nnkienn: xét cả bài trước khi đổi, giữ ngày đạt đầu tiên khi bằng kỷ lục
+def personal_records(history: dict[date, list[Workout]]) -> dict[str, PersonalRecord]:
+    best: dict[str, PersonalRecord] = {}
+    for day in sorted(history):
+        for workout in history[day]:
+            for item in (*workout.past_exercises, *workout.items):
+                for entry in item.sets:
+                    record = PersonalRecord(
+                        item.exercise_id, item.name_vi, day, entry.reps, entry.weight_kg,
+                    )
+                    previous = best.get(item.exercise_id)
+                    if previous is None or record.score() > previous.score():
+                        best[item.exercise_id] = record
+    return best
+
+
+# nnkienn: ngày có ít nhất một buổi hoàn tất theo nhật ký
+def completed_workout_days(history: dict[date, list[Workout]]) -> tuple[date, ...]:
+    return tuple(day for day, sessions in history.items()
+                 if any(session.phase() == "complete" for session in sessions))
 
 
 # nnkienn: bài trong danh sách xem trước, kèm minh họa từ kho bài
@@ -155,18 +195,6 @@ def workout_view(day: date, plan_id: UUID, state: Workout) -> TodayWorkout:
     )
 
 
-# nnkienn: chốt thời gian của bài hiện tại trước khi chuyển, thay hoặc dừng bài
-def close_exercise_interval(workout: Workout, now: datetime) -> Workout:
-    started = workout.exercise_started_at
-    if started is None or workout.position >= len(workout.items):
-        return workout
-    current = workout.items[workout.position]
-    elapsed = max(0, (now - started).total_seconds())
-    items = list(workout.items)
-    items[workout.position] = replace(current, elapsed_seconds=elapsed)
-    return replace(workout, items=tuple(items), exercise_started_at=now)
-
-
 # nnkienn: xác thực chuyển bước, ghi hiệp và kết thúc buổi theo thao tác thực
 def advance_workout(
     workout: Workout, action: Action, now: datetime, effort: Effort | None,
@@ -180,10 +208,12 @@ def advance_workout(
             item = workout.items[workout.position]
             if initial_load is not None and item.prescription is not None:
                 raise HealthConflict("Bài này đã có mức tập cho buổi hiện tại.")
-            if set_log is not None and item.prescription is None and initial_load is None:
-                raise HealthConflict("Hãy nhập mức tập ban đầu để ghi số lần và mức tạ.")
+            elapsed = item.elapsed_seconds
+            if workout.exercise_started_at is not None:
+                seconds = (now - workout.exercise_started_at).total_seconds()
+                elapsed = (elapsed or 0) + max(0, seconds)
             updated = replace(
-                item, sets_completed=item.sets_completed + 1,
+                item, sets_completed=item.sets_completed + 1, elapsed_seconds=elapsed,
                 prescription=item.prescription or initial_load,
                 sets=item.sets + (set_log,) if set_log is not None else item.sets,
             )
@@ -191,10 +221,12 @@ def advance_workout(
             items[workout.position] = updated
             return replace(workout, items=tuple(items), rest_started_at=now)
         case "resume", "rest":
-            return replace(workout, rest_started_at=None)
+            return replace(workout, rest_started_at=None, exercise_started_at=now)
         case "next", "exercise" | "rest":
-            workout = close_exercise_interval(workout, now)
-            return replace(workout, position=workout.position + 1, rest_started_at=None)
+            return replace(
+                workout, position=workout.position + 1,
+                rest_started_at=None, exercise_started_at=now,
+            )
         case "finish", "effort":
             if effort is not None or workout.completed_sets() == 0:
                 return replace(workout, effort=effort, finished_at=now)

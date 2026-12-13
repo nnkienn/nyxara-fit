@@ -19,10 +19,10 @@ import "../workout.css";
 import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
 
 type Workout = components["schemas"]["TodayWorkout"];
-type Action = components["schemas"]["WorkoutStepInput"]["action"];
+type Step = Pick<components["schemas"]["WorkoutStepInput"], "action" | "reps" | "weight_kg">;
 type Effort = NonNullable<components["schemas"]["FinishWorkoutInput"]["effort"]>;
 type Pain = components["schemas"]["WorkoutPainInput"]["pain"];
-type Command = { action: Action } | { action: "finish"; effort?: Effort } | { action: "report_pain"; pain: Pain }
+type Command = Step | { action: "finish"; effort?: Effort } | { action: "report_pain"; pain: Pain }
   | Pick<components["schemas"]["WorkoutSwapInput"], "action" | "exercise_id">;
 type WorkoutVersion = Pick<Workout, "plan_id" | "day" | "revision">;
 const efforts = [1, 2, 3] as const;
@@ -67,7 +67,7 @@ function WorkoutContent() {
   const finishAgreed = useRef(false);
   const untrained = useRef<number>(undefined);
   const status = workout?.status;
-  const idle = status === "ended" || status === "rest_day" || status === "no_exercises" || status === "no_plan";
+  const idle = status === "skipped" || status === "ended" || status === "rest_day" || status === "no_exercises" || status === "no_plan";
   const progressProfile = !simple && (week || idle || status === "complete") ? profileId : undefined;
   const progress = useActivityReport(progressProfile, week ? "weekly-summary" : "week", workout?.day, workout?.revision);
   const goal = useWorkoutGoal(progressProfile);
@@ -216,6 +216,7 @@ function WorkoutContent() {
   const weekProgress = <>
     {progress.report && <div className="fit-workout-done-progress">
       <p>{weekText ?? `${t.journal.workouts}: ${number.format(progress.report.current.totals.completed_workouts)}`}</p>
+      <p>{t.freeActivity.days} · {number.format(progress.report.current.totals.active_days)}</p>
       <p>{t.freeActivity.summary.replace("{count}", number.format(progress.report.current.totals.activity_minutes))}</p>
       {goal.goal != null && <WorkoutWeekDots completed={progress.report.current.totals.completed_workouts} goal={goal.goal} />}
     </div>}
@@ -265,7 +266,7 @@ function WorkoutContent() {
     </span>}
   </p>;
   // nnkienn: dùng lại bước sàng lọc đau cho lúc tập và lúc nghỉ
-  const reportPain = <button className="danger-button" disabled={busy}
+  const reportPain = <button type="button" className="danger-button" disabled={busy}
     onClick={() => { setError(""); setPainStep("screen"); }}>{copy.pain}</button>;
   let actions: ReactNode;
 
@@ -335,8 +336,21 @@ function WorkoutContent() {
       {current.prescription && <p className="fit-session-target">{workoutDose(t, number, current.prescription).volume}</p>}
       {setDots}
       <p className="fit-session-tip">{current.explanation}</p>
-      <button className="button fit-session-main" disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined}
-        onClick={() => send({ action: "record_set" })}>{copy.recordSet}</button>
+      <form className="flow" onSubmit={event => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        const reps = Number(form.get("reps"));
+        const weight = Number(form.get("weight"));
+        if (weight && !reps) { setError(copy.invalidSet); return; }
+        void send({ action: "record_set", reps: reps || null, weight_kg: weight || null });
+      }}>
+        <fieldset className="fit-session-more">
+          <legend>{copy.trackRecords}</legend>
+          <label>{copy.actualReps}<input type="number" name="reps" min="1" max="300" inputMode="numeric" /></label>
+          <label>{t.planEdit.weight}<input type="number" name="weight" min="0.001" max="1000" step="any" inputMode="decimal" /></label>
+        </fieldset>
+        <button className="button fit-session-main" disabled={busy} aria-busy={busy || undefined}>{copy.recordSet}</button>
+      </form>
       <div className="fit-session-more">
         <button className="secondary" disabled={busy} onClick={openSwap}>{t.planEdit.replace}</button>
         <button className="secondary" disabled={busy} onClick={() => advance({ action: "next" })}>{nextLabel}</button>
@@ -348,10 +362,21 @@ function WorkoutContent() {
     </>;
   } else if (status === "rest" && current && workout?.rest_started_at) {
     const clock = formatRestTime(workout.rest_started_at, now);
-    actions = simple ? restChoice ? <div className="workout-actions">
-      <button className="button" disabled={busy} onClick={() => send({ action: "resume" })}>{copy.resume}</button>
-      <button className="secondary" disabled={busy} onClick={() => advance({ action: "next" })}>{nextLabel}</button>
-    </div> : <>
+    actions = simple ? restChoice ? <form className="flow" onSubmit={event => {
+      event.preventDefault();
+      const action = new FormData(event.currentTarget).get("after-rest");
+      if (action === "resume" || action === "next") advance({ action });
+    }}>
+      <fieldset className="workout-efforts">
+        <legend className="sr-only">{copy.restChoice}</legend>
+        <label className="check"><input type="radio" name="after-rest" required value="resume" />{copy.resume}</label>
+        <label className="check"><input type="radio" name="after-rest" required value="next" />{nextLabel}</label>
+      </fieldset>
+      <div className="workout-actions">
+        <button className="button" disabled={busy}>{t.coach.continue}</button>
+        {reportPain}
+      </div>
+    </form> : <>
       <p className="workout-progress">{progressText}</p>
       <p>{current.name_vi}</p>
       <p className="workout-clock">{clock}</p>
@@ -427,20 +452,21 @@ function WorkoutContent() {
       <button className="button" disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined} onClick={() => send({ action: "start" })}>{copy.start}</button>{back}
     </div>;
   } else if (status) {
-    actions = <><p>{status === "rest_day" ? copy.restDay : status === "no_exercises" ? copy.noExercises : copy.noPlan}</p>{back}</>;
+    actions = <><p>{status === "skipped" ? copy.overviewTitles.skipped : status === "rest_day" ? copy.restDay : status === "no_exercises" ? copy.noExercises : copy.noPlan}</p>{back}</>;
   } else {
     actions = error ? <button className="secondary" onClick={load}>{t.retry}</button> : <Loading />;
   }
 
   if (simple || !workout) {
-    return <Shell simple={simple} appChrome navigation={workout ? "workout" : undefined}
-      actions={simple && !urgent && (status === "exercise" || status === "rest" || status === "effort") ? back : undefined}><section className="panel narrow flow workout-panel" aria-busy={busy}>
-      <h1 ref={heading} tabIndex={-1}>{title}</h1>
-      {error && <Notice status="alert">{error}</Notice>}
-      <div className={notice ? "notice" : "sr-only"} role="status">{notice}</div>
-      {actions}
-      {confirmFinish}
-    </section></Shell>;
+    return <Shell simple={simple} appChrome navigation={workout ? "workout" : undefined}>
+      <section className="panel narrow flow workout-panel" aria-busy={busy}>
+        <h1 ref={heading} tabIndex={-1}>{title}</h1>
+        {error && <Notice status="alert">{error}</Notice>}
+        <div className={notice ? "notice" : "sr-only"} role="status">{notice}</div>
+        {actions}
+        {confirmFinish}
+      </section>
+    </Shell>;
   }
 
   const heroPhoto = !week && preview && settingPhotos[preview.setting];
@@ -485,7 +511,7 @@ function WorkoutContent() {
           </section>
           {weekError ? <div className="flow"><Notice status="alert">{weekError}</Notice><button className="secondary" onClick={() => void loadWeek()}>{t.retry}</button></div>
           : plan && profileId ? <WeekPlan key={plan.id} fromWorkout plan={plan} profileId={profileId} today={workout.day}
-            initialDay={idle ? upcoming?.day ?? workout.day : workout.day}
+            initialDay={idle && status !== "skipped" ? upcoming?.day ?? workout.day : workout.day}
             onChange={next => { setPlan(next); void load(); }} />
           : <Notice>{plan === null ? t.plan.empty : t.loading}</Notice>}
           <Link className="secondary fit-week-report" href="/app/reports?period=week">{copy.weekReport}</Link>

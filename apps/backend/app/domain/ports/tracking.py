@@ -31,14 +31,16 @@ class TrackingStore(Protocol):
         self, profile_id: UUID, through: date, limit: int, offset: int,
     ) -> tuple[WeighIn, ...]: ...
     async def delete_weight(self, profile_id: UUID, day: date) -> None: ...
-    async def completed_workout_days(self, profile_id: UUID, through: date) -> tuple[date, ...]: ...
     # nnkienn: lấy nhật ký có thời điểm và thời lượng từng bài
     async def workouts_between(
         self, profile_id: UUID, start: date, end: date,
+        exercise_id: str | None = None,
     ) -> dict[date, list[Workout]]: ...
 
+    # nnkienn: tổng hợp trên cùng nhật ký dùng tính kỷ lục
     async def report_days(
         self, profile_id: UUID, start: date, end: date, include_nutrition: bool,
+        workouts: dict[date, list[Workout]],
     ) -> tuple[ReportDay, ...]: ...
 
     # nnkienn: cây thói quen — số ngày đã tưới và ngày tưới gần nhất tới hết ngày đã cho

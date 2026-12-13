@@ -60,6 +60,7 @@ export function WorkoutWeekSummary({ week, goal }: { week: ReturnType<typeof use
     .replace("{done}", number.format(done)).replace("{planned}", number.format(goal));
   return <>
     <Text style={styles.body}>{message}</Text>
+    <Text style={styles.body}>{t.freeActivity.days} · {number.format(report.current.totals.active_days)}</Text>
     <Text style={styles.body}>{t.freeActivity.summary.replace("{count}", number.format(report.current.totals.activity_minutes))}</Text>
     {goal != null && <WeekDots done={done} goal={goal} />}
   </>;
@@ -78,19 +79,27 @@ export function WeekReport({ week, plan }: {
   const byDay = new Map(report.days.map(entry => [entry.day, entry]));
   const days = plan ? Array.from({ length: 7 }, (_, offset) => shiftCalendarDay(report.current.start_day, offset))
     : report.days.map(entry => entry.day);
-  const planned = new Set(plan?.sessions.map(session => session.day));
+  const planned = new Map(plan?.sessions.map(session => [session.day, session.status]));
   return <View style={styles.panel}>
     <Text style={styles.header}>{t.journal.currentPeriod}</Text>
     <Text style={styles.muted}>{formatPlanDate(report.current.start_day, locale)} – {formatPlanDate(report.current.through_day, locale)}</Text>
     <Text style={styles.body}>{t.journal.workouts}: {n.format(report.current.totals.completed_workouts)}</Text>
     <Text style={styles.body}>{t.journal.sets}: {n.format(report.current.totals.completed_sets)}</Text>
+    <Text style={styles.body}>{t.freeActivity.days} · {n.format(report.current.totals.active_days)}</Text>
     <Text style={styles.body}>{t.freeActivity.summary.replace("{count}", n.format(report.current.totals.activity_minutes))}</Text>
+    {report.new_records.length > 0 && <Text style={styles.header}>{t.workout.newRecords}</Text>}
+    {report.new_records.map(record => <Text key={record.exercise_id} style={styles.body}>
+      {record.name_vi} · {record.weight_kg != null &&
+        t.planEdit.weightValue.replace("{weight}", n.format(record.weight_kg)) + " × "}
+      {t.workout.recordReps.replace("{count}", n.format(record.reps))}
+    </Text>)}
     <Text style={styles.header}>{t.journal.data}</Text>
     <View accessibilityLabel={t.dashboard.weekDays} style={styles.row}>
       {days.map(day => {
         const entry = byDay.get(day);
         const label = formatPlanDate(day, locale);
         const status = entry && entry.completed_workouts > 0 ? t.dashboard.weekDone
+          : planned.get(day) === "skipped" ? t.planEdit.sessionStatus.skipped
           : plan ? planned.has(day) ? t.dashboard.weekPlanned : t.dashboard.weekRest : undefined;
         return <View key={day} accessible accessibilityLabel={status ? `${label}: ${status}` : undefined} style={[styles.row, styles.divider]}>
           <Text style={styles.body}>{label}</Text>

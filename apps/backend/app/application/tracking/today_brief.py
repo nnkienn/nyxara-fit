@@ -4,7 +4,8 @@ from datetime import date, datetime, timedelta
 from typing import Literal
 
 from app.application.tracking.weekly_summary import weekly_streak
-from app.domain.health.profile import HealthProfile, Plan
+from app.application.training.training_plan import Plan
+from app.domain.health.profile import HealthProfile
 
 PartOfDay = Literal["morning", "afternoon", "evening"]
 
@@ -36,7 +37,8 @@ def today_brief(
     today = now.date()
     week_start = today - timedelta(days=today.weekday())
     sessions = plan.sessions if plan else ()
-    upcoming = sorted(session.day for session in sessions if session.day > today)
+    upcoming = sorted(session.day for session in sessions if session.day > today
+                      and session.status != "skipped")
     return TodayBrief(
         today, part_of_day(now), health.sessions_per_week,
         sum(week_start <= day <= today for day in completed_days), len(sessions),

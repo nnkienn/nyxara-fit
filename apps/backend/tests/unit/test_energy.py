@@ -23,7 +23,7 @@ def test_energy_expenditure():
     assert energy_expenditure(body, [(3, 600), (4, 600)]) == 1957
 
 
-# nnkienn: ghi thời gian tại start/next và giữ bản ghi cũ thiếu thời gian
+# nnkienn: chỉ cộng thời gian đến hiệp đã ghi, loại cả hai khoảng nghỉ
 def test_record_workout_duration():
     now = datetime(2026, 12, 10, tzinfo=UTC)
     body = BodyProfile("male", 40, 172, 70, "active", "maintain")
@@ -32,8 +32,10 @@ def test_record_workout_duration():
     assert workout.started_at == now
     workout = advance_workout(replace(workout, revision=1), "record_set",
                               now + timedelta(minutes=8), None)
-    workout = advance_workout(workout, "next", now + timedelta(minutes=10), None)
-    workout = advance_workout(workout, "finish", now + timedelta(minutes=11), 2)
+    workout = advance_workout(workout, "resume", now + timedelta(minutes=15), None)
+    workout = advance_workout(workout, "record_set", now + timedelta(minutes=17), None)
+    workout = advance_workout(workout, "next", now + timedelta(minutes=60), None)
+    workout = advance_workout(workout, "finish", now + timedelta(minutes=61), 2)
     assert workout.items[0].elapsed_seconds == 600
     assert workout_energy(body, [workout], {"chair": 3.0}) == (1921, True)
 

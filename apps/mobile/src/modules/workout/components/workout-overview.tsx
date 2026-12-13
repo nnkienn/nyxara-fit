@@ -28,7 +28,7 @@ export function WorkoutOverview({ model, workout, updateWeekPlan }: {
     week, setWeek, loadWeek, weekError, weekChangeError, plan, profileId, progress, weeklyGoal, setReportOpen } = model;
   const { status, preview, next } = workout;
   const heroPhoto = !week && preview && workoutPhotos[preview.setting];
-  const idle = status === "ended" || status === "rest_day" || status === "no_exercises" || status === "no_plan";
+  const idle = status === "skipped" || status === "ended" || status === "rest_day" || status === "no_exercises" || status === "no_plan";
   const title = week ? copy.wholeWeek : idle ? copy.overviewTitles[status] : copy.title;
   const number = new Intl.NumberFormat(locale);
   const ready = status === "ready" && preview;
@@ -82,7 +82,7 @@ export function WorkoutOverview({ model, workout, updateWeekPlan }: {
         {week && !!weekChangeError && <Notice text={weekChangeError} alert />}
         {week ? weekError ? <><Notice text={weekError} alert /><Button title={t.retry} variant="secondary" onPress={loadWeek} /></>
           : plan && profileId ? <WeekPlan key={plan.id} plan={plan} profileId={profileId} today={workout.day}
-            initialDay={idle ? next?.day ?? workout.day : workout.day}
+            initialDay={idle && status !== "skipped" ? next?.day ?? workout.day : workout.day}
             onChange={updateWeekPlan} />
           : <Notice text={plan === null ? t.plan.empty : t.loading} />
         : ready ? <View style={ui.list}>
