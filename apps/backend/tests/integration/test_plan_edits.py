@@ -124,7 +124,7 @@ async def test_reschedule_checks_dates_and_stale_workout(auth_case, monday):
     })).status_code == 409
 
 
-# nnkienn: chỉ mở bản xem buổi kế tiếp khi hôm nay đã dừng, đã xong hoặc không có bài
+# nnkienn: không gợi ý buổi kế tiếp khi dừng vì an toàn
 @pytest.mark.anyio
 @pytest.mark.parametrize("status", ["complete", "ended", "stopped", "no_exercises"])
 async def test_next_workout_for_terminal_or_empty_session(auth_case, monday, status):
@@ -152,11 +152,17 @@ async def test_next_workout_for_terminal_or_empty_session(auth_case, monday, sta
             result = await step(client, owner, view, "finish", preview=True,
                                 effort=2 if status == "complete" else None)
         assert result.status_code == 200, result.text
-        assert result.json()["next"]["day"] == plan["sessions"][1]["day"]
+        if status == "stopped":
+            assert result.json()["next"] is None
+        else:
+            assert result.json()["next"]["day"] == plan["sessions"][1]["day"]
     today = (await client.get(WORKOUT, **options)).json()
     assert today["status"] == status
     assert today["preview"] is None
-    assert today["next"]["day"] == plan["sessions"][1]["day"]
+    if status == "stopped":
+        assert today["next"] is None
+    else:
+        assert today["next"]["day"] == plan["sessions"][1]["day"]
 
     current = (await client.get(url, headers=owner)).json()
     terminal = {"complete": "done", "ended": "ended"}
@@ -217,7 +223,7 @@ async def test_replace_planned_and_active_exercises(auth_case, monday):
     ready = (await client.get(WORKOUT, headers=owner)).json()
     started = await step(client, owner, ready, "start")
     assert started.json()["exercise"]["exercise_id"] == alternative
-    logged = (await step(client, owner, started.json(), "record_set", preview=True)).json()
+    logged = (await step(client, owner, started.json(), "record_set", preview=True, reps=9)).json()
     assert logged["preview"]["exercises"][0]["exercise_id"] == alternative
     assert logged["next"] is None
     resumed = await client.get(WORKOUT, headers=owner, params={"preview": True})
@@ -232,6 +238,10 @@ async def test_replace_planned_and_active_exercises(auth_case, monday):
     assert state["completed_sets"] == 1 and state["exercise"]["sets_completed"] == 0
     assert state["status"] == "rest" and state["rest_started_at"] == logged["rest_started_at"]
     assert state["preview"]["exercises"][0]["exercise_id"] == exercise
+    old = await client.get(f"/exercises/{alternative}", headers=owner)
+    assert old.json()["personal_record"]["reps"] == 9
+    new = await client.get(f"/exercises/{exercise}", headers=owner)
+    assert new.json()["personal_record"] is None
     stale = await step(client, owner, logged, "swap_exercise", exercise_id=exercise)
     assert stale.status_code == 409
     assert (await client.get(WORKOUT, headers=owner)).json() == {**state, "preview": None}
@@ -384,3 +394,83 @@ async def test_plan_starts_today(auth_case, monday, day, count):
     assert len({s["day"] for s in plan["sessions"]}) == count
     assert all(s["status"] in ("today", "upcoming") for s in plan["sessions"])
     assert (await client.get(url, headers=owner)).json() == plan
+
+
+# nnkienn: nghỉ đúng buổi, tránh nhắc lại, chặn sửa và giới hạn ngày hoàn tác
+@pytest.mark.anyio
+async def test_skip_session(auth_case, monday):
+    client, mail, owner, url, plan = await make_plan(auth_case)
+    _, other = await sign_in(client, mail)
+    first, second, third = plan["sessions"]
+    path = f"{url}/sessions/{first['id']}"
+    rest = path + "/rest"
+    ready = (await client.get(WORKOUT, headers=owner)).json()
+    skip = {"skipped": True, "revision": 0}
+    assert (await client.put(rest, headers=other, json=skip)).status_code == 404
+    response = await client.put(rest, headers=owner, json=skip)
+    assert response.status_code == 200, response.text
+    session = response.json()["today_session"]
+    assert session["status"] == "skipped" and session["can_undo_skip"]
+    assert not session["editable"] and not session["can_reschedule"]
+    assert (await client.get(path + "/schedule", headers=owner)).status_code == 409
+    assert (await step(client, owner, ready, "start")).status_code == 409
+    future = f"{url}/sessions/{second['id']}/rest"
+    assert (await client.put(future, headers=owner, json=skip)).status_code == 409
+    saved = await client.put(future, headers=owner, json={**skip, "revision": 1})
+    assert saved.status_code == 200
+    view = (await client.get(WORKOUT + "?preview=true", headers=owner)).json()
+    assert view["status"] == "skipped" and view["next"]["day"] == third["day"]
+    brief = (await client.get("/profiles/me/today", headers=owner)).json()
+    assert brief["next_day"] == third["day"] and brief["week_completed"] == 0
+    undo = await client.put(rest, headers=owner, json={"skipped": False, "revision": 2})
+    assert undo.json()["today_session"] == plan["today_session"]
+    assert (await step(client, owner, ready, "start")).status_code == 409
+    ready = (await client.get(WORKOUT, headers=owner)).json()
+    assert (await step(client, owner, ready, "start")).status_code == 200
+    assert (await client.put(rest, headers=owner, json={**skip, "revision": 3})).status_code == 409
+    monday.instant = MONDAY.replace(day=8)
+    late = await client.put(future, headers=owner, json={"skipped": False, "revision": 3})
+    assert late.status_code == 409
+    monday.instant = MONDAY.replace(day=10)
+    previous = (await client.get(url, headers=owner)).json()["sessions"][1]
+    assert previous["status"] == "skipped" and not previous["can_undo_skip"]
+
+
+# nnkienn: kỷ lục chỉ lấy hiệp có số thật, đúng hồ sơ và đúng tuần lập kỷ lục
+@pytest.mark.anyio
+async def test_personal_records(auth_case, monday):
+    client, mail, owner, url, _ = await make_plan(auth_case)
+    _, other = await sign_in(client, mail)
+    profile = url.replace("/plans/", "/profiles/")
+    ready = (await client.get(WORKOUT, headers=owner)).json()
+    current = (await step(client, owner, ready, "start")).json()
+    first = current["exercise"]["exercise_id"]
+    path = f"/exercises/{first}"
+    assert (await client.get(path, headers=owner)).json()["personal_record"] is None
+    for reps, weight in [(5, 13), (8, 10), (4, 20)]:
+        logged = await step(client, owner, current, "record_set", reps=reps, weight_kg=weight)
+        assert logged.status_code == 200, logged.text
+        assert logged.json()["exercise"]["prescription"] is None
+        current = (await step(client, owner, logged.json(), "resume")).json()
+    current = (await step(client, owner, current, "next")).json()
+    second = current["exercise"]["exercise_id"]
+    for reps in (11, 8):
+        logged = await step(client, owner, current, "record_set", reps=reps)
+        current = (await step(client, owner, logged.json(), "resume")).json()
+    while current["status"] == "exercise":
+        current = (await step(client, owner, current, "next")).json()
+    assert (await step(client, owner, current, "finish", effort=2)).status_code == 200
+    detail = await client.get(path, headers=owner)
+    assert detail.headers["cache-control"] == "no-store"
+    record = detail.json()["personal_record"]
+    assert record["weight_kg"] == 10 and record["reps"] == 8 and record["day"] == ready["day"]
+    assert (await client.get(path, headers=other)).json()["personal_record"] is None
+    report = (await client.get(profile + "/reports", headers=owner)).json()
+    records = {item["exercise_id"]: item for item in report["new_records"]}
+    assert len(records) == 2 and records[first] == record
+    assert records[second]["reps"] == 11 and records[second]["weight_kg"] is None
+    monday.instant = MONDAY.replace(day=14)
+    summary = (await client.get(profile + "/weekly-summary", headers=owner)).json()
+    assert summary["report"]["new_records"] == []
+    previous = await client.get(profile + "/weekly-summary?day=2026-12-07", headers=owner)
+    assert previous.json()["report"]["new_records"] == report["new_records"]

@@ -19,6 +19,7 @@ export function todayAction(t: InterfaceCopy, status: components["schemas"]["Tod
   return {
     no_plan: { hint: t.workout.noPlan, ...viewWeek },
     no_exercises: { hint: t.workout.noExercises, ...viewWeek },
+    skipped: { hint: t.workout.overviewTitles.skipped, ...viewWeek },
     rest_day: { hint: t.workout.restDay, ...viewWeek },
     ready: { hint: t.dashboard.todayHint, label: t.workout.open, destination: "workout" as const },
     exercise: { hint: t.dashboard.workoutInProgress, ...continueWorkout },

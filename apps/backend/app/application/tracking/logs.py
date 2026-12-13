@@ -60,6 +60,12 @@ from app.domain.tracking import (
     period_bounds,
     summarize,
 )
+from app.domain.training.workout import (
+    PersonalRecord,
+    Workout,
+    completed_workout_days,
+    personal_records,
+)
 
 
 # nnkienn: dùng chung quyền hồ sơ, đồng ý sức khỏe và chuẩn ngày cho các luồng theo dõi
@@ -224,21 +230,34 @@ class TrackingService:
         async with self._profile(actor, "write_weight", actor.profile_id):
             await self.store.delete_weight(actor.profile_id, day)
 
+    # nnkienn: hướng dẫn vẫn xem được khi chưa có đồng ý xử lý nhật ký cá nhân
+    async def personal_record(self, actor: Actor, exercise_id: str) -> PersonalRecord | None:
+        profile_id = actor.profile_id
+        authorize(actor, "read_report", profile_id)
+        async with self.health.transaction():
+            if await self.health.consent_version(profile_id) != HEALTH_CONSENT_VERSION:
+                return None
+            workouts = await self.store.workouts_between(
+                profile_id, date.min, date.max, exercise_id,
+            )
+            return personal_records(workouts).get(exercise_id)
+
     # nnkienn: tổng hợp cùng số ngày đã qua của kỳ trước khi kỳ hiện tại còn dở
     async def report(
         self, actor: Actor, profile_id: UUID, period: Period, anchor: date | None,
     ) -> ActivityReport:
         async with self._profile(actor, "read_report", profile_id) as (profile, now):
-            return await self._report_locked(
+            report, _ = await self._report_locked(
                 profile_id, period, anchor, profile.timezone, now,
                 include_nutrition=profile_id == actor.profile_id,
             )
+            return report
 
     # nnkienn: đọc cùng dữ liệu báo cáo khi gọi từ tổng kết tuần
     async def _report_locked(
         self, profile_id: UUID, period: Period, anchor: date | None, timezone: str,
         now: datetime, *, include_nutrition: bool,
-    ) -> ActivityReport:
+    ) -> tuple[ActivityReport, dict[date, list[Workout]]]:
         today = now.astimezone(ZoneInfo(timezone)).date()
         start, end = period_bounds(tracking_day(anchor, today), period)
         if start == date.min:
@@ -248,17 +267,21 @@ class TrackingService:
         previous_through = previous_end
         if through < end:
             previous_through = min(previous_end, previous_start + (through - start))
+        history = await self.store.workouts_between(
+            profile_id, date.min if period == "week" else previous_start, through,
+        )
         points = await self.store.report_days(
-            profile_id, previous_start, through, include_nutrition=include_nutrition,
+            profile_id, previous_start, through, include_nutrition, history,
         )
         current = tuple(point for point in points if point.day >= start)
         previous = tuple(point for point in points if point.day <= previous_through)
+        records = personal_records(history) if period == "week" else {}
         return ActivityReport(
             profile_id, timezone, period,
             ReportWindow(start, end, through, summarize(current)),
             ReportWindow(previous_start, previous_end, previous_through, summarize(previous)),
-            current,
-        )
+            current, tuple(record for record in records.values() if record.day >= start),
+        ), history
 
     # nnkienn: không đưa mục tiêu riêng của người tập vào báo cáo của người quản lý
     async def calorie_status(
@@ -280,9 +303,9 @@ class TrackingService:
         async with self.health.transaction():
             health, _ = await require_health(self.health, profile_id)
             _, _, today, plan = await active_plan_locked(self.health, profile_id)
-            completed = await self.store.completed_workout_days(profile_id, today)
+            history = await self.store.workouts_between(profile_id, date.min, today)
         now = datetime.now(ZoneInfo(health.timezone))
-        return today_brief(health, plan, now, completed)
+        return today_brief(health, plan, now, completed_workout_days(history))
 
     # nnkienn: dùng cùng tóm tắt và quyền truy cập cho chat, hồ sơ và gia đình
     async def weekly_summary(
@@ -294,20 +317,17 @@ class TrackingService:
             await self.health.lock_profile(profile_id)
             profile, revision = await require_health(self.health, profile_id)
             now = datetime.now(UTC)
-            report = await self._report_locked(
+            report, workouts = await self._report_locked(
                 profile_id, "week", day, profile.timezone, now, include_nutrition=own_profile,
             )
             through = report.current.through_day
-            days = await self.store.completed_workout_days(profile_id, through)
+            days = completed_workout_days(workouts)
             readings = await self.store.weights(profile_id, through, 14, 0)
             trend = weight_trend(readings, through).trend_kg
             review = None
             nutrition = None
             if own_profile:
                 review = await self.health.calorie_review(profile_id, revision, through)
-                workouts = await self.store.workouts_between(
-                    profile_id, report.current.start_day, through,
-                )
                 activities = await self.store.activities_between(
                     profile_id, report.current.start_day, through,
                 )
@@ -341,10 +361,14 @@ class TrackingService:
         view, *_ = await TodayWorkoutService(self.health).workout_locked(profile_id)
         point, = await self.store.report_days(
             profile_id, view.day, view.day, include_nutrition=True,
+            workouts=await self.store.workouts_between(profile_id, view.day, view.day),
         )
         nutrition = point.nutrition or NutritionTotals()
         count, last = await self.store.waterings(profile_id, view.day)
-        goals = habit_goals(nutrition.water_ml, nutrition.confirmed_meals, view.status)
+        goals = habit_goals(
+            nutrition.water_ml, nutrition.confirmed_meals, point.active,
+            stopped=view.status == "stopped",
+        )
         return habit_tree(view.day, count, last, goals)
 
     # nnkienn: cây thói quen — chỉ chính chủ xem cây của mình

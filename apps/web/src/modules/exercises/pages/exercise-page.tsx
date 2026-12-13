@@ -13,9 +13,11 @@ type Detail = components["schemas"]["ExerciseDetail"];
 
 // nnkienn: hướng dẫn hiển thị đúng ảnh, nguồn và video đã duyệt của bài
 export function ExercisePage({ id, fromWorkout }: { id: string; fromWorkout: boolean }) {
-  const { t, easy } = useFitCopy();
+  const { t, easy, locale } = useFitCopy();
   const title = useRef<HTMLHeadingElement>(null);
   const [guide, setGuide] = useState<Detail>();
+  const record = guide?.personal_record;
+  const number = new Intl.NumberFormat(locale);
   const [error, setError] = useState("");
   const [simpleMode, setSimpleMode] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -61,6 +63,9 @@ export function ExercisePage({ id, fromWorkout }: { id: string; fromWorkout: boo
       </div>
       <div className="flow">
         <h1 ref={title} tabIndex={-1}>{guide.name_vi}</h1>
+        {record && <p>{t.workout.personalRecord} · {record.weight_kg != null &&
+          t.planEdit.weightValue.replace("{weight}", number.format(record.weight_kg)) + " × "}
+          {t.workout.recordReps.replace("{count}", number.format(record.reps))}</p>}
         <section><h2>{t.guide.steps}</h2><ol>{guide.steps.map((step, index) => <li key={index}>{step}</li>)}</ol></section>
         <section className="notice"><h2>{t.guide.mistake}</h2><p>{guide.common_mistake}</p></section>
         {guide.video_url && <a className="button" href={guide.video_url} target="_blank" rel="noreferrer">{t.guide.video}</a>}

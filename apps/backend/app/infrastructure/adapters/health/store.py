@@ -303,6 +303,19 @@ class SQLHealthStore:
             days.setdefault(day, set()).add(workout_schema.validate_python(details).phase())
         return days
 
+    # nnkienn: lưu ngày chọn nghỉ và chỉ xóa đúng bản ghi nghỉ khi hoàn tác
+    async def set_session_rest(
+        self, plan_id: UUID, day: date, skipped_on: date | None, now: datetime,
+    ) -> None:
+        if skipped_on is not None:
+            await self.save_workout(plan_id, day, Workout((), skipped_on=skipped_on), now)
+        else:
+            await self.db.execute(delete(workout_logs).where(
+                workout_logs.c.plan_id == plan_id, workout_logs.c.day == day,
+                workout_logs.c.details["skipped_on"].as_string().is_not(None),
+            ))
+        await self._bump_plan_revision(plan_id)
+
     # nnkienn: đổi ngày của buổi chưa tập và giữ nguyên mã cùng các bài trong buổi
     async def reschedule(self, plan_id: UUID, session_id: UUID, new_day: date) -> None:
         await self.db.execute(update(plan_sessions).where(

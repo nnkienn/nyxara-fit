@@ -6,6 +6,7 @@ from uuid import UUID
 
 from app.domain.numbers import round_half_up
 from app.domain.nutrition.meals import MealMacros, sum_macros
+from app.domain.training.workout import PersonalRecord
 
 ActivityKind = Literal[
     "walking", "running", "cycling", "dancing", "swimming", "pickleball", "other",
@@ -93,10 +94,16 @@ class ReportDay:
     weight_kg: float | None
     pain_reports: int | None = 0
 
+    # nnkienn: một ngày được tính một lần kể cả khi có cả hai loại vận động
+    @property
+    def active(self) -> bool:
+        return self.completed_workouts > 0 or self.activity_minutes >= 10
+
 
 # nnkienn: tính biến động cân từ lần ghi đầu và cuối trong kỳ
 @dataclass(frozen=True)
 class ReportTotals:
+    active_days: int
     nutrition: NutritionTotals | None
     activity_minutes: int
     completed_workouts: int
@@ -127,6 +134,7 @@ class ActivityReport:
     current: ReportWindow
     previous: ReportWindow
     days: tuple[ReportDay, ...]
+    new_records: tuple[PersonalRecord, ...]
 
 
 # nnkienn: tuần bắt đầu thứ Hai, tháng bám theo lịch địa phương
@@ -144,6 +152,7 @@ def summarize(days: tuple[ReportDay, ...]) -> ReportTotals:
     nutrition = [day.nutrition for day in days if day.nutrition is not None]
     weights = [day.weight_kg for day in days if day.weight_kg is not None]
     return ReportTotals(
+        active_days=sum(day.active for day in days),
         nutrition=NutritionTotals(
             water_ml=sum(day.water_ml for day in nutrition),
             water_entries=sum(day.water_entries for day in nutrition),

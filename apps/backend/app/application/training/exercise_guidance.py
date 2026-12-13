@@ -28,6 +28,8 @@ class ExerciseGuidanceService:
     async def today_plan_answer(self, actor: Actor) -> str:
         plan = await self.plans.current_plan(actor, actor.profile_id)
         session = plan.today_session if plan else None
+        if session and session.status == "skipped":
+            return "Hôm nay bạn đã chọn nghỉ."
         names = ", ".join(item.name_vi for item in session.items if item.name_vi) \
             if session else ""
         if not names:

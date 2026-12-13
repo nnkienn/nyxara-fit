@@ -167,12 +167,6 @@ class SQLTrackingStore:
             ])
         )
 
-    # nnkienn: đọc ngày đã hoàn thành từ nhật ký, không lấy buổi dừng vì đau
-    async def completed_workout_days(self, profile_id: UUID, through: date) -> tuple[date, ...]:
-        workouts = await self.workouts_between(profile_id, date.min, through)
-        return tuple(day for day, sessions in workouts.items()
-                     if any(session.phase() == "complete" for session in sessions))
-
     # nnkienn: chỉ cộng bữa đã xác nhận cùng các lần ghi nước trong khoảng báo cáo
     async def _nutrition_by_day(
         self, profile_id: UUID, start: date, end: date,
@@ -203,12 +197,19 @@ class SQLTrackingStore:
     # nnkienn: một truy vấn nhật ký tập cho tổng ngày và báo cáo
     async def workouts_between(
         self, profile_id: UUID, start: date, end: date,
+        exercise_id: str | None = None,
     ) -> dict[date, list[Workout]]:
-        rows = await self.db.execute(
-            select(workout_logs.c.day, workout_logs.c.details).join(
-                plans, workout_logs.c.plan_id == plans.c.id,
-            ).where(plans.c.profile_id == profile_id, workout_logs.c.day.between(start, end))
+        logs = workout_logs.c
+        query = select(logs.day, logs.details).join(plans, logs.plan_id == plans.c.id).where(
+            plans.c.profile_id == profile_id, logs.day.between(start, end),
         )
+        if exercise_id is not None:
+            match = [{"exercise_id": exercise_id}]
+            query = query.where(
+                logs.details.contains({"items": match})
+                | logs.details.contains({"past_exercises": match})
+            )
+        rows = await self.db.execute(query.order_by(logs.day, logs.updated_at, logs.plan_id))
         workouts: dict[date, list[Workout]] = defaultdict(list)
         for day, details in rows:
             workouts[day].append(workout_schema.validate_python(details))
@@ -217,11 +218,11 @@ class SQLTrackingStore:
     # nnkienn: điền ngày trống và đọc buổi tập, số cân theo hồ sơ và khoảng ngày
     async def report_days(
         self, profile_id: UUID, start: date, end: date, include_nutrition: bool,
+        workouts: dict[date, list[Workout]],
     ) -> tuple[ReportDay, ...]:
         nutrition = (
             await self._nutrition_by_day(profile_id, start, end) if include_nutrition else {}
         )
-        workouts = await self.workouts_between(profile_id, start, end)
         c = activity_logs.c
         minutes = dict((await self.db.execute(
             select(c.day, func.sum(c.minutes))

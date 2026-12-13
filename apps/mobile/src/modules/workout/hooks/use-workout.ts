@@ -14,10 +14,10 @@ import { useConfirmDialog } from "@/components/ui/confirm-dialog";
 import { createUi } from "../components/workout-styles";
 
 type Workout = components["schemas"]["TodayWorkout"];
-type Action = components["schemas"]["WorkoutStepInput"]["action"];
+type Step = Pick<components["schemas"]["WorkoutStepInput"], "action" | "reps" | "weight_kg">;
 export type Effort = NonNullable<components["schemas"]["FinishWorkoutInput"]["effort"]>;
 export type Pain = components["schemas"]["WorkoutPainInput"]["pain"];
-export type Command = { action: Action } | { action: "finish"; effort?: Effort } | { action: "report_pain"; pain: Pain }
+export type Command = Step | { action: "finish"; effort?: Effort } | { action: "report_pain"; pain: Pain }
   | Pick<components["schemas"]["WorkoutSwapInput"], "action" | "exercise_id">;
 type WorkoutVersion = Pick<Workout, "plan_id" | "day" | "revision">;
 
@@ -57,7 +57,7 @@ export function useWorkout() {
   const sending = useRef(false);
   const complete = workout?.status === "complete";
   const status = workout?.status;
-  const idle = status === "ended" || status === "rest_day" || status === "no_exercises" || status === "no_plan";
+  const idle = status === "skipped" || status === "ended" || status === "rest_day" || status === "no_exercises" || status === "no_plan";
   const showProgress = complete || (idle && (reportOpen || (!week && !weekShortcut)));
   const progressProfile = !simple && showProgress ? profileId : undefined;
   const progress = useWorkoutWeek(progressProfile, workout?.revision, workout?.day);

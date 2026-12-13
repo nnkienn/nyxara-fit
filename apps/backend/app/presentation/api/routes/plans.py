@@ -68,6 +68,25 @@ async def create_plan(profile_id: UUID, actor: CurrentActor, service: TrainingPl
     return plan
 
 
+# nnkienn: lựa chọn nghỉ hoặc hoàn tác trên lịch đã xem
+class SessionRestInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    skipped: Annotated[bool, Field(strict=True)]
+    revision: PlanRevision
+
+
+# nnkienn: đánh dấu nghỉ chủ động cho đúng buổi chưa tập
+@router.put("/plans/{profile_id}/sessions/{session_id}/rest", operation_id="setSessionRest")
+async def set_session_rest(
+    profile_id: UUID, session_id: UUID, payload: SessionRestInput,
+    actor: CurrentActor, service: TrainingPlans,
+) -> Plan:
+    return await service.set_session_rest(
+        actor, profile_id, session_id, payload.revision, payload.skipped,
+    )
+
+
 # nnkienn: trả các ngày có thể dời buổi theo dữ liệu backend
 @router.get("/plans/{profile_id}/sessions/{session_id}/schedule", operation_id="getSessionSchedule")
 async def get_session_schedule(
