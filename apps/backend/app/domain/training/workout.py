@@ -14,7 +14,7 @@ Pain = Literal["urgent", "ongoing", "knee", "back", "shoulder"]
 Action = Literal["start", "record_set", "resume", "next", "finish", "report_pain", "swap_exercise"]
 Phase = Literal[
     "no_plan", "rest_day", "no_exercises", "ready", "exercise", "rest", "effort", "complete",
-    "stopped",
+    "ended", "stopped",
 ]
 StopReason = Literal["urgent", "pain", "screening"]
 
@@ -58,7 +58,7 @@ class Workout:
         if self.stopped:
             return "stopped"
         if self.finished_at:
-            return "complete"
+            return "complete" if self.completed_sets() > 0 else "ended"
         if self.revision == 0:
             return "ready"
         if self.position >= len(self.items):

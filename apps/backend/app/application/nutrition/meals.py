@@ -950,7 +950,10 @@ class MealService:
         )
 
         workouts = await self.tracking.workouts_between(profile_id, day, day)
-        expenditure, has_workout = workout_energy(body, workouts.get(day, ()), self.exercise_met)
+        activities = await self.tracking.activities_between(profile_id, day, day)
+        expenditure, has_workout = workout_energy(
+            body, workouts.get(day, ()), self.exercise_met, activities.get(day, ()),
+        )
         remaining_protein = remaining_macro(targets.protein_g, macros.protein_g)
         return DailyMeals(
             day, goal, calories, goal - calories, count, meals,

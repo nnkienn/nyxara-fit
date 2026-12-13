@@ -17,7 +17,7 @@ MEAL_GOAL = 1
 WORKOUT_GOAL: dict[Phase, WorkoutGoalState] = {
     "no_plan": "rest", "rest_day": "rest", "no_exercises": "rest", "complete": "complete",
     "stopped": "stopped", "ready": "pending", "exercise": "pending", "rest": "pending",
-    "effort": "pending",
+    "effort": "pending", "ended": "pending",
 }
 
 

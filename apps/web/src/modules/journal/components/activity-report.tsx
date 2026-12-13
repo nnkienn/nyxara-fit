@@ -100,7 +100,7 @@ function ReportContent({ report, summary, goal, personal }: {
     return suffix ? `${number.format(amount)} ${suffix}` : number.format(amount);
   }
 
-  if (personal && !pain && !totals.completed_workouts && !totals.completed_sets && !totals.weigh_ins &&
+  if (personal && !pain && !totals.activity_minutes && !totals.completed_workouts && !totals.completed_sets && !totals.weigh_ins &&
       !totals.nutrition?.confirmed_meals && !totals.nutrition?.water_entries) {
     return <div className="panel flow"><p>{copy.emptyReport}</p>
       <Link className="secondary" href="/app/journal">{t.coach.openJournal}</Link></div>;
@@ -122,6 +122,7 @@ function ReportContent({ report, summary, goal, personal }: {
       {kpis.map(([label, amount, before, icon]) => <div className="panel" key={icon} data-metric={icon}>
         <dt><NavIcon name={icon} />{label}</dt>
         <dd className="fit-number">{amount}</dd>
+        {icon === "workout" && !summary && <dd>{t.freeActivity.summary.replace("{count}", value(totals.activity_minutes))}</dd>}
         {icon === "workout" && goal != null && <dd><WorkoutWeekDots completed={totals.completed_workouts} goal={goal} /></dd>}
         {icon === "weight" && totals.last_weight_kg != null && <dd>
           {copy.sinceStart.replace("{amount}", change == null ? copy.noValue : `${signed.format(change)} ${copy.kg}`)}
@@ -135,6 +136,7 @@ function ReportContent({ report, summary, goal, personal }: {
         <dl className="fit-report-values">
           <div><dt>{copy.workouts}</dt><dd>{value(window.totals.completed_workouts)}</dd></div>
           <div><dt>{copy.sets}</dt><dd>{value(window.totals.completed_sets)}</dd></div>
+          <div><dt>{t.freeActivity.label}</dt><dd>{t.freeActivity.minutes.replace("{count}", value(window.totals.activity_minutes))}</dd></div>
           <div><dt>{copy.painReports}</dt><dd>{value(window.totals.pain_reports)}</dd></div>
           <div><dt>{copy.weight}</dt><dd>{value(window.totals.last_weight_kg, copy.kg)}</dd></div>
         </dl>
@@ -166,6 +168,7 @@ function ReportContent({ report, summary, goal, personal }: {
           <dl className="fit-report-values">
             <div><dt>{copy.workouts}</dt><dd>{value(item.completed_workouts)}</dd></div>
             <div><dt>{copy.sets}</dt><dd>{value(item.completed_sets)}</dd></div>
+            <div><dt>{t.freeActivity.label}</dt><dd>{t.freeActivity.minutes.replace("{count}", value(item.activity_minutes))}</dd></div>
             <div><dt>{copy.painReports}</dt><dd>{value(item.pain_reports)}</dd></div>
             <div><dt>{copy.weight}</dt><dd>{value(item.weight_kg, copy.kg)}</dd></div>
             {item.nutrition && <>

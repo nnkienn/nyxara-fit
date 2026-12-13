@@ -7,11 +7,12 @@ from sqlalchemy import (
     Index,
     Integer,
     Numeric,
+    String,
     Table,
     Uuid,
 )
 
-from app.domain.tracking import MAX_WATER_ENTRY_ML
+from app.domain.tracking import MAX_ACTIVITY_MINUTES, MAX_WATER_ENTRY_ML
 from app.infrastructure.adapters.auth.models import profiles
 from app.infrastructure.database import Base
 
@@ -45,4 +46,29 @@ habit_waterings = Table(
     Column("profile_id", ForeignKey(profiles.c.id, ondelete="CASCADE"), primary_key=True),
     Column("day", Date, primary_key=True),
     Column("created_at", DateTime(timezone=True), nullable=False),
+)
+
+# nnkienn: lưu vận động tự do riêng với buổi theo lộ trình
+activity_logs = Table(
+    "activity_logs",
+    Base.metadata,
+    Column("profile_id", ForeignKey(profiles.c.id, ondelete="CASCADE"), primary_key=True),
+    Column("id", Uuid, primary_key=True),
+    Column("day", Date, nullable=False),
+    Column("kind", String, nullable=False),
+    Column("minutes", Integer, nullable=False),
+    Column("intensity", String),
+    Column("name", String(60)),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    CheckConstraint(f"minutes BETWEEN 1 AND {MAX_ACTIVITY_MINUTES}", name="ck_activity_minutes"),
+    CheckConstraint(
+        "kind IN ('walking','running','cycling','dancing','swimming','pickleball','other')"
+        " AND (kind = 'other') = (name IS NOT NULL)"
+        " AND (name IS NULL OR btrim(name) <> '')", name="ck_activity_kind",
+    ),
+    CheckConstraint(
+        "(intensity IS NOT NULL OR kind IN ('pickleball','other'))"
+        " AND intensity IN ('light','moderate','vigorous')", name="ck_activity_intensity",
+    ),
+    Index("ix_activity_logs_profile_day", "profile_id", "day", "created_at"),
 )

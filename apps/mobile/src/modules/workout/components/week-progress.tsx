@@ -60,6 +60,7 @@ export function WorkoutWeekSummary({ week, goal }: { week: ReturnType<typeof use
     .replace("{done}", number.format(done)).replace("{planned}", number.format(goal));
   return <>
     <Text style={styles.body}>{message}</Text>
+    <Text style={styles.body}>{t.freeActivity.summary.replace("{count}", number.format(report.current.totals.activity_minutes))}</Text>
     {goal != null && <WeekDots done={done} goal={goal} />}
   </>;
 }
@@ -83,6 +84,7 @@ export function WeekReport({ week, plan }: {
     <Text style={styles.muted}>{formatPlanDate(report.current.start_day, locale)} – {formatPlanDate(report.current.through_day, locale)}</Text>
     <Text style={styles.body}>{t.journal.workouts}: {n.format(report.current.totals.completed_workouts)}</Text>
     <Text style={styles.body}>{t.journal.sets}: {n.format(report.current.totals.completed_sets)}</Text>
+    <Text style={styles.body}>{t.freeActivity.summary.replace("{count}", n.format(report.current.totals.activity_minutes))}</Text>
     <Text style={styles.header}>{t.journal.data}</Text>
     <View accessibilityLabel={t.dashboard.weekDays} style={styles.row}>
       {days.map(day => {

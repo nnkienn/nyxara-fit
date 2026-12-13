@@ -708,11 +708,29 @@ export const standard = {
     finish: "Xong",
     restDay: "Ngày nghỉ",
     // nnkienn: nhãn buổi tập theo trạng thái của lộ trình
-    sessionStatus: { done: "Đã tập", missed: "Chưa tập", today: "Hôm nay", upcoming: "Sắp tới" },
+    sessionStatus: { ended: "Đã kết thúc", done: "Đã tập", missed: "Chưa tập", today: "Hôm nay", upcoming: "Sắp tới" },
     missedDay: "Lỡ", restLabel: "Nghỉ", moveDay: "Dời ngày",
     missedHint: "Buổi này đã lỡ, dời sang ngày khác nếu còn kịp.",
     restHint: "Không có buổi tập ngày này. Nghỉ ngơi cũng là một phần của lộ trình.",
     locked: "Buổi đã qua hoặc đã bắt đầu tập nên không sửa được.",
+  },
+  freeActivity: {
+    close: "Đóng nhật ký vận động", label: "Vận động khác", clear: "Bỏ chọn mức",
+    open: "Ghi vận động", kind: "Hôm nay bạn vận động gì?", name: "Tên hoạt động",
+    kinds: { walking: "Đi bộ", running: "Chạy", cycling: "Đạp xe", dancing: "Nhảy", swimming: "Bơi", pickleball: "Pickleball", other: "Khác" },
+    duration: "Số phút (1–600)", intensity: "Mức vận động", optional: "Không bắt buộc",
+    levels: { light: "Nhẹ · Nói chuyện thoải mái", moderate: "Vừa · Nói được nhưng khó hát", vigorous: "Nặng · Chỉ nói được vài từ" },
+    reference: {
+      walking: "Nhẹ, vừa và nặng tương ứng với đi chậm, vừa và nhanh.",
+      running: "Mốc ước tính khi chạy vừa là 8–8,4 km/h, chạy nặng là 9,7–10,1 km/h.",
+      cycling: "Mốc ước tính khi đạp nhẹ là dưới 16 km/h, đạp vừa là 19–22 km/h.",
+      dancing: "Ước tính cho buổi tập nhảy hiện đại ở mức vừa.",
+      swimming: "Ước tính cho bơi thư giãn ở mức nhẹ.",
+    },
+    save: "Lưu hoạt động", today: "Vận động hôm nay", minutes: "{count} phút",
+    summary: "Vận động khác: {count} phút", estimate: "khoảng {count} kcal (ước tính)",
+    cap: "Mỗi lần ghi chỉ ước tính năng lượng cho tối đa 120 phút.",
+    empty: "Hôm nay bạn chưa ghi hoạt động nào.", confirm: "Xóa hoạt động này?",
   },
   workout: {
     // nnkienn: chữ hiển thị ở bản xem trước buổi tập
@@ -725,6 +743,7 @@ export const standard = {
     restDay: "Hôm nay là ngày nghỉ theo lộ trình.",
     noExercises: "Hôm nay chưa có bài phù hợp.",
     overviewTitles: {
+      ended: "Bạn đã kết thúc buổi, chưa ghi hiệp nào.",
       rest_day: "Hôm nay mình nghỉ nha",
       no_exercises: "Hôm nay chưa có bài tập",
       no_plan: "Mình cùng lên lịch tập nha",

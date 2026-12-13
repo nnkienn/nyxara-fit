@@ -1,14 +1,18 @@
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
+from uuid import uuid4
 
 from app.domain.nutrition.energy import (
+    ACTIVITY_MET,
     NutritionDay,
+    activity_kcal,
     energy_expenditure,
     nutrition_day,
     summarize_nutrition,
     workout_energy,
 )
 from app.domain.nutrition.targets import BodyProfile
+from app.domain.tracking import FreeActivity
 from app.domain.training.workout import Workout, WorkoutExercise, advance_workout
 
 
@@ -64,3 +68,31 @@ def test_weekly_nutrition_counts_only_logged_days():
     week = summarize_nutrition(points)
     assert (week.days_in_target, week.days_logged, week.net_calories) == (2, 3, -199)
     assert summarize_nutrition((points[-1],)).net_calories is None
+
+
+# nnkienn: kiểm mã đã đối chiếu, biên tuổi, làm tròn nửa lên và trần riêng từng lần
+def test_free_activity_energy():
+    assert ACTIVITY_MET == {
+        ("walking", "light"): 2.8, ("walking", "moderate"): 3.8, ("walking", "vigorous"): 4.8,
+        ("running", "moderate"): 8.5, ("running", "vigorous"): 9.3,
+        ("cycling", "light"): 4, ("cycling", "moderate"): 8,
+        ("dancing", "moderate"): 5, ("swimming", "light"): 6,
+    }
+    now = datetime(2026, 12, 7, tzinfo=UTC)
+    run = FreeActivity(uuid4(), now.date(), "running", 30, "moderate", None, now)
+    assert activity_kcal(run, 18, 60) is None
+    assert activity_kcal(run, 19, 60) == 236
+    assert activity_kcal(run, 59, 60) == 236
+    assert activity_kcal(run, 60, 60) is None
+    assert activity_kcal(run, 25, None) is None
+    assert activity_kcal(replace(run, minutes=20), 25, 60) == 158
+    assert activity_kcal(replace(run, minutes=121), 25, 60) == 945
+    for kind in ("other", "pickleball"):
+        assert activity_kcal(replace(run, kind=kind), 25, 60) is None
+    assert activity_kcal(replace(run, intensity="light"), 25, 60) is None
+    body = BodyProfile("male", 25, 172, 60, "active", "maintain")
+    item = WorkoutExercise("squat", "chair", "Ghế", "", sets_completed=1, elapsed_seconds=600)
+    stopped = Workout((item,), finished_at=now, stopped="pain")
+    assert workout_energy(body, [stopped], {"chair": 3}, [run, run]) == (
+        energy_expenditure(body, []) + 472, False,
+    )

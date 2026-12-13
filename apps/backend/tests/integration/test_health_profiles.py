@@ -313,7 +313,7 @@ async def test_nam_can_create_and_read_plan(auth_case, monkeypatch, model_mode):
             assert all(
                 item["explanation"] == DEFAULT_EXPLANATION for item in selected_by_slot.values()
             )
-    assert len({session["day"] for session in plan["sessions"]}) == 3
+    assert len({session["day"] for session in plan["sessions"]}) == min(3, 7 - today.weekday())
     assert any(item["exercise_id"] for session in plan["sessions"] for item in session["items"])
     for session in plan["sessions"]:
         selected = [item for item in session["items"] if item["exercise_id"]]
@@ -391,7 +391,8 @@ async def test_today_workout_progress_and_safety(auth_case, case):
     preview_state = (await client.get(endpoint, params={"preview": "true"}, headers=headers)).json()
     preview = preview_state["preview"]
     assert preview["setting"] == profile["setting"]
-    assert 1 <= preview["session_number"] <= preview["session_count"] == 7
+    assert preview["session_number"] == 1
+    assert preview["session_count"] == 7 - date.fromisoformat(state["day"]).weekday()
     assert len(preview["exercises"]) == state["exercise_count"]
     assert all(item["image_url"] for item in preview["exercises"])
     assert preview_state["revision"] == state["revision"]

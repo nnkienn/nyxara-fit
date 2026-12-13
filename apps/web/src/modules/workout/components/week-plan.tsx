@@ -13,7 +13,7 @@ type Item = components["schemas"]["PlanItem"];
 // nnkienn: bảng đang mở trong buổi đang xem: dời ngày, thêm bài, hoặc đổi/sửa/bỏ một bài
 type Panel = { kind: "move" | "add" | "replace" | "load" | "remove"; position?: number };
 
-const statusIcons = { done: "check", missed: "history", today: "calendar", upcoming: "forward", rest: "moon" } as const;
+const statusIcons = { ended: "history", done: "check", missed: "history", today: "calendar", upcoming: "forward", rest: "moon" } as const;
 
 // nnkienn: hiển thị cùng trạng thái bằng chữ và biểu tượng ở lịch và đầu buổi
 function DayStatus({ status = "rest" }: { status?: Session["status"] | "rest" }) {
@@ -239,9 +239,10 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange, fromWor
       {!session ? <p className="fit-plan-empty"><NavIcon name="moon" />{copy.restHint}</p> : <>
         {fromWorkout && selected === today && session.status === "today" && !editing &&
           <Link className="button fit-plan-start" href="/app/workout"><NavIcon name="play" />{t.workout.startTraining}</Link>}
-        {session.status === "missed" ? <>
+        {session.status === "ended" ? <p className="fit-plan-hint">{t.workout.overviewTitles.ended}</p>
+        : session.status === "missed" && session.can_reschedule ? <>
           <p className="fit-plan-hint">{copy.missedHint}</p>
-          {session.editable && !editing && <button type="button" className="secondary" disabled={busy}
+          {panel?.kind !== "move" && <button type="button" className="secondary" disabled={busy}
             onClick={event => open(event.currentTarget, session, "move")}>{copy.moveDay}</button>}
         </> : !session.editable && <p className="fit-plan-hint">{copy.locked}</p>}
         <ol className="fit-plan-items" data-editing={editing || undefined}>{session.items.map((item, index) => {
@@ -324,8 +325,8 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange, fromWor
           <div className="fit-plan-session-actions">
             <button type="button" className="secondary" disabled={busy}
               onClick={event => open(event.currentTarget, session, "add")}>+ {copy.add}</button>
-            <button type="button" className="secondary" disabled={busy}
-              onClick={event => open(event.currentTarget, session, "move")}>{copy.move}</button>
+            {session.can_reschedule && <button type="button" className="secondary" disabled={busy}
+              onClick={event => open(event.currentTarget, session, "move")}>{copy.move}</button>}
           </div>
         </>}
       </>}

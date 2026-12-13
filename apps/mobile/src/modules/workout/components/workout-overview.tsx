@@ -9,6 +9,7 @@ import { Button, ButtonSurface, Icon, Notice, Screen } from "@/components/ui/pri
 import { Text } from "@/components/ui/typography";
 import { fitMascot } from "@/modules/health/components/fit-mascot-activity";
 import type { useWorkout } from "../hooks/use-workout";
+import { FreeActivity } from "./free-activity";
 import { WeekPlan } from "./week-plan";
 import { WorkoutWeekSummary } from "./week-progress";
 
@@ -27,7 +28,7 @@ export function WorkoutOverview({ model, workout, updateWeekPlan }: {
     week, setWeek, loadWeek, weekError, weekChangeError, plan, profileId, progress, weeklyGoal, setReportOpen } = model;
   const { status, preview, next } = workout;
   const heroPhoto = !week && preview && workoutPhotos[preview.setting];
-  const idle = status === "rest_day" || status === "no_exercises" || status === "no_plan";
+  const idle = status === "ended" || status === "rest_day" || status === "no_exercises" || status === "no_plan";
   const title = week ? copy.wholeWeek : idle ? copy.overviewTitles[status] : copy.title;
   const number = new Intl.NumberFormat(locale);
   const ready = status === "ready" && preview;
@@ -77,6 +78,7 @@ export function WorkoutOverview({ model, workout, updateWeekPlan }: {
         </View>
         {error ? <Notice text={error} alert /> : null}
         {notice ? <Notice text={notice} /> : null}
+        {!week && <FreeActivity key={workout.day} onChange={progress.retry} />}
         {week && !!weekChangeError && <Notice text={weekChangeError} alert />}
         {week ? weekError ? <><Notice text={weekError} alert /><Button title={t.retry} variant="secondary" onPress={loadWeek} /></>
           : plan && profileId ? <WeekPlan key={plan.id} plan={plan} profileId={profileId} today={workout.day}

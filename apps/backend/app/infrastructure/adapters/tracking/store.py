@@ -1,5 +1,5 @@
 from collections import defaultdict
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import date, datetime, timedelta
 from uuid import UUID
 
@@ -9,13 +9,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.errors import NotFound
 from app.domain.nutrition.calories import WeighIn
-from app.domain.tracking import NutritionTotals, ReportDay, WaterDay, WaterEntry
+from app.domain.tracking import FreeActivity, NutritionTotals, ReportDay, WaterDay, WaterEntry
 from app.domain.training.workout import Workout
 from app.infrastructure.adapters.health.models import plans, workout_logs
 from app.infrastructure.adapters.health.store import workout_schema
 from app.infrastructure.adapters.meals.models import meal_logs
 from app.infrastructure.adapters.meals.store import confirmed_meal_totals, macro_schema
-from app.infrastructure.adapters.tracking.models import habit_waterings, water_logs, weigh_ins
+from app.infrastructure.adapters.tracking.models import (
+    activity_logs,
+    habit_waterings,
+    water_logs,
+    weigh_ins,
+)
 
 water_columns = (water_logs.c.id, water_logs.c.day, water_logs.c.amount_ml, water_logs.c.created_at)
 
@@ -31,6 +36,36 @@ class SQLTrackingStore:
         profiles = await self.db.scalars(select(weigh_ins.c.profile_id)
                                          .where(weigh_ins.c.day >= day).distinct())
         return list(profiles)
+
+    # nnkienn: thêm hoạt động trong giao dịch đã khóa hồ sơ
+    async def add_activity(self, profile_id: UUID, activity: FreeActivity) -> None:
+        await self.db.execute(
+            activity_logs.insert().values(profile_id=profile_id, **asdict(activity))
+        )
+
+    # nnkienn: đọc từng ngày theo thứ tự ghi mới nhất trước
+    async def activities_between(
+        self, profile_id: UUID, start: date, end: date,
+    ) -> dict[date, list[FreeActivity]]:
+        c = activity_logs.c
+        rows = await self.db.execute(
+            select(c.id, c.day, c.kind, c.minutes, c.intensity, c.name, c.created_at)
+            .where(c.profile_id == profile_id, c.day.between(start, end))
+            .order_by(c.day.desc(), c.created_at.desc(), c.id.desc())
+        )
+        days: dict[date, list[FreeActivity]] = defaultdict(list)
+        for row in rows:
+            days[row.day].append(FreeActivity(*row))
+        return days
+
+    # nnkienn: lọc theo cả hồ sơ và mã bản ghi
+    async def delete_activity(self, profile_id: UUID, entry_id: UUID) -> None:
+        c = activity_logs.c
+        deleted = await self.db.scalar(delete(activity_logs).where(
+            c.profile_id == profile_id, c.id == entry_id,
+        ).returning(c.id))
+        if deleted is None:
+            raise NotFound("Không tìm thấy hoạt động.")
 
     # nnkienn: giữ thời điểm ghi lần đầu khi cập nhật hoặc gửi lại cùng mã
     async def save_water(
@@ -134,15 +169,9 @@ class SQLTrackingStore:
 
     # nnkienn: đọc ngày đã hoàn thành từ nhật ký, không lấy buổi dừng vì đau
     async def completed_workout_days(self, profile_id: UUID, through: date) -> tuple[date, ...]:
-        row = workout_logs.c
-        result = await self.db.scalars(select(row.day).join(
-            plans, row.plan_id == plans.c.id,
-        ).where(
-            plans.c.profile_id == profile_id, row.day <= through,
-            row.details["finished_at"].as_string().is_not(None),
-            row.details["stopped"].as_string().is_(None),
-        ).distinct())
-        return tuple(result)
+        workouts = await self.workouts_between(profile_id, date.min, through)
+        return tuple(day for day, sessions in workouts.items()
+                     if any(session.phase() == "complete" for session in sessions))
 
     # nnkienn: chỉ cộng bữa đã xác nhận cùng các lần ghi nước trong khoảng báo cáo
     async def _nutrition_by_day(
@@ -193,6 +222,11 @@ class SQLTrackingStore:
             await self._nutrition_by_day(profile_id, start, end) if include_nutrition else {}
         )
         workouts = await self.workouts_between(profile_id, start, end)
+        c = activity_logs.c
+        minutes = dict((await self.db.execute(
+            select(c.day, func.sum(c.minutes))
+            .where(c.profile_id == profile_id, c.day.between(start, end)).group_by(c.day)
+        )).all())
         weights = {
             day: float(kg) for day, kg in await self.db.execute(
                 select(weigh_ins.c.day, weigh_ins.c.weight_kg)
@@ -206,7 +240,7 @@ class SQLTrackingStore:
             sessions = workouts.get(day, [])
             pain_counts = [session.pain_report_count() for session in sessions]
             points.append(ReportDay(
-                day, nutrition.get(day, empty_nutrition),
+                day, nutrition.get(day, empty_nutrition), minutes.get(day, 0),
                 sum(session.phase() == "complete" for session in sessions),
                 sum(session.completed_sets() for session in sessions),
                 any(session.pain_exercise_ids or session.painful_joints

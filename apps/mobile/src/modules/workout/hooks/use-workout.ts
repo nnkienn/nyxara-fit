@@ -57,7 +57,7 @@ export function useWorkout() {
   const sending = useRef(false);
   const complete = workout?.status === "complete";
   const status = workout?.status;
-  const idle = status === "rest_day" || status === "no_exercises" || status === "no_plan";
+  const idle = status === "ended" || status === "rest_day" || status === "no_exercises" || status === "no_plan";
   const showProgress = complete || (idle && (reportOpen || (!week && !weekShortcut)));
   const progressProfile = !simple && showProgress ? profileId : undefined;
   const progress = useWorkoutWeek(progressProfile, workout?.revision, workout?.day);

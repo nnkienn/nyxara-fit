@@ -39,26 +39,32 @@ STALE_PLAN = "Lộ trình vừa thay đổi. Hãy tải lại để tiếp tục
 ADDED_EXPLANATION = "Bài bạn tự thêm, đã lọc theo hồ sơ, sàng lọc và dụng cụ."
 MAX_SESSION_ITEMS = 8
 
-SessionStatus = Literal["done", "missed", "today", "upcoming"]
+SessionStatus = Literal["done", "ended", "missed", "today", "upcoming"]
 
 
 # nnkienn: chỉ gắn trạng thái khi đã biết ngày địa phương và nhật ký của hồ sơ
 @dataclass(frozen=True, kw_only=True)
 class PlanSession(StoredSession):
     status: SessionStatus
+    can_reschedule: bool
 
 
 # nnkienn: bắt buộc trạng thái trong cả lịch tuần và buổi hôm nay trả cho ứng dụng
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class Plan(StoredPlan):
+    available_days: tuple[date, ...]
     sessions: tuple[PlanSession, ...]
     today_session: PlanSession | None = None
 
 
 # nnkienn: buổi đã hoàn thành luôn được ghi nhận, kể cả ngay hôm nay
-def session_status(day: date, today: date, completed: bool) -> SessionStatus:
+def session_status(
+    day: date, today: date, completed: bool, ended: bool = False,
+) -> SessionStatus:
     if completed:
         return "done"
+    if ended:
+        return "ended"
     if day < today:
         return "missed"
     return "today" if day == today else "upcoming"
@@ -68,11 +74,18 @@ def session_status(day: date, today: date, completed: bool) -> SessionStatus:
 async def with_today(store: HealthStore, profile_id: UUID, plan: StoredPlan, today: date) -> Plan:
     start = plan.week_start
     logged = await store.workout_days(profile_id, start, start + timedelta(days=6))
+    busy = set(logged) | {item.day for item in plan.sessions}
+    dates = (start + timedelta(days=offset) for offset in range(7))
+    available = tuple(day for day in dates if day >= today and day not in busy)
     sessions = tuple(
         PlanSession(
             session.day, session.items, session.id,
             editable=session.day >= today and session.day not in logged,
-            status=session_status(session.day, today, "complete" in logged.get(session.day, ())),
+            can_reschedule=bool(available) and session.day not in logged,
+            status=session_status(
+                session.day, today, "complete" in logged.get(session.day, ()),
+                "ended" in logged.get(session.day, ()),
+            ),
         )
         for session in plan.sessions
     )
@@ -81,7 +94,8 @@ async def with_today(store: HealthStore, profile_id: UUID, plan: StoredPlan, tod
         session = replace(
             session, items=tuple(item for item in session.items if item.exercise_id is not None)
         )
-    return Plan(plan.id, start, sessions, plan.screening, session, plan.revision)
+    return Plan(plan.id, start, plan.screening, sessions=sessions, today_session=session,
+                revision=plan.revision, available_days=available)
 
 
 # nnkienn: dùng cùng hồ sơ, sàng lọc và tuần địa phương cho lộ trình và nhật ký
@@ -152,7 +166,10 @@ class TrainingPlanService:
                 await self.store.pain_exercise_ids(profile_id),
             )
             library = [entry.exercise for entry in catalog]
-            slots = build_slots(health.sessions_per_week, health.level, screening.result)
+            remaining = 7 - today.weekday()
+            slots = build_slots(
+                min(health.sessions_per_week, remaining), health.level, screening.result,
+            )
             candidates = tuple(
                 select_exercises(library, constraints, template) for template in slots
             )
@@ -188,7 +205,7 @@ class TrainingPlanService:
                     slot.slot.pattern, exercise.id, exercise.name_vi, explanation, position,
                     load.next if load else None, load.reason if load else None,
                 ))
-            day = week + timedelta(days=index * 7 // len(slots))
+            day = today + timedelta(days=index * remaining // len(slots))
             sessions.append(StoredSession(day, tuple(items), uuid4()))
             offset += len(results)
 
@@ -198,12 +215,11 @@ class TrainingPlanService:
             latest_screening = await self.store.latest_screening(profile_id)
             if latest_screening is not None and latest_screening.result == "stop":
                 raise HealthConflict(latest_screening.advice)
-            today = datetime.now(ZoneInfo(health.timezone)).date()
             if (
                 latest_revision != revision
                 or latest_screening is None
                 or latest_screening.id != screening.id
-                or today - timedelta(days=today.weekday()) != week
+                or datetime.now(ZoneInfo(health.timezone)).date() != today
                 or await self.store.pain_exercise_ids(profile_id) != constraints.excluded_ids
             ):
                 raise HealthConflict("Thông tin tạo lộ trình đã thay đổi. Vui lòng thử lại.")
@@ -216,8 +232,8 @@ class TrainingPlanService:
 
     # nnkienn: tìm đúng buổi hiện hành của hồ sơ và giữ nguyên buổi đã có hoạt động
     async def _editable_session(
-        self, profile_id: UUID, session_id: UUID,
-    ) -> tuple[HealthProfile, date, Plan, PlanSession, frozenset[date]]:
+        self, profile_id: UUID, session_id: UUID, *, moving: bool = False,
+    ) -> tuple[HealthProfile, date, Plan, PlanSession]:
         await self.store.lock_profile(profile_id)
         health, screening, today, plan = await active_plan_locked(self.store, profile_id)
         if health is None or plan is None:
@@ -227,22 +243,11 @@ class TrainingPlanService:
         session = next((session for session in plan.sessions if session.id == session_id), None)
         if session is None:
             raise NotFound("Không tìm thấy buổi tập trong lộ trình hiện hành.")
-        logged_days = await self.store.workout_days(
-            profile_id, today, plan.week_start + timedelta(days=6),
-        )
-        if not session.editable:
+        if moving and not session.can_reschedule:
+            raise HealthConflict("Buổi này đã bắt đầu hoặc tuần này không còn ngày trống.")
+        if not moving and not session.editable:
             raise HealthConflict("Chỉ chỉnh được buổi sắp tới hoặc buổi hôm nay chưa bắt đầu.")
-        return health, today, plan, session, frozenset(logged_days)
-
-    # nnkienn: tính cửa sổ dời buổi từ lịch hiện hành và mọi nhật ký của hồ sơ
-    @staticmethod
-    def _session_schedule(
-        today: date, plan: Plan, session: PlanSession, logged_days: frozenset[date],
-    ) -> SessionSchedule:
-        busy = logged_days | {item.day for item in plan.sessions}
-        dates = (plan.week_start + timedelta(days=offset) for offset in range(7))
-        available = tuple(day for day in dates if day >= today and day not in busy)
-        return SessionSchedule(plan.id, plan.revision, session.id, session.day, available)
+        return health, today, plan, session
 
     # nnkienn: trả danh sách ngày đích hợp lệ để người dùng xem trước khi dời
     async def schedule_options(
@@ -250,10 +255,12 @@ class TrainingPlanService:
     ) -> SessionSchedule:
         authorize(actor, "edit_plan", profile_id)
         async with self.store.transaction():
-            _, today, plan, session, logged_days = await self._editable_session(
-                profile_id, session_id,
+            _, _, plan, session = await self._editable_session(
+                profile_id, session_id, moving=True,
             )
-            return self._session_schedule(today, plan, session, logged_days)
+            return SessionSchedule(
+                plan.id, plan.revision, session.id, session.day, plan.available_days,
+            )
 
     # nnkienn: dời buổi chưa bắt đầu trong cùng tuần và từ chối thay đổi từ bản xem cũ
     async def reschedule_session(
@@ -261,15 +268,14 @@ class TrainingPlanService:
     ) -> Plan:
         authorize(actor, "edit_plan", profile_id)
         async with self.store.transaction():
-            _, today, plan, session, logged_days = await self._editable_session(
-                profile_id, session_id,
+            _, today, plan, session = await self._editable_session(
+                profile_id, session_id, moving=True,
             )
             if plan.revision != revision:
                 raise HealthConflict(STALE_PLAN)
-            if session.day == new_day:
+            if session.day == new_day and new_day >= today:
                 return plan
-            schedule = self._session_schedule(today, plan, session, logged_days)
-            if new_day not in schedule.available_days:
+            if new_day not in plan.available_days:
                 raise HealthConflict("Hãy chọn một ngày còn trống trong tuần hiện tại.")
             await self.store.reschedule(plan.id, session.id, new_day)
             sessions = tuple(sorted((
@@ -301,7 +307,7 @@ class TrainingPlanService:
     ) -> ExerciseAlternatives:
         authorize(actor, "edit_plan", profile_id)
         async with self.store.transaction():
-            health, _, plan, session, _ = await self._editable_session(profile_id, session_id)
+            health, _, plan, session = await self._editable_session(profile_id, session_id)
             _, choices = await self._planned_alternatives(
                 profile_id, health, plan, session, position,
             )
@@ -314,7 +320,7 @@ class TrainingPlanService:
     ) -> Plan:
         authorize(actor, "edit_plan", profile_id)
         async with self.store.transaction():
-            health, today, plan, session, _ = await self._editable_session(profile_id, session_id)
+            health, today, plan, session = await self._editable_session(profile_id, session_id)
             if plan.revision != revision:
                 raise HealthConflict(STALE_PLAN)
             items = tuple(
@@ -410,7 +416,7 @@ class TrainingPlanService:
     ) -> ExerciseAlternatives:
         authorize(actor, "edit_plan", profile_id)
         async with self.store.transaction():
-            health, _, plan, session, _ = await self._editable_session(profile_id, session_id)
+            health, _, plan, session = await self._editable_session(profile_id, session_id)
             choices = await self._addable_exercises(profile_id, health, plan, session)
             return ExerciseAlternatives(plan.id, plan.revision, session.day, choices)
 

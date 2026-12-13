@@ -16,6 +16,7 @@ from app.infrastructure.adapters.exercises.catalog import load_catalog, seed_cat
 from app.infrastructure.adapters.health.models import plan_items
 
 WORKOUT = "/workouts/today"
+MONDAY = datetime(2026, 12, 7, 3, tzinfo=UTC)
 
 
 # nnkienn: giữ thứ Hai theo múi giờ hồ sơ trong các ca chỉnh lịch
@@ -23,7 +24,7 @@ WORKOUT = "/workouts/today"
 def monday(monkeypatch):
     # nnkienn: dùng chung mốc thời gian cho lộ trình, buổi tập và báo cáo
     class Clock(datetime):
-        instant = datetime(2026, 12, 7, 3, tzinfo=UTC)
+        instant = MONDAY
 
         # nnkienn: trả đúng mốc cho cả UTC và múi giờ địa phương
         @classmethod
@@ -125,7 +126,7 @@ async def test_reschedule_checks_dates_and_stale_workout(auth_case, monday):
 
 # nnkienn: chỉ mở bản xem buổi kế tiếp khi hôm nay đã dừng, đã xong hoặc không có bài
 @pytest.mark.anyio
-@pytest.mark.parametrize("status", ["complete", "stopped", "no_exercises"])
+@pytest.mark.parametrize("status", ["complete", "ended", "stopped", "no_exercises"])
 async def test_next_workout_for_terminal_or_empty_session(auth_case, monday, status):
     client, _, owner, url, plan = await make_plan(auth_case)
     options = {"headers": owner, "params": {"preview": True}}
@@ -144,9 +145,12 @@ async def test_next_workout_for_terminal_or_empty_session(auth_case, monday, sta
         if status == "stopped":
             result = await step(client, owner, view, "report_pain", preview=True, pain="ongoing")
         else:
+            if status == "complete":
+                view = (await step(client, owner, view, "record_set")).json()
             for _ in ready["preview"]["exercises"]:
                 view = (await step(client, owner, view, "next")).json()
-            result = await step(client, owner, view, "finish", preview=True)
+            result = await step(client, owner, view, "finish", preview=True,
+                                effort=2 if status == "complete" else None)
         assert result.status_code == 200, result.text
         assert result.json()["next"]["day"] == plan["sessions"][1]["day"]
     today = (await client.get(WORKOUT, **options)).json()
@@ -155,12 +159,24 @@ async def test_next_workout_for_terminal_or_empty_session(auth_case, monday, sta
     assert today["next"]["day"] == plan["sessions"][1]["day"]
 
     current = (await client.get(url, headers=owner)).json()
-    assert current["today_session"]["status"] == ("done" if status == "complete" else "today")
+    terminal = {"complete": "done", "ended": "ended"}
+    assert current["today_session"]["status"] == terminal.get(status, "today")
+    if status == "ended":
+        profile = url.removeprefix("/plans/")
+        brief = (await client.get("/profiles/me/today", headers=owner)).json()
+        assert brief["week_completed"] == brief["streak_weeks"] == 0
+        summary = (await client.get(f"/profiles/{profile}/weekly-summary", headers=owner)).json()
+        assert summary["report"]["current"]["totals"]["completed_workouts"] == 0
+        assert summary["workout_streak_weeks"] == 0
+        tree = (await client.get("/habit-tree", headers=owner)).json()
+        assert not tree["goals"]["workout"]["done"] and not tree["can_water"]
+        assert (await client.post("/habit-tree/water", headers=owner)).status_code == 409
+        assert not current["today_session"]["can_reschedule"]
     assert current["sessions"][0]["status"] == current["today_session"]["status"]
     monday.instant = datetime(2026, 12, 9, 18, tzinfo=UTC)
     later = (await client.get(url, headers=owner)).json()
     assert [session["status"] for session in later["sessions"]] == [
-        "done" if status == "complete" else "missed", "missed", "upcoming",
+        terminal.get(status, "missed"), "missed", "upcoming",
     ]
     assert later["today_session"] is None
     profile = url.removeprefix("/plans/")
@@ -327,3 +343,44 @@ async def test_edit_session_items(auth_case, monday):
     assert (await client.delete(base + "/exercises/0", headers=owner,
                                 params={"revision": revision})).status_code == 409
     assert (await client.get(url, headers=owner)).json() == removed.json()
+
+
+# nnkienn: buổi lỡ có thể dời tới ngày trống nhưng không sửa được bài của ngày qua
+@pytest.mark.anyio
+@pytest.mark.parametrize("destination", ["2026-12-08", "2026-12-10"])
+async def test_move_missed_session(auth_case, monday, destination):
+    client, _, owner, url, plan = await make_plan(auth_case)
+    monday.instant = datetime(2026, 12, 8, 3, tzinfo=UTC)
+    first = (await client.get(url, headers=owner)).json()["sessions"][0]
+    assert first["status"] == "missed" and first["can_reschedule"] and not first["editable"]
+    path = f"{url}/sessions/{first['id']}"
+    slot = path + "/exercises/0"
+    assert (await client.get(slot + "/alternatives", headers=owner)).status_code == 409
+    assert (await client.put(slot + "/prescription", headers=owner, json={
+        "sets": 2, "rep_min": 6, "rep_max": 8, "revision": 0,
+    })).status_code == 409
+    schedule = path + "/schedule"
+    options = (await client.get(schedule, headers=owner)).json()
+    assert destination in options["available_days"]
+    for invalid in (first["day"], plan["sessions"][1]["day"], "2026-12-14"):
+        assert (await client.put(schedule, headers=owner, json={
+            "day": invalid, "revision": 0,
+        })).status_code == 409
+    moved = await client.put(schedule, headers=owner, json={"day": destination, "revision": 0})
+    assert moved.status_code == 200
+    session = next(s for s in moved.json()["sessions"] if s["id"] == first["id"])
+    assert session["day"] == destination and session["items"] == first["items"]
+    assert session["editable"] and moved.json()["revision"] == 1
+
+
+# nnkienn: không tạo ngày lỡ giả kể cả khi chỉ còn một ngày trong tuần
+@pytest.mark.anyio
+@pytest.mark.parametrize(("day", "count"), [(9, 3), (12, 2), (13, 1)])
+async def test_plan_starts_today(auth_case, monday, day, count):
+    monday.instant = datetime(2026, 12, day, 3, tzinfo=UTC)
+    client, _, owner, url, plan = await make_plan(auth_case)
+    assert plan["week_start"] == "2026-12-07"
+    assert plan["today_session"]["day"] == f"2026-12-{day:02}"
+    assert len({s["day"] for s in plan["sessions"]}) == count
+    assert all(s["status"] in ("today", "upcoming") for s in plan["sessions"])
+    assert (await client.get(url, headers=owner)).json() == plan

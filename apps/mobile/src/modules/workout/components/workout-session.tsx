@@ -15,6 +15,7 @@ import { WeeklyNutrition } from "@/modules/journal/components/weekly-nutrition";
 import type { Command, Pain, useWorkout } from "../hooks/use-workout";
 import { TrackStep,SetTracker,RestClock,EffortTile,DoneBadge,WorkoutChoice } from "./workout-controls";
 
+import { FreeActivity } from "./free-activity";
 import { WorkoutOverview } from "./workout-overview";
 
 const efforts = [1, 2, 3] as const;
@@ -197,6 +198,7 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
       <DoneBadge total={number.format(workout?.completed_sets ?? 0)} label={copy.totalRounds} simple />{back}
     </> : <>
       <DoneBadge total={number.format(workout?.completed_sets ?? 0)} label={copy.totalSets} />
+      <FreeActivity onChange={progress.retry} />
       <View style={ui.completionWeek}>
         <Text style={styles.header}>{t.dashboard.weekTitle}</Text>
         <WorkoutWeekSummary week={progress} goal={weeklyGoal} />
@@ -204,6 +206,8 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
       <Button title={copy.backToday} onPress={() => router.dismissTo("/")} />
       <Button title={copy.weekReport} variant="secondary" onPress={() => setReportOpen(true)} />
     </>;
+  } else if (status === "ended") {
+    actions = <><Text style={body}>{copy.noSets}</Text>{back}</>;
   } else if (status === "ready") {
     actions = <>
       <Button title={copy.start} large={simple} disabled={busy} onPress={() => send({ action: "start" })} />

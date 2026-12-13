@@ -1442,6 +1442,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/activity-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Activities */
+        get: operations["listActivities"];
+        put?: never;
+        /** Add Activity */
+        post: operations["addActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity-logs/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Activity */
+        delete: operations["deleteActivity"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/water-logs": {
         parameters: {
             query?: never;
@@ -1753,6 +1788,53 @@ export interface components {
             notice: string;
             /** Allowed */
             allowed: boolean;
+        };
+        /** ActivityEntry */
+        ActivityEntry: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "walking" | "running" | "cycling" | "dancing" | "swimming" | "pickleball" | "other";
+            /** Minutes */
+            minutes: number;
+            /** Intensity */
+            intensity: ("light" | "moderate" | "vigorous") | null;
+            /** Name */
+            name: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Estimated Kcal */
+            estimated_kcal: number | null;
+        };
+        /** ActivityInput */
+        ActivityInput: {
+            /** Day */
+            day?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "walking" | "running" | "cycling" | "dancing" | "swimming" | "pickleball" | "other";
+            /** Minutes */
+            minutes: number;
+            /** Intensity */
+            intensity?: ("light" | "moderate" | "vigorous") | null;
+            /** Name */
+            name?: string | null;
         };
         /** ActivityReport */
         ActivityReport: {
@@ -3037,19 +3119,21 @@ export interface components {
              * Format: date
              */
             week_start: string;
-            /** Sessions */
-            sessions: components["schemas"]["PlanSession"][];
             /**
              * Screening
              * @enum {string}
              */
             screening: "ok" | "caution";
-            today_session?: components["schemas"]["PlanSession"] | null;
             /**
              * Revision
              * @default 0
              */
             revision?: number;
+            /** Sessions */
+            sessions: components["schemas"]["PlanSession"][];
+            today_session?: components["schemas"]["PlanSession"] | null;
+            /** Available Days */
+            available_days: string[];
         };
         /** PlanExerciseInput */
         PlanExerciseInput: {
@@ -3115,7 +3199,9 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "done" | "missed" | "today" | "upcoming";
+            status: "done" | "ended" | "missed" | "today" | "upcoming";
+            /** Can Reschedule */
+            can_reschedule: boolean;
         };
         /** Prescription */
         Prescription: {
@@ -3279,6 +3365,8 @@ export interface components {
              */
             day: string;
             nutrition: components["schemas"]["NutritionTotals"] | null;
+            /** Activity Minutes */
+            activity_minutes: number;
             /** Completed Workouts */
             completed_workouts: number;
             /** Completed Sets */
@@ -3296,6 +3384,8 @@ export interface components {
         /** ReportTotals */
         ReportTotals: {
             nutrition: components["schemas"]["NutritionTotals"] | null;
+            /** Activity Minutes */
+            activity_minutes: number;
             /** Completed Workouts */
             completed_workouts: number;
             /** Completed Sets */
@@ -3579,7 +3669,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "no_plan" | "rest_day" | "no_exercises" | "ready" | "exercise" | "rest" | "effort" | "complete" | "stopped";
+            status: "no_plan" | "rest_day" | "no_exercises" | "ready" | "exercise" | "rest" | "effort" | "complete" | "ended" | "stopped";
             /** Plan Id */
             plan_id?: string | null;
             /**
@@ -6754,6 +6844,100 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Meal"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listActivities: {
+        parameters: {
+            query?: {
+                day?: string | null;
+                through?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityEntry"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    addActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivityInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityEntry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -24,6 +24,7 @@ export function todayAction(t: InterfaceCopy, status: components["schemas"]["Tod
     exercise: { hint: t.dashboard.workoutInProgress, ...continueWorkout },
     rest: { hint: t.workout.rest, ...continueWorkout },
     effort: { hint: t.workout.effortTitle, ...continueWorkout },
+    ended: { hint: t.workout.overviewTitles.ended, ...viewWorkout },
     complete: { hint: t.workout.done, ...viewWorkout },
     stopped: { hint: t.workout.stopped, ...viewWorkout },
   }[status];
