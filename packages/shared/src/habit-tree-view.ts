@@ -22,19 +22,21 @@ export function habitTreeView(t: InterfaceCopy, locale: string, tree: HabitTree)
     { key: "workout", done: workout.done, label: copy.workoutLabel, progress: workout.done ? 1 : 0, value: copy.workout[workout.state] },
   ] as const;
   const nextTask = items.find(item => !item.done);
-  // nnkienn: Fit nói ở mốc hạt mầm và ra táo; còn lại cây tự nói theo việc đang thiếu
-  const fitSpeaks = tree.mood !== "crying" && !tree.can_water && (tree.stage === "seed" || fruit);
-  const speech = tree.mood === "crying" ? copy.speech.crying
-    : tree.can_water ? copy.speech.ready
-    : fitSpeaks ? copy.speech[fruit ? "fruit" : "seed"]
-    : tree.watered_today || !nextTask ? copy.speech.happy
-    : fill(copy.speech[nextTask.key], { amount: number.format(water.remaining) });
-  const grow = (next: Stage) => fill(copy.grew, { grow: copy.grows[next], stage: copy.stages[next] });
+  const story = copy.stories[tree.story_key];
+  const quiet = workout.state === "screening" || workout.state === "stopped";
+  const lines = [
+    ...(tree.returning ? [{ speaker: copy.speakers.fit, text: copy.returning }] : []),
+    { speaker: copy.speakers[tree.speaker], text: story.line },
+    ...(tree.story_key === "first_leaves" ? [{ speaker: copy.speakers.fit, text: copy.reply }] : []),
+  ];
+  const cycle = fill(copy.cycle, { number: number.format(tree.cycle_number), count: number.format(tree.cycle_waterings) });
+  const mature = fill(copy.mature, { count: number.format(tree.mature_tree_count) });
   return {
-    stage, fruit, items, speech, fitSpeaks, fitShown: tree.stage === "seed" || fruit,
-    stageLabel: `${stage} · ${fill(copy.watered, { count: number.format(tree.watered_days) })}`,
-    headline: tree.next_stage == null || tree.waterings_to_next == null ? copy.fullGrown
-      : fill(copy.nextStage, { count: number.format(tree.waterings_to_next), grow: copy.grows[tree.next_stage] }),
+    stage, fruit, items, lines, quiet, chapter: story.title,
+    stageLabel: `${cycle} · ${stage}`,
+    history: `${mature} · ${fill(copy.watered, { count: number.format(tree.watered_days) })}`,
+    headline: fill(tree.next_stage === "seed" ? copy.harvest : copy.nextStage,
+      { count: number.format(tree.waterings_to_next), grow: copy.grows[tree.next_stage] }),
     path: (Object.keys(copy.stages) as Stage[]).map((key, index) => ({
       key, label: copy.stages[key], state: index < tree.stage_index ? "past" : index === tree.stage_index ? "now" : "next",
     })),
@@ -42,7 +44,7 @@ export function habitTreeView(t: InterfaceCopy, locale: string, tree: HabitTree)
     status: tree.watered_today ? copy.wateredToday : copy.waterHint,
     artLabel: fill(copy.art, { stage, mood: copy.moods[tree.mood] }),
     nextTask: !tree.watered_today && nextTask ? fill(copy.nextTask, { task: nextTask.label.toLocaleLowerCase(locale) }) : "",
-    grew: (next: HabitTree) => next.stage !== tree.stage ? grow(next.stage) : "",
+    grew: (next: HabitTree) => next.story_key !== tree.story_key ? copy.stories[next.story_key].title : "",
   };
 }
 

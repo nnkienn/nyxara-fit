@@ -8,7 +8,7 @@ export { appearanceKey, appearanceModes, appearanceTheme, defaultAppearance, par
 export { interfaceCopy, languageNames, type InterfaceCopy, type Locale } from "./copy/english";
 export { formatRestTime } from "./workout-clock";
 export { managedQrToken, readManagedQr } from "./managed-qr";
-export { todayAction, workoutDose } from "./today-action";
+export { simpleActivity, simpleTodayChoices, todayAction, workoutDose } from "./today-action";
 export { todayBriefText } from "./today-brief";
 export { mealWarnings, mealWarningText, writeMeal, type MealWarning, type MealItemDisplay } from "./meal-confirmation";
 export { dishItem, recognizedItem, servingText, mealItemNutrition, quotedMealItem, weeklyNutrition, nutritionDayLabel,
@@ -18,6 +18,6 @@ export { formatPlanDate, shiftCalendarDay, previewPlanChange, savePlanChange, pr
 export { fitRepMs, startFitRoutine, type FitMove } from "./fit-routine";
 export { profileWizardSteps, profileFieldLabels, profileChoices, profileDraft, profileFieldVisible, invalidProfileFields, profileFieldError, profileRequest, planReviewDetails,
   type ProfileDraft, type ProfileField } from "./coach-profile";
-export { treeApple, treeArt, treeBurst, treeCan, treeDone, treeDrops, treeTears, treeViewBox, type TreeMood, type TreeShape } from "./habit-tree-art";
+export { treeApple, treeArt, treeBurst, treeCan, treeDone, treeDrops, treeViewBox, type TreeMood, type TreeShape } from "./habit-tree-art";
 export { habitTreeStripLine, habitTreeView } from "./habit-tree-view";
 export { fitIcons, type FitIconName } from "./icons";

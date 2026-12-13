@@ -52,7 +52,7 @@ function ShareOptions({ card, close }: { card: Card; close: () => void }) {
     show.workouts && `${t.journal.workouts} · ${card.completed_workouts}`,
     show.streak && `${copy.streak} · ${card.workout_streak_weeks}`,
     show.meals && `${t.nutrition.inTarget} · ${card.days_in_target}`,
-    copy.caption,
+    `${t.habitTree.title} · ${t.habitTree.stories[card.story_key].title}`,
     `${t.brand} · ${card.homepage_url}`,
   ].filter(Boolean).join("\n");
 

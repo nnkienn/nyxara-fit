@@ -1,5 +1,8 @@
 // nnkienn: vườn nhỏ — hình vẽ dùng chung cho web (<svg>) và Expo (react-native-svg)
-export type TreeMood = "happy" | "waiting" | "crying";
+import type { components } from "./api/generated";
+
+type HabitTree = components["schemas"]["HabitTree"];
+export type TreeMood = HabitTree["mood"];
 export type TreeShape =
   | { kind: "path"; d: string; fill: string; stroke?: string; width?: number }
   | { kind: "circle"; cx: number; cy: number; r: number; fill: string };
@@ -9,7 +12,7 @@ export const treeViewBox = { width: 220, height: 244 };
 const color = {
   leaf: "#2fbf9f", leafMid: "#45cdb0", leafDark: "#14917a", leafLight: "#7fe0c6", trunk: "#b06a4c",
   pot: "#f26b7a", potRim: "#e3566a", soil: "#8a5a44", face: "#671a2a", blush: "#ffb3bd",
-  petal: "#ffd1dc", pollen: "#ffb02e", apple: "#e14c33", appleLight: "#ff9a82", tear: "#5fb3f5", can: "#3d8fd6",
+  petal: "#ffd1dc", pollen: "#ffb02e", apple: "#e14c33", appleLight: "#ff9a82", water: "#5fb3f5", can: "#3d8fd6",
   shadow: "#17213714",
 };
 
@@ -48,19 +51,21 @@ const flower = ([x, y]: number[]): TreeShape[] => [
   ...[0, 72, 144, 216, 288].map(a => circle(point(x + 4 * Math.cos(a * Math.PI / 180)), point(y + 4 * Math.sin(a * Math.PI / 180)), 3.6, color.petal)),
   circle(x, y, 2.4, color.pollen),
 ];
-const apple = ([x, y]: number[]): TreeShape[] => [
-  circle(x, y, 9, color.apple), circle(x - 3, y - 3, 2.6, color.appleLight), ...leaf(x + 1, y - 8, -50, 8, 4),
+// nnkienn: táo trên cây đang chăm vẫn còn xanh
+const greenApple = ([x, y]: number[]): TreeShape[] => [
+  circle(x, y, 9, "#bce567"), circle(x - 3, y - 3, 2.6, "#f1ffca"), ...leaf(x + 1, y - 8, -50, 8, 4),
 ];
 
 // nnkienn: mỗi mốc là bản vẽ trọn vẹn để mốc mới thay mốc cũ; mầm có hai lá lệch cỡ như lá của Fit
 const stages: TreeShape[][] = [
-  [stem("M110 174q-1-6 1-11", 3), ...leaf(110, 164, -165, 13, 8), ...leaf(111, 163, -20, 16, 9)],
+  [{ kind: "path", d: "M102 170Q94 152 117 145Q127 166 111 172Z", fill: color.trunk },
+    { kind: "path", d: "M105 162q0-6 8-11", fill: "none", stroke: "#ffd1a6", width: 3 }],
   [stem("M110 174C110 162 107 150 112 138", 4.5), ...leaf(111, 141, -165, 30, 17), ...leaf(112, 139, -25, 38, 21)],
   [stem("M110 174C107 150 113 126 110 100", 5), ...leaf(109, 156, -170, 24, 13), ...leaf(110, 142, -10, 26, 14),
     ...leaf(110, 126, -160, 28, 15), ...leaf(111, 116, -20, 30, 16), ...leaf(110, 103, -130, 24, 14), ...leaf(111, 101, -45, 28, 15)],
   [trunk, ...canopy],
   [trunk, ...canopy, ...[[82, 80], [118, 54], [142, 92], [100, 100], [128, 78], [72, 104], [150, 66], [96, 66]].flatMap(flower)],
-  [trunk, ...canopy, ...[[84, 88], [122, 62], [142, 100], [104, 106], [96, 60], [148, 72]].flatMap(apple)],
+  [trunk, ...canopy, ...[[84, 88], [122, 62], [142, 100], [104, 106], [96, 60], [148, 72]].flatMap(greenApple)],
 ];
 
 const pot: TreeShape[] = [
@@ -76,21 +81,15 @@ const faces: Record<TreeMood, TreeShape[]> = {
   waiting: [circle(97, 205, 4, color.face), circle(123, 205, 4, color.face),
     circle(98.3, 203.6, 1.3, "#ffffff"), circle(124.3, 203.6, 1.3, "#ffffff"), line("M105 215q5 4 10 0")],
   happy: [line("M92 206q5-7 10 0"), line("M118 206q5-7 10 0"), { kind: "path", d: "M102 213q8 10 16 0Z", fill: color.face }],
-  crying: [line("M92 203q5 6 10 0"), line("M118 203q5 6 10 0"), line("M103 221q7-7 14 0")],
 };
-// nnkienn: giọt nước mắt tách riêng để mỗi nền tảng tự cho rơi
-export const treeTears: TreeShape[] = [
-  { kind: "path", d: "M95 210q-4 6 0 9q4-3 0-9Z", fill: color.tear },
-  { kind: "path", d: "M125 210q-4 6 0 9q4-3 0-9Z", fill: color.tear },
-];
 
 // nnkienn: bình tưới và ba giọt nước, mỗi nền tảng tự cho nghiêng và rơi
 export const treeCan: TreeShape[] = [
-  { kind: "path", d: "M150 34h34a6 6 0 0 1 6 6v22a6 6 0 0 1-6 6h-34a6 6 0 0 1-6-6V40a6 6 0 0 1 6-6Z", fill: color.tear },
+  { kind: "path", d: "M150 34h34a6 6 0 0 1 6 6v22a6 6 0 0 1-6 6h-34a6 6 0 0 1-6-6V40a6 6 0 0 1 6-6Z", fill: color.water },
   { kind: "path", d: "M146 46 118 34l-3 6 30 14Z", fill: color.can },
   { kind: "path", d: "M190 42q14 4 8 18", fill: "none", stroke: color.can, width: 4 },
 ];
-export const treeDrops: TreeShape[] = [0, 1, 2].map(i => circle(114 - i * 6, 44 + i * 4, 3, color.tear));
+export const treeDrops: TreeShape[] = [0, 1, 2].map(i => circle(114 - i * 6, 44 + i * 4, 3, color.water));
 
 // nnkienn: vườn nhỏ — quả táo nhỏ (khung 24×24) cho mốc cuối trên đường hành trình, cùng màu với táo trên cây
 export const treeApple: TreeShape[] = [
@@ -104,7 +103,62 @@ export const treeBurst = [0, 45, 90, 135, 180, 225, 270, 315].map(angle => ({
   angle, shapes: leaf(110, 110, angle, 14, 8, angle % 90 ? color.leafMid : color.leaf),
 }));
 
-// nnkienn: bản vẽ của một mốc và một tâm trạng; cây vẽ trước để gốc khuất sau miệng chậu
-export function treeArt(stageIndex: number, mood: TreeMood) {
-  return { plant: stages[Math.min(Math.max(stageIndex, 0), stages.length - 1)], pot: [...pot, ...faces[mood]] };
+// nnkienn: hai hàng cây táo nhỏ hai bên chậu, thu tán theo khoảng trống của mỗi cây
+function orchard(count: number): TreeShape[] {
+  const rows = Math.ceil(count / 2);
+  const r = Math.min(17, 27 / Math.max(1, rows));
+  const trees: TreeShape[] = [];
+  for (let i = count - 1; i >= 0; i--) {
+    const x = i % 2 ? 193 : 27;
+    const y = 160 - (2.2 + Math.floor(i / 2) * 2.4) * r;
+    trees.push(
+      { kind: "path", d: `M${x} ${y}v${r * 2.2}`, fill: "none", stroke: color.trunk, width: r * .38 },
+      circle(x, y - r * .7, r, color.leafMid),
+      circle(x - r * .6, y, r * .9, color.leaf), circle(x + r * .6, y, r * .9, color.leaf),
+      circle(x, y - r, r * .25, color.apple), circle(x - r * .72, y, r * .25, color.apple),
+      circle(x + r * .68, y + r * .22, r * .25, color.apple),
+    );
+  }
+  return trees;
+}
+
+const bench: TreeShape[] = [
+  { kind: "path", d: "M9 193v-26h42v26h-4v-9H13v9Z", fill: "#a55f60" },
+  { kind: "path", d: "M6 164h48v6H6Zm0 9h48v5H6Zm-2 7h52v6H4Z", fill: "#ff9c87" },
+];
+const butterfly: TreeShape[] = [
+  { kind: "path", d: "M192 54C168 24 164 55 182 56C174 69 189 73 192 54Z", fill: color.pot },
+  { kind: "path", d: "M192 54C202 19 220 42 203 51C216 61 202 70 192 54Z", fill: "#ff96ae" },
+  circle(180, 48, 3, color.petal), circle(203, 43, 3, color.petal),
+  line("M193 49l-3 12m3-12q-1-6-6-7m6 7q3-6 6-7"),
+];
+const sunshine: TreeShape[] = [
+  { kind: "path", d: "M28 5v7m0 32v7M5 28h7m32 0h7M12 12l5 5m22 22 5 5M12 44l5-5m22-22 5-5", fill: "none", stroke: color.pollen, width: 4 },
+  circle(28, 28, 12, "#ffbf56"),
+];
+const dew: TreeShape[] = [
+  { kind: "path", d: "M37 193C31 203 24 209 24 216A13 13 0 0 0 50 216C50 209 43 203 37 193Z", fill: color.water },
+  circle(33, 215, 3.5, "#d9f6ff"),
+];
+const breeze: TreeShape[] = [
+  { kind: "path", d: "M166 77h34c13 0 8-15 1-9m-22 17h13c10 0 6 11 1 7", fill: "none", stroke: color.can, width: 3 },
+];
+
+// nnkienn: cảnh chung cho thẻ tuần và vườn sống, mỗi việc hoàn tất thêm một chi tiết độc lập
+export function treeArt(stageIndex: number, mood: TreeMood, matureCount: number, story: HabitTree["story_key"],
+  today?: { scene: HabitTree["scene"]; goals?: HabitTree["goals"] }) {
+  const goals = today?.goals;
+  const background: TreeShape[] = [];
+  if (today?.scene === "window") {
+    background.push({ kind: "path", d: "M24 154V30H196V154H24M110 30v124M24 92h172", fill: "#bbe5ff55", stroke: "#ffffff99", width: 6 });
+  } else if (today || matureCount) {
+    background.push({ kind: "path", d: "M1 175C1 127 219 127 219 175S1 230 1 175Z", fill: "#9be7d5" });
+  }
+  background.push(...orchard(matureCount));
+  if (today ? today.scene === "bench" : story === "garden_bench" || story === "next_harvest") background.push(...bench);
+  if (story === "first_butterfly" || goals?.workout.done) background.push(...butterfly);
+  if (goals?.workout.done) background.push(...breeze);
+  if (goals?.meals.done) background.push(...sunshine);
+  if (goals?.water.done) background.push(...dew);
+  return { background, plant: stages[stageIndex], pot: [...pot, ...faces[mood]] };
 }
