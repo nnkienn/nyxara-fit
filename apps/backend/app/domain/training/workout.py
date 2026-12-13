@@ -7,6 +7,7 @@ from uuid import UUID
 
 from app.domain.errors import HealthConflict
 from app.domain.health.profile import Setting
+from app.domain.numbers import round_half_up
 from app.domain.training.catalog import ImageCredit
 from app.domain.training.exercises import Joint, Pattern
 from app.domain.training.progression import Prescription, SetLog
@@ -109,26 +110,93 @@ class PersonalRecord:
     day: date
     reps: int
     weight_kg: float | None
+    seconds: int | None = None
 
     # nnkienn: ưu tiên hiệp có tạ, bài không dùng tạ chỉ so số lần
-    def score(self) -> tuple[bool, Decimal]:
-        return self.weight_kg is not None, Decimal(str(self.weight_kg or 1)) * self.reps
+    def score(self) -> tuple[bool, bool, Decimal]:
+        if self.seconds is not None:
+            return True, False, Decimal(self.seconds)
+        return False, self.weight_kg is not None, Decimal(str(self.weight_kg or 1)) * self.reps
 
 
-# nnkienn: xét cả bài trước khi đổi, giữ ngày đạt đầu tiên khi bằng kỷ lục
-def personal_records(history: dict[date, list[Workout]]) -> dict[str, PersonalRecord]:
+# nnkienn: bỏ lượt chỉ xác nhận đã tập, giữ cả hiệp trước khi đổi bài
+def performances(day: date, workout: Workout) -> Iterable[PersonalRecord]:
+    for item in (*workout.past_exercises, *workout.items):
+        for entry in item.sets:
+            if entry.reps or entry.seconds:
+                yield PersonalRecord(
+                    item.exercise_id, item.name_vi, day, entry.reps, entry.weight_kg, entry.seconds,
+                )
+
+
+# nnkienn: giữ ngày đầu đạt kỷ lục theo đúng đơn vị của bài
+def personal_records(
+    history: dict[date, list[Workout]],
+) -> dict[str, PersonalRecord]:
     best: dict[str, PersonalRecord] = {}
     for day in sorted(history):
         for workout in history[day]:
-            for item in (*workout.past_exercises, *workout.items):
-                for entry in item.sets:
-                    record = PersonalRecord(
-                        item.exercise_id, item.name_vi, day, entry.reps, entry.weight_kg,
-                    )
-                    previous = best.get(item.exercise_id)
-                    if previous is None or record.score() > previous.score():
-                        best[item.exercise_id] = record
+            for record in performances(day, workout):
+                old = best.get(record.exercise_id)
+                if old is None or record.score() > old.score():
+                    best[record.exercise_id] = record
     return best
+
+
+# nnkienn: mốc tốt nhất trong ngày và giá trị vẽ theo đúng đơn vị của bài
+@dataclass(frozen=True)
+class ExercisePoint:
+    day: date
+    reps: int | None
+    weight_kg: float | None
+    seconds: int | None
+    estimated_1rm: float | None
+    value: float
+
+
+# nnkienn: kỷ lục toàn thời gian tách khỏi cửa sổ biểu đồ
+@dataclass(frozen=True)
+class ExerciseHistory:
+    metric: Literal["seconds", "reps", "estimated_1rm"]
+    points: tuple[ExercisePoint, ...]
+    personal_record: PersonalRecord | None
+
+
+# nnkienn: lấy mức tạ lớn nhất mỗi ngày, Epley chỉ dùng cho biểu đồ
+def exercise_history(
+    exercise_id: str, timed: bool, today: date, history: list[tuple[date, Workout]],
+) -> ExerciseHistory:
+    daily: dict[date, PersonalRecord] = {}
+    best = None
+    start = today - timedelta(weeks=12)
+    for day, workout in history:
+        for record in performances(day, workout):
+            if record.exercise_id != exercise_id or timed != (record.seconds is not None):
+                continue
+            if best is None or record.score() > best.score():
+                best = record
+            if not start < day <= today:
+                continue
+            old = daily.get(day)
+            if old is None or (record.weight_kg or 0, record.seconds or record.reps) > (
+                old.weight_kg or 0, old.seconds or old.reps
+            ):
+                daily[day] = record
+    weighted = any(row.weight_kg for row in daily.values())
+    points = []
+    for day, row in sorted(daily.items()):
+        if weighted and row.weight_kg is None:
+            continue
+        estimate = None
+        if row.weight_kg:
+            estimate = round_half_up(Decimal(str(row.weight_kg)) * (30 + row.reps) / 30, 1)
+        points.append(ExercisePoint(
+            day, row.reps or None, row.weight_kg, row.seconds, estimate,
+            estimate or row.seconds or row.reps,
+        ))
+    return ExerciseHistory(
+        "seconds" if timed else "estimated_1rm" if weighted else "reps", tuple(points), best,
+    )
 
 
 # nnkienn: ngày có ít nhất một buổi hoàn tất theo nhật ký
@@ -191,6 +259,7 @@ class WorkoutCompletion:
     week_completed: int
     week_planned: int
     next_session: NextWorkout | None
+    new_records: tuple[PersonalRecord, ...] = ()
 
 
 # nnkienn: lấy lần tập thật gần nhất, kể cả hiệp trước khi đổi bài
@@ -212,7 +281,10 @@ def beat_previous(item: WorkoutExercise, previous: WorkoutExercise) -> bool:
     if item.sets_completed != previous.sets_completed:
         return False
     return item.sets != previous.sets and all(
-        (now.weight_kg is None) == (old.weight_kg is None)
+        (now.reps or now.seconds) and (old.reps or old.seconds)
+        and (now.seconds is None) == (old.seconds is None)
+        and (now.seconds or 0) >= (old.seconds or 0)
+        and (now.weight_kg is None) == (old.weight_kg is None)
         and (now.weight_kg or 0) >= (old.weight_kg or 0) and now.reps >= old.reps
         for now, old in zip(item.sets, previous.sets)
     )
@@ -250,11 +322,19 @@ def workout_completion(
                if item.sets_completed}
     completed = workout.phase() == "complete"
     previous_count = week_completed(day, (old for old, _ in history))
+    records = ()
+    if completed and not workout.pain_exercise_ids:
+        sessions: dict[date, list[Workout]] = {}
+        for old_day, old in history:
+            sessions.setdefault(old_day, []).append(old)
+        sessions[day] = [workout]
+        records = tuple(record for record in personal_records(sessions).values()
+                        if record.day == day)
     return WorkoutCompletion(
         len(trained), workout.completed_sets(), workout.ended_early,
         workout_highlight(workout, history),
         "workout_goal_completed" if completed and not goal_already_done else "none",
-        previous_count + int(completed), week_planned, upcoming,
+        previous_count + int(completed), week_planned, upcoming, records,
     )
 
 
@@ -290,6 +370,7 @@ class ExerciseAlternative:
     name_vi: str
     pattern: Pattern
     equipment: tuple[str, ...]
+    prescription: Prescription | None = None
 
 
 # nnkienn: mang theo phiên bản để chỉ áp dụng lựa chọn cho đúng bài đã xem
@@ -348,8 +429,13 @@ def advance_workout(
             item = workout.items[workout.position]
             if initial_load is not None and (item.prescription or item.sets_completed):
                 raise HealthConflict("Chỉ đặt mức tập ban đầu ở hiệp đầu của bài chưa có mức.")
+            timed = bool(item.prescription and item.prescription.hold_seconds)
+            if timed != bool(set_log and set_log.seconds):
+                raise HealthConflict("Hãy ghi đúng đơn vị của bài tập.")
             elapsed = item.elapsed_seconds
-            if workout.exercise_started_at is not None:
+            if timed:
+                elapsed = (elapsed or 0) + set_log.seconds
+            elif workout.exercise_started_at is not None:
                 seconds = (now - workout.exercise_started_at).total_seconds()
                 elapsed = (elapsed or 0) + max(0, seconds)
             updated = replace(

@@ -65,9 +65,21 @@ Bài thay thế phải qua bộ lọc nhóm động tác, trình độ, dụng c
 
 ## API ghi mức tập và điều chỉnh tuần sau
 
-Trong `POST /workouts/today/actions`, gửi `action: "record_set"`, `plan_id`, `day` và `revision` như trước. Để tập theo mốc cá nhân, gửi thêm `reps` thực tế và `weight_kg` nếu có tạ. Khi bài chưa có mốc, gửi `initial_load` cùng hiệp đầu. Ví dụ mốc không tạ `{"sets":2,"rep_min":6,"rep_max":8}`. Với bài dùng tạ, mốc cần cả `weight_kg` và `weight_step_kg` do người tập chọn. Ghi hiệp không có `reps` tiếp tục hoạt động cho client cũ.
+Trong `POST /workouts/today/actions`, gửi `action: "record_set"`, `plan_id`, `day` và `revision` như trước. Để tập theo mốc cá nhân, gửi thêm `reps` thực tế và `weight_kg` nếu có tạ. Khi bài chưa có mốc, gửi `initial_load` cùng hiệp đầu. Ví dụ mốc không tạ `{"sets":2,"rep_min":6,"rep_max":8}`. Với bài dùng tạ, mốc cần cả `weight_kg` và `weight_step_kg` do người tập chọn. Bài đếm lần vẫn cho phép chỉ xác nhận đã tập mà không khai số lần. Lượt này không tạo kỷ lục.
 
-Khi tạo tuần mới, backend xét buổi đã hoàn thành trước tuần đó, có mức mệt và có số lần của tất cả các hiệp dùng để so sánh. Người dùng có kết quả sàng lọc `ok` nhận `prescription` và `load_reason` nếu cùng bài có lịch sử đủ dữ liệu. Đổi bài chủ động bỏ mốc của bài cũ để mốc không bị áp sang bài khác.
+Với bài có `timed: true` trong `exercises.json`, dùng `prescription.hold_seconds` cho mỗi lượt. Các trường số lần bằng 0 và không dùng để giao tải. Gửi `seconds` nguyên dương (tối đa 86.400), bỏ `reps`, `weight_kg` và `initial_load`. Thời gian của bài là tổng số giây thực tập đã xác nhận. Luật tăng giảm nằm trong [§4.3](product/01-p0-mvp.md#43-next_loadcurrent-history---loaddecision).
+
+Mỗi lượt có một `client_id` UUID do thiết bị tạo trước khi gửi. Khi mất mạng, lưu yêu cầu theo hồ sơ, lộ trình và ngày, rồi gửi lại nguyên bản theo thứ tự. Backend khóa hồ sơ, đối chiếu UUID trong nhật ký JSONB của buổi (kể cả bài đã đổi) trước khi kiểm tra phiên bản. Gửi lại lượt đã lưu trả trạng thái hiện tại và giữ nguyên `revision`. Nếu buổi đã đổi hoặc sang ngày khác, máy chủ trả 409 cho lượt chưa ghi. Thiết bị giữ lượt xung đột tới khi người tập xác nhận bỏ.
+
+Khi tạo tuần mới, backend xét buổi đã hoàn thành trước tuần đó, có mức mệt và có số lần hoặc số giây của tất cả các hiệp dùng để so sánh. Người dùng có kết quả sàng lọc `ok` nhận `prescription` và `load_reason` nếu cùng bài có lịch sử đủ dữ liệu. Đổi bài chủ động bỏ mốc của bài cũ để mốc không bị áp sang bài khác.
+
+## Tiến bộ của từng bài
+
+`GET /exercises/{exercise_id}/history` dùng hồ sơ của phiên đã đồng ý xử lý dữ liệu. `points` gồm các ngày tập trong 84 ngày tới hết hôm nay theo múi giờ hồ sơ, từ cũ đến mới, tính cả bài đã đổi trong buổi hoàn tất. `metric` cho biết đơn vị vẽ `value`.
+
+- `estimated_1rm` dùng hiệp có mức kg cao nhất trong ngày, cùng kg thì lấy nhiều lần nhất. Epley bằng `kg × (1 + reps / 30)`, làm tròn nửa lên một chữ số thập phân, chỉ để vẽ. Không ghép ngày chỉ có số lần vào đường kg.
+- `seconds` dùng thời gian tốt nhất. `reps` dùng số lần tốt nhất khi không có tạ.
+- `personal_record` xét cả lịch sử, giữ ngày đầu tiên khi bằng điểm. Bài tạ giữ cách tính kỷ lục của báo cáo tuần theo `kg × reps`. `completion.new_records` trả kỷ lục mới khi hoàn tất buổi, kể cả bài tính giây. Hướng dẫn bài và báo cáo tuần dùng cùng đơn vị với tổng kết.
 
 ## API nhật ký bữa ăn
 

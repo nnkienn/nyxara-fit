@@ -1,6 +1,6 @@
 from dataclasses import asdict
 from datetime import UTC, datetime
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import update
@@ -586,6 +586,15 @@ async def test_personal_records(auth_case, monday):
     assert detail.headers["cache-control"] == "no-store"
     record = detail.json()["personal_record"]
     assert record["weight_kg"] == 10 and record["reps"] == 8 and record["day"] == ready["day"]
+    history = (await client.get(path + "/history", headers=owner)).json()
+    assert history["metric"] == "estimated_1rm" and history["personal_record"] == record
+    point, = history["points"]
+    assert (point["weight_kg"], point["reps"]) == (20, 4)
+    assert point["estimated_1rm"] == point["value"] == 22.7
+    assert (await client.get(path + "/history", headers=other)).status_code == 409
+    await prepare_health(client, (await client.get("/profiles/me", headers=other)).json()["id"],
+                         other)
+    assert (await client.get(path + "/history", headers=other)).json()["points"] == []
     assert (await client.get(path, headers=other)).json()["personal_record"] is None
     report = (await client.get(profile + "/reports", headers=owner)).json()
     records = {item["exercise_id"]: item for item in report["new_records"]}
@@ -661,3 +670,54 @@ async def test_end_early(auth_case, monday, recorded, move_on):
                               params={"period": "week"})
     totals = report.json()["current"]["totals"]
     assert totals["completed_workouts"] == totals["partial_workouts"] == int(recorded)
+
+
+# nnkienn: chọn bài tính giây, ghi trùng sau mất phản hồi và giữ kỷ lục ngoài 12 tuần
+@pytest.mark.anyio
+async def test_timed_workout(auth_case, monday):
+    client, _, owner, url, plan = await make_plan(auth_case)
+    base = f"{url}/sessions/{plan['today_session']['id']}"
+    options = (await client.get(base + "/additions", headers=owner)).json()
+    timed = next(item for item in options["alternatives"] if item["prescription"])
+    key = timed["exercise_id"]
+    result = await client.post(base + "/exercises", headers=owner, json={
+        "revision": plan["revision"], "exercise_id": key,
+    })
+    assert result.json()["today_session"]["items"][-1]["prescription"]["hold_seconds"] == 10
+    path = f"/exercises/{key}/history"
+    assert (await client.get(path, headers=owner)).json()["points"] == []
+    ready = (await client.get(WORKOUT, headers=owner)).json()
+    view = (await step(client, owner, ready, "start")).json()
+    assert (await step(client, owner, view, "record_set", seconds=8)).status_code == 409
+    while view["exercise"]["exercise_id"] != key:
+        view = (await step(client, owner, view, "next")).json()
+    assert not view["exercise"]["needs_initial_load"]
+    assert (await step(client, owner, view, "record_set", reps=8)).status_code == 409
+    for extra in ({"seconds": 0}, {"seconds": 1, "reps": 5}, {"seconds": 5, "weight_kg": 10}):
+        assert (await step(client, owner, view, "record_set", **extra)).status_code == 422
+    payload = {"seconds": 15, "client_id": str(uuid4())}
+    logged = (await step(client, owner, view, "record_set", **payload)).json()
+    assert logged["completed_sets"] == 1
+    assert (await step(client, owner, view, "record_set", **payload)).json() == logged
+    resumed = (await step(client, owner, logged, "resume")).json()
+    assert (await step(client, owner, resumed, "record_set", **payload)).json() == resumed
+    second = (await step(client, owner, resumed, "record_set", seconds=16)).json()
+    done = (await step(client, owner, second, "end_early", effort=1)).json()
+    record, = done["completion"]["new_records"]
+    assert record["seconds"] == 16
+    detail = await client.get(f"/exercises/{key}", headers=owner)
+    assert detail.json()["personal_record"] == record
+    profile = url.replace("/plans/", "/profiles/")
+    report = (await client.get(profile + "/reports", headers=owner)).json()
+    assert report["new_records"] == [record]
+    response = await client.get(path, headers=owner)
+    assert response.headers["cache-control"] == "no-store"
+    history = response.json()
+    assert history["personal_record"] == record and history["metric"] == "seconds"
+    point, = history["points"]
+    assert point["seconds"] == point["value"] == 16 and point["estimated_1rm"] is None
+    assert (await step(client, owner, view, "record_set", **payload)).json() == done
+    assert done["completed_sets"] == 2
+    monday.instant = MONDAY.replace(year=2027)
+    old = (await client.get(path, headers=owner)).json()
+    assert old["points"] == [] and old["personal_record"] == record

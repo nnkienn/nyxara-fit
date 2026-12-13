@@ -1,5 +1,6 @@
 "use client";
 
+import { resultLabel } from "../../../../../../packages/shared/src/copy/workout";
 import { useEffect, useState } from "react";
 import { formatPlanDate, shiftCalendarDay, type components } from "@nyxara-fit/shared";
 import { Loading, NavIcon, Notice } from "@/components/layout/shell";
@@ -149,9 +150,7 @@ function ReportContent({ report, summary, goal, personal }: {
     {report.new_records.length > 0 && <section className="panel flow">
       <h2>{t.workout.newRecords}</h2>
       {report.new_records.map(record => <p key={record.exercise_id}>
-        <strong>{record.name_vi}</strong> · {record.weight_kg != null &&
-          t.planEdit.weightValue.replace("{weight}", number.format(record.weight_kg)) + " × "}
-        {t.workout.recordReps.replace("{count}", number.format(record.reps))}
+        <strong>{record.name_vi}</strong> · {resultLabel(t, number, record)}
       </p>)}
     </section>}
     {personal && pain && <p className="fit-report-pain">

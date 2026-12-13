@@ -7,8 +7,11 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { apiData, FitApiError, formatPlanDate, formatRestTime, previewWorkoutSwap, savePlanChange, shiftCalendarDay, workoutDose, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
-import { doseText } from "../../../../../../packages/shared/src/plan-edits";
-import { advancePrompt, finishQuestion, recordSetInput, restOptions, setList, workoutSummary,
+import { doseLabel, highlightLabel, previousLabel, resultLabel } from "../../../../../../packages/shared/src/copy/workout";
+import { browserSets, useBrowserSets } from "../browser-sets";
+import { queuedKeys, sendSet } from "../set-queue";
+import { useHoldTimer } from "../session-tools";
+import { advancePrompt, finishQuestion, recordSetInput, restOptions, workoutSummary,
   type InitialLoad, type RestAction, type WorkoutCommand } from "../../../../../../packages/shared/src/workout-clock";
 import { useConfirmation } from "@/components/layout/confirm-dialog";
 import { WorkoutStreak } from "@/modules/journal/components/weekly-nutrition";
@@ -95,9 +98,22 @@ function WorkoutContent() {
   }, [router, t.error]);
 
   useEffect(() => { void load(); }, [load]);
+  const { pending, setPending } = useBrowserSets(load,
+    useCallback((failure: unknown) => setError(errorText(failure, copy.retrySave)), [copy.retrySave]), profileId);
   useEffect(() => {
     if (workout) heading.current?.focus();
   }, [workout?.status, workout?.exercise?.exercise_id, painStep, urgent, alternatives, early, initialLoad]);
+
+  // nnkienn: chỉ bỏ lượt xung đột khi người tập đã đồng ý
+  async function discardConflict() {
+    if (!profileId) return;
+    const [key] = queuedKeys(browserSets, profileId);
+    if (!key) return;
+    if (!await requestConfirmation(copy.syncConflict, copy.discardSet, true, { cancelLabel: t.back })) return;
+    browserSets.remove(key);
+    setPending(undefined);
+    await load();
+  }
 
   // nnkienn: tải lộ trình khi mở Cả tuần, dùng phản hồi mới nhất khi chỉnh lịch
   const loadWeek = useCallback(async (signal?: AbortSignal) => {
@@ -178,11 +194,14 @@ function WorkoutContent() {
         await load();
         return;
       }
-      if (!version?.plan_id) return;
-      const next = apiData(await browserApi.POST("/workouts/today/actions", {
-        params: { query: { preview: !simple } },
-        body: { ...command, plan_id: version.plan_id, day: version.day, revision: version.revision ?? 0 },
-      }));
+      if (!version?.plan_id || !profileId) return;
+      const body = { ...command, plan_id: version.plan_id, day: version.day, revision: version.revision ?? 0 };
+      const next = body.action === "record_set"
+        ? await sendSet(browserApi, browserSets, profileId, body, crypto.randomUUID())
+        : apiData(await browserApi.POST("/workouts/today/actions", {
+          params: { query: { preview: !simple } }, body,
+        }));
+      if (!next) { setPending("waiting"); return; }
       setWorkout(next);
       setEarly(false);
       setInitialLoad(undefined);
@@ -218,7 +237,7 @@ function WorkoutContent() {
   // nnkienn: dùng cùng nhãn số hiệp, số lần và mức tạ trong hai danh sách
   const exerciseDose = (rx: components["schemas"]["Prescription"] | null | undefined) => {
     if (!rx) return <span className="fit-workout-no-dose">{t.planEdit.noLoad}</span>;
-    const { volume, weight } = workoutDose(t, number, rx);
+    const { volume, weight } = rx.hold_seconds ? { volume: doseLabel(t, number, rx), weight: undefined } : workoutDose(t, number, rx);
     return <span className="fit-workout-dose"><small>{volume}</small>{weight && <small>{weight}</small>}</span>;
   };
   const weekProgress = <>
@@ -267,11 +286,26 @@ function WorkoutContent() {
         onClick={() => { setError(""); setEarly(true); }}>{copy.early}</button>;
   const details = current && <>
     {target && <p className={simple ? undefined : "fit-session-target"}>
-      {doseText(t, number, target, simple)}
+      {doseLabel(t, number, target, simple)}
     </p>}
-    {!!current.previous_sets?.length && <p>{copy.previous} · {setList(t, number, current.previous_sets)}</p>}
+    {!!current.previous_sets?.length && <p>{copy.previous} · {previousLabel(t, number, current.previous_sets)}</p>}
     {current.load_reason && <p>{current.load_reason}</p>}
   </>;
+  const timed = !!current?.prescription?.hold_seconds;
+  const timer = useHoldTimer(timed && status === "exercise" && !early && !painStep && !alternatives && !stopped);
+  const clockText = copy.seconds.replace("{count}", number.format(timer.seconds));
+  const timerLabel = timer.running ? copy.stopTimer : copy.startTimer;
+
+  // nnkienn: dừng đồng hồ và xác nhận thời gian thực trước khi ghi
+  async function recordRound() {
+    const seconds = timed ? timer.toggle() : undefined;
+    if (timed && !seconds) return;
+    const title = seconds ? easy.workout.confirmTime : easy.workout.confirmRound;
+    const detail = seconds ? copy.seconds.replace("{count}", number.format(seconds)) : current?.name_vi;
+    if (await requestConfirmation(title, copy.agree, false, { description: detail, cancelLabel: t.back })) {
+      void send({ action: "record_set", seconds });
+    }
+  }
   const setsDone = current?.sets_completed ?? 0;
   const setsPlanned = Math.max(target?.sets ?? 0, setsDone);
   // nnkienn: chấm hiệp của bài hiện tại, chấm vừa ghi nảy lên
@@ -330,6 +364,12 @@ function WorkoutContent() {
         }}>{t.back}</button>
       </div>
     </form>;
+  } else if (pending) {
+    actions = <>
+      <Notice status="alert">{pending === "waiting" ? copy.pendingSet : copy.syncConflict}</Notice>
+      {pending === "conflict" && <button type="button" className="secondary" onClick={discardConflict}>{copy.discardSet}</button>}
+      {current && reportPain}
+    </>;
   } else if (alternatives) {
     actions = <>
       {resting && workout?.rest_started_at &&
@@ -346,15 +386,20 @@ function WorkoutContent() {
       <p>{current.explanation}</p>
       {steps && <ol className="workout-guide">{steps.map((step, index) => <li key={index}>{step}</li>)}</ol>}
       <p>{setCount} <strong className="workout-number">{setsDone}</strong></p>
+      {timed && <p className="workout-clock" role="timer">{clockText}</p>}
       {endEarly}
       <div className="workout-actions">
-        <button className="button" disabled={busy} onClick={() => send({ action: "record_set" })}>{copy.recordRound}</button>
+        <button className="button" disabled={busy} onClick={recordRound}>{timed ? timerLabel : copy.recordRound}</button>
         {reportPain}
       </div>
     </> : <>
       {details}
       <p className="fit-session-tip">{current.explanation}</p>
-      {settingLoad ? <form key="target" className="flow" onSubmit={event => {
+      {timed ? <>
+        {setDots}
+        <p role="timer" className="workout-clock">{clockText}</p>
+        <button className="button fit-session-main" disabled={busy} onClick={recordRound}>{timerLabel}</button>
+      </> : settingLoad ? <form key="target" className="flow" onSubmit={event => {
         event.preventDefault();
         const load = formLoad(event.currentTarget);
         if (!load) { setError(copy.invalidLoad); return; }
@@ -476,7 +521,10 @@ function WorkoutContent() {
         <h1 ref={heading} tabIndex={-1}>{title}</h1>
       </>}
       <p><strong className="fit-number">{summary.sets}</strong> {simple ? copy.totalRounds : copy.totalSets} · {summary.exercises}</p>
-      {summary.highlight && <p>{summary.highlight}</p>}
+      {summary.highlight && <p>{highlightLabel(t, number, workout!.completion!, summary.highlight)}</p>}
+      {workout?.completion?.new_records?.map(record => <p className="notice" key={record.exercise_id}>
+        <strong>{copy.newBest}</strong> {record.name_vi} · {resultLabel(t, number, record)}
+      </p>)}
       {summary.garden && <p className={simple ? undefined : "fit-tag"}>{summary.garden}</p>}
       <p>{summary.week}</p>
       {workout?.completion && <WorkoutWeekDots completed={workout.completion.week_completed} goal={workout.completion.week_planned} />}
@@ -511,7 +559,7 @@ function WorkoutContent() {
   }
 
   const heroPhoto = !week && preview && settingPhotos[preview.setting];
-  const overview = !painStep && !alternatives
+  const overview = !pending && !painStep && !alternatives
     && (status === "ready" || idle || terminal);
   const moving = !early && !painStep && !alternatives && (status === "exercise" || status === "rest");
   const restView = moving && status === "rest" && !!current && !!workout.rest_started_at;

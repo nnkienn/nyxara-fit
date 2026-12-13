@@ -1203,6 +1203,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/exercises/{exercise_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Exercise History */
+        get: operations["getExerciseHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/coach/messages": {
         parameters: {
             query?: never;
@@ -2631,6 +2648,7 @@ export interface components {
             pattern: "squat" | "hinge" | "push" | "pull" | "core" | "balance" | "cardio" | "mobility";
             /** Equipment */
             equipment: string[];
+            prescription?: components["schemas"]["Prescription"] | null;
         };
         /** ExerciseAlternatives */
         ExerciseAlternatives: {
@@ -2665,6 +2683,35 @@ export interface components {
             /** Video Url */
             video_url: string | null;
             personal_record: components["schemas"]["PersonalRecord"] | null;
+        };
+        /** ExerciseHistory */
+        ExerciseHistory: {
+            /**
+             * Metric
+             * @enum {string}
+             */
+            metric: "seconds" | "reps" | "estimated_1rm";
+            /** Points */
+            points: components["schemas"]["ExercisePoint"][];
+            personal_record: components["schemas"]["PersonalRecord"] | null;
+        };
+        /** ExercisePoint */
+        ExercisePoint: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Reps */
+            reps: number | null;
+            /** Weight Kg */
+            weight_kg: number | null;
+            /** Seconds */
+            seconds: number | null;
+            /** Estimated 1Rm */
+            estimated_1rm: number | null;
+            /** Value */
+            value: number;
         };
         /** FinishWorkoutInput */
         FinishWorkoutInput: {
@@ -3511,6 +3558,8 @@ export interface components {
             reps: number;
             /** Weight Kg */
             weight_kg: number | null;
+            /** Seconds */
+            seconds?: number | null;
         };
         /** PhotoQuality */
         PhotoQuality: {
@@ -3638,6 +3687,8 @@ export interface components {
             weight_kg: number | null;
             /** Weight Step Kg */
             weight_step_kg: number;
+            /** Hold Seconds */
+            hold_seconds?: number | null;
         };
         /** PreviousWeightInput */
         PreviousWeightInput: {
@@ -4170,6 +4221,10 @@ export interface components {
             reps: number;
             /** Weight Kg */
             weight_kg: number | null;
+            /** Seconds */
+            seconds?: number | null;
+            /** Client Id */
+            client_id?: string | null;
         };
         /** SignInMethods */
         SignInMethods: {
@@ -4540,6 +4595,11 @@ export interface components {
             /** Week Planned */
             week_planned: number;
             next_session: components["schemas"]["NextWorkout"] | null;
+            /**
+             * New Records
+             * @default []
+             */
+            new_records?: components["schemas"]["PersonalRecord"][];
         };
         /** WorkoutExercise */
         WorkoutExercise: {
@@ -4691,6 +4751,10 @@ export interface components {
             reps?: number | null;
             /** Weight Kg */
             weight_kg?: number | null;
+            /** Seconds */
+            seconds?: number | null;
+            /** Client Id */
+            client_id?: string | null;
             initial_load?: components["schemas"]["InitialLoadInput"] | null;
         };
         /** WorkoutSwapInput */
@@ -7042,6 +7106,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExerciseDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getExerciseHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseHistory"];
                 };
             };
             /** @description Validation Error */

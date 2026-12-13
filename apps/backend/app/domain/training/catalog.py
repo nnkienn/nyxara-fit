@@ -33,3 +33,4 @@ class CatalogExercise:
     guide: ExerciseGuide
     met: float | None = None
     met_code: str | None = None
+    timed: bool = False

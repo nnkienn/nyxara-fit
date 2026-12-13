@@ -1,6 +1,11 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
+
+from app.domain.training.progression import INITIAL_HOLD, Prescription
+
+if TYPE_CHECKING:
+    from app.domain.training.catalog import CatalogExercise
 
 Joint = Literal["knee", "back", "shoulder"]
 Pattern = Literal["squat", "hinge", "push", "pull", "core", "balance", "cardio", "mobility"]
@@ -40,20 +45,27 @@ class Slot:
 class SlotResult:
     slot: Slot
     candidates: tuple[Exercise, ...]
+    timed_ids: frozenset[str] = frozenset()
+
+    # nnkienn: chỉ giao thời gian cho ứng viên đã qua lọc trong ô
+    def initial_load(self, exercise_id: str) -> Prescription | None:
+        return INITIAL_HOLD if exercise_id in self.timed_ids else None
 
 
 # nnkienn: lọc tải khớp và xếp hạng tối đa ba bài khác nhau cho mỗi ô (§4.2)
 def select_exercises(
-    library: Sequence[Exercise],
+    library: Sequence["Exercise | CatalogExercise"],
     constraints: TrainingConstraints,
     slots: Sequence[Slot],
 ) -> list[SlotResult]:
+    timed = {row.exercise.id for row in library if not isinstance(row, Exercise) and row.timed}
+    exercises = (row if isinstance(row, Exercise) else row.exercise for row in library)
     caution = constraints.screening == "caution"
     painful_joint_limit = 0 if caution else 1
     eligible = sorted(
         (
             exercise
-            for exercise in library
+            for exercise in exercises
             if constraints.setting in exercise.settings
             and exercise.equipment <= constraints.equipment
             and exercise.level <= constraints.level
@@ -85,5 +97,6 @@ def select_exercises(
             used.add(exercise.id)
             if len(candidates) == 3:
                 break
-        result.append(SlotResult(slot, tuple(candidates)))
+        timed_ids = frozenset(item.id for item in candidates if item.id in timed)
+        result.append(SlotResult(slot, tuple(candidates), timed_ids))
     return result

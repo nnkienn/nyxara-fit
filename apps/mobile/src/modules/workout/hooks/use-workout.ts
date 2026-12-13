@@ -1,10 +1,13 @@
+import { randomUUID } from "expo-crypto";
+import { mobileSets, usePendingSets } from "./use-pending-sets";
+import { queuedKeys, sendSet } from "../../../../../web/src/modules/workout/set-queue";
 import { router,useFocusEffect,useLocalSearchParams,useNavigation } from "expo-router";
 import { useCallback,useEffect,useRef,useState } from "react";
 import { useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { apiData,FitApiError,previewWorkoutSwap, savePlanChange,type components } from "@nyxara-fit/shared";
 import { useFitAppearance,useThemeStyle } from "@/components/ui/appearance";
-import { nativeApi,nativeError } from "@/client/api";
+import { nativeApi,nativeApiForProfile,nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
 import { parseStringParam } from "@/components/navigation/route-param";
 import { useFitStyles } from "@/components/ui/primitives";
@@ -25,7 +28,7 @@ export function useWorkout() {
   const styles = useFitStyles();
   const ui = useThemeStyle(createUi);
   const { theme } = useFitAppearance();
-  const { t, locale } = useLanguage();
+  const { t, easy, locale } = useLanguage();
   const { top, bottom, left, right } = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
   const navigation = useNavigation();
@@ -91,6 +94,20 @@ export function useWorkout() {
     }
   }, [t]);
   useFocusEffect(useCallback(() => { void load(); }, [load]));
+  const { pending, setPending } = usePendingSets(profileId, load,
+    useCallback((failure: unknown) => setError(nativeError(failure, t)), [t]));
+
+  // nnkienn: chỉ bỏ lượt xung đột khi người tập đã đồng ý
+  async function discardConflict() {
+    if (!profileId) return;
+    const [key] = queuedKeys(mobileSets, profileId);
+    if (!key) return;
+    if (await askConfirmation({ title: copy.syncConflict, actionLabel: copy.discardSet,
+      cancelLabel: t.back, destructive: true, large: simple }) !== "confirmed") return;
+    mobileSets.remove(key);
+    setPending(undefined);
+    await load();
+  }
 
   // nnkienn: tải lộ trình khi mở Cả tuần, dùng phản hồi mới nhất khi chỉnh lịch
   const loadWeek = useCallback(async () => {
@@ -172,11 +189,14 @@ export function useWorkout() {
         await load();
         return;
       }
-      if (!version?.plan_id) return;
-      const next = apiData(await nativeApi.POST("/workouts/today/actions", {
-        params: { query: { preview: simple === false } },
-        body: { ...command, plan_id: version.plan_id, day: version.day, revision: version.revision ?? 0 },
-      }));
+      if (!version?.plan_id || !profileId) return;
+      const body = { ...command, plan_id: version.plan_id, day: version.day, revision: version.revision ?? 0 };
+      const next = body.action === "record_set"
+        ? await sendSet(nativeApiForProfile(profileId), mobileSets, profileId, body, randomUUID())
+        : apiData(await nativeApi.POST("/workouts/today/actions", {
+          params: { query: { preview: !simple } }, body,
+        }));
+      if (!next) { setPending("waiting"); return; }
       setWorkout(next);
       setAlternatives(undefined);
       setEffort(undefined);
@@ -201,7 +221,7 @@ export function useWorkout() {
   }
 
   return {
-    simple, styles, workout, locale, copy, t, urgent, painStep, alternatives, askConfirmation,
+    simple, styles, workout, locale, copy, t, easy, urgent, pending, discardConflict, painStep, alternatives, askConfirmation,
     send, setPainStep, busy, error, notice, setError, setUrgent, pain, setPain, resting, now, setAlternatives,
     steps, ui, openSwap, effort, setEffort, progress,
     weeklyGoal, setReportOpen, load, navigation, plan, setPlan, setWeekChangeError, left, right, bottom, reportOpen,

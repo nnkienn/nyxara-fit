@@ -1,3 +1,4 @@
+from app.config import FIXTURE_DIRECTORY
 from app.domain.training.exercises import (
     Exercise,
     Slot,
@@ -5,6 +6,7 @@ from app.domain.training.exercises import (
     TrainingConstraints,
     select_exercises,
 )
+from app.infrastructure.adapters.exercises.catalog import load_catalog
 
 NAM = TrainingConstraints("gym", frozenset({"dumbbell"}), 2, frozenset({"knee"}), "ok")
 HOA = TrainingConstraints(
@@ -55,3 +57,15 @@ def test_repeated_slot_does_not_repeat_candidates():
 def test_empty_library():
     slots = [Slot("push"), Slot("pull")]
     assert select_exercises([], NAM, slots) == [SlotResult(slot, ()) for slot in slots]
+
+
+# nnkienn: giữ đơn vị sau khi lọc và không tự đổi bài động thành bài giữ
+def test_timed_candidates():
+    catalog = [row for row in load_catalog(FIXTURE_DIRECTORY / "exercises.json")
+               if row.exercise.id in {"forearm-plank", "bird-dog", "easy-walk"}]
+    constraints = TrainingConstraints("home", frozenset({"mat", "chair"}), 3, frozenset(), "ok")
+    core, cardio = select_exercises(catalog, constraints, [Slot("core"), Slot("cardio")])
+    assert core.initial_load("forearm-plank").hold_seconds == 10
+    assert cardio.initial_load("easy-walk").sets == 2
+    assert core.initial_load("bird-dog") is None
+    assert core.initial_load("easy-walk") is None

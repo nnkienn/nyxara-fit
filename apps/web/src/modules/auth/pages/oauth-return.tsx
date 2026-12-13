@@ -5,6 +5,8 @@ import { useFitCopy } from "@/i18n/copy";
 import { getPathname, Link } from "@/i18n/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { apiData, type components } from "@nyxara-fit/shared";
+import { browserSets } from "@/modules/workout/browser-sets";
+import { clearLocalWorkout } from "@/modules/workout/set-queue";
 import { browserApi, errorText } from "@/client/api";
 import { Notice, Shell } from "@/components/layout/shell";
 import { withdrawConsent } from "@/modules/settings/withdraw-consent";
@@ -72,9 +74,11 @@ export default function OAuthReturn() {
           state: proof.state, verifier: proof.verifier, code: requiresCode ? code : undefined,
         });
       } else if (proof.purpose === "delete") {
+        const profile = apiData(await browserApi.GET("/profiles/me"));
         apiData(await browserApi.POST("/auth/oauth/complete-delete", { body: {
           state: proof.state, verifier: proof.verifier, code: requiresCode ? code : undefined,
         } }));
+        clearLocalWorkout(browserSets, profile.id);
         setDone(true);
         setProof(undefined);
       } else if (challenge) {

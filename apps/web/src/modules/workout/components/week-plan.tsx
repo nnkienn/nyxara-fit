@@ -1,4 +1,5 @@
-import { doseText, loadChangeText, loadFields, readLoad, type LoadFields } from "../../../../../../packages/shared/src/plan-edits";
+import { changeLabel, doseLabel } from "../../../../../../packages/shared/src/copy/workout";
+import { loadFields, readLoad, type LoadFields } from "../../../../../../packages/shared/src/plan-edits";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { apiData, FitApiError, formatPlanDate, previewPlanChange, savePlanChange, shiftCalendarDay,
   type components, type PlanChange } from "@nyxara-fit/shared";
@@ -240,7 +241,7 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange, fromWor
       <h3>{t.workout.changes}</h3>
       {plan.load_changes.map(change => <div key={change.exercise_id}>
         <strong>{change.name_vi}</strong>
-        <p>{loadChangeText(t, number, change)}</p>
+        <p>{changeLabel(t, number, change)}</p>
         <p className="fit-plan-hint">{change.decision.reason}</p>
       </div>)}
     </section>}
@@ -290,7 +291,7 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange, fromWor
           const text = <span className="fit-plan-text">
             <small>{t.plan.patterns[item.pattern]}</small>
             <strong>{item.exercise_id ? item.name_vi : item.explanation}</strong>
-            {item.exercise_id && <em data-empty={!item.prescription || undefined}>{item.prescription ? doseText(t, number, item.prescription) : copy.noLoad}</em>}
+            {item.exercise_id && <em data-empty={!item.prescription || undefined}>{item.prescription ? doseLabel(t, number, item.prescription) : copy.noLoad}</em>}
           </span>;
           return <li key={item.exercise_id ?? `slot-${item.position}`} className="fit-plan-item" data-open={!!mine || undefined}>
             {!editing ? (item.exercise_id
@@ -315,7 +316,7 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange, fromWor
                   {text}
                 </div>
                 <div className="fit-plan-actions" role="group" aria-label={copy.actionsFor.replace("{name}", name(item))}>
-                  {item.exercise_id && <button type="button" className="secondary" disabled={busy}
+                  {item.exercise_id && !item.prescription?.hold_seconds && <button type="button" className="secondary" disabled={busy}
                     onClick={event => open(event.currentTarget, session, "load", item.position)}>{copy.editLoad}</button>}
                   <button type="button" className="secondary" disabled={busy}
                     onClick={event => open(event.currentTarget, session, "replace", item.position)}>{copy.replace}</button>

@@ -5,6 +5,8 @@ import { useFitCopy } from "@/i18n/copy";
 import { Link } from "@/i18n/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { apiData, FitApiError, type components } from "@nyxara-fit/shared";
+import { browserSets } from "@/modules/workout/browser-sets";
+import { clearLocalWorkout } from "@/modules/workout/set-queue";
 import { browserApi, errorText } from "@/client/api";
 import { Notice, Shell } from "@/components/layout/shell";
 import { AuthPanel } from "@/modules/auth/components/auth-panel";
@@ -48,7 +50,9 @@ export default function DeleteAccount() {
     setBusy(true);
     setError("");
     try {
+      const profile = apiData(await browserApi.GET("/profiles/me"));
       apiData(await browserApi.POST("/auth/delete-account", { body: { password, code } }));
+      clearLocalWorkout(browserSets, profile.id);
       setStage("done");
     } catch (failure) {
       if (failure instanceof FitApiError && failure.status === 401) setStage("login");

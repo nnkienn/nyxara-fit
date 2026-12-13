@@ -311,6 +311,7 @@ class Slot:
 class SlotResult:
     slot: Slot
     candidates: tuple[Exercise, ...]   # tối đa 3, đã xếp hạng; rỗng = không có bài an toàn
+    timed_ids: frozenset[str] = frozenset()
 ```
 
 Luật:
@@ -326,6 +327,9 @@ Luật:
    Mỗi bài xuất hiện tối đa một lần trong toàn bộ kết quả.
 3. Xếp hạng theo khoá `(abs(constraints.level - ex.level), tổng joint_load, ex.id)`, tăng dần, rồi lấy tối đa 3 bài.
 4. Ô không có ứng viên → `SlotResult(slot, ())`. **Không nới luật an toàn để lấp ô.**
+5. Giữ đơn vị của ứng viên khi chọn, thêm hoặc đổi bài. Chỉ bài có `timed: true` trong kho
+   (giữ tư thế, đi bộ hoặc bước tại chỗ theo thời gian) dùng `hold_seconds` thay số lần và tạ.
+   Mốc đầu là 2 lượt × 10 giây. Không đổi số lần trong lịch sử cũ thành giây.
 
 Ca test bắt buộc:
 - Anh Nam (gym, đau gối, `ok`): không có bài nào có `joint_load["knee"] == 2`.
@@ -338,7 +342,8 @@ Ca test bắt buộc:
 ```python
 @dataclass(frozen=True)
 class SetLog:
-    reps: int; weight_kg: float | None            # None = tập với trọng lượng cơ thể
+    reps: int; weight_kg: float | None
+    seconds: int | None = None  # thời gian thực tế khi tập theo giây
 
 @dataclass(frozen=True)
 class SessionLog:
@@ -350,6 +355,7 @@ class SessionLog:
 class Prescription:
     sets: int; rep_min: int; rep_max: int
     weight_kg: float | None; weight_step_kg: float
+    hold_seconds: int | None = None
 
 @dataclass(frozen=True)
 class LoadDecision:
@@ -361,16 +367,20 @@ class LoadDecision:
 
 1. Chưa có buổi nào → `hold`, giữ nguyên.
 2. Buổi cuối có `pain` → `swap`, giữ nguyên `Prescription`. Bên gọi tự đổi bài bằng `select_exercises` với `excluded_ids`.
-3. Buổi cuối **đạt**, nghĩa là số set ≥ `sets`, mọi set có `reps >= rep_max`, với bài có tạ mọi set còn ghi `weight_kg >= weight_kg`
+3. **Bài theo giây** xét riêng sau luật đau. Hai buổi gần nhất đều đủ số lượt, từng lượt
+   đạt ít nhất `hold_seconds`, không đau và mức mệt ≤ 2 thì tăng 5 giây, trần 60 giây.
+   Nếu cả hai buổi đều thiếu lượt, có lượt ngắn hơn mục tiêu hoặc rất mệt thì giảm 5 giây,
+   sàn 5 giây. Còn lại giữ nguyên. Không tăng ở diện thận trọng. Không dùng 1RM để giao tải.
+4. Buổi cuối **đạt**, nghĩa là số set ≥ `sets`, mọi set có `reps >= rep_max`, với bài có tạ mọi set còn ghi `weight_kg >= weight_kg`
    được giao (thiếu kg thì chưa tính đạt), và `effort <= 2` → `increase`:
    - có tạ: `weight_kg + weight_step_kg`;
    - không tạ: `rep_min + 2`, `rep_max + 2`. Nếu `rep_max` mới vượt 20 → `hold`, lý do "cần đổi sang biến thể khó hơn".
-4. **Hai buổi cuối đều trượt**, mỗi buổi có ít nhất một trong các dấu hiệu: thiếu set, có set `reps < rep_min`, hoặc `effort == 3`
+5. **Hai buổi cuối đều trượt**, mỗi buổi có ít nhất một trong các dấu hiệu: thiếu set, có set `reps < rep_min`, hoặc `effort == 3`
    → `decrease`:
    - có tạ: lấy `weight_kg * 0.9` làm tròn **xuống** bội số của `weight_step_kg`. Nếu kết quả không nhỏ hơn mức cũ hoặc ≤ 0
      → `hold`, lý do "đã ở mức nhẹ nhất";
    - không tạ: `rep_min - 2`, `rep_max - 2`, với `rep_min` không dưới 4.
-5. Còn lại → `hold`.
+6. Còn lại → `hold`.
 
 ### 4.4 `adjust_calories(...) -> CalorieAdjustment`
 
