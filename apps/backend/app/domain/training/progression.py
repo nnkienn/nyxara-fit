@@ -39,6 +39,14 @@ class LoadDecision:
     reason: str
 
 
+# nnkienn: hiệp đạt khi đủ số lần ở đúng mức tạ được giao; thiếu kg ở bài có tạ thì chưa tính đạt
+def _set_passed(entry: SetLog, current: Prescription) -> bool:
+    return entry.reps >= current.rep_max and (
+        current.weight_kg is None
+        or (entry.weight_kg is not None and entry.weight_kg >= current.weight_kg)
+    )
+
+
 # nnkienn: chỉnh tải từ hai buổi gần nhất theo cuộc tập và thứ tự luật §4.3
 def next_load(current: Prescription, history: Sequence[SessionLog]) -> LoadDecision:
     if not history:
@@ -48,7 +56,7 @@ def next_load(current: Prescription, history: Sequence[SessionLog]) -> LoadDecis
         return LoadDecision("swap", current, "Bài này đã được báo đau.")
     if (
         len(last.sets) >= current.sets and last.effort <= 2
-        and all(entry.reps >= current.rep_max for entry in last.sets)
+        and all(_set_passed(entry, current) for entry in last.sets)
     ):
         if current.weight_kg is not None:
             weight = Decimal(str(current.weight_kg)) + Decimal(str(current.weight_step_kg))

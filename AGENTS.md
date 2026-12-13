@@ -84,8 +84,8 @@
 
 - 4 hàm ở docs/product/01 §4 (`calc_targets`, `select_exercises`, `next_load`, `adjust_calories`): agent tạo kiểu dữ liệu, stub
   `raise NotImplementedError` kèm ghi chú và test trong `apps/backend/tests/hand_coded/`.
-- **Codex không viết thân các hàm đó**, kể cả khi test đang đỏ (Claude viết trong buổi học). Chỉ nối dây xung quanh. Code gọi tới các hàm này phải có test dùng bản giả
-  để phần còn lại vẫn xanh.
+- Thân 4 hàm đã xong. Từ 13/12/2026 chủ sản phẩm cho phép Claude và Codex sửa các hàm này khi task yêu cầu. Đổi luật thì sửa
+  đặc tả docs/product/01 §4 và test `apps/backend/tests/hand_coded/` trong cùng thay đổi, chạy `make test-hand`.
 
 ## 7. Cách làm việc
 

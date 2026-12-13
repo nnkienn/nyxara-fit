@@ -22,6 +22,9 @@ BODYWEIGHT_MISSED = replace(MISSED, sets=(SetLog(3, None),))
         (WEIGHTED, (replace(PASSED, pain=True),), "swap", WEIGHTED),
         (WEIGHTED, (MISSED_BEFORE, PASSED), "increase", replace(WEIGHTED, weight_kg=52.5)),
         (WEIGHTED, (MISSED,), "hold", WEIGHTED),
+        (WEIGHTED, (replace(PASSED, sets=(SetLog(12, 50), SetLog(12, 50), SetLog(12, 45))),),
+         "hold", WEIGHTED),
+        (WEIGHTED, (replace(PASSED, sets=(SetLog(12, None),) * 3),), "hold", WEIGHTED),
         (WEIGHTED, (MISSED_BEFORE, MISSED), "decrease", replace(WEIGHTED, weight_kg=45.0)),
         (
             replace(WEIGHTED, weight_kg=47.5),
