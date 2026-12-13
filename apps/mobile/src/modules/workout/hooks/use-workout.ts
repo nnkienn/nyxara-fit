@@ -1,6 +1,6 @@
 import { router,useFocusEffect,useLocalSearchParams,useNavigation } from "expo-router";
 import { useCallback,useEffect,useRef,useState } from "react";
-import { BackHandler,useWindowDimensions } from "react-native";
+import { useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { apiData,FitApiError,previewWorkoutSwap, savePlanChange,type components } from "@nyxara-fit/shared";
 import { useFitAppearance,useThemeStyle } from "@/components/ui/appearance";
@@ -11,14 +11,13 @@ import { useFitStyles } from "@/components/ui/primitives";
 import { useWorkoutWeek } from "../components/week-progress";
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";
 
+import type { WorkoutCommand } from "../../../../../../packages/shared/src/workout-clock";
 import { createUi } from "../components/workout-styles";
 
 type Workout = components["schemas"]["TodayWorkout"];
-type Step = Pick<components["schemas"]["WorkoutStepInput"], "action" | "reps" | "weight_kg">;
-export type Effort = NonNullable<components["schemas"]["FinishWorkoutInput"]["effort"]>;
+
+type Effort = NonNullable<components["schemas"]["FinishWorkoutInput"]["effort"]>;
 export type Pain = components["schemas"]["WorkoutPainInput"]["pain"];
-export type Command = Step | { action: "finish"; effort?: Effort } | { action: "report_pain"; pain: Pain }
-  | Pick<components["schemas"]["WorkoutSwapInput"], "action" | "exercise_id">;
 type WorkoutVersion = Pick<Workout, "plan_id" | "day" | "revision">;
 
 // nnkienn: ứng dụng khôi phục đúng buổi, hiệp và thời điểm nghỉ đã lưu
@@ -45,8 +44,6 @@ export function useWorkout() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [painStep, setPainStep] = useState<"screen" | "location">();
-  const [chooseAfterRest, setChooseAfterRest] = useState(false);
-  const [afterRestAction, setAfterRestAction] = useState<"resume" | "next">();
   const [pain, setPain] = useState<Pain>();
   const [effort, setEffort] = useState<Effort>();
   const [urgent, setUrgent] = useState(false);
@@ -57,22 +54,23 @@ export function useWorkout() {
   const sending = useRef(false);
   const complete = workout?.status === "complete";
   const status = workout?.status;
-  const idle = status === "skipped" || status === "ended" || status === "rest_day" || status === "no_exercises" || status === "no_plan";
-  const showProgress = complete || (idle && (reportOpen || (!week && !weekShortcut)));
+  const terminal = complete || status === "ended";
+  const idle = status === "skipped" || status === "rest_day" || status === "no_exercises" || status === "no_plan";
+  const showProgress = (terminal && reportOpen) || (idle && (reportOpen || (!week && !weekShortcut)));
   const progressProfile = !simple && showProgress ? profileId : undefined;
   const progress = useWorkoutWeek(progressProfile, workout?.revision, workout?.day);
 
-  // nnkienn: tải mục tiêu tuần cho tổng quan và màn đã hoàn tất
+  // nnkienn: ngày nghỉ dùng số buổi xếp thật trong tuần từ bản tin hôm nay
   useEffect(() => {
-    if (!progressProfile) return;
+    if (!progressProfile || !idle) return;
     const controller = new AbortController();
     const { signal } = controller;
     setWeeklyGoal(undefined);
-    void nativeApi.GET("/profiles/{profile_id}/health", { params: { path: { profile_id: progressProfile } }, signal })
-      .then(apiData).then(result => { if (!signal.aborted) setWeeklyGoal(result.health?.sessions_per_week ?? null); })
+    void nativeApi.GET("/profiles/me/today", { signal })
+      .then(apiData).then(result => { if (!signal.aborted) setWeeklyGoal(result.week_planned); })
       .catch(() => { if (!signal.aborted) setWeeklyGoal(null); });
     return () => controller.abort();
-  }, [progressProfile]);
+  }, [progressProfile, idle, workout?.day]);
 
   // nnkienn: lấy lại tiến độ khi chuyển ứng dụng hoặc quay về từ màn hướng dẫn
   const load = useCallback(async () => {
@@ -86,7 +84,7 @@ export function useWorkout() {
       setSimple(me.ui_mode === "simple");
       setWorkout(apiData(today));
       setAlternatives(undefined);
-      setChooseAfterRest(false);
+      setEffort(undefined);
     } catch (failure) {
       if (failure instanceof FitApiError && failure.status === 401) router.replace("/");
       setError(nativeError(failure, t));
@@ -117,14 +115,6 @@ export function useWorkout() {
   }, [loadWeek, profileId, simple, weekShortcut]));
 
   const resting = workout?.status === "rest" && !painStep && !urgent;
-  useFocusEffect(useCallback(() => {
-    if (!resting || !chooseAfterRest) return;
-    const back = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (!sending.current) setChooseAfterRest(false);
-      return true;
-    });
-    return () => back.remove();
-  }, [chooseAfterRest, resting]));
   useEffect(() => {
     if (!resting) return;
     setNow(Date.now());
@@ -166,7 +156,7 @@ export function useWorkout() {
   }
 
   // nnkienn: lưu một thao tác và đọc lại khi buổi đã đổi trên thiết bị khác
-  async function send(command: Command | "pullForward", version: WorkoutVersion | undefined = workout) {
+  async function send(command: WorkoutCommand | "pullForward", version: WorkoutVersion | undefined = workout) {
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
@@ -189,7 +179,7 @@ export function useWorkout() {
       }));
       setWorkout(next);
       setAlternatives(undefined);
-      setChooseAfterRest(false);
+      setEffort(undefined);
       setPainStep(undefined);
       setPain(undefined);
       if (next.swapped) setNotice(copy.swapped);
@@ -211,10 +201,10 @@ export function useWorkout() {
   }
 
   return {
-    simple, styles, workout, locale, copy, t, urgent, painStep, alternatives, chooseAfterRest, askConfirmation,
+    simple, styles, workout, locale, copy, t, urgent, painStep, alternatives, askConfirmation,
     send, setPainStep, busy, error, notice, setError, setUrgent, pain, setPain, resting, now, setAlternatives,
-    steps, ui, openSwap, afterRestAction, setAfterRestAction, setChooseAfterRest, effort, setEffort, progress,
+    steps, ui, openSwap, effort, setEffort, progress,
     weeklyGoal, setReportOpen, load, navigation, plan, setPlan, setWeekChangeError, left, right, bottom, reportOpen,
-    complete, idle, top, week, setWeek, loadWeek, weekError, profileId, weekChangeError, theme, dialog, fontScale,
+    complete, terminal, idle, top, week, setWeek, loadWeek, weekError, profileId, weekChangeError, theme, dialog, fontScale,
   };
 }

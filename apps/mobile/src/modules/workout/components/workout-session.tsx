@@ -1,17 +1,20 @@
 import { router } from "expo-router";
 import { impactAsync,ImpactFeedbackStyle } from "expo-haptics";
-import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
-import { Linking, ScrollView, View } from "react-native";
+import { useLayoutEffect, useState, type ReactNode } from "react";
+import { Linking, ScrollView, Switch, View } from "react-native";
 import { Text, TextInput } from "@/components/ui/typography";
-import { formatRestTime, workoutDose } from "@nyxara-fit/shared";
+import { doseText, loadFields, readLoad } from "../../../../../../packages/shared/src/plan-edits";
+import { advancePrompt, finishQuestion, recordSetInput, restOptions, setList, workoutSummary,
+  type InitialLoad, type RestAction, type WorkoutCommand } from "../../../../../../packages/shared/src/workout-clock";
+import { formatRestTime } from "@nyxara-fit/shared";
 import { FitTabBar } from "@/components/navigation/fit-tab-bar";
 import { ButtonSurface,Button,Icon,Notice,Screen } from "@/components/ui/primitives";
 import { ChangeOptions } from "../components/change-options";
-import { WeekPlan } from "../components/week-plan";
-import { WeekReport,WorkoutWeekSummary } from "../components/week-progress";
+import { LoadInputs, WeekPlan } from "../components/week-plan";
+import { WeekDots, WeekReport } from "../components/week-progress";
 import { WeeklyNutrition } from "@/modules/journal/components/weekly-nutrition";
 
-import type { Command, Pain, useWorkout } from "../hooks/use-workout";
+import type { Pain, useWorkout } from "../hooks/use-workout";
 import { TrackStep,SetTracker,RestClock,EffortTile,DoneBadge,WorkoutChoice } from "./workout-controls";
 
 import { FreeActivity } from "./free-activity";
@@ -22,71 +25,87 @@ const efforts = [1, 2, 3] as const;
 // nnkienn: ghép giao diện tổng quan và các bước trong buổi tập
 export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout> }) {
   const {
-    simple, styles, workout, locale, copy, t, urgent, painStep, alternatives, chooseAfterRest, askConfirmation,
+    simple, styles, workout, locale, copy, t, urgent, painStep, alternatives, askConfirmation,
     send, setPainStep, busy, error, notice, setError, setUrgent, pain, setPain, resting, now, setAlternatives,
-    steps, ui, openSwap, afterRestAction, setAfterRestAction, setChooseAfterRest, effort, setEffort, progress,
-    weeklyGoal, setReportOpen, load, navigation, plan, setPlan, setWeekChangeError, left, right, bottom, reportOpen,
-    complete, idle, top, week, setWeek, loadWeek, weekError, profileId, weekChangeError, theme, dialog, fontScale,
+    steps, ui, openSwap, effort, setEffort, progress,
+    setReportOpen, load, navigation, plan, setPlan, setWeekChangeError, left, right, bottom, reportOpen,
+    complete, terminal, idle, top, week, setWeek, loadWeek, weekError, profileId, weekChangeError, theme, dialog, fontScale,
   } = model;
   const [reps, setReps] = useState("");
-  const [weight, setWeight] = useState("");
-  useEffect(() => {
-    setReps("");
-    setWeight("");
-  }, [workout?.plan_id, workout?.day, workout?.revision]);
+  const [weight, setWeight] = useState<string>();
+  const [fields, setFields] = useState(loadFields);
+  const [initialLoad, setInitialLoad] = useState<InitialLoad | null>();
+  const [early, setEarly] = useState(false);
+  const [moveOn, setMoveOn] = useState(false);
+
   const body = simple ? styles.simpleBody : styles.body;
   const status = workout?.status;
   const current = workout?.exercise;
   const number = new Intl.NumberFormat(locale);
+  const rest = workout && restOptions(workout, copy, !!simple, number);
+  const summary = workout && workoutSummary(workout, t, locale);
+  const settingLoad = !simple && current?.needs_initial_load && initialLoad === undefined;
+  const target = current?.prescription ?? initialLoad;
+  const kg = weight ?? String(target?.weight_kg ?? "");
   const nextExercise = workout?.exercise_number && workout.preview?.exercises[workout.exercise_number];
   const back = <Button title={simple ? t.back : copy.back} large={simple} variant="secondary" onPress={() => router.dismissTo("/")} />;
-  const title = urgent || status === "stopped" ? copy.stopped
+  const stopped = urgent || status === "stopped";
+  const title = stopped ? copy.stopped
     : painStep === "screen" ? copy.safetyQuestion : painStep === "location" ? copy.painPrompt
     : alternatives ? t.planEdit.replace
-    : status === "rest" ? (chooseAfterRest ? copy.restChoice : copy.rest)
+    : early ? copy.early : status === "rest" ? copy.rest
     : status === "exercise" && current ? current.name_vi
-    : status === "effort" ? copy.effortTitle : status === "complete" ? copy.done : copy.title;
+    : status === "effort" ? copy.effortTitle : complete ? copy.done : status === "ended" ? (simple ? copy.noSets : copy.overviewTitles.ended) : copy.title;
   const progressText = `${copy.exercise} ${number.format(workout?.exercise_number ?? 0)} ${copy.of} ${number.format(workout?.exercise_count ?? 0)}`;
   const simpleProgress = <Text style={body}>{progressText}</Text>;
   const setsDone = current?.sets_completed ?? 0;
   const sets = <Text style={body}>{copy.roundCount} <Text style={{ fontVariant: ["tabular-nums"] }}>{number.format(setsDone)}</Text></Text>;
   const nextLabel = workout?.exercise_number === workout?.exercise_count ? copy.endExercises : copy.next;
-  const setTracker = current && <SetTracker label={copy.setCount} done={setsDone} planned={current.prescription?.sets} format={number.format} />;
-  // nnkienn: hỏi lại trước khi đổi bài hoặc kết thúc sớm trong chế độ Đơn giản
-  async function goNext() {
-    if (simple) {
-      const result = await askConfirmation({
-        title: nextLabel === copy.endExercises ? copy.confirmFinish : t.planEdit.replace,
-        detail: nextLabel, cancelLabel: t.security.cancel, actionLabel: nextLabel, large: true,
-      });
-      if (result !== "confirmed") return;
-    }
-    await send({ action: "next" });
+  const setTracker = current && <SetTracker label={copy.setCount} done={setsDone} planned={target?.sets} format={number.format} />;
+  // nnkienn: xác nhận chuyển bài và số bài chưa tập trên phiên bản đã xem
+  async function advance(action: RestAction) {
+    if (!workout) return;
+    const prompt = advancePrompt(workout, copy, number, !!simple, action);
+    if (prompt && await askConfirmation({
+      ...prompt, cancelLabel: t.back, actionLabel: copy.agree, large: simple,
+    }) !== "confirmed") return;
+    sendWithFeedback({ action });
   }
 
-  // nnkienn: chỉ gửi số người tập thực sự nhập, không dùng số dự kiến trong lộ trình
+  // nnkienn: ghi số lần thực tế cùng mức tự đặt nếu có
   function recordSet() {
-    const kg = weight.replace(",", ".");
-    if ((reps || kg) && (!/^\d+$/.test(reps) || Number(reps) < 1 || Number(reps) > 300 ||
-        (kg && (!/^\d+(\.\d+)?$/.test(kg) || Number(kg) <= 0 || Number(kg) > 1000)))) {
-      setError(copy.invalidSet);
-      return;
-    }
-    sendWithFeedback({ action: "record_set", reps: Number(reps) || null, weight_kg: Number(kg) || null });
+    const command = recordSetInput(reps, kg, initialLoad);
+    if (!command) { setError(copy.invalidSet); return; }
+    sendWithFeedback(command);
   }
+
+  // nnkienn: chuyển sang màn xác nhận riêng, chưa lưu cho tới khi bấm lưu
+  function endEarly() {
+    setError("");
+    setEarly(true);
+  }
+  const earlyControl = simple ? <View style={ui.actionRow}>
+    <Text style={[body, ui.actionColumn]}>{copy.early}</Text>
+    <Switch hitSlop={14} accessibilityLabel={copy.early} value={early} onValueChange={endEarly} disabled={busy} />
+  </View> : <Button style={resting ? ui.actionColumn : undefined} title={copy.early} variant="secondary" disabled={busy} onPress={endEarly} />;
+  const details = current && <>
+    {target && <Text style={simple ? body : ui.target}>{doseText(t, number, target, simple)}</Text>}
+    {!!current.previous_sets?.length && <Text style={body}>{copy.previous} · {setList(t, number, current.previous_sets)}</Text>}
+    {!!current.load_reason && <Text style={body}>{current.load_reason}</Text>}
+  </>;
 
   // nnkienn: mở cùng bước sàng lọc đau khi đang tập hoặc đang nghỉ
-  const reportPain = () => setPainStep("screen");
+  const reportPain = () => { setError(""); setPainStep("screen"); };
   const painAction = <Button title={copy.pain} large={simple} variant="destructive" disabled={busy} onPress={reportPain} />;
   // nnkienn: phản hồi chạm cho thao tác ghi hiệp và tiếp tục tập
-  function sendWithFeedback(command: Command) {
+  function sendWithFeedback(command: WorkoutCommand) {
     void impactAsync(ImpactFeedbackStyle.Medium).catch(() => undefined);
     void send(command);
   }
   let actions: ReactNode;
   let pinnedActions: ReactNode;
 
-  if (urgent || status === "stopped") {
+  if (stopped) {
     const emergency = urgent || workout?.stopped === "urgent";
     const retry = urgent && (status === "exercise" || status === "rest") && (error || notice === copy.changed);
     actions = <>
@@ -134,115 +153,135 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
         onConfirm={exercise_id => send({ action: "swap_exercise", exercise_id }, alternatives)}
         onCancel={() => { setAlternatives(undefined); setError(""); }} />
     </>;
-  } else if (status === "exercise" && current) {
+  } else if (!early && status === "exercise" && current) {
     actions = simple ? <>
       {simpleProgress}
+      {details}
       <Text style={body}>{current.explanation}</Text>
       {steps?.map((step, index) => <Text style={body} key={index}>{index + 1}. {step}</Text>)}
       {sets}
+      {earlyControl}
     </> : <>
-      {current.prescription && <Text style={ui.target}>{workoutDose(t, number, current.prescription).volume}</Text>}
-      {setTracker}
+      {details}
       <Text style={ui.tip}>{current.explanation}</Text>
-      <Text style={styles.muted}>{copy.trackRecords}</Text>
-      <View style={ui.actionRow}>
-        <View style={ui.actionColumn}>
-          <Text style={styles.body}>{copy.actualReps}</Text>
-          <TextInput accessibilityLabel={copy.actualReps} style={styles.input} editable={!busy}
-            keyboardType="number-pad" value={reps} onChangeText={setReps} />
+      {settingLoad ? <>
+        <Text style={styles.header}>{copy.initialTitle}</Text>
+        <LoadInputs values={fields} busy={busy} onChange={setFields} />
+        <Button title={copy.setLoad} disabled={busy} onPress={() => {
+          const load = readLoad(fields);
+          if (!load) { setError(copy.invalidLoad); return; }
+          setError("");
+          setInitialLoad(load);
+        }} />
+        <Button title={copy.logOnly} variant="secondary" disabled={busy}
+          onPress={() => { setError(""); setInitialLoad(null); }} />
+      </> : <>
+        {setTracker}
+        <Text style={styles.muted}>{copy.setDetails}</Text>
+        <View style={ui.actionRow}>
+          <View style={ui.actionColumn}>
+            <Text style={styles.body}>{copy.actualReps}</Text>
+            <TextInput accessibilityLabel={copy.actualReps} style={styles.input} editable={!busy}
+              keyboardType="number-pad" value={reps} onChangeText={setReps} />
+          </View>
+          <View style={ui.actionColumn}>
+            <Text style={styles.body}>{t.planEdit.weight}</Text>
+            <TextInput accessibilityLabel={t.planEdit.weight} style={styles.input} editable={!busy}
+              keyboardType="decimal-pad" value={kg} onChangeText={setWeight} />
+          </View>
         </View>
-        <View style={ui.actionColumn}>
-          <Text style={styles.body}>{t.planEdit.weight}</Text>
-          <TextInput accessibilityLabel={t.planEdit.weight} style={styles.input} editable={!busy}
-            keyboardType="decimal-pad" value={weight} onChangeText={setWeight} />
-        </View>
-      </View>
+      </>}
       <View style={ui.actionRow}>
         <Button style={ui.actionColumn} title={t.planEdit.replace} variant="secondary" disabled={busy} onPress={openSwap} />
-        <Button style={ui.actionColumn} title={nextLabel} variant="secondary" disabled={busy} onPress={goNext} />
+        <Button style={ui.actionColumn} title={nextLabel} variant="secondary" disabled={busy} onPress={() => advance("next")} />
       </View>
+      {earlyControl}
       <ButtonSurface accessibilityRole="link" style={ui.guide} onPress={() => router.push({
         pathname: "/exercise/[exerciseId]", params: { exerciseId: current.exercise_id },
       })}><Text style={styles.link}>{t.exercise}</Text></ButtonSurface>
     </>;
     pinnedActions = <>
       {simple ? <Button title={copy.recordRound} large busy={busy} onPress={() => send({ action: "record_set" })} />
-        : <Button title={copy.recordSet} busy={busy} minimumHeight={56} onPress={recordSet} />}
+        : !settingLoad && <Button title={copy.recordSet} busy={busy} minimumHeight={56} onPress={recordSet} />}
       {painAction}
     </>;
-  } else if (resting && current && workout?.rest_started_at) {
+  } else if (!early && resting && current && workout?.rest_started_at && rest) {
     const clock = formatRestTime(workout.rest_started_at, now);
-    if (simple && chooseAfterRest) {
-      actions = <>
+    actions = simple ? <>
+      {simpleProgress}
+      <Text style={body}>{current.name_vi}</Text>
+      <RestClock time={clock} simple />
+      {sets}
+      {rest.remaining && <Text style={body}>{rest.remaining}</Text>}
+      {rest.action === "resume" ?
         <View accessibilityRole="radiogroup" accessibilityLabel={copy.restChoice} style={styles.row}>
-          <WorkoutChoice label={copy.resume} checked={afterRestAction === "resume"} large disabled={busy}
-            onPress={() => setAfterRestAction("resume")} />
-          <WorkoutChoice label={nextLabel} checked={afterRestAction === "next"} large disabled={busy}
-            onPress={() => setAfterRestAction("next")} />
-        </View>
-        <Button title={t.coach.continue} large busy={busy} disabled={!afterRestAction}
-          onPress={() => afterRestAction === "resume" ? send({ action: "resume" }) : goNext()} />
-        {painAction}
-      </>;
-    } else {
-      actions = simple ? <>
-        {simpleProgress}
-        <Text style={body}>{current.name_vi}</Text>
-        <RestClock time={clock} simple />
-        {sets}
-      </> : <>
-        <RestClock time={clock} />
-        <Text accessibilityRole="header" style={[ui.sessionTitle, ui.center]}>{current.name_vi}</Text>
-        <Text style={ui.restTag}>{copy.completedSets.replace("{count}", number.format(setsDone))}</Text>
-        {nextExercise ? <Text style={[styles.body, ui.center]}>{copy.nextUp.replace("{name}", nextExercise.name_vi)}</Text> : null}
-        <Button title={t.planEdit.replace} variant="secondary" disabled={busy} onPress={openSwap} />
-      </>;
-      pinnedActions = simple ? <>
-        <Button title={t.dashboard.continueWorkout} large disabled={busy} onPress={() => {
-          setAfterRestAction(undefined);
-          setChooseAfterRest(true);
-        }} />
-        {painAction}
-      </> : <>
-        <Button title={copy.resume} busy={busy} minimumHeight={56} onPress={() => sendWithFeedback({ action: "resume" })} />
-        <View style={ui.actionRow}>
-          <Button style={ui.actionColumn} title={nextLabel} variant="secondary" disabled={busy} onPress={goNext} />
-          <View style={ui.actionColumn}>{painAction}</View>
-        </View>
-      </>;
-    }
-  } else if (status === "effort") {
+          <WorkoutChoice label={rest.label} checked={!moveOn} large disabled={busy} onPress={() => setMoveOn(false)} />
+          <WorkoutChoice label={nextLabel} checked={moveOn} large disabled={busy} onPress={() => setMoveOn(true)} />
+        </View> : <Text style={body}>{rest.label}</Text>}
+      {earlyControl}
+    </> : <>
+      <RestClock time={clock} />
+      <Text accessibilityRole="header" style={[ui.sessionTitle, ui.center]}>{current.name_vi}</Text>
+      <Text style={ui.restTag}>{copy.completedSets.replace("{count}", number.format(setsDone))}</Text>
+      {rest.remaining && <Text style={[styles.body, ui.center]}>{rest.remaining}</Text>}
+      {nextExercise ? <Text style={[styles.body, ui.center]}>{copy.nextUp.replace("{name}", nextExercise.name_vi)}</Text> : null}
+      <View style={ui.actionRow}>
+        <Button style={ui.actionColumn} title={t.planEdit.replace} variant="secondary" disabled={busy} onPress={openSwap} />
+        {earlyControl}
+      </View>
+    </>;
+    pinnedActions = <>
+      <Button title={simple ? copy.guided : rest.label} large={simple} busy={busy} minimumHeight={56}
+        onPress={() => advance(simple && moveOn && rest.action === "resume" ? "next" : rest.action)} />
+      {!simple && rest.action === "resume" ? <View style={ui.actionRow}>
+        <Button style={ui.actionColumn} title={nextLabel} variant="secondary" disabled={busy} onPress={() => advance("next")} />
+        <View style={ui.actionColumn}>{painAction}</View>
+      </View> : painAction}
+    </>;
+  } else if (workout && (early || status === "effort")) {
+    // nnkienn: kết thúc sớm lưu trực tiếp, kết thúc thường qua bước đánh giá
     const save = () => {
-      if (!effort && workout?.completed_sets) { setError(copy.chooseEffort); return; }
-      void send({ action: "finish", effort });
+      if (!early && !effort && workout.completed_sets) { setError(copy.chooseEffort); return; }
+      void send({ action: early ? "end_early" : "finish", effort });
     };
     actions = <>
-      {workout?.completed_sets ? <View accessibilityRole="radiogroup" accessibilityLabel={copy.effortTitle} style={simple ? styles.row : ui.efforts}>
-        {efforts.map((level) => simple
-          ? <WorkoutChoice key={level} label={copy.effortLabels[level - 1]} checked={effort === level} large disabled={busy} onPress={() => setEffort(level)} />
-          : <EffortTile key={level} level={level} label={copy.effortLabels[level - 1]} checked={effort === level} disabled={busy} onPress={() => setEffort(level)} />)}
-      </View> : <Text style={body}>{copy.noSets}</Text>}
+      {(early || !!workout.untrained_count) && <Text style={body}>{finishQuestion(workout, copy, number)}</Text>}
+      {early && !!workout.completed_sets && <Text style={body}>{copy.keepSets}</Text>}
+      {workout.completed_sets ? <>
+        {early && <Text style={body}>{copy.effortChoice}</Text>}
+        <View accessibilityRole="radiogroup" accessibilityLabel={copy.effortTitle} style={simple ? styles.row : ui.efforts}>
+          {efforts.map(level => simple
+            ? <WorkoutChoice key={level} label={copy.effortLabels[level - 1]} checked={effort === level} large disabled={busy} onPress={() => setEffort(level)} />
+            : <EffortTile key={level} level={level} label={copy.effortLabels[level - 1]} checked={effort === level} disabled={busy} onPress={() => setEffort(level)} />)}
+        </View>
+      </> : <Text style={body}>{copy.noSets}</Text>}
       <Button title={copy.save} large={simple} busy={busy} onPress={save} />
+      {early ? <Button title={t.back} large={simple} variant="secondary" disabled={busy}
+        onPress={() => { setEarly(false); setEffort(undefined); setError(""); }} /> : simple && back}
     </>;
-  } else if (status === "complete") {
-    actions = simple ? <>
-      <DoneBadge total={number.format(workout?.completed_sets ?? 0)} label={copy.totalRounds} simple />{back}
-    </> : <>
-      <DoneBadge total={number.format(workout?.completed_sets ?? 0)} label={copy.totalSets} />
-      <Text style={styles.body}>{copy.moreActivity}</Text>
-      <FreeActivity onChange={progress.retry} />
-      <View style={ui.completionWeek}>
-        <Text style={styles.header}>{t.dashboard.weekTitle}</Text>
-        <WorkoutWeekSummary week={progress} goal={weeklyGoal} />
+  } else if (terminal && summary) {
+    actions = <>
+      {complete && <DoneBadge total={summary.sets} label={simple ? copy.totalRounds : copy.totalSets} simple={simple} />}
+      <Text style={body}>{summary.exercises}</Text>
+      {!!summary.highlight && <Text style={body}>{summary.highlight}</Text>}
+      {!!summary.garden && <Text style={body}>{summary.garden}</Text>}
+      <View style={simple ? styles.row : ui.completionWeek}>
+        <Text style={body}>{summary.week}</Text>
+        {workout?.completion && <WeekDots done={workout.completion.week_completed} goal={workout.completion.week_planned} />}
+        <Text style={body}>{summary.next}</Text>
       </View>
-      <Button title={copy.backToday} onPress={() => router.dismissTo("/")} />
-      <Button title={copy.weekReport} variant="secondary" onPress={() => setReportOpen(true)} />
+      <Button title={copy.backToday} large={simple} onPress={() => router.dismissTo("/")} />
+      {!simple && <>
+        <Button title={copy.weekReport} variant="secondary" onPress={() => setReportOpen(true)} />
+        {complete && <Text style={styles.body}>{copy.moreActivity}</Text>}
+        <FreeActivity onChange={progress.retry} />
+      </>}
     </>;
-  } else if (status === "ended") {
-    actions = <><Text style={body}>{copy.noSets}</Text>{back}</>;
+  } else if (terminal) {
+    actions = <><Notice text={t.error} alert large={simple} /><Button title={t.retry} large={simple} onPress={load} /></>;
   } else if (status === "ready") {
     actions = <>
-      <Button title={copy.start} large={simple} disabled={busy} onPress={() => send({ action: "start" })} />
+      <Button title={simple ? t.start : copy.startTraining} large={simple} disabled={busy} onPress={() => send({ action: "start" })} />
       {back}
     </>;
   } else if (status) {
@@ -254,8 +293,8 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
   const custom = simple === false && !!workout;
   const overview = custom && !urgent && !painStep && !alternatives
     && (status === "ready" || idle);
-  const moving = !urgent && !painStep && !alternatives && (status === "exercise" || status === "rest");
-  const restScreen = moving && resting && !chooseAfterRest;
+  const moving = !early && !urgent && !painStep && !alternatives && (status === "exercise" || status === "rest");
+  const restScreen = moving && resting;
   useLayoutEffect(() => {
     navigation.setOptions({ headerShown: !workout });
   }, [navigation, workout]);
@@ -273,7 +312,7 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
     {pinnedActions}
   </View>;
 
-  if (reportOpen && (complete || idle) && workout && !simple) return <View style={[styles.background, { flex: 1, paddingTop: top }]}>
+  if (!stopped && reportOpen && (terminal || idle) && workout && !simple) return <View style={[styles.background, { flex: 1, paddingTop: top }]}>
     <Screen tabbed>
       <Text accessibilityRole="header" style={styles.title}>{t.journal.reports}</Text>
       <Button title={t.back} variant="secondary" onPress={() => setReportOpen(false)} />
@@ -294,10 +333,11 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
     updateWeekPlan={updateWeekPlan} />;
 
   if (custom && workout) {
-    const centered = status === "effort" || complete;
+    const centered = early || status === "effort" || terminal;
     return <View style={[styles.background, { flex: 1 }, restScreen && ui.restBackground]}>
       {dialog}
-      <ScrollView contentContainerStyle={[ui.sessionPage,
+      <ScrollView key={`${early}-${painStep}-${settingLoad}-${stopped}`} keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[ui.sessionPage,
         { paddingTop: top + 12, paddingLeft: 16 + left, paddingRight: 16 + right, paddingBottom: 16 },
         restScreen && { flexGrow: 1 }]}>
         <View style={restScreen ? ui.restSession : [styles.panel, ui.session]}>
@@ -315,22 +355,22 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
           </View>}
           {!restScreen && <Text accessibilityRole="header" style={[ui.sessionTitle, centered && ui.center]}>{title}</Text>}
           {error ? <Notice text={error} alert /> : null}
-          {notice ? <Notice text={notice} /> : null}
+          {notice && !stopped ? <Notice text={notice} /> : null}
           {actions}
         </View>
-        {!restScreen && <Text style={styles.muted}>{t.medicalNote}</Text>}
+        {!restScreen && !stopped && <Text style={styles.muted}>{t.medicalNote}</Text>}
       </ScrollView>
       {dock}
-      {!restScreen && <FitTabBar active="workout" />}
+      {!restScreen && !stopped && <FitTabBar active="workout" />}
     </View>;
   }
 
   return <View style={[styles.background, { flex: 1, paddingTop: workout ? top : 0 }, restScreen && ui.restBackground]}>
     {dialog}
-    <Screen tabbed={simple === false} style={restScreen ? { backgroundColor: "transparent" } : undefined}><View style={restScreen ? ui.restSession : styles.panel}>
+    <Screen key={`${early}-${painStep}-${stopped}`} tabbed={simple === false} style={restScreen ? { backgroundColor: "transparent" } : undefined}><View style={restScreen ? ui.restSession : styles.panel}>
       <Text accessibilityRole="header" style={styles.title}>{title}</Text>
       {error ? <Notice text={error} alert large={simple} /> : null}
-      {notice ? <Notice text={notice} large={simple} /> : null}
+      {notice && !stopped ? <Notice text={notice} large={simple} /> : null}
       {actions}
     </View></Screen>
     {dock}

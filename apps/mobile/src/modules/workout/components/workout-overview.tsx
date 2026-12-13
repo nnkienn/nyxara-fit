@@ -28,7 +28,7 @@ export function WorkoutOverview({ model, workout, updateWeekPlan }: {
     week, setWeek, loadWeek, weekError, weekChangeError, plan, profileId, progress, weeklyGoal, setReportOpen } = model;
   const { status, preview, next } = workout;
   const heroPhoto = !week && preview && workoutPhotos[preview.setting];
-  const idle = status === "skipped" || status === "ended" || status === "rest_day" || status === "no_exercises" || status === "no_plan";
+  const idle = status === "skipped" || status === "rest_day" || status === "no_exercises" || status === "no_plan";
   const title = week ? copy.wholeWeek : idle ? copy.overviewTitles[status] : copy.title;
   const number = new Intl.NumberFormat(locale);
   const ready = status === "ready" && preview;

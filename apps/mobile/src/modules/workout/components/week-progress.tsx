@@ -84,6 +84,9 @@ export function WeekReport({ week, plan }: {
     <Text style={styles.header}>{t.journal.currentPeriod}</Text>
     <Text style={styles.muted}>{formatPlanDate(report.current.start_day, locale)} – {formatPlanDate(report.current.through_day, locale)}</Text>
     <Text style={styles.body}>{t.journal.workouts}: {n.format(report.current.totals.completed_workouts)}</Text>
+    {!!report.current.totals.partial_workouts && <Text style={styles.body}>
+      {t.workout.partial.replace("{count}", n.format(report.current.totals.partial_workouts))}
+    </Text>}
     <Text style={styles.body}>{t.journal.sets}: {n.format(report.current.totals.completed_sets)}</Text>
     <Text style={styles.body}>{t.freeActivity.days} · {n.format(report.current.totals.active_days)}</Text>
     <Text style={styles.body}>{t.freeActivity.summary.replace("{count}", n.format(report.current.totals.activity_minutes))}</Text>
