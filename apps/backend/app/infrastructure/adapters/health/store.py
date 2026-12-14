@@ -8,6 +8,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.errors import NotFound
+from app.domain.health.memory import MemoryKind
 from app.domain.health.profile import (
     HealthProfile,
     Plan,
@@ -32,6 +33,7 @@ from app.infrastructure.adapters.health.models import (
     plans,
     screenings,
     third_party_ai_consents,
+    user_memory,
     workout_logs,
 )
 from app.infrastructure.adapters.llm.models import ai_calls, ai_photo_corrections, ai_questions
@@ -102,7 +104,7 @@ class SQLHealthStore:
         queries = {
             table.name: select(table).where(table.c.profile_id == profile_id)
             for table in (
-                active_days, product_events, personal_recipes, ai_calls,
+                active_days, product_events, personal_recipes, ai_calls, user_memory,
                 health_profiles, health_consents, third_party_ai_consents, screenings,
                 calorie_adjustments, meal_logs, meal_portions, meal_rescue_preferences,
                 dish_candidate_votes, water_logs, weigh_ins, habit_waterings, plans, activity_logs,
@@ -168,6 +170,31 @@ class SQLHealthStore:
         statement = insert(table).values(profile_id=profile_id, **values)
         await self.db.execute(statement.on_conflict_do_update(
             index_elements=[table.c.profile_id], set_=values,
+        ))
+
+    # nnkienn: lấy các lựa chọn đã xác nhận của chính hồ sơ
+    async def user_memory(self, profile_id: UUID) -> dict[MemoryKind, str]:
+        rows = await self.db.execute(select(user_memory.c.kind, user_memory.c.value).where(
+            user_memory.c.profile_id == profile_id,
+        ))
+        return {kind: value for kind, value in rows}
+
+    # nnkienn: ghi lặp cùng giá trị không sinh dòng mới hay đổi thời điểm xác nhận
+    async def save_user_memory(
+        self, profile_id: UUID, kind: MemoryKind, value: str | None, now: datetime,
+    ) -> None:
+        if value is None:
+            await self.db.execute(delete(user_memory).where(
+                user_memory.c.profile_id == profile_id, user_memory.c.kind == kind,
+            ))
+            return
+        statement = insert(user_memory).values(
+            profile_id=profile_id, kind=kind, value=value, updated_at=now,
+        )
+        await self.db.execute(statement.on_conflict_do_update(
+            index_elements=[user_memory.c.profile_id, user_memory.c.kind],
+            set_={"value": value, "updated_at": now},
+            where=user_memory.c.value != value,
         ))
 
     # nnkienn: lấy lần xét hoặc lần đổi mức cuối cùng cho mốc ngày được yêu cầu

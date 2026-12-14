@@ -17,6 +17,7 @@ ProfileAction = Literal[
     "managed_account",
     "admin",
     "ai_preferences",
+    "user_memory",
     "push_preferences",
     "write_health_consent",
     "write_health_profile",
@@ -41,6 +42,7 @@ EMAIL_VERIFICATION_ACTIONS: set[ProfileAction] = {
     "write_workout",
     "water_tree",
     "ai_preferences",
+    "user_memory",
     "push_preferences",
 }
 MANAGED_PROFILE_ACTIONS: set[ProfileAction] = {

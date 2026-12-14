@@ -62,7 +62,7 @@ def rescue_window(at: time) -> RescueWindow | None:
 # nnkienn: chọn phần lớn nhất vừa ngân sách rồi xếp tối đa ba món
 def rescue_suggestions(
     dishes: dict[str, Dish], remaining_calories: int, prioritize_protein: bool,
-    previous: tuple[str, ...],
+    previous: tuple[str, ...], preferred: str | None = None,
 ) -> tuple[RescueDish, ...]:
     if remaining_calories < 150:
         return ()
@@ -78,11 +78,11 @@ def rescue_suggestions(
         if serving is not None:
             choices.append(RescueDish(dish.id, dish.name_vi, serving))
 
-    # nnkienn: hạ hạng món của hôm qua trước khi so đạm hoặc calo
-    def rank(choice: RescueDish) -> tuple[bool, float]:
+    # nnkienn: ưu tiên món quen trong các món phù hợp, vẫn giảm lặp món hôm qua
+    def rank(choice: RescueDish) -> tuple[bool, bool, float]:
         item = choice.serving.item
         density = (item.macros.protein_g or 0) / item.calories
         score = -density if prioritize_protein else item.calories
-        return choice.dish_id in previous, score
+        return choice.dish_id in previous, choice.dish_id != preferred, score
 
     return tuple(sorted(choices, key=rank)[:3])

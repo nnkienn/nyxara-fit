@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, Validation
 from app.application.ai_calls import attempt, local_result, request_calls
 from app.application.auth.authorization import authorize
 from app.application.health.ai_preferences import AIBackup
+from app.application.health.user_memory import UserMemoryService
 from app.application.nutrition.meals import (
     CatalogPortion,
     DishSelection,
@@ -24,14 +25,15 @@ from app.application.nutrition.meals import (
     parse_number,
 )
 from app.application.nutrition.meals import stated_meal_type as meal_type_in
-from app.application.prompts.coach import COACH_AGENT_V3, COACH_RETRY_V2, COACH_TOOLS_V2
+from app.application.prompts.coach import COACH_AGENT_V4, COACH_RETRY_V2, COACH_TOOLS_V2
 from app.application.tracking.logs import TrackingService
 from app.application.tracking.weekly_summary import WeeklySummary
 from app.application.training.exercise_guidance import ExerciseGuidanceService, GuideContext
 from app.application.training.exercise_retrieval import SECTION_NAMES, ExerciseRetriever, Passage
 from app.application.training.today_workout import TodayWorkoutService
 from app.domain.auth.accounts import Actor
-from app.domain.errors import DomainError
+from app.domain.errors import DomainError, HealthConflict
+from app.domain.health.memory import MemoryChange
 from app.domain.health.safety import URGENT_ADVICE, has_urgent_signal
 from app.domain.numbers import round_half_up
 from app.domain.nutrition.calories import WeighIn
@@ -231,6 +233,7 @@ class CoachAction:
         "delete_water",
         "rest",
         "move",
+        "save_preference",
     ]
     id: UUID = field(default_factory=uuid4)
     meal: Meal | None = None
@@ -242,6 +245,7 @@ class CoachAction:
     session_id: UUID | None = None
     revision: int | None = None
     weight_revision: str | None = None
+    preference: MemoryChange | None = None
     day: date | None = None
 
 
@@ -294,6 +298,7 @@ class CoachTools:
     remaining_quota: Callable[[], Awaitable[int]] | None = None
     decision_id: UUID | None = None
     accept: bool = True
+    preferences: UserMemoryService | None = None
 
 
 # nnkienn: câu lệnh rõ ràng vẫn dùng được khi không có model
@@ -443,7 +448,7 @@ def pain_signal(message: str) -> bool:
 # nnkienn: system prompt + bối cảnh cá nhân + các lượt trước; dùng chung cho API và bộ đo
 def coach_messages(context: str, history: Sequence[dict], message: str) -> list[dict]:
     return [
-        {"role": "system", "content": f"{COACH_AGENT_V3}\n\nBối cảnh: {context}"},
+        {"role": "system", "content": f"{COACH_AGENT_V4}\n\nBối cảnh: {context}"},
         *history,
         {"role": "user", "content": message},
     ]
@@ -451,7 +456,7 @@ def coach_messages(context: str, history: Sequence[dict], message: str) -> list[
 
 # nnkienn: chốt công cụ một lần, chỉ viết hướng dẫn từ những đoạn đã kiểm
 async def run_agent(model: ToolLLM, messages: list[dict], tools: CoachTools) -> str | None:
-    with attempt("coach", "coach_agent_v3", model) as measured:
+    with attempt("coach", "coach_agent_v4", model) as measured:
         reply = await model.complete_tools(messages, COACH_TOOLS_V2)
     if not reply.tool_calls:
         return reply.text.strip() or None if reply.text else None
@@ -761,6 +766,21 @@ async def coach_answer(
     if len(calls) == 1 and calls[0].tool == "quota" and not unresolved:
         return measured_answer(await run_coach_call(calls[0], tools))
     await limit()
+    if tools.preferences:
+        try:
+            preference = await tools.preferences.propose(actor, message)
+        except DomainError as error:
+            return measured_answer(CoachAnswer("insufficient", str(error)))
+        if preference:
+            if memory.pending:
+                return measured_answer(CoachAnswer(
+                    "insufficient", "Bạn xác nhận hoặc bỏ qua đề xuất đang mở trước nha.",
+                ))
+            memory.pending = CoachAction("save_preference", preference=preference)
+            return measured_answer(CoachAnswer(
+                "review", f"Bạn muốn mình nhớ rằng bạn {tools.preferences.describe(preference)}?",
+                confirmation_id=memory.pending.id,
+            ))
     turns = [
         {"role": turn.role, "content": turn.content}
         for turn in (memory.turns or tuple(history))[-12:]
@@ -772,6 +792,8 @@ async def coach_answer(
             await run_explicit(tools, calls, unresolved)
             if llm and (not tools.completed or unresolved):
                 context = "Các việc trước: " + ", ".join(memory.summary)
+                if tools.preferences and (saved := await tools.preferences.context(actor)):
+                    context += f". Sở thích đã xác nhận: {saved}."
                 if tools.exercise_id:
                     context += f". Bài đang mở: {tools.exercise_id}."
                 messages = coach_messages(context, turns, message)
@@ -1417,6 +1439,13 @@ async def decide_action(tools: CoachTools, intent: str) -> CoachAnswer:
         return CoachAnswer("answered", "Mình bỏ qua đề xuất này rồi nha.")
     try:
         match action.kind:
+            case "save_preference":
+                if tools.preferences is None or action.preference is None:
+                    raise HealthConflict("Sở thích này đã hết hiệu lực.")
+                await tools.preferences.save(actor, action.preference.kind, action.preference.value)
+                answer = CoachAnswer(
+                    "answered", "Mình đã nhớ rồi nha. Bạn có thể sửa hoặc xoá trong Cài đặt.",
+                )
             case "save_meal":
                 meal = await tools.meals.confirm(actor, action.meal.id)
                 memory.meal_id = meal.id
@@ -1495,8 +1524,10 @@ async def decide_action(tools: CoachTools, intent: str) -> CoachAnswer:
                     "answered", f"Mình đã dời buổi sang ngày {action.day:%d/%m} nha."
                 )
     except DomainError as error:
+        hint = ("" if action.kind == "save_preference"
+                else " Bạn có thể mở Nhật ký hoặc lịch tập để xem lại.")
         answer = CoachAnswer(
-            "insufficient", f"{error} Bạn có thể mở Nhật ký hoặc lịch tập để xem lại."
+            "insufficient", f"{error}{hint}",
         )
     if is_undo:
         memory.undo = None

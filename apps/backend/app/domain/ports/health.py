@@ -3,6 +3,7 @@ from datetime import date, datetime
 from typing import Protocol
 from uuid import UUID
 
+from app.domain.health.memory import MemoryKind
 from app.domain.health.profile import (
     HealthProfile,
     Plan,
@@ -31,6 +32,12 @@ class HealthStore(Protocol):
     async def ai_consent(self, profile_id: UUID, notice: str) -> bool | None: ...
     async def save_ai_consent(
         self, profile_id: UUID, notice: str, allowed: bool, now: datetime,
+    ) -> None: ...
+    # nnkienn: chỉ đọc sở thích đã được lưu của hồ sơ
+    async def user_memory(self, profile_id: UUID) -> dict[MemoryKind, str]: ...
+    # nnkienn: cập nhật hoặc xoá đúng sở thích đã xác nhận
+    async def save_user_memory(
+        self, profile_id: UUID, kind: MemoryKind, value: str | None, now: datetime,
     ) -> None: ...
     async def calorie_review(
         self, profile_id: UUID, revision: UUID, through: date, *, changed_only: bool = False,

@@ -75,6 +75,7 @@ from app.presentation.api.routes.plans import router as plans_router
 from app.presentation.api.routes.profiles import router as profiles_router
 from app.presentation.api.routes.push import router as push_router
 from app.presentation.api.routes.tracking import router as tracking_router
+from app.presentation.api.routes.user_memory import router as user_memory_router
 from app.presentation.api.routes.workouts import router as workouts_router
 
 DOMAIN_STATUS = {
@@ -298,6 +299,7 @@ def create_app() -> FastAPI:
     api.include_router(passkey_router)
     api.include_router(profiles_router)
     api.include_router(ai_preferences_router)
+    api.include_router(user_memory_router)
     api.include_router(push_router)
     api.include_router(health_router)
     measured = [Depends(measure_ai, scope="function")]

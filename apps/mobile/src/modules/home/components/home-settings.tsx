@@ -19,6 +19,7 @@ import { useNutritionQueue } from "@/modules/journal/hooks/use-nutrition-queue";
 import { resumeQueuedPhotos } from "@/modules/journal/services/nutrition-sync";
 import { LegalLinks } from "@/modules/health/components/legal-links";
 import { RescuePreference } from "./rescue-preference";
+import { UserMemorySettings } from "./user-memory";
 
 // nnkienn: cả hàng có thể bấm và trạng thái nhấn rõ trên thiết bị cảm ứng
 function SettingRow({ title, detail, onPress, divided = false, disabled = false }: {
@@ -45,6 +46,7 @@ export function HomeSettings({ model }: { model: ReturnType<typeof useHome> & { 
   } = model;
   const simple = mode === "simple";
   const [billing, setBilling] = useState(false);
+  if (view === "memory") return <UserMemorySettings key={id} simple={simple} />;
   if (simple && billing) return <Screen><BillingPlan simple /></Screen>;
   if (view === "data" || view === "withdraw") return <MyData key={view} id={id} simple={simple}
     withdraw={view === "withdraw"} onWithdraw={() => setView("withdraw")}
@@ -80,7 +82,10 @@ export function HomeSettings({ model }: { model: ReturnType<typeof useHome> & { 
               <LanguageSwitch />
             </View>
             <AppearanceSettings />
-            {status.stage === "ready" && <RescuePreference />}
+            {status.stage === "ready" && <>
+              <RescuePreference />
+              <SettingRow title={t.memory.title} onPress={() => setView("memory")} />
+            </>}
           </View>
         </View>
         <View style={settingsStyles.group}>
@@ -110,6 +115,7 @@ export function HomeSettings({ model }: { model: ReturnType<typeof useHome> & { 
     ] : [
       { title: easy.billing.title, open: () => setBilling(true) },
       { title: t.myData.title, open: () => setView("data") },
+      ...(status.stage === "ready" ? [{ title: easy.memory.title, open: () => setView("memory") }] : []),
       { title: t.entry.changeMode, open: () => changeMode(id) },
       { title: t.security.title, open: () => setView("account") },
       { title: `${t.settings.language}: ${languageNames[nextLanguage]}`, open: async () => {

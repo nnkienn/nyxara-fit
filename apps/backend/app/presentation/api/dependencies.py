@@ -6,6 +6,7 @@ from fastapi import Depends, Request
 
 from app.application.health.ai_preferences import AIBackup, AIPreferences
 from app.application.health.profile import HealthProfileService
+from app.application.health.user_memory import UserMemoryService
 from app.application.nutrition.estimates import DishEstimator
 from app.application.nutrition.food_search import FoodSearch
 from app.application.nutrition.meals import CatalogFood, FoodPortion, MealService
@@ -129,6 +130,14 @@ async def meal_service(request: Request, backup: BackupAI) -> AsyncIterator[Meal
 
 
 Meals = Annotated[MealService, Depends(meal_service)]
+
+
+# nnkienn: sở thích và nhật ký kiểm cùng hồ sơ và cùng danh mục món
+def user_memory_service(meals: Meals) -> UserMemoryService:
+    return UserMemoryService(meals.health, meals.dishes)
+
+
+UserMemory = Annotated[UserMemoryService, Depends(user_memory_service)]
 
 
 # nnkienn: nối quyền hồ sơ và nhật ký vào một kết nối Postgres

@@ -1,5 +1,6 @@
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     Column,
     Date,
     DateTime,
@@ -27,6 +28,16 @@ health_consents = Table(
     Column("profile_id", ForeignKey(profiles.c.id, ondelete="CASCADE"), primary_key=True),
     Column("version", String, nullable=False),
     Column("accepted_at", DateTime(timezone=True), nullable=False),
+)
+# nnkienn: gắn vòng đời sở thích đã xác nhận với lần đồng ý xử lý dữ liệu
+user_memory = Table(
+    "user_memory", metadata,
+    Column("profile_id", ForeignKey(health_consents.c.profile_id, ondelete="CASCADE"),
+           primary_key=True),
+    Column("kind", String(20), primary_key=True),
+    Column("value", String(100), nullable=False),
+    Column("updated_at", DateTime(timezone=True), nullable=False),
+    CheckConstraint("kind IN ('spice', 'usual_dish', 'workout_time')", name="ck_user_memory_kind"),
 )
 health_profiles = Table(
     "health_profiles",

@@ -318,6 +318,21 @@ Câu trích nguyên văn được đối chiếu trực tiếp. Model chấm nh�
 Bộ đo chung giữ cùng model chấm cho mọi cột. CLI báo riêng số ý chưa chấm được và in `N/A` khi mẫu số bằng 0.
 Xem `faithfulness_model` để biết có bao nhiêu nhận định diễn giải được chấm, rồi đối chiếu mẫu với người biên tập trước khi duyệt beta.
 
+## Sở thích đã xác nhận
+
+- Cài đặt web và Expo mở `GET /profiles/me/user-memory` để đọc giá trị đã lưu và các lựa chọn hợp lệ. Gọi
+  `PUT /profiles/me/user-memory/{kind}` với `{"value":"…"}` sau khi xác nhận. Gửi `{"value":null}` để xoá mục
+  đã chọn. API lấy hồ sơ chính chủ từ phiên, kiểm đồng ý xử lý dữ liệu và trả `Cache-Control: no-store`.
+- Coach nhận lời tự khai rõ ràng như «mình không ăn cay», «mình hay ăn tôm luộc» hoặc «mình thường tập buổi tối».
+  Câu trả lời đề xuất có `confirmation_id`. Xác nhận qua luồng `decision_id` của coach thì backend mới lưu.
+  Model nội bộ đọc các lựa chọn đã xác nhận để viết gợi ý. Trợ lý dự phòng tiếp tục chỉ nhận trạng thái công cụ.
+  Quy tắc sàng lọc và báo đau vẫn xử lý qua luồng tập luyện hiện hành.
+- Gợi ý gần bữa ưu tiên món hay ăn trong các phần vừa ngân sách và giữ quy tắc giảm lặp món hôm qua.
+  Sở thích khung giờ chỉ dùng làm bối cảnh trò chuyện.
+- Migration `0031_user_memory` lưu mỗi loại tối đa một dòng. Bản tải
+  `GET /profiles/{profile_id}/data` có trường `user_memory`. Khoá ngoại tới lần đồng ý xử lý dữ liệu xoá sở thích
+  khi chính chủ rút đồng ý hoặc xoá tài khoản. Quyền gửi AI bên thứ ba và chia sẻ dữ liệu cải thiện AI được quản lý riêng.
+
 ## API đăng ký nhắc tập trên web
 
 | Endpoint | Kết quả |

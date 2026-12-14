@@ -28,7 +28,7 @@ export function useFitPage({ settings = false, today = false }: { settings?: boo
   const [family, setFamily] = useState(false);
   const [familyError, setFamilyError] = useState("");
   const [familyAttempt, setFamilyAttempt] = useState(0);
-  const [dataPage, setDataPage] = useState<"data" | "withdraw">();
+  const [dataPage, setDataPage] = useState<"data" | "withdraw" | "memory">();
   const [edit, setEdit] = useState<"profile" | "screening">();
   const [verify, setVerify] = useState(false);
   const modeDialog = useRef<HTMLDialogElement>(null);

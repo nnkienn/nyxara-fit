@@ -160,6 +160,15 @@ const english: InterfaceCopy = {
     name: "Name on the card", nameHint: "Enter a name or nickname using Vietnamese or English letters.",
     share: "Share", download: "Download PNG", failed: "Couldn’t share your weekly card. Please try again.",
   },
+  memory: {
+    title: "Your preferences", choose: "What would you like to see or change?",
+    fields: { spice: "Spice level", usual_dish: "Usual dish", workout_time: "Usual workout time" },
+    values: { none: "No spice", mild: "Mild", hot: "Spicy",
+      morning: "Morning", afternoon: "Afternoon", evening: "Evening" },
+    empty: "Not set", remove: "Remove this choice", save: "Save choice",
+    confirm: "Shall I remember this choice?", confirmRemove: "Would you like me to remove this preference?",
+    saved: "I’ve updated your preferences.", unavailable: "Dish no longer in the catalog",
+  },
   settings: {
     description: "Manage your profile, display preferences, and Nyxara Fit account.",
     profileHint: "Your goals, health details, schedule, and equipment.",
@@ -867,6 +876,7 @@ const english: InterfaceCopy = {
 };
 
 const englishSimple: Translated<typeof simple> = {
+  memory: { title: "What do you like?", choose: "Choose one thing you’d like to see." },
   shareEdits: { ask: "Can I use your dish and portion changes to improve recognition? Your photo stays private.", yes: "Share changes", no: "Keep private" },
   mealPhoto: { choose: "Write or use a photo", review: "Is this your portion?", estimate: "Estimate this dish", skip: "Skip this dish", edit: "Change the amount", use: "Use this portion" },
   weightPhoto: {

@@ -46,7 +46,7 @@ export function useHome(training: boolean) {
   const settingsShortcut = parseStringParam(useLocalSearchParams().view, ["settings"]);
   const [mode, setMode] = useState<Mode>("standard");
   const [askConfirmation, dialog] = useConfirmDialog();
-  const [view, setView] = useState<"home" | "settings" | "account" | "device" | "report" | "data" | "withdraw">("home");
+  const [view, setView] = useState<"home" | "settings" | "account" | "device" | "report" | "data" | "withdraw" | "memory">("home");
   const [id, setId] = useState<string>();
   const [status, setStatus] = useState<Status>();
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -240,7 +240,7 @@ export function useHome(training: boolean) {
   const inSession = training && !!plan && !creating && !planReady && !edit;
   useLayoutEffect(() => {
     if (inSession) return;
-    const parent = view === "withdraw" ? "data" : view === "data" ? "settings"
+    const parent = view === "withdraw" ? "data" : view === "data" || view === "memory" ? "settings"
       : view === "device" && mode === "simple" ? "account" : view === "account" || view === "device" ? "settings" : "home";
     navigation.setOptions({
       title: training ? t.workout.title : view === "report" ? t.journal.reports : view === "home" ? t.brand : easy.settings,

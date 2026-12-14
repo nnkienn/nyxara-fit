@@ -1,4 +1,13 @@
 export const standard = {
+  memory: {
+    title: "Sở thích của bạn", choose: "Bạn muốn xem hoặc đổi mục nào?",
+    fields: { spice: "Mức cay", usual_dish: "Món hay ăn", workout_time: "Giờ hay tập" },
+    values: { none: "Không cay", mild: "Ít cay", hot: "Ăn cay",
+      morning: "Buổi sáng", afternoon: "Buổi chiều", evening: "Buổi tối" },
+    empty: "Chưa chọn", remove: "Xoá lựa chọn", save: "Lưu lựa chọn",
+    confirm: "Mình nhớ lựa chọn này nhé?", confirmRemove: "Bạn muốn mình xoá sở thích này?",
+    saved: "Mình đã cập nhật sở thích của bạn rồi nha.", unavailable: "Món đã rời khỏi kho",
+  },
   feedback: {
     up: "Hữu ích", down: "Chưa hữu ích", thanks: "Cảm ơn bạn đã góp ý!",
     share: "Gửi kèm câu hỏi để mình cải thiện câu trả lời",

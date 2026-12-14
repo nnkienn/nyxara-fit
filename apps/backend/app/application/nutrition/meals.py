@@ -1561,9 +1561,10 @@ class MealService:
             protein = daily.remaining_macros.protein_g
             yesterday = (day - timedelta(days=1)).isoformat()
             previous = state.history.get(yesterday, ())
+            preferred = (await self.health.user_memory(profile_id)).get("usual_dish")
             suggestions = rescue_suggestions(
                 self.dishes, daily.remaining_calories,
-                daily.has_workout or (protein is not None and protein > 0), previous,
+                daily.has_workout or (protein is not None and protein > 0), previous, preferred,
             )
             if not suggestions:
                 return result

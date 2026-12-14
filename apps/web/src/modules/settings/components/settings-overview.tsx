@@ -15,6 +15,7 @@ import "@/modules/journal/nutrition.css";
 
 import type { useFitPage } from "@/modules/today/hooks/use-fit-page";
 import { RescuePreference } from "./rescue-preference";
+import { UserMemorySettings } from "./user-memory";
 
 // nnkienn: hiển thị tổng quan cài đặt theo chế độ
 export function SettingsOverview({ model }: { model: ReturnType<typeof useFitPage> & { status: NonNullable<ReturnType<typeof useFitPage>["status"]>; profile: NonNullable<ReturnType<typeof useFitPage>["profile"]> } }) {
@@ -25,6 +26,7 @@ export function SettingsOverview({ model }: { model: ReturnType<typeof useFitPag
   const [choice, setChoice] = useState("");
   const [billing, setBilling] = useState(false);
   if (simple && billing) return <BillingPlan simple />;
+  if (dataPage === "memory") return <UserMemorySettings key={profile.id} simple={simple} />;
   if (dataPage) return <MyData key={dataPage} id={profile.id} simple={simple} withdraw={dataPage === "withdraw"}
     onWithdraw={() => setDataPage("withdraw")} />;
   return simple ? <section className="panel setup-card flow">
@@ -34,6 +36,7 @@ export function SettingsOverview({ model }: { model: ReturnType<typeof useFitPag
       <legend>{t.choose}</legend>
       {[
         ["billing", easy.billing.title], ["mode", t.entry.changeMode], ["data", t.myData.title],
+        ...(stage === "ready" ? [["memory", easy.memory.title]] : []),
         ["privacy", t.legal.privacy.title], ["terms", t.legal.terms.title],
         ["security", t.security.title], ["logout", t.logout],
       ].map(([value, label]) => <label key={value} className="check">
@@ -45,7 +48,8 @@ export function SettingsOverview({ model }: { model: ReturnType<typeof useFitPag
       : choice === "logout" ? <SignOutButton /> : choice === "security"
       ? <Link className="button" href="/account/security">{t.coach.continue}</Link>
       : <button className="button" disabled={busy || !choice}
-          onClick={() => choice === "billing" ? setBilling(true) : choice === "data" ? setDataPage("data") : modeDialog.current?.showModal()}>{t.coach.continue}</button>}
+          onClick={() => choice === "billing" ? setBilling(true) : choice === "data" || choice === "memory"
+            ? setDataPage(choice) : modeDialog.current?.showModal()}>{t.coach.continue}</button>}
   </section> : <SettingsLayout section="overview" title={easy.settings} description={t.settings.description} family={family}>
     {error && <Notice status="alert">{error}</Notice>}
     <BillingPlan key={profile.id} />
@@ -70,7 +74,12 @@ export function SettingsOverview({ model }: { model: ReturnType<typeof useFitPag
         </div>
         <div className="fit-setting-row"><strong>{t.settings.language}</strong><LanguageSwitch full /></div>
         <AppearanceControl />
-        {stage === "ready" && <RescuePreference />}
+        {stage === "ready" && <>
+          <RescuePreference />
+          <button className="fit-setting-row" type="button" onClick={() => setDataPage("memory")}>
+            <strong>{t.memory.title}</strong><NavIcon name="forward" />
+          </button>
+        </>}
       </div>
     </section>
     <section className="fit-setting-group" aria-labelledby="fit-settings-account">

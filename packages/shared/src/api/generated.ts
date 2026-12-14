@@ -841,6 +841,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/profiles/me/user-memory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get User Memory */
+        get: operations["getUserMemory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profiles/me/user-memory/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set User Memory */
+        put: operations["setUserMemory"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/push-subscriptions": {
         parameters: {
             query?: never;
@@ -3497,6 +3531,30 @@ export interface components {
             day?: string | null;
             /** Meal Type */
             meal_type?: ("breakfast" | "lunch" | "dinner" | "snack") | null;
+        };
+        /** MemoryField */
+        MemoryField: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "spice" | "usual_dish" | "workout_time";
+            /** Value */
+            value: string | null;
+            /** Options */
+            options: components["schemas"]["MemoryOption"][];
+        };
+        /** MemoryInput */
+        MemoryInput: {
+            /** Value */
+            value: string | null;
+        };
+        /** MemoryOption */
+        MemoryOption: {
+            /** Value */
+            value: string;
+            /** Name */
+            name: string;
         };
         /** MessageResponse */
         MessageResponse: {
@@ -6504,6 +6562,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AIPreference"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getUserMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryField"][];
+                };
+            };
+        };
+    };
+    setUserMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "spice" | "usual_dish" | "workout_time";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemoryInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryField"][];
                 };
             };
             /** @description Validation Error */

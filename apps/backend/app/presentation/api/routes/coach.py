@@ -42,6 +42,7 @@ from app.presentation.api.dependencies import (
     Meals,
     TodayWorkouts,
     Tracking,
+    UserMemory,
 )
 
 router = APIRouter(prefix="/coach", tags=["AI coach"])
@@ -92,6 +93,7 @@ async def send_message(
     workouts: TodayWorkouts,
     meals: Meals,
     tracking: Tracking,
+    preferences: UserMemory,
     backup: BackupAI,
     request: Request,
     response: Response,
@@ -142,6 +144,7 @@ async def send_message(
                     remaining_quota=remaining_quota,
                     decision_id=payload.decision_id,
                     accept=payload.accept,
+                    preferences=preferences,
                 )
                 answer = await coach_answer(
                     tools,
