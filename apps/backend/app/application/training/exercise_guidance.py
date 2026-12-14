@@ -1,10 +1,22 @@
+import re
+from dataclasses import dataclass
+
 from app.application.auth.authorization import authorize
 from app.application.training.exercise_graph import related_passages
-from app.application.training.exercise_retrieval import ExerciseRetriever, Passage, guide_passages
+from app.application.training.exercise_retrieval import (
+    ACCEPT_FROM,
+    REJECT_BELOW,
+    SECTION_NAMES,
+    ExerciseRetriever,
+    Passage,
+    guide_passages,
+)
 from app.application.training.training_plan import TrainingPlanService
 from app.domain.auth.accounts import Actor
 from app.domain.errors import NotFound
+from app.domain.health.safety import has_urgent_signal
 from app.domain.ports.health import HealthStore
+from app.domain.text import terms
 from app.domain.training.catalog import CatalogExercise
 
 
@@ -37,21 +49,112 @@ class ExerciseGuidanceService:
                     else "Mình chưa thấy buổi nào hôm nay. Bạn mở Tập luyện để xem thêm nhé.")
         return f"Mình xem lịch rồi nè. Hôm nay có {names}. Bạn mở buổi tập khi sẵn sàng nhé."
 
-    # nnkienn: tìm lai BM25 + vector (RRF, rerank nếu có) trong kho hướng dẫn; khi so sánh thì
-    # thêm đoạn của bài cùng nhóm chuyển động/dụng cụ (đồ thị bài liên quan)
+    # nnkienn: chỉ tra kho đã duyệt sau khi kiểm quyền và mã bài đang mở
     async def guide_sources(
         self, actor: Actor, retriever: ExerciseRetriever, question: str,
         exercise_id: str | None, compare: bool = False,
-    ) -> tuple[Passage, ...]:
+    ) -> "GuideContext":
         authorize(actor, "chat", actor.profile_id)
         async with self.store.transaction():
             catalog = await self.store.catalog()
         if exercise_id and not any(entry.exercise.id == exercise_id for entry in catalog):
             raise NotFound("Không tìm thấy bài tập.")
-        passages = guide_passages(catalog)
-        found = await retriever.search(question, passages, exercise_id)
-        top = found[:2 if exercise_id else 3]
-        if compare and not exercise_id:
-            top = list({p.id: p for p in (*top, *related_passages(catalog, passages, top[:2])[:2])}
-                       .values())
-        return tuple(top)
+        return await retrieve_guide(retriever, catalog, question, exercise_id, compare)
+
+
+# nnkienn: phân biệt đoạn đã chấm với nguồn chỉ đủ cho lời mẫu
+@dataclass(frozen=True)
+class GuideContext:
+    sources: tuple[Passage, ...] = ()
+    ranked: bool = False
+
+
+# nnkienn: nhận tên bài tiếng Việt hoặc mã tiếng Anh, bỏ giới từ khi nói tắt
+def named_exercises(question: str, passages: tuple[Passage, ...]) -> set[str]:
+    skip = {"vao", "tren", "voi", "khi"}
+    words = set(terms(question))
+    return {
+        p.exercise_id for p in passages
+        if (set(terms(p.title)) - skip <= words or set(terms(p.exercise_id)) <= words)
+    }
+
+
+# nnkienn: khi thiếu reranker chỉ nhận câu hỏi đúng bài và đúng nội dung mục
+def matches_section(question: str, passage: Passage) -> bool:
+    words = set(terms(question))
+    generic = set(terms(
+        "mình bạn giúp cho hỏi về bài này tập cách tư thế kỹ thuật hướng dẫn động tác làm "
+        "như nào ra sao cần gì có là thường gặp lỗi tránh sai chỗ khi và so sánh khác nhau giữa "
+        "how do i the exercise what is form for a vs and"
+    ))
+    subject = set(terms(f"{passage.title} {passage.exercise_id}"))
+    detail = words - generic - subject
+    return bool(words & (subject | {"tap", "loi", "lam", "tranh", "sai", "cach"}) or detail) \
+        and detail <= set(terms(passage.text))
+
+
+# nnkienn: chấm đúng mục, chỉ sửa truy vấn trung gian một lần, không đổi bài đã xác định
+async def retrieve_guide(
+    retriever: ExerciseRetriever, catalog: list[CatalogExercise], question: str,
+    exercise_id: str | None = None, compare: bool = False,
+) -> GuideContext:
+    if has_urgent_signal(question):
+        return GuideContext()
+    passages = guide_passages(catalog)
+    normalized = " ".join(terms(question))
+    compare = compare or bool(re.search(r"\b(so sanh|khac nhau|vs|compare)\b", normalized))
+    parts = re.split(r"\s+(?:và|va|vs|and)\s+", question, flags=re.I)
+    if compare and len(parts) == 1:
+        parts = re.split(r"\s+(?:với|voi|hay|khác)\s+", question, maxsplit=1, flags=re.I)
+    if not compare and len(parts) > 1 and not (
+        re.search(r"\b(loi|sai|tranh|mistake)\b", normalized)
+        or len(named_exercises(question, passages)) > 1
+    ):
+        parts = [question]
+    if len(parts) > 2 or (compare and exercise_id):
+        return GuideContext()
+    chosen: list[Passage] = []
+    ranked = True
+    for part in parts:
+        intent = " ".join(terms(part))
+        section = "mistake" if re.search(r"\b(loi|sai|tranh|mistake)\b", intent) else "steps"
+        named = named_exercises(part, passages)
+        if len(named) > 1 or (exercise_id and named and exercise_id not in named):
+            return GuideContext()
+        scope = exercise_id or next(iter(named), None)
+        if chosen and not compare and not scope:
+            scope = chosen[0].exercise_id
+        target = next((p for p in passages if p.exercise_id == scope and p.section == section),
+                      None)
+        if scope and not target:
+            return GuideContext()
+        query = part
+        if target and matches_section(part, target) and (part.isascii() or len(parts) > 1):
+            query = f"{SECTION_NAMES[section]} {target.title}"
+        for turn in range(2):
+            hits = await retriever.search(query, passages, scope)
+            hit = next(((p, score) for p, score in hits if p.section == section), None)
+            if hit is None:
+                return GuideContext()
+            source, score = hit
+            if score is None:
+                if not scope or not matches_section(part, source):
+                    return GuideContext()
+                ranked = False
+                break
+            if score >= ACCEPT_FROM:
+                break
+            if score < REJECT_BELOW or turn or len(parts) > 1:
+                return GuideContext()
+            query = f"{SECTION_NAMES[section]} · {part}"[:400]
+        if source in chosen:
+            return GuideContext()
+        chosen.append(source)
+    if compare and len(chosen) == 1 and "thay the" in normalized:
+        neighbors = related_passages(catalog, passages, chosen)
+        hits = await retriever.search(question, tuple(neighbors), None)
+        chosen.extend([p for p, score in hits if p.section == section
+                       and score is not None and score >= ACCEPT_FROM][:1])
+    if compare and len({p.exercise_id for p in chosen}) < 2:
+        return GuideContext()
+    return GuideContext(tuple(chosen), ranked)

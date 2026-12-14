@@ -509,3 +509,38 @@ async def test_backup_daily_limit_prevents_http_call(monkeypatch, caplog):
             await model.client._transport.aclose()
             model.client._transport = transport
             await redis.delete(key)
+
+
+# nnkienn: chỉ sửa món yếu, không chuyển lượng giữa các món hoặc tự chốt tên model đoán
+@pytest.mark.anyio
+async def test_text_meal_log_crag(auth_case):
+    client, mail, _ = auth_case
+    profile, headers = await sign_in(client, mail)
+    await prepare_health(client, profile, headers)
+    model = FakeLLM(
+        '{"items":[{"name":"chuối","quantity":2,"unit":"quả"},'
+        '{"name":"trứng luộc","quantity":150,"unit":"g"}]}',
+        '{"items":[{"name":"gà","quantity":99,"unit":"g"}]}',
+    )
+    client._transport.app.state.llm = model
+
+    # nnkienn: xem trước từng câu trong cùng nhật ký
+    async def preview(text):
+        response = await client.post("/meals/log", headers=headers, json={"text": text})
+        assert response.is_success and response.json()["status"] == "review"
+        return response.json()["suggestions"]
+
+    rice, pho = await preview("150g com trang va 2 to pho bo")
+    assert rice["amount_g"] == 150 and pho["amount_g"] == 1122
+    assert not model.calls
+    rice, eggs = await preview("150g cơm trắng, 2 quả trng luoc")
+    assert rice["food_id"] == "com-trang" and rice["amount_g"] == 150
+    assert eggs["quantity"] == 2 and eggs["unit"] == "quả"
+    assert eggs["candidates"][0]["id"] == "trung-luoc"
+    assert eggs["food_id"] is None and eggs["calories"] is None
+    chicken, = await preview("80g gà")
+    assert chicken["quantity"] == 80 and chicken["calories"] is None
+    assert len({food["id"] for food in chicken["candidates"]}) == 3
+    await preview("đau ngực, 1 chén cơm")
+    assert len(model.calls) == 2
+    assert (await client.get("/meals/today", headers=headers)).json()["total"] == 0

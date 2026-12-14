@@ -8,6 +8,9 @@ from app.domain.health.safety import has_urgent_signal
 from app.domain.ports.llm import Embedder, LLMUnavailable
 from app.domain.text import terms
 
+MIN_CANDIDATE_SCORE = 0.58
+STRONG_MATCH_SCORE = 0.80
+
 
 # nnkienn: xếp hạng món theo tên và vector, giữ tên khớp chữ trước gợi ý
 class FoodSearch:
@@ -19,6 +22,8 @@ class FoodSearch:
         self.labels = labels
         self.normalized = {key: tuple(" ".join(terms(label)) for label in names)
                            for key, names in labels.items()}
+        self.vocabulary = {word for names in self.normalized.values()
+                           for label in names for word in label.split()}
         self.embedder = embedder
         self.reserve_backup_query = reserve_backup_query
         self.vectors: dict[str, list[list[float]]] = {}
@@ -51,6 +56,13 @@ class FoodSearch:
             with suppress(asyncio.CancelledError):
                 await self.index_task
 
+    # nnkienn: dự phòng chỉ được thấy cụm từ đã chuẩn hoá, không nhận câu tự do
+    def public_query(self, text: str) -> str | None:
+        words = terms(text)
+        if words and set(words) <= self.vocabulary and not has_urgent_signal(text):
+            return " ".join(words)
+        return None
+
     # nnkienn: khớp chữ sau chuẩn hóa dấu: trùng nguyên tên trước, chứa cụm từ sau
     def lexical(self, text: str) -> tuple[list[str], list[str]]:
         needle = " ".join(terms(text))
@@ -65,13 +77,20 @@ class FoodSearch:
     async def search(
         self, text: str, limit: int, offset: int = 0, *, allow_backup: bool = False,
     ) -> list[str]:
+        keys, _ = await self.ranked(text, limit, offset, allow_backup=allow_backup)
+        return keys
+
+    # nnkienn: giữ độ chắc của lượt tra đầu để chỉ sửa truy vấn yếu
+    async def ranked(
+        self, text: str, limit: int, offset: int = 0, *, allow_backup: bool = False,
+    ) -> tuple[list[str], bool]:
         exact, partial = self.lexical(text)
         matches = exact + partial
         if not terms(text):
-            return []
+            return [], False
         if (self.embedder is None or len(matches) >= offset + limit
                 or (self.reserve_backup_query is not None and not allow_backup)):
-            return matches[offset:offset + limit]
+            return matches[offset:offset + limit], bool(exact)
         try:
             async with asyncio.timeout(5):
                 vectors = self.vectors
@@ -80,7 +99,7 @@ class FoodSearch:
                         self.index_task = asyncio.create_task(self.build_index(self.embedder))
                     vectors = await asyncio.shield(self.index_task)
                 if not vectors:
-                    return matches[offset:offset + limit]
+                    return matches[offset:offset + limit], bool(exact)
                 query = await self.embed_query(text, allow_backup=allow_backup)
                 scores = {
                     key: max(sum(a * b for a, b in zip(query, vector, strict=True))
@@ -88,10 +107,12 @@ class FoodSearch:
                     for key, aliases in vectors.items() if key not in matches
                 }
         except (LLMUnavailable, TimeoutError, ValueError):
-            return matches[offset:offset + limit]
-        matches.extend(sorted((key for key, score in scores.items() if score >= 0.58),
-                              key=lambda key: (-scores[key], key)))
-        return matches[offset:offset + limit]
+            return matches[offset:offset + limit], bool(exact)
+        nearby = (key for key, score in scores.items() if score >= MIN_CANDIDATE_SCORE)
+        matches.extend(sorted(nearby, key=lambda key: (-scores[key], key)))
+        best = max(scores.values(), default=0)
+        strong = bool(exact) or (not partial and best >= STRONG_MATCH_SCORE)
+        return matches[offset:offset + limit], strong
 
     # nnkienn: dùng cùng chuẩn hóa embedding cho tìm món và truy vấn USDA
     async def embed_query(self, query: str, *, allow_backup: bool = False) -> list[float]:

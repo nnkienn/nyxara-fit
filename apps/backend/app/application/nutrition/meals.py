@@ -394,12 +394,12 @@ MEAL_MENTIONS_SCHEMA = {
         },
     }}},
 }
-UNIT_ALIASES = {"phan": "phần", "suat": "suất",
+UNIT_ALIASES = {"chen": "chén", "bat": "chén", "to": "tô", "qua": "quả", "trai": "quả",
+                "coc": "ly", "hop": "hộp", "dia": "đĩa", "phan": "phần", "suat": "suất",
                 "bát": "chén", "trái": "quả", "cốc": "ly", "thìa": "muỗng",
                 "gam": "g", "gram": "g", "gr": "g"}
-UNITS = ("g", "gam", "gram", "gr", "ml", "chén", "bát", "tô", "ly", "cốc", "quả", "trái", "cái",
-         "lát", "cuốn", "bắp", "muỗng", "thìa", "miếng", "phần", "suất", "phan", "suat",
-         "đĩa", "dĩa", "hộp", "ổ")
+UNITS = {"g", "ml", "chén", "tô", "ly", "quả", "cái", "lát", "cuốn", "bắp", "muỗng",
+         "miếng", "phần", "suất", "đĩa", "dĩa", "hộp", "ổ", *UNIT_ALIASES}
 WORD_NUMBERS = {"nửa": 0.5, "một": 1.0, "hai": 2.0, "ba": 3.0, "bốn": 4.0, "năm": 5.0}
 NUMBER = r"\d+(?:[.,]\d+)?|nửa|một|hai|ba|bốn|năm"
 STATED_NUMBER = re.compile(
@@ -411,10 +411,12 @@ MENTION = re.compile(
     rf"(?:\s+(?P<after>{NUMBER})\s*(?P<after_unit>{UNIT}))?",
     re.IGNORECASE,
 )
-MEAL_SEPARATOR = re.compile(r"(?<!\d),|,(?!\d)|[;\n]|\s+(?:và|với|kèm)\s+", re.IGNORECASE)
+MEAL_SEPARATOR = re.compile(
+    r"(?<!\d),|,(?!\d)|[;\n]|\s+(?:và|va|với|voi|kèm|rồi|roi)\s+", re.IGNORECASE,
+)
 EATING_PREFIX = re.compile(
-    r"^(?:(?:sáng|trưa|tối|chiều)(?:\s+(?:nay|qua))?\s+)?(?:(?:tôi|mình|em)\s+)?"
-    r"(?:đã\s+)?ăn(?:\s+thêm)?\s+",
+    r"^(?:(?:sáng|sang|trưa|trua|tối|toi|chiều|chieu)(?:\s+(?:nay|qua))?\s+)?"
+    r"(?:(?:tôi|toi|mình|minh|em)\s+)?(?:đã\s+)?(?:ăn|an)(?:\s+thêm)?\s+",
     re.IGNORECASE,
 )
 MEAL_TYPE_WORD = re.compile(r"(?<!\w)(sáng|trưa|tối|bữa phụ|ăn vặt|xế)(?!\w)", re.IGNORECASE)
@@ -465,6 +467,8 @@ def text_mentions(text: str, recipes: dict[str, Recipe]) -> list[MealMention]:
         if match is None:
             continue
         number, unit = match["quantity"], match["unit"]
+        if match["after"] and number and unit:
+            raise InvalidMeal("Bạn tách các món và lượng bằng dấu phẩy nhé.")
         if match["after"]:
             number, unit = match["after"], match["after_unit"]
         quantity = parse_number(number) if number else None
@@ -483,13 +487,13 @@ def text_mentions(text: str, recipes: dict[str, Recipe]) -> list[MealMention]:
 # nnkienn: chỉ giữ số, đơn vị và tên có thật trong lời người dùng (model hay tự thêm "0,5 chén")
 def grounded(mention: MealMention, text: str) -> MealMention:
     name = " ".join(terms(mention.name))
-    if not name:
-        return MealMention(name=mention.name, quantity=None, unit=None)
-    parts = re.split(r"[;!?\n]|,(?!\d)|\s+(?:và|va|rồi|roi|với|voi)\s+", text.casefold())
+    parts = [part for part in MEAL_SEPARATOR.split(text.casefold())
+             if name and re.search(rf"\b{re.escape(name)}\b", " ".join(terms(part)))]
+    if not parts:
+        raise ValueError("Tên món không khớp lời người dùng.")
     for clause in parts:
         numbers = list(STATED_NUMBER.finditer(clause))
-        if (not re.search(rf"\b{re.escape(name)}\b", " ".join(terms(clause)))
-                or len(numbers) != 1 or parse_number(numbers[0].group()) != mention.quantity):
+        if len(numbers) != 1 or parse_number(numbers[0].group()) != mention.quantity:
             continue
         if mention.unit in UNITS and re.match(
             rf"\s*{re.escape(mention.unit)}\b", clause[numbers[0].end():], re.I,
@@ -516,24 +520,19 @@ def portion_grams(
     return grams if 0 < grams <= 3000 else None
 
 
-# nnkienn: chọn món chắc chắn (trùng tên, hoặc duy nhất khi khớp một phần hay đã từng ăn);
-# còn lại trả ứng viên để người dùng chọn, không tự gán calo
+# nnkienn: chỉ nhận đúng tên hoặc biệt danh, không chọn theo một phần tên hay lịch sử
 def mention_suggestion(
     mention: MealMention, foods: dict[str, CatalogFood], search: FoodSearch,
     personal: dict[tuple[str, str], float],
 ) -> MealSuggestion:
-    exact, partial = search.lexical(mention.name)
-    eaten = {food_id for food_id, _ in personal}
-    picks = exact if len(exact) == 1 else partial if not exact and len(partial) == 1 else [
-        key for key in exact + partial if key in eaten
-    ]
+    picks, _ = search.lexical(mention.name)
     unit = UNIT_ALIASES.get(mention.unit, mention.unit) if mention.unit else None
     portion_text = f"{mention.quantity:g} {mention.unit}" if mention.quantity and mention.unit \
         else None
     base = MealSuggestion(mention.name, portion_text=portion_text,
                           quantity=mention.quantity, unit=unit)
     if len(picks) != 1:
-        return base
+        return replace(base, amount_g=mention.quantity) if unit == "g" else base
     food = foods[picks[0]]
     grams = portion_grams(food, mention.quantity, unit, personal)
     if grams is None:
@@ -543,13 +542,20 @@ def mention_suggestion(
                    calories=item.calories, macros=item.macros)
 
 
+MEAL_LOG_V2 = MEAL_LOG_V1 + (
+    " Giữ thứ tự và số món. Riêng tên sai chính tả, không dấu, viết tắt, teencode "
+    "hoặc tên địa phương, viết lại name thành tên phổ biến để tìm trong kho. "
+    "Giữ nguyên loại món, cách chế biến và biến thể. Không chắc thì giữ tên gốc."
+)
+
+
 # nnkienn: gọi model với schema, hỏi lại 1 lần khi sai dạng; lỗi hoặc quá giờ thì trả None
 async def model_mentions(model: LLMClient, text: str) -> list[MealMention] | None:
     for _ in range(2):
         try:
             async with asyncio.timeout(10):
-                with attempt("text_meal", "meal_log_v1", model):
-                    raw = await model.complete_json(MEAL_LOG_V1, text, schema=MEAL_MENTIONS_SCHEMA)
+                with attempt("text_meal", "meal_log_v2", model):
+                    raw = await model.complete_json(MEAL_LOG_V2, text, schema=MEAL_MENTIONS_SCHEMA)
                     return MealMentions.model_validate_json(raw).items
         except (LLMUnavailable, TimeoutError):
             return None
@@ -841,26 +847,58 @@ class MealService:
         async with self.meals.transaction():
             await require_health(self.health, actor.profile_id)
 
-    # nnkienn: văn bản dùng cùng kho món và luồng ghi bữa với lựa chọn từ ảnh
+    # nnkienn: tra trước, chỉ sửa tên món yếu, lượng và đơn vị luôn thuộc cụm ban đầu
     async def log(
         self, actor: Actor, text: str, local: LLMClient | None, backup: AIBackup | None,
         day: date | None = None, meal_type: MealType | None = None,
     ) -> MealLog:
         meal_type = meal_type or stated_meal_type(text)
-        preview = await self.log_mentions(actor, text, day, meal_type, candidates=False)
+        preview = await self.log_mentions(actor, text, day, meal_type)
         if (any(item.recipe_id for item in preview.suggestions)
-                or all(item.food_id for item in preview.suggestions)):
+                or all(item.food_id for item in preview.suggestions)
+                or has_urgent_signal(text)):
             return preview
+        return replace(preview, suggestions=await self._with_candidates(
+            actor, preview.suggestions, text=text, local=local, backup=backup,
+        ))
+
+    # nnkienn: một lần viết lại theo thứ tự món, chỉ chuyển từ vựng kho công khai ra ngoài
+    async def _rewrite_foods(
+        self, actor: Actor, text: str, items: list[MealSuggestion], weak: list[int],
+        local: LLMClient | None, backup: AIBackup | None,
+    ) -> None:
         mentions = await model_mentions(local, text) if local else None
-        if mentions is None and backup is not None:
-            model = await backup.backup_for(actor, actor.profile_id)
-            mentions = await model_mentions(model, text) if model else None
-        if mentions is None:
-            local_result("text_meal", "meal_log_v1")
-            return replace(preview, suggestions=await self._with_candidates(
-                actor, preview.suggestions,
-            ))
-        return await self.log_mentions(actor, [grounded(m, text) for m in mentions], day, meal_type)
+        positions = list(range(len(items)))
+        if mentions is None and backup:
+            positions = [i for i in weak if self.search.public_query(items[i].name)]
+            if positions and (model := await backup.backup_for(actor, actor.profile_id)):
+                query = ", ".join(" ".join(terms(items[i].name)) for i in positions)
+                mentions = await model_mentions(model, query)
+        if mentions is None or len(mentions) != len(positions):
+            local_result("text_meal", "meal_log_v2")
+            return
+        for i, mention in zip(positions, mentions, strict=True):
+            item = items[i]
+            if i not in weak or has_urgent_signal(mention.name):
+                continue
+            name = " ".join(terms(mention.name))
+            original = " ".join(terms(item.name))
+            if not name or name == original or any(
+                name == " ".join(terms(other.name)) for other in items if other is not item
+            ):
+                continue
+            if re.fullmatch(rf"(?:it|mot it|chut|mot chut) {re.escape(name)}", original):
+                # Tên có nguyên văn trong cụm, không nhận lượng model tự điền cho “ít”.
+                parsed = mention_suggestion(
+                    MealMention(name=mention.name, quantity=None, unit=None),
+                    self.foods, self.search, {},
+                )
+                if parsed.food_id and item.quantity is None:
+                    items[i] = parsed
+                    continue
+            keys = await self.search.search(mention.name, 3)
+            keys = list(dict.fromkeys([*keys, *(food.id for food in item.candidates)]))
+            items[i] = replace(item, candidates=tuple(self.foods[k] for k in keys[:3]))
 
     # nnkienn: quan sát ảnh trước rồi tìm ứng viên riêng của từng món
     async def recognize_photo(
@@ -960,7 +998,7 @@ class MealService:
                     portion_factor=choice.factor, options=tuple(choice.options),
                 )
             suggestions.append(self._photo_suggestion(actor, part, selection, personal))
-        shown = await self._with_candidates(actor, suggestions, allow_backup=False)
+        shown = await self._with_candidates(actor, suggestions)
         return MealLog("review", shown, photo_scene=result.scene)
 
     # nnkienn: dùng đúng bản nhận diện và tính lại khi người dùng đổi cỡ hoặc tùy chọn
@@ -1087,7 +1125,6 @@ class MealService:
         self, actor: Actor,
         mentions: Sequence[MealMention] | str = (),
         day: date | None = None, meal_type: MealType | None = None, *,
-        candidates: bool = True,
         selected: Sequence[
             CatalogPortion | DishSelection | ManualPortion | BarcodePortion | EstimatePortion
             | RecipeSelection
@@ -1151,28 +1188,37 @@ class MealService:
                     suggestions[i] = replace(item, candidates=tuple(
                         self.foods[key] for key in (exact + partial)[:3]
                     ))
-            candidates = False
-        items = (await self._with_candidates(actor, suggestions) if candidates
-                 else tuple(suggestions))
-        return MealLog("review", items, day=day, meal_type=meal_type)
+        return MealLog("review", tuple(suggestions), day=day, meal_type=meal_type)
 
-    # nnkienn: món chưa khớp kho (chữ hoặc ảnh) được gợi ý thực phẩm gần nghĩa để chọn
+    # nnkienn: chung bước tìm ứng viên, ảnh chỉ tra nội bộ, chữ yếu mới viết lại
     async def _with_candidates(
-        self, actor: Actor, suggestions: Sequence[MealSuggestion], *, allow_backup: bool = True,
+        self, actor: Actor, suggestions: Sequence[MealSuggestion], *, text: str | None = None,
+        local: LLMClient | None = None, backup: AIBackup | None = None,
     ) -> tuple[MealSuggestion, ...]:
-        if all(item.food_id is not None for item in suggestions):
+        unknown = [i for i, item in enumerate(suggestions) if not item.food_id]
+        if not unknown:
             return tuple(suggestions)
         await self.limit_search(str(actor.profile_id))
-        allowed = allow_backup and await self._allow_backup_search(actor)
-        found = await asyncio.gather(*(
-            self.search.search(item.name, 3, allow_backup=allowed)
-            for item in suggestions if item.food_id is None
-        ))
-        keys = iter(found)
-        return tuple(
-            replace(item, candidates=tuple(self.foods[key] for key in next(keys)))
-            if item.food_id is None else item for item in suggestions
-        )
+        allowed = text is not None and await self._allow_backup_search(actor)
+        items = list(suggestions)
+        try:
+            async with asyncio.timeout(18):
+                searches = []
+                for i in unknown:
+                    name = items[i].name
+                    query = self.search.public_query(name) if allowed else None
+                    searches.append(self.search.ranked(query or name, 3, allow_backup=bool(query)))
+                results = await asyncio.gather(*searches)
+                weak = []
+                for i, (keys, strong) in zip(unknown, results, strict=True):
+                    items[i] = replace(items[i], candidates=tuple(self.foods[k] for k in keys))
+                    if not strong:
+                        weak.append(i)
+                if text and weak:
+                    await self._rewrite_foods(actor, text, items, weak, local, backup)
+        except TimeoutError:
+            local_result("text_meal", "meal_log_v2", "timeout")
+        return tuple(items)
 
     # nnkienn: ngày, loại bữa và thông tin khẩu phần được chốt tại thời điểm tạo bản nháp
     async def draft(

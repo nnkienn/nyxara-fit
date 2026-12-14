@@ -4,9 +4,15 @@ from dataclasses import dataclass
 from math import log, sqrt
 
 from app.application.ai_calls import attempt
+from app.domain.health.safety import has_urgent_signal
 from app.domain.ports.llm import Embedder, LLMUnavailable, Reranker
 from app.domain.text import terms
 from app.domain.training.catalog import CatalogExercise
+
+# Logit thô của bge-reranker-v2-m3, hiệu chuẩn trên câu có nhãn ở eval_exercise_retrieval.
+REJECT_BELOW = -2.0
+ACCEPT_FROM = 0.4
+SECTION_NAMES = {"steps": "Cách tập", "mistake": "Lỗi thường gặp cần tránh"}
 
 
 # nnkienn: đoạn trong kho hướng dẫn có khóa, bài và mục để dẫn nguồn
@@ -38,7 +44,7 @@ def bm25(question: str, passages: list[Passage]) -> list[str]:
     if not passages:
         return []
     tokens = {
-        p.id: Counter(terms(f"{p.title} {p.text}")) for p in passages
+        p.id: Counter(terms(f"{p.title} {p.exercise_id} {p.text}")) for p in passages
     }
     average_length = max(1, sum(sum(counts.values()) for counts in tokens.values()) / len(tokens))
     query = set(terms(question))
@@ -103,11 +109,15 @@ class ExerciseRetriever:
     async def search(
         self, question: str, passages: tuple[Passage, ...], exercise_id: str | None,
         *, strict_models: bool = False,
-    ) -> list[Passage]:
+    ) -> list[tuple[Passage, float | None]]:
+        if has_urgent_signal(question):
+            return []
         allowed = {p.id: p for p in passages if exercise_id is None or p.exercise_id == exercise_id}
         if not allowed:
             return []
         lexical = bm25(question, list(allowed.values()))
+        if exercise_id:
+            lexical.extend(key for key in allowed if key not in lexical)
         dense = []
         if self.embedder is not None:
             try:
@@ -124,19 +134,16 @@ class ExerciseRetriever:
                 if strict_models:
                     raise
         candidates = [allowed[key] for key in reciprocal_rank_fusion(lexical[:14], dense[:14])[:14]]
-        if self.reranker is not None and len(candidates) > 1:
+        if self.reranker is not None and candidates:
             try:
                 with attempt("guide", "rerank", self.reranker):
-                    scores = await self.reranker.score(
-                        question, [f"{p.title}: {p.text}" for p in candidates]
-                    )
-            except LLMUnavailable:
+                    logits = await self.reranker.score(question, [
+                        f"{p.title} ({p.exercise_id.replace('-', ' ')}) · "
+                        f"{SECTION_NAMES[p.section]}: {p.text}" for p in candidates
+                    ])
+                    return sorted(zip(candidates, logits, strict=True),
+                                  key=lambda item: item[1], reverse=True)
+            except (LLMUnavailable, TimeoutError, ValueError):
                 if strict_models:
                     raise
-                return candidates
-            return [
-                passage for passage, _ in sorted(
-                    zip(candidates, scores, strict=True), key=lambda item: item[1], reverse=True
-                )
-            ]
-        return candidates
+        return [(p, None) for p in candidates]

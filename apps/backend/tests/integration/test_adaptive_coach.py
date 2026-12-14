@@ -1,5 +1,6 @@
 import json
 from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
@@ -20,7 +21,7 @@ from app.application.nutrition.food_search import FoodSearch
 from app.application.tracking.logs import TrackingService
 from app.application.training import today_workout, training_plan
 from app.config import FIXTURE_DIRECTORY
-from app.domain.ports.llm import LLMUnavailable, ToolReply, ToolRequest
+from app.domain.ports.llm import LLMUnavailable, Reranker, ToolReply, ToolRequest
 from app.domain.push import encode_push_key
 from app.infrastructure.adapters.exercises.catalog import load_catalog, seed_catalog
 from app.infrastructure.adapters.health.store import SQLHealthStore
@@ -233,9 +234,13 @@ async def test_coach_agent_tool_calls_are_validated_and_grounded(auth_case):
     assert response.json()["saved_weight"] is None
     assert not (await client.get("/weight-logs", headers=headers)).json()
 
+    client._transport.app.state.exercise_retriever.reranker = AsyncMock(
+        spec=Reranker, score=AsyncMock(return_value=[3.0, 3.0]),
+    )
     response = await client.post(url, headers=headers, json={"message": "chống đẩy tường?"})
     assert response.json()["sources"][0]["exercise_id"] == "wall-push-up"
     assert "30 phút" not in response.json()["message"]
+    assert "Chống đẩy vào tường · Cách tập" in response.json()["message"]
     assert "45" in model.calls[3].prompt
     chat = await client.post(url, headers=headers, json={"message": "Gà kho sao cho nhẹ?"})
     assert chat.json()["message"] == "Bạn có thể kho ít dầu và thêm rau nha."
