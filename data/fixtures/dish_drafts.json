@@ -2754,5 +2754,2655 @@
       "status": "draft",
       "reviewer_note": ""
     }
+  },
+  {
+    "id": "tra-sua-tran-chau",
+    "name_vi": "Trà sữa trân châu",
+    "aliases": [
+      "tra sua tran chau",
+      "trà sữa truyền thống"
+    ],
+    "ingredients": [
+      {
+        "food_id": "usda-173227",
+        "grams": 200
+      },
+      {
+        "food_id": "usda-171275",
+        "grams": 35
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 20
+      },
+      {
+        "food_id": "usda-169717",
+        "grams": 20
+      },
+      {
+        "food_id": "usda-173647",
+        "grams": 35
+      }
+    ],
+    "portions": [
+      {
+        "unit": "ly",
+        "grams": 310
+      }
+    ],
+    "options": [
+      {
+        "id": "it-duong",
+        "name_vi": "Ít đường",
+        "ingredients": [
+          {
+            "food_id": "duong-cat",
+            "grams": -10
+          }
+        ]
+      },
+      {
+        "id": "them-tran-chau",
+        "name_vi": "Thêm trân châu",
+        "ingredients": [
+          {
+            "food_id": "usda-169717",
+            "grams": 10
+          },
+          {
+            "food_id": "usda-173647",
+            "grams": 17.5
+          },
+          {
+            "food_id": "duong-cat",
+            "grams": 4
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Pha trà đen và lọc bã.",
+      "Nấu trân châu đến khi lõi hết đục, để ráo rồi áo với một phần đường.",
+      "Khuấy sữa đặc và phần đường còn lại vào trà, thêm trân châu và làm lạnh."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. Khối lượng trước khi thêm đá. 20 g trân châu khô và 35 g nước hấp thụ; đường áo hạt tính trong tổng đường.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "ca-phe-sua-da",
+    "name_vi": "Cà phê sữa đá",
+    "aliases": [
+      "ca phe sua da",
+      "nâu đá",
+      "cafe sữa đá"
+    ],
+    "ingredients": [
+      {
+        "food_id": "ca-phe-pha-khong-phu-gia",
+        "grams": 55
+      },
+      {
+        "food_id": "usda-171275",
+        "grams": 40
+      }
+    ],
+    "portions": [
+      {
+        "unit": "ly",
+        "grams": 95
+      }
+    ],
+    "options": [
+      {
+        "id": "it-sua-dac",
+        "name_vi": "Ít sữa đặc",
+        "ingredients": [
+          {
+            "food_id": "usda-171275",
+            "grams": -15
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Pha cà phê phin và đong phần nước cốt.",
+      "Khuấy sữa đặc vào cà phê khi còn ấm.",
+      "Rót ra ly và thêm đá lúc uống."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. Cân cà phê và sữa đặc trước khi thêm đá.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "bun-cha",
+    "name_vi": "Bún chả",
+    "aliases": [
+      "bun cha",
+      "bún chả Hà Nội"
+    ],
+    "ingredients": [
+      {
+        "food_id": "bun-gao",
+        "grams": 180
+      },
+      {
+        "food_id": "thit-than-heo-nuong",
+        "grams": 70
+      },
+      {
+        "food_id": "usda-167903",
+        "grams": 60
+      },
+      {
+        "food_id": "xa-lach-bup-tuoi",
+        "grams": 40
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 20
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 15
+      },
+      {
+        "food_id": "usda-173647",
+        "grams": 35
+      },
+      {
+        "food_id": "giam-chung-cat",
+        "grams": 10
+      }
+    ],
+    "portions": [
+      {
+        "unit": "suất",
+        "grams": 430
+      }
+    ],
+    "options": [
+      {
+        "id": "it-bun",
+        "name_vi": "Ít bún",
+        "ingredients": [
+          {
+            "food_id": "bun-gao",
+            "grams": -60
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Ướp thịt thái lát và thịt băm với một phần nước mắm và đường. Viên thịt băm thành miếng dẹt.",
+      "Nướng chín hai loại chả, cân phần thịt ăn được.",
+      "Pha phần nước mắm còn lại với đường, nước ấm và giấm. Dọn cùng bún và xà lách."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. Thịt nướng ăn được, gồm cả chả miếng và chả viên. Tách riêng nước chấm đã dùng.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "ca-phe-muoi",
+    "name_vi": "Cà phê kem muối",
+    "aliases": [
+      "ca phe muoi",
+      "cafe kem muối",
+      "cà phê muối"
+    ],
+    "ingredients": [
+      {
+        "food_id": "ca-phe-pha-khong-phu-gia",
+        "grams": 55
+      },
+      {
+        "food_id": "usda-171275",
+        "grams": 30
+      },
+      {
+        "food_id": "usda-170859",
+        "grams": 30
+      },
+      {
+        "food_id": "usda-173468",
+        "grams": 0.5
+      }
+    ],
+    "portions": [
+      {
+        "unit": "ly",
+        "grams": 115.5
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Pha cà phê phin, khuấy cùng sữa đặc.",
+      "Đánh kem sữa với muối tới khi sánh nhẹ.",
+      "Rót cà phê ra ly, phủ kem muối lên trên."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. Dùng kem sữa whipping và sữa đặc. Khối lượng chưa tính đá.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "com-thit-kho-trung",
+    "name_vi": "Cơm thịt kho trứng",
+    "aliases": [
+      "com thit kho trung",
+      "cơm thịt kho tàu"
+    ],
+    "ingredients": [
+      {
+        "food_id": "com-trang",
+        "grams": 190
+      },
+      {
+        "food_id": "usda-2705901",
+        "grams": 100
+      },
+      {
+        "food_id": "trung-luoc",
+        "grams": 50
+      },
+      {
+        "food_id": "cai-thia-luoc",
+        "grams": 40
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 10
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 10
+      }
+    ],
+    "portions": [
+      {
+        "unit": "phần",
+        "grams": 400
+      }
+    ],
+    "options": [
+      {
+        "id": "it-com",
+        "name_vi": "Ít cơm",
+        "ingredients": [
+          {
+            "food_id": "com-trang",
+            "grams": -65
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Kho ba chỉ với nước mắm, đường và ít nước, cân phần thịt ăn được sau khi kho.",
+      "Luộc trứng, bóc vỏ rồi thả vào nồi cho thấm vị.",
+      "Dọn thịt, trứng và phần nước kho ăn kèm với cơm và cải luộc."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. FNDDS 2705901 đại diện ba chỉ ăn được; cần cân riêng lượng mỡ và nước kho của suất thực tế.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "bac-xiu",
+    "name_vi": "Bạc xỉu",
+    "aliases": [
+      "bac xiu",
+      "bạc sỉu"
+    ],
+    "ingredients": [
+      {
+        "food_id": "ca-phe-pha-khong-phu-gia",
+        "grams": 40
+      },
+      {
+        "food_id": "usda-171275",
+        "grams": 30
+      },
+      {
+        "food_id": "sua-bo-nguyen-kem-bo-sung-vitamin-d",
+        "grams": 80
+      }
+    ],
+    "portions": [
+      {
+        "unit": "ly",
+        "grams": 150
+      }
+    ],
+    "options": [
+      {
+        "id": "it-sua-dac",
+        "name_vi": "Ít sữa đặc",
+        "ingredients": [
+          {
+            "food_id": "usda-171275",
+            "grams": -12
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Khuấy sữa đặc với sữa tươi cho tan.",
+      "Pha cà phê, để nguội rồi rót lên nền sữa.",
+      "Thêm đá lúc uống và khuấy theo ý thích."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "mi-quang-ga",
+    "name_vi": "Mì Quảng gà",
+    "aliases": [
+      "mi quang ga",
+      "mì Quảng thịt gà"
+    ],
+    "ingredients": [
+      {
+        "food_id": "bun-gao",
+        "grams": 180
+      },
+      {
+        "food_id": "uc-ga-chin-nhiet-am",
+        "grams": 90
+      },
+      {
+        "food_id": "nuoc-dung-ga",
+        "grams": 100
+      },
+      {
+        "food_id": "xa-lach-bup-tuoi",
+        "grams": 30
+      },
+      {
+        "food_id": "lac-rang",
+        "grams": 15
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 5
+      },
+      {
+        "food_id": "banh-trang-gao",
+        "grams": 10
+      },
+      {
+        "food_id": "usda-172231",
+        "grams": 1
+      }
+    ],
+    "portions": [
+      {
+        "unit": "tô",
+        "grams": 431
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Kho gà với dầu, nghệ và một phần nước dùng tới khi thấm.",
+      "Chần sợi mì Quảng, để ráo rồi chan ít nước kho gà.",
+      "Thêm xà lách, lạc rang và bánh tráng nướng bẻ miếng."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. Dùng sợi gạo chín đại diện mì Quảng. Bánh tráng gạo đại diện phần bánh ăn kèm.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "banh-cuon-cha",
+    "name_vi": "Bánh cuốn chả",
+    "aliases": [
+      "banh cuon cha",
+      "bánh ướt chả"
+    ],
+    "ingredients": [
+      {
+        "food_id": "usda-169714",
+        "grams": 45
+      },
+      {
+        "food_id": "usda-173647",
+        "grams": 120
+      },
+      {
+        "food_id": "usda-167903",
+        "grams": 35
+      },
+      {
+        "food_id": "nam-huong-nau-chin",
+        "grams": 10
+      },
+      {
+        "food_id": "bologna-heo",
+        "grams": 55
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 10
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 15
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 5
+      },
+      {
+        "food_id": "xa-lach-bup-tuoi",
+        "grams": 10
+      }
+    ],
+    "portions": [
+      {
+        "unit": "đĩa",
+        "grams": 305
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Hòa bột gạo với nước. Xào chín thịt băm và nấm trước khi cân nhân.",
+      "Tráng từng lớp bột mỏng trong chảo có nắp rồi cuốn nhân khi bánh còn mềm.",
+      "Xếp bánh với chả thái lát và rau. Pha nước mắm đường để chấm."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. Bologna heo là đại diện tạm cho chả lụa trong khẩu phần. Cân lại lớp bánh sau khi tráng.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "com-ga-chien-mam",
+    "name_vi": "Cơm đùi gà chiên mắm",
+    "aliases": [
+      "com ga chien mam",
+      "cơm gà mắm tỏi",
+      "cơm gà chiên mắm"
+    ],
+    "ingredients": [
+      {
+        "food_id": "com-trang",
+        "grams": 190
+      },
+      {
+        "food_id": "usda-173625",
+        "grams": 130
+      },
+      {
+        "food_id": "dua-leo",
+        "grams": 50
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 15
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 10
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 10
+      },
+      {
+        "food_id": "toi-tuoi",
+        "grams": 5
+      }
+    ],
+    "portions": [
+      {
+        "unit": "phần",
+        "grams": 410
+      }
+    ],
+    "options": [
+      {
+        "id": "it-com",
+        "name_vi": "Ít cơm",
+        "ingredients": [
+          {
+            "food_id": "com-trang",
+            "grams": -60
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Áp chảo đùi gà cho chín và vàng da, lọc xương trước khi cân.",
+      "Phi tỏi rồi nấu sánh nước mắm và đường, đảo gà qua sốt.",
+      "Dọn gà với cơm và dưa leo, cân phần sốt dùng."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. Cân đùi có da đã chín, bỏ xương. USDA 173625 đại diện đùi chín; dầu giữ lại tính riêng.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "com-bo-xao-hanh-tay",
+    "name_vi": "Cơm bò xào hành tây",
+    "aliases": [
+      "com bo xao hanh tay",
+      "cơm bò xào"
+    ],
+    "ingredients": [
+      {
+        "food_id": "com-trang",
+        "grams": 190
+      },
+      {
+        "food_id": "bo-hong-nuong",
+        "grams": 100
+      },
+      {
+        "food_id": "hanh-tay-tuoi",
+        "grams": 60
+      },
+      {
+        "food_id": "cai-thia-luoc",
+        "grams": 30
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 10
+      },
+      {
+        "food_id": "usda-174277",
+        "grams": 10
+      }
+    ],
+    "portions": [
+      {
+        "unit": "đĩa",
+        "grams": 400
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Thái bò mỏng, cắt hành tây và cải thìa vừa ăn.",
+      "Đảo bò trên lửa lớn, cho rau và hành tây vào xào nhanh với nước tương.",
+      "Dọn trên cơm, giữ lại lượng sốt thực tế dùng."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "bun-rieu-cua",
+    "name_vi": "Bún riêu cua",
+    "aliases": [
+      "bun rieu cua",
+      "bún riêu"
+    ],
+    "ingredients": [
+      {
+        "food_id": "bun-gao",
+        "grams": 180
+      },
+      {
+        "food_id": "cua-xanh-dai-tay-duong-chin",
+        "grams": 45
+      },
+      {
+        "food_id": "trung-ga-song",
+        "grams": 22
+      },
+      {
+        "food_id": "dau-phu",
+        "grams": 50
+      },
+      {
+        "food_id": "usda-170457",
+        "grams": 60
+      },
+      {
+        "food_id": "nuoc-dung-ga",
+        "grams": 170
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 10
+      },
+      {
+        "food_id": "xa-lach-bup-tuoi",
+        "grams": 15
+      }
+    ],
+    "portions": [
+      {
+        "unit": "tô",
+        "grams": 552
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Trộn thịt cua đã gỡ với trứng, hấp chín thành từng miếng riêu.",
+      "Xào cà chua với dầu rồi thêm nước dùng và đậu phụ.",
+      "Xếp bún và riêu vào tô, chan nước dùng rồi dọn cùng xà lách."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. Thịt cua xanh chín và trứng đại diện cho phần riêu làm tại nhà. Cần đối chiếu nếu dùng cua đồng.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "tra-tac",
+    "name_vi": "Trà tắc",
+    "aliases": [
+      "tra tac",
+      "trà quất"
+    ],
+    "ingredients": [
+      {
+        "food_id": "usda-173227",
+        "grams": 250
+      },
+      {
+        "food_id": "quat-tuoi",
+        "grams": 20
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 30
+      }
+    ],
+    "portions": [
+      {
+        "unit": "ly",
+        "grams": 300
+      }
+    ],
+    "options": [
+      {
+        "id": "it-duong",
+        "name_vi": "Ít đường",
+        "ingredients": [
+          {
+            "food_id": "duong-cat",
+            "grams": -15
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Pha trà đen, lọc bã rồi khuấy đường khi còn ấm.",
+      "Cắt tắc, bỏ hạt rồi dầm phần tắc ăn được vào trà đã nguội.",
+      "Đong phần trà uống, thêm đá khi dùng."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. Định lượng tắc là phần ăn được bỏ hạt. Không tính đá.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "bun-cha-ca",
+    "name_vi": "Bún chả cá",
+    "aliases": [
+      "bun cha ca",
+      "bún chả cá Đà Nẵng"
+    ],
+    "ingredients": [
+      {
+        "food_id": "bun-gao",
+        "grams": 180
+      },
+      {
+        "food_id": "usda-175176",
+        "grams": 65
+      },
+      {
+        "food_id": "trung-ga-song",
+        "grams": 6
+      },
+      {
+        "food_id": "usda-169714",
+        "grams": 5
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 4
+      },
+      {
+        "food_id": "usda-170457",
+        "grams": 45
+      },
+      {
+        "food_id": "dua",
+        "grams": 35
+      },
+      {
+        "food_id": "nuoc-dung-ga",
+        "grams": 175
+      },
+      {
+        "food_id": "xa-lach-bup-tuoi",
+        "grams": 15
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 3
+      }
+    ],
+    "portions": [
+      {
+        "unit": "tô",
+        "grams": 533
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Xay cá rô phi bỏ xương với trứng, bột gạo và chút nước mắm. Nặn thành miếng dẹt, áp chảo đến chín.",
+      "Nấu nước dùng với cà chua và dứa, cắt chả cá thành lát.",
+      "Chần bún rồi dọn cùng chả cá, rau và nước dùng."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. Chả cá tự làm từ thịt cá rô phi, trứng, bột gạo và dầu giữ lại. Cần cân chả chín của quán.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "com-chien-duong-chau",
+    "name_vi": "Cơm chiên Dương Châu",
+    "aliases": [
+      "com chien duong chau",
+      "cơm rang thập cẩm"
+    ],
+    "ingredients": [
+      {
+        "food_id": "com-trang",
+        "grams": 210
+      },
+      {
+        "food_id": "trung-ga-song",
+        "grams": 50
+      },
+      {
+        "food_id": "tom-nau-bang-nhiet-am",
+        "grams": 35
+      },
+      {
+        "food_id": "usda-172964",
+        "grams": 20
+      },
+      {
+        "food_id": "ca-rot-luoc",
+        "grams": 15
+      },
+      {
+        "food_id": "dau-ha-lan-dong-lanh-da-luoc",
+        "grams": 10
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 10
+      }
+    ],
+    "portions": [
+      {
+        "unit": "đĩa",
+        "grams": 350
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Chuẩn bị cơm nguội, tôm chín, xúc xích thái hạt lựu và rau củ.",
+      "Đảo trứng với dầu, thêm cơm và rang tơi.",
+      "Cho tôm, xúc xích, cà rốt và đậu vào đảo nóng đều."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "banh-bao-thit",
+    "name_vi": "Bánh bao thịt",
+    "aliases": [
+      "banh bao thit",
+      "bánh bao thịt trứng cút"
+    ],
+    "ingredients": [
+      {
+        "food_id": "usda-168894",
+        "grams": 60
+      },
+      {
+        "food_id": "usda-173647",
+        "grams": 29
+      },
+      {
+        "food_id": "usda-167903",
+        "grams": 35
+      },
+      {
+        "food_id": "trung-cut-dong-hop",
+        "grams": 18
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 5
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 2
+      },
+      {
+        "food_id": "usda-175043",
+        "grams": 1
+      }
+    ],
+    "portions": [
+      {
+        "unit": "cái",
+        "grams": 150
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Nhào bột mì với men, nước và đường rồi ủ bột tới khi nở.",
+      "Xào chín thịt băm, để nguội, cân nhân rồi bọc cùng trứng cút trong bột.",
+      "Hấp bánh tới khi vỏ chín đều, cân một cái sau hấp."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. Khối lượng nước là phần giữ lại ước tính sau hấp. Cân lại vỏ bánh chín.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "tra-dao",
+    "name_vi": "Trà đào",
+    "aliases": [
+      "tra dao",
+      "trà đào đá"
+    ],
+    "ingredients": [
+      {
+        "food_id": "usda-173227",
+        "grams": 220
+      },
+      {
+        "food_id": "dao-ruot-vang-tuoi",
+        "grams": 55
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 25
+      }
+    ],
+    "portions": [
+      {
+        "unit": "ly",
+        "grams": 300
+      }
+    ],
+    "options": [
+      {
+        "id": "it-duong",
+        "name_vi": "Ít đường",
+        "ingredients": [
+          {
+            "food_id": "duong-cat",
+            "grams": -12
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Pha trà đen và khuấy đường vào trà khi còn ấm.",
+      "Cắt đào thành miếng, bỏ hạt rồi cho vào trà đã nguội.",
+      "Làm lạnh và đong cả trà lẫn đào trong phần ăn."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "xoi-man",
+    "name_vi": "Xôi mặn",
+    "aliases": [
+      "xoi man",
+      "xôi thập cẩm",
+      "xôi mặn chả lụa"
+    ],
+    "ingredients": [
+      {
+        "food_id": "xoi-trang",
+        "grams": 180
+      },
+      {
+        "food_id": "bologna-heo",
+        "grams": 35
+      },
+      {
+        "food_id": "thit-than-heo-nuong",
+        "grams": 40
+      },
+      {
+        "food_id": "pate-gan-ga-dong-hop",
+        "grams": 15
+      },
+      {
+        "food_id": "lac-rang",
+        "grams": 10
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 10
+      },
+      {
+        "food_id": "hanh-tim-tuoi",
+        "grams": 10
+      }
+    ],
+    "portions": [
+      {
+        "unit": "hộp",
+        "grams": 300
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Hấp xôi cho chín và tơi.",
+      "Làm nóng thịt nướng rồi thái thịt và chả, để riêng phần pa-tê.",
+      "Xếp thịt, chả, pa-tê, lạc và hành phi lên xôi."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. Bologna heo đại diện tạm cho chả lụa. Hành phi tính từ hành tím và dầu giữ lại.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "com-ga-kho-gung",
+    "name_vi": "Cơm gà kho gừng",
+    "aliases": [
+      "com ga kho gung",
+      "cơm gà kho"
+    ],
+    "ingredients": [
+      {
+        "food_id": "com-trang",
+        "grams": 190
+      },
+      {
+        "food_id": "usda-173625",
+        "grams": 110
+      },
+      {
+        "food_id": "cai-thia-luoc",
+        "grams": 70
+      },
+      {
+        "food_id": "gung-tuoi",
+        "grams": 10
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 10
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 10
+      }
+    ],
+    "portions": [
+      {
+        "unit": "phần",
+        "grams": 400
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Cắt đùi gà thành miếng, kho với gừng, nước mắm và đường.",
+      "Đun đến khi gà chín, tách xương rồi cân thịt và phần sốt dùng.",
+      "Dọn với cơm và cải thìa."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "khoai-tay-chien",
+    "name_vi": "Khoai tây chiên",
+    "aliases": [
+      "khoai tay chien",
+      "french fries"
+    ],
+    "ingredients": [
+      {
+        "food_id": "usda-170698",
+        "grams": 70
+      }
+    ],
+    "portions": [
+      {
+        "unit": "phần",
+        "grams": 70
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Làm nóng khoai tây chiên đến giòn.",
+      "Để khoai ráo trên giá và chỉ cân phần khoai dùng.",
+      "Dọn từng phần nhỏ, để riêng sốt chấm."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. Bản ghi USDA là khoai đã chiên trong dầu thực vật, không cộng thêm dầu.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "com-ca-basa-kho",
+    "name_vi": "Cơm cá basa kho",
+    "aliases": [
+      "com ca basa kho",
+      "cơm cá basa kho tộ",
+      "cơm cá basa kho tiêu"
+    ],
+    "ingredients": [
+      {
+        "food_id": "com-trang",
+        "grams": 190
+      },
+      {
+        "food_id": "ca-da-tron-my-nuong",
+        "grams": 100
+      },
+      {
+        "food_id": "cai-thia-luoc",
+        "grams": 70
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 10
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 10
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 10
+      }
+    ],
+    "portions": [
+      {
+        "unit": "phần",
+        "grams": 390
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Áp mặt cá basa rồi kho với nước mắm và đường.",
+      "Kho lửa nhỏ cho cá thấm, cân cá đã bỏ xương cùng phần nước kho dùng.",
+      "Dọn với cơm nóng và cải thìa."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "ga-ran",
+    "name_vi": "Gà rán",
+    "aliases": [
+      "ga ran",
+      "gà chiên giòn"
+    ],
+    "ingredients": [
+      {
+        "food_id": "usda-171448",
+        "grams": 120
+      }
+    ],
+    "portions": [
+      {
+        "unit": "miếng",
+        "grams": 120
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Dùng phần gà chiên có áo bột đã chín.",
+      "Làm nóng lại trên giá để lớp bột giòn.",
+      "Bỏ xương trước khi cân, dọn riêng các loại sốt."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. Bản ghi USDA là thịt và da gà đã chiên áo bột. Khẩu phần bỏ xương.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "mien-ga",
+    "name_vi": "Miến gà",
+    "aliases": [
+      "mien ga",
+      "miến gà xé"
+    ],
+    "ingredients": [
+      {
+        "food_id": "mien-dau-xanh-da-nau",
+        "grams": 180
+      },
+      {
+        "food_id": "uc-ga-chin-nhiet-am",
+        "grams": 90
+      },
+      {
+        "food_id": "nuoc-dung-ga",
+        "grams": 225
+      },
+      {
+        "food_id": "hanh-tay-tuoi",
+        "grams": 15
+      },
+      {
+        "food_id": "hanh-la-tuoi",
+        "grams": 10
+      }
+    ],
+    "portions": [
+      {
+        "unit": "tô",
+        "grams": 520
+      }
+    ],
+    "options": [
+      {
+        "id": "it-mien",
+        "name_vi": "Ít miến",
+        "ingredients": [
+          {
+            "food_id": "mien-dau-xanh-da-nau",
+            "grams": -60
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Nấu miến đến mềm rồi để ráo nước.",
+      "Xé ức gà luộc, thái hành tây và hành lá.",
+      "Cho miến và gà vào tô, chan nước dùng rồi rắc hành."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "banh-gio",
+    "name_vi": "Bánh giò",
+    "aliases": [
+      "banh gio",
+      "bánh giò nhân thịt"
+    ],
+    "ingredients": [
+      {
+        "food_id": "usda-169714",
+        "grams": 35
+      },
+      {
+        "food_id": "usda-173647",
+        "grams": 70
+      },
+      {
+        "food_id": "usda-167903",
+        "grams": 30
+      },
+      {
+        "food_id": "trung-cut-dong-hop",
+        "grams": 9
+      },
+      {
+        "food_id": "nam-huong-nau-chin",
+        "grams": 3
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 3
+      }
+    ],
+    "portions": [
+      {
+        "unit": "cái",
+        "grams": 150
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Nấu bột gạo với nước, khuấy đến khi đặc mịn.",
+      "Xào thịt băm chín với nấm hương, chuẩn bị trứng cút bóc vỏ.",
+      "Gói bột và nhân trong lá chuối rồi hấp chín, bỏ lá khi cân."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. Nước là lượng giữ lại trong vỏ, bỏ lá trước khi cân.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "com-trung-thit-bam",
+    "name_vi": "Cơm trứng thịt bằm",
+    "aliases": [
+      "com trung thit bam",
+      "cơm trứng đúc thịt băm"
+    ],
+    "ingredients": [
+      {
+        "food_id": "com-trang",
+        "grams": 180
+      },
+      {
+        "food_id": "trung-ga-song",
+        "grams": 100
+      },
+      {
+        "food_id": "usda-167903",
+        "grams": 50
+      },
+      {
+        "food_id": "dua-leo",
+        "grams": 25
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 10
+      }
+    ],
+    "portions": [
+      {
+        "unit": "phần",
+        "grams": 365
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Xào thịt băm đến chín và cân phần thịt dùng.",
+      "Đánh trứng với thịt, đổ vào chảo có dầu và rán chín hai mặt.",
+      "Cắt trứng thành miếng, dọn cùng cơm và dưa leo."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "ca-phe-den-da",
+    "name_vi": "Cà phê đen đá",
+    "aliases": [
+      "ca phe den da",
+      "đen đá"
+    ],
+    "ingredients": [
+      {
+        "food_id": "ca-phe-pha-khong-phu-gia",
+        "grams": 55
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 15
+      }
+    ],
+    "portions": [
+      {
+        "unit": "ly",
+        "grams": 70
+      }
+    ],
+    "options": [
+      {
+        "id": "khong-duong",
+        "name_vi": "Không đường",
+        "ingredients": [
+          {
+            "food_id": "duong-cat",
+            "grams": -15
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Pha cà phê phin, lấy phần nước cốt.",
+      "Khuấy đường lúc cà phê còn ấm.",
+      "Để nguội, đong phần nước cà phê trước khi thêm đá."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. Khẩu phần chuẩn có đường và chưa tính đá.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "tra-da",
+    "name_vi": "Trà đá",
+    "aliases": [
+      "tra da",
+      "trà xanh đá"
+    ],
+    "ingredients": [
+      {
+        "food_id": "usda-171917",
+        "grams": 240
+      }
+    ],
+    "portions": [
+      {
+        "unit": "ly",
+        "grams": 240
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Ủ trà xanh trong nước nóng theo độ đậm mong muốn.",
+      "Lọc lá, làm nguội và đong phần nước trà.",
+      "Rót nước trà ra ly, thêm đá khi uống."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. Trà xanh pha không đường. Khối lượng chưa tính đá.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "mi-tron-trung-xuc-xich",
+    "name_vi": "Mì trộn trứng xúc xích",
+    "aliases": [
+      "mi tron trung xuc xich",
+      "mì gói trộn trứng xúc xích"
+    ],
+    "ingredients": [
+      {
+        "food_id": "usda-171177",
+        "grams": 80
+      },
+      {
+        "food_id": "usda-173647",
+        "grams": 80
+      },
+      {
+        "food_id": "trung-ga-song",
+        "grams": 50
+      },
+      {
+        "food_id": "usda-172964",
+        "grams": 50
+      }
+    ],
+    "portions": [
+      {
+        "unit": "hộp",
+        "grams": 260
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Luộc mì đến vừa mềm, chắt nước thừa rồi trộn gói nêm.",
+      "Làm nóng xúc xích và chiên trứng trong chảo chống dính.",
+      "Dọn mì cùng trứng và xúc xích, cân phần chín ăn được."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. 80 g mì và gia vị ở trạng thái khô; 80 g là nước giữ lại sau khi chắt. USDA 171177 đại diện mì ăn liền.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "banh-xeo",
+    "name_vi": "Bánh xèo",
+    "aliases": [
+      "banh xeo",
+      "bánh xèo tôm thịt"
+    ],
+    "ingredients": [
+      {
+        "food_id": "usda-169714",
+        "grams": 55
+      },
+      {
+        "food_id": "usda-173647",
+        "grams": 75
+      },
+      {
+        "food_id": "tom-nau-bang-nhiet-am",
+        "grams": 35
+      },
+      {
+        "food_id": "thit-than-heo-nuong",
+        "grams": 35
+      },
+      {
+        "food_id": "usda-169957",
+        "grams": 45
+      },
+      {
+        "food_id": "usda-170172",
+        "grams": 20
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 15
+      },
+      {
+        "food_id": "xa-lach-bup-tuoi",
+        "grams": 20
+      }
+    ],
+    "portions": [
+      {
+        "unit": "phần",
+        "grams": 300
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Pha bột gạo với nước và nước cốt dừa.",
+      "Tráng bột mỏng với dầu, thêm tôm, thịt và giá đã làm chín.",
+      "Gập bánh khi viền giòn và dọn với rau xà lách."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. Dầu là lượng bám trên bánh, nước là lượng giữ lại sau khi tráng.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "banh-mi-chao",
+    "name_vi": "Bánh mì chảo",
+    "aliases": [
+      "banh mi chao",
+      "bánh mì chảo trứng"
+    ],
+    "ingredients": [
+      {
+        "food_id": "banh-mi-kieu-phap",
+        "grams": 90
+      },
+      {
+        "food_id": "trung-ga-song",
+        "grams": 100
+      },
+      {
+        "food_id": "usda-172964",
+        "grams": 40
+      },
+      {
+        "food_id": "pate-gan-ga-dong-hop",
+        "grams": 25
+      },
+      {
+        "food_id": "usda-169074",
+        "grams": 35
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 10
+      }
+    ],
+    "portions": [
+      {
+        "unit": "phần",
+        "grams": 300
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Làm nóng xúc xích và sốt cà trên chảo.",
+      "Chiên trứng đến độ chín mong muốn, thêm pa-tê vào cạnh chảo.",
+      "Nướng giòn bánh mì rồi dọn cùng chảo sốt và trứng."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "com-ga-hai-nam",
+    "name_vi": "Cơm gà Hải Nam",
+    "aliases": [
+      "com ga hai nam",
+      "cơm gà luộc Hải Nam"
+    ],
+    "ingredients": [
+      {
+        "food_id": "com-trang",
+        "grams": 190
+      },
+      {
+        "food_id": "nuoc-dung-ga",
+        "grams": 10
+      },
+      {
+        "food_id": "uc-ga-chin-nhiet-am",
+        "grams": 120
+      },
+      {
+        "food_id": "dua-leo",
+        "grams": 50
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 10
+      },
+      {
+        "food_id": "usda-174277",
+        "grams": 10
+      },
+      {
+        "food_id": "gung-tuoi",
+        "grams": 10
+      }
+    ],
+    "portions": [
+      {
+        "unit": "phần",
+        "grams": 400
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Luộc gà cùng một phần gừng, cân phần ức chín bỏ da và xương.",
+      "Nấu cơm với nước luộc gà, trộn dầu vào cơm khi còn nóng.",
+      "Dọn gà với cơm, dưa leo và nước tương gừng."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. Dùng ức gà bỏ da, cân sau khi luộc. 10 g nước dùng đại diện phần nước luộc giữ lại trong cơm.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "bun-ca",
+    "name_vi": "Bún cá rô phi",
+    "aliases": [
+      "bun ca",
+      "bún cá rô phi cà chua",
+      "bún cá"
+    ],
+    "ingredients": [
+      {
+        "food_id": "bun-gao",
+        "grams": 180
+      },
+      {
+        "food_id": "ca-ro-phi-nuong",
+        "grams": 90
+      },
+      {
+        "food_id": "usda-170457",
+        "grams": 50
+      },
+      {
+        "food_id": "nuoc-dung-ga",
+        "grams": 190
+      },
+      {
+        "food_id": "xa-lach-bup-tuoi",
+        "grams": 20
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 10
+      }
+    ],
+    "portions": [
+      {
+        "unit": "tô",
+        "grams": 540
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Áp chảo cá chín, bỏ xương trước khi cân.",
+      "Nấu nước dùng với cà chua.",
+      "Xếp bún và cá vào tô, chan nước dùng và thêm xà lách."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "mi-xao-bo",
+    "name_vi": "Mì xào bò",
+    "aliases": [
+      "mi xao bo",
+      "mì bò xào rau"
+    ],
+    "ingredients": [
+      {
+        "food_id": "mi-trung-nau-chin",
+        "grams": 190
+      },
+      {
+        "food_id": "bo-hong-nuong",
+        "grams": 90
+      },
+      {
+        "food_id": "cai-thia-luoc",
+        "grams": 60
+      },
+      {
+        "food_id": "hanh-tay-tuoi",
+        "grams": 15
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 10
+      },
+      {
+        "food_id": "usda-174277",
+        "grams": 5
+      }
+    ],
+    "portions": [
+      {
+        "unit": "đĩa",
+        "grams": 370
+      }
+    ],
+    "options": [
+      {
+        "id": "it-mi",
+        "name_vi": "Ít mì",
+        "ingredients": [
+          {
+            "food_id": "mi-trung-nau-chin",
+            "grams": -60
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Luộc mì trứng và để ráo. Thái bò và rau vừa ăn.",
+      "Xào nhanh bò với hành tây, cho cải thìa vào đảo.",
+      "Thêm mì, đảo với nước tương rồi dọn nóng."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "salad-uc-ga",
+    "name_vi": "Salad ức gà",
+    "aliases": [
+      "salad uc ga",
+      "xà lách gà"
+    ],
+    "ingredients": [
+      {
+        "food_id": "uc-ga-nuong",
+        "grams": 150
+      },
+      {
+        "food_id": "xa-lach-bup-tuoi",
+        "grams": 80
+      },
+      {
+        "food_id": "dua-leo",
+        "grams": 50
+      },
+      {
+        "food_id": "usda-170457",
+        "grams": 30
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 10
+      },
+      {
+        "food_id": "chanh-xanh-tuoi",
+        "grams": 10
+      }
+    ],
+    "portions": [
+      {
+        "unit": "tô",
+        "grams": 330
+      }
+    ],
+    "options": [
+      {
+        "id": "khong-sot-tron",
+        "name_vi": "Không sốt trộn",
+        "ingredients": [
+          {
+            "food_id": "dau-hat-cai",
+            "grams": -10
+          },
+          {
+            "food_id": "chanh-xanh-tuoi",
+            "grams": -10
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Nướng ức gà cho chín và thái lát.",
+      "Rửa, để ráo xà lách, dưa leo và cà chua rồi cắt vừa ăn.",
+      "Xếp gà lên rau và rưới hỗn hợp dầu với nước chanh."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "sua-chua-yen-mach",
+    "name_vi": "Sữa chua yến mạch",
+    "aliases": [
+      "sua chua yen mach",
+      "yogurt oats"
+    ],
+    "ingredients": [
+      {
+        "food_id": "sua-chua-nguyen-kem",
+        "grams": 150
+      },
+      {
+        "food_id": "usda-173904",
+        "grams": 40
+      },
+      {
+        "food_id": "chuoi",
+        "grams": 60
+      }
+    ],
+    "portions": [
+      {
+        "unit": "tô",
+        "grams": 250
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Trộn yến mạch cán với sữa chua.",
+      "Để hỗn hợp trong ngăn mát cho yến mạch mềm.",
+      "Thái chuối, xếp lên trên và trộn khi ăn."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. Yến mạch cân khô trước khi trộn sữa chua.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "hu-tieu-kho",
+    "name_vi": "Hủ tiếu khô",
+    "aliases": [
+      "hu tieu kho",
+      "hủ tíu trộn"
+    ],
+    "ingredients": [
+      {
+        "food_id": "bun-gao",
+        "grams": 180
+      },
+      {
+        "food_id": "than-heo-kho",
+        "grams": 60
+      },
+      {
+        "food_id": "tom-nau-bang-nhiet-am",
+        "grams": 35
+      },
+      {
+        "food_id": "usda-169957",
+        "grams": 35
+      },
+      {
+        "food_id": "usda-174277",
+        "grams": 15
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 10
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 5
+      },
+      {
+        "food_id": "xa-lach-bup-tuoi",
+        "grams": 10
+      }
+    ],
+    "portions": [
+      {
+        "unit": "tô",
+        "grams": 350
+      }
+    ],
+    "options": [
+      {
+        "id": "it-hu-tieu",
+        "name_vi": "Ít hủ tiếu",
+        "ingredients": [
+          {
+            "food_id": "bun-gao",
+            "grams": -60
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Chần hủ tiếu và giá đã nấu chín, để thật ráo.",
+      "Làm nóng tôm và thịt, thái thịt thành lát.",
+      "Trộn sợi với nước tương, đường và dầu, thêm thịt, tôm và rau."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. Dùng sợi gạo chín đại diện hủ tiếu. Giá đỗ xanh đối chiếu USDA 169957.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "dau-phu-sot-ca",
+    "name_vi": "Đậu phụ sốt cà",
+    "aliases": [
+      "dau phu sot ca",
+      "đậu hũ sốt cà chua"
+    ],
+    "ingredients": [
+      {
+        "food_id": "dau-phu",
+        "grams": 150
+      },
+      {
+        "food_id": "usda-170457",
+        "grams": 50
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 10
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 5
+      },
+      {
+        "food_id": "hanh-la-tuoi",
+        "grams": 5
+      }
+    ],
+    "portions": [
+      {
+        "unit": "đĩa",
+        "grams": 220
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Cắt đậu phụ thành miếng, áp chảo cho mặt vàng nhẹ.",
+      "Xào cà chua đến mềm, nêm nước mắm và đun thành sốt sệt.",
+      "Om đậu trong sốt một lúc rồi rắc hành lá."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "thit-luoc-cham-mam",
+    "name_vi": "Thăn heo luộc chấm mắm",
+    "aliases": [
+      "thit luoc cham mam",
+      "thịt heo luộc chấm nước mắm",
+      "thịt luộc chấm mắm"
+    ],
+    "ingredients": [
+      {
+        "food_id": "usda-168231",
+        "grams": 120
+      },
+      {
+        "food_id": "dua-leo",
+        "grams": 20
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 10
+      }
+    ],
+    "portions": [
+      {
+        "unit": "đĩa",
+        "grams": 150
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Luộc thịt heo đến chín, cân phần ăn được sau khi để ráo.",
+      "Cắt thịt thành lát, rửa và thái dưa leo.",
+      "Dọn thịt với dưa leo và phần nước mắm dùng để chấm."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. USDA 168231 đại diện thăn heo nạc đã nấu bằng nhiệt ẩm, cân sau khi để ráo.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "ca-kho-to",
+    "name_vi": "Cá kho tộ",
+    "aliases": [
+      "ca kho to",
+      "cá basa kho tiêu"
+    ],
+    "ingredients": [
+      {
+        "food_id": "ca-da-tron-my-nuong",
+        "grams": 120
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 12
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 10
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 8
+      },
+      {
+        "food_id": "usda-170931",
+        "grams": 1
+      }
+    ],
+    "portions": [
+      {
+        "unit": "phần",
+        "grams": 151
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Làm ráo cá basa, rắc tiêu và ướp với nước mắm, đường.",
+      "Kho cá với dầu tới khi chín, nước kho sệt lại.",
+      "Bỏ xương rồi cân phần cá và nước kho ăn cùng."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "canh-chua-ca",
+    "name_vi": "Canh chua cá",
+    "aliases": [
+      "canh chua ca",
+      "canh chua miền Nam"
+    ],
+    "ingredients": [
+      {
+        "food_id": "ca-da-tron-my-nuong",
+        "grams": 60
+      },
+      {
+        "food_id": "usda-170457",
+        "grams": 40
+      },
+      {
+        "food_id": "dua",
+        "grams": 30
+      },
+      {
+        "food_id": "usda-169957",
+        "grams": 20
+      },
+      {
+        "food_id": "usda-173647",
+        "grams": 140
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 10
+      }
+    ],
+    "portions": [
+      {
+        "unit": "chén",
+        "grams": 300
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Đun cà chua và dứa trong nước dùng từ phần nước đã định.",
+      "Cho cá vào nấu chín, thêm giá và nước mắm ở cuối.",
+      "Múc cả nước canh, rau và thịt cá đã bỏ xương vào chén."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. Phần cá đã bỏ xương. Tính cả lượng nước canh thực dùng.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "trung-ran-thit",
+    "name_vi": "Trứng rán thịt",
+    "aliases": [
+      "trung ran thit",
+      "trứng chiên thịt bằm"
+    ],
+    "ingredients": [
+      {
+        "food_id": "trung-ga-song",
+        "grams": 100
+      },
+      {
+        "food_id": "usda-167903",
+        "grams": 50
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 10
+      },
+      {
+        "food_id": "hanh-la-tuoi",
+        "grams": 5
+      }
+    ],
+    "portions": [
+      {
+        "unit": "đĩa",
+        "grams": 165
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Xào thịt băm tới chín rồi để ráo.",
+      "Đánh trứng cùng thịt và hành lá.",
+      "Rán với dầu trên chảo cho tới khi trứng đông và vàng cả hai mặt."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "tom-rim",
+    "name_vi": "Tôm rim",
+    "aliases": [
+      "tom rim",
+      "tôm rang mặn"
+    ],
+    "ingredients": [
+      {
+        "food_id": "tom-nau-bang-nhiet-am",
+        "grams": 110
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 10
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 8
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 7
+      },
+      {
+        "food_id": "hanh-tim-tuoi",
+        "grams": 5
+      }
+    ],
+    "portions": [
+      {
+        "unit": "đĩa",
+        "grams": 140
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Phi hành tím với dầu rồi đảo tôm cho nóng đều.",
+      "Thêm nước mắm và đường, rim lửa nhỏ tới khi sốt bám tôm.",
+      "Bỏ vỏ và đầu nếu có, cân tôm cùng phần sốt ăn được."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "com-dau-nhoi-thit",
+    "name_vi": "Cơm đậu nhồi thịt",
+    "aliases": [
+      "com dau nhoi thit",
+      "cơm đậu hũ nhồi thịt sốt cà"
+    ],
+    "ingredients": [
+      {
+        "food_id": "com-trang",
+        "grams": 180
+      },
+      {
+        "food_id": "dau-phu",
+        "grams": 100
+      },
+      {
+        "food_id": "usda-167903",
+        "grams": 60
+      },
+      {
+        "food_id": "usda-170457",
+        "grams": 50
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 10
+      },
+      {
+        "food_id": "nuoc-mam",
+        "grams": 10
+      }
+    ],
+    "portions": [
+      {
+        "unit": "phần",
+        "grams": 410
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Xẻ miếng đậu phụ, nhồi thịt băm rồi áp chảo cho nhân chín hoàn toàn.",
+      "Nấu sốt cà chua với nước mắm, cho đậu vào om nhẹ.",
+      "Cân miếng đậu đã nhồi cùng sốt rồi dọn với cơm."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "com-ga-ro-ti",
+    "name_vi": "Cơm gà rô ti",
+    "aliases": [
+      "com ga ro ti",
+      "cơm gà roti"
+    ],
+    "ingredients": [
+      {
+        "food_id": "com-trang",
+        "grams": 190
+      },
+      {
+        "food_id": "usda-173625",
+        "grams": 130
+      },
+      {
+        "food_id": "dua-leo",
+        "grams": 50
+      },
+      {
+        "food_id": "usda-174277",
+        "grams": 10
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 10
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 10
+      }
+    ],
+    "portions": [
+      {
+        "unit": "phần",
+        "grams": 400
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Áp chảo đùi gà tới khi vàng. Cân phần thịt và da sau khi bỏ xương.",
+      "Rim gà với nước tương và đường cho nước sốt sệt lại.",
+      "Dọn cùng cơm và dưa leo, chan lượng sốt thực tế dùng."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "com-ca-hoi-teriyaki",
+    "name_vi": "Cơm cá hồi teriyaki",
+    "aliases": [
+      "com ca hoi teriyaki",
+      "bento cá hồi"
+    ],
+    "ingredients": [
+      {
+        "food_id": "com-trang",
+        "grams": 180
+      },
+      {
+        "food_id": "ca-hoi-dai-tay-duong-nuoi-nuong",
+        "grams": 100
+      },
+      {
+        "food_id": "sup-lo-xanh-luoc",
+        "grams": 60
+      },
+      {
+        "food_id": "usda-174277",
+        "grams": 15
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 10
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 5
+      }
+    ],
+    "portions": [
+      {
+        "unit": "hộp",
+        "grams": 370
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Nấu nước tương với đường tới khi hơi sánh.",
+      "Áp chảo cá hồi với dầu, quét sốt lên mặt cá chín.",
+      "Dọn cá với cơm trắng và bông cải luộc."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. Sốt kiểu teriyaki tự nấu từ nước tương và đường.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "banh-mi-cha-ca",
+    "name_vi": "Bánh mì chả cá",
+    "aliases": [
+      "banh mi cha ca",
+      "bánh mì chả cá rô phi"
+    ],
+    "ingredients": [
+      {
+        "food_id": "banh-mi-kieu-phap",
+        "grams": 80
+      },
+      {
+        "food_id": "usda-175176",
+        "grams": 60
+      },
+      {
+        "food_id": "trung-ga-song",
+        "grams": 6
+      },
+      {
+        "food_id": "usda-169714",
+        "grams": 5
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 4
+      },
+      {
+        "food_id": "dua-leo",
+        "grams": 20
+      },
+      {
+        "food_id": "rau-mui-tuoi",
+        "grams": 5
+      },
+      {
+        "food_id": "usda-174277",
+        "grams": 10
+      }
+    ],
+    "portions": [
+      {
+        "unit": "ổ",
+        "grams": 190
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Xay cá rô phi bỏ xương với bột gạo, trứng và nước tương rồi áp chảo miếng chả cho chín.",
+      "Rửa, để ráo dưa leo và rau mùi rồi thái mỏng dưa.",
+      "Rạch ổ bánh mì, kẹp chả cá và rau vào ăn ngay."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. Miếng chả cá làm từ cá rô phi, trứng và bột gạo; dầu là lượng giữ lại khi áp chảo.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "chao-suon",
+    "name_vi": "Cháo sườn",
+    "aliases": [
+      "chao suon",
+      "cháo sườn Hà Nội"
+    ],
+    "ingredients": [
+      {
+        "food_id": "chao-trang",
+        "grams": 280
+      },
+      {
+        "food_id": "usda-167854",
+        "grams": 50
+      },
+      {
+        "food_id": "hanh-la-tuoi",
+        "grams": 5
+      },
+      {
+        "food_id": "hanh-tim-tuoi",
+        "grams": 5
+      },
+      {
+        "food_id": "dau-hat-cai",
+        "grams": 10
+      }
+    ],
+    "portions": [
+      {
+        "unit": "chén",
+        "grams": 350
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Nấu cháo trắng đến khi hạt gạo nở mềm.",
+      "Ninh sườn cho mềm, gỡ xương rồi cân phần thịt ăn được.",
+      "Trộn thịt vào cháo, rắc hành lá và hành phi."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. Cân sườn chín đã gỡ xương. Dầu đi cùng hành phi.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "nuoc-cam-ep",
+    "name_vi": "Nước cam ép",
+    "aliases": [
+      "nuoc cam ep",
+      "cam vắt",
+      "nước cam vắt"
+    ],
+    "ingredients": [
+      {
+        "food_id": "usda-169098",
+        "grams": 240
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 10
+      }
+    ],
+    "portions": [
+      {
+        "unit": "ly",
+        "grams": 250
+      }
+    ],
+    "options": [
+      {
+        "id": "khong-duong",
+        "name_vi": "Không đường thêm",
+        "ingredients": [
+          {
+            "food_id": "duong-cat",
+            "grams": -10
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Rửa cam, bổ đôi rồi vắt lấy nước.",
+      "Lọc hạt và cân phần nước cam dùng.",
+      "Khuấy lượng đường đã chọn và làm mát trước khi uống."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. Khẩu phần chuẩn có đường thêm, có tuỳ chọn bỏ đường.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "tra-sua-o-long",
+    "name_vi": "Trà sữa ô long",
+    "aliases": [
+      "tra sua o long",
+      "oolong milk tea"
+    ],
+    "ingredients": [
+      {
+        "food_id": "usda-2710492",
+        "grams": 200
+      },
+      {
+        "food_id": "sua-bo-nguyen-kem-bo-sung-vitamin-d",
+        "grams": 70
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 30
+      }
+    ],
+    "portions": [
+      {
+        "unit": "ly",
+        "grams": 300
+      }
+    ],
+    "options": [
+      {
+        "id": "it-duong",
+        "name_vi": "Ít đường",
+        "ingredients": [
+          {
+            "food_id": "duong-cat",
+            "grams": -15
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Ủ trà ô long rồi lọc lá.",
+      "Hòa đường vào trà còn ấm và thêm sữa tươi.",
+      "Làm lạnh và đong phần uống trước khi thêm đá."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. Dùng trà ô long pha FNDDS 2710492, chưa tính đá.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "sua-tuoi-tran-chau-duong-den",
+    "name_vi": "Sữa tươi trân châu đường đen",
+    "aliases": [
+      "sua tuoi tran chau duong den",
+      "sữa tươi đường đen"
+    ],
+    "ingredients": [
+      {
+        "food_id": "sua-bo-nguyen-kem-bo-sung-vitamin-d",
+        "grams": 215
+      },
+      {
+        "food_id": "usda-169717",
+        "grams": 20
+      },
+      {
+        "food_id": "usda-173647",
+        "grams": 35
+      },
+      {
+        "food_id": "usda-168833",
+        "grams": 30
+      }
+    ],
+    "portions": [
+      {
+        "unit": "ly",
+        "grams": 300
+      }
+    ],
+    "options": [],
+    "suggestible": false,
+    "steps": [
+      "Nấu trân châu cho mềm, chắt bớt nước rồi cân phần trân châu chín.",
+      "Nấu đường nâu với ít nước tới khi thành si-rô, trộn cùng trân châu.",
+      "Cho trân châu vào ly, rót sữa và đong phần dùng."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. 20 g trân châu cân khô; 35 g nước ước tính giữ lại trong hạt và si-rô. Chưa tính đá.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
+  },
+  {
+    "id": "tra-vai",
+    "name_vi": "Trà vải",
+    "aliases": [
+      "tra vai",
+      "trà vải quả tươi"
+    ],
+    "ingredients": [
+      {
+        "food_id": "usda-173227",
+        "grams": 220
+      },
+      {
+        "food_id": "vai-tuoi",
+        "grams": 55
+      },
+      {
+        "food_id": "duong-cat",
+        "grams": 25
+      }
+    ],
+    "portions": [
+      {
+        "unit": "ly",
+        "grams": 300
+      }
+    ],
+    "options": [
+      {
+        "id": "it-duong",
+        "name_vi": "Ít đường",
+        "ingredients": [
+          {
+            "food_id": "duong-cat",
+            "grams": -12
+          }
+        ]
+      }
+    ],
+    "suggestible": false,
+    "steps": [
+      "Pha trà đen rồi hòa đường khi trà còn ấm.",
+      "Bóc vải, bỏ hạt và để riêng phần thịt quả.",
+      "Cho vải vào trà đã nguội, đong cả trà và quả trong phần uống."
+    ],
+    "source": "Bản nháp Nyxara Fit, chờ người duyệt. Gram ước tính; dinh dưỡng theo USDA FoodData Central. Dùng vải tươi bỏ hạt, cân cả trà và quả, chưa tính đá.",
+    "review": {
+      "status": "draft",
+      "reviewer_note": ""
+    }
   }
 ]
