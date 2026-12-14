@@ -173,12 +173,14 @@ async def test_guide_metrics(monkeypatch, capsys):
         (question, set()),
     ))
     retriever = ExerciseRetriever(None, AsyncMock(score=AsyncMock(return_value=[2, 2])))
-    model = FakeLLM(WALL_REPLY, '{"supported":false}', WALL_REPLY, LLMUnavailable())
+    model = FakeLLM(WALL_REPLY, WALL_REPLY)
+    judge = FakeLLM('{"supported":true}', '{"supported":false}', LLMUnavailable())
     model.model = "fake"
-    await evaluation.evaluate_guides(retriever, catalog, model)
+    await evaluation.evaluate_guides(retriever, catalog, model, judge=judge)
     output = " ".join(capsys.readouterr().out.split())
     assert "context_precision 0.500 (1/2)" in output
     assert "context_recall 0.500 (1/2)" in output
-    assert "faithfulness 0.000 (0/1)" in output
-    assert "faithfulness_model 0.000 (0/1)" in output
+    assert "faithfulness 0.000 (0/2)" in output
+    assert "faithfulness_model 0.000 (0/2)" in output
+    assert "answer_relevancy 1.000 (1/1)" in output
     assert "1 ý chưa chấm được" in output

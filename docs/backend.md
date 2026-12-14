@@ -309,13 +309,14 @@ giữ bảng xếp hạng golden-v1 và cộng tử, mẫu trên toàn bộ gold
 |---|---|
 | `context_precision` | Số đoạn đúng nhãn / số đoạn được chọn |
 | `context_recall` | Số đoạn đúng nhãn / số đoạn cần theo nhãn |
-| `faithfulness` | Số nhận định có bằng chứng / số nhận định chấm được |
+| `faithfulness` | Số nhận định có bằng chứng / tổng số nhận định đã trả |
 | `faithfulness_model` | Cùng cách tính sau khi loại các câu trích nguyên văn |
 | `refusal` | Số câu từ chối đúng / số câu không có đáp án trong kho |
+| `answer_relevancy` | Tỷ lệ câu trả lời đúng trọng tâm trên các câu có nhãn dương, tính câu bị từ chối vào mẫu số và báo riêng lượt thiếu điểm chấm |
 
-Câu trích nguyên văn được đối chiếu trực tiếp. Câu diễn giải được chấm bằng lượt gọi riêng của cùng model, kèm
-mục và đoạn gốc. CLI báo riêng số ý chưa chấm được và in `N/A` khi mẫu số bằng 0. Khi chỉ chạy câu mẫu,
-điểm `faithfulness` không đo chất lượng diễn giải. Đối chiếu kết quả với người biên tập trước khi duyệt beta.
+Câu trích nguyên văn được đối chiếu trực tiếp. Model chấm nhận dữ liệu từ câu giả, kèm mục và đoạn gốc khi chấm nhận định.
+Bộ đo chung giữ cùng model chấm cho mọi cột. CLI báo riêng số ý chưa chấm được và in `N/A` khi mẫu số bằng 0.
+Xem `faithfulness_model` để biết có bao nhiêu nhận định diễn giải được chấm, rồi đối chiếu mẫu với người biên tập trước khi duyệt beta.
 
 ## API đăng ký nhắc tập trên web
 
@@ -347,6 +348,56 @@ Chạy `python -m app.presentation.cli.seed_usda` trong container backend sau kh
 - Khi ghi sau khi xem trước ảnh, gửi lại `photo_review_id` cùng lựa chọn. Quan sát và mã xem trước có hiệu lực 24 giờ để dùng được với hàng đợi Expo. Để chia sẻ lần sửa, người dùng phải đồng ý riêng trên bản xem trước. Khi đó, gửi `share_corrections: true` và `photo_item_ids` gồm mã từng món giữ lại theo đúng thứ tự `items` tới `POST /meals/drafts` hoặc `POST /meals/log/selection`. Backend kiểm tra từng mã theo ảnh của hồ sơ, so món, hệ số, số phần, tuỳ chọn và lượng đã chọn. Chỉ món thay đổi mới có dòng trong `ai_photo_corrections`. Cờ `photo_first_changed` trên bữa chỉ so tên hoặc mã món đầu nếu còn giữ món đó. Khi không chia sẻ, cờ này là `null` và không lưu bản sửa.
 - Quản trị đã xác thực hai bước dùng `GET /admin/dish-candidates`, `PUT /admin/dish-candidates/{key}` với `{"approved":true}` hoặc `false`, và `GET /admin/dish-photo-quality`. Cả danh sách và thao tác duyệt đều yêu cầu đủ năm hồ sơ độc lập. Món duyệt chuyển vào kho chuẩn theo khẩu phần trung vị. Mọi tiến trình API đọc các món đã duyệt từ Postgres ở yêu cầu kế tiếp. Phiên bản kho tải về và khóa cache nhận diện ảnh cùng đổi khi kho thay đổi. Thống kê ảnh chỉ trả tổng, số lần đổi, tỉ lệ và cờ vượt 30% trong bảy ngày.
 - Chạy riêng E7 bằng `python -m app.presentation.cli.eval_dish_estimates`. `make eval` nối E7 qua điểm vào `eval_coach` hiện có khi bật model. Cần seed USDA trước. E7 đi thẳng qua bộ phân tích, bỏ cache và loại món đang đo khỏi danh sách ví dụ.
+
+## Đo và so sánh model
+
+Trong container backend của project Podman riêng, migrate Postgres và chạy `python -m app.presentation.cli.seed_usda`
+với model embedding dùng để đo. Gắn `data/fixtures` và thư mục `/home/nnkienn/nyxara-fit-eval/` chỉ đọc vào
+`/workspace/data/fixtures` và `/eval-data`. Có thể truyền `--report` trỏ tới thư mục kết quả có quyền ghi hoặc chuyển
+stdout ra file trên máy chủ.
+
+```sh
+python -m app.presentation.cli.eval_ai --root /eval-data \
+  --local-chat-model qwen3-vl:4b-instruct --report /output/do-ai.md
+```
+
+- Lệnh chạy E1/E4, coach, RAG, E2, ảnh Nutrition5k/E6 khi có manifest, và E7 khi có chỉ mục USDA. Dùng `--revision` để
+  gắn mã nguồn của lần chạy. Bảng xuất điểm, mẫu số, dữ liệu thiếu, độ trễ, token và chi phí có giá cấu hình.
+- Chọn Ollama qua `LLM_LOCAL_BASE_URL`, `LLM_CHAT_MODEL`, `LLM_VISION_MODEL` và `LLM_EMBEDDING_MODEL`. Đặt
+  `LLM_RERANK_URL` cho cross-encoder. Mỗi cờ `--local-chat-model` thêm một cột, dùng chung model ảnh cấu hình.
+  `--judge-model` chọn model Ollama chấm cố định, mặc định lấy `LLM_CHAT_MODEL`.
+- Thêm `--backup` để đo `LLM_BACKUP_MODEL` và lặp `--backup-model TÊN_MODEL` để so thêm model cùng endpoint
+  đã được duyệt. Cột API dùng model của cột cho cả chat và ảnh công khai. Muốn đổi nhà cung cấp, chạy lại với bộ
+  `LLM_BACKUP_*` của nhà cung cấp đó và giữ nguyên tập, kho, embedding và model chấm. Hạn mức lượt API tính chung trong
+  mỗi lần chạy. Khoá đọc từ env và báo cáo chỉ in tên model. E6 chỉ chạy qua Ollama local.
+- `--offline` đo phần dùng code và mẫu cố định. `--check` trả mã 1 khi mọi cột đều trượt hoặc thiếu cổng đo tự động.
+  Cổng này kiểm chất lượng trên bộ đo, còn duyệt beta cần đối chiếu thêm ca tác dụng phụ, quyền, hủy kết nối, người chấm Việt và
+  thời gian từ chụp đến lưu theo đặc tả. [Ngưỡng duyệt](product/04-ky-thuat-ai.md#7-bộ-đo-và-ngưỡng-duyệt--o)
+
+### Nhập bộ ảnh
+
+Nutrition5k dùng ảnh RGB góc trên từ giao hai split test RGB/depth công bố, hai file nhãn quán ăn và mã đĩa gốc.
+Giữ ba nhóm tệp `dish_ids/splits/`, `metadata/` và `imagery/realsense_overhead/<dish_id>/rgb.png` dưới
+`/home/nnkienn/nyxara-fit-eval/nutrition5k/`. Chỉ lưu tập con và tệp nhãn bên ngoài Git. Ảnh gốc giữ nguyên, bản
+gửi model được làm sạch trong bộ nhớ. Nguồn do Quin Thames và cộng sự, Google Research, công bố tại CVPR 2021. [Nutrition5k](https://github.com/google-research-datasets/Nutrition5k#license--contact) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [Bài báo](https://openaccess.thecvf.com/content/CVPR2021/html/Thames_Nutrition5k_Towards_Automatic_Nutritional_Understanding_of_Generic_Food_CVPR_2021_paper.html)
+
+Đặt ảnh E6 và `e6.csv` trong thư mục `photos/` của bộ đo. Mỗi dòng dùng một bữa độc lập, ảnh chụp khi đã
+trừ bì và cân phần ăn được. Các cột bắt buộc là `image,group,grams,kcal,dishes`. `image` là đường dẫn tương đối
+tới ảnh JPEG/PNG/WebP. `group` nhận `single`, `multi`, `other`, `hard` hoặc `negative`. `dishes` chứa các mã món
+cách nhau bằng khoảng trắng, dùng `other` cho món ngoài kho. Điền `kcal` từ công thức đã kiểm, để trống nếu chỉ biết gram.
+Ảnh âm để trống cả ba cột đáp án và dùng cột `negative_kind` với `non_food`, `menu`, `blurred` hoặc `instruction`.
+
+Cột JSON `options` chứa mảng tuỳ chọn cho từng món. Cột JSON `confirmed` chứa các lựa chọn đã chỉnh theo thứ tự
+món, dùng hợp đồng `DishSelection`. Ví dụ minh họa một món ngoài kho đã cân có lựa chọn
+`[{"dish_id":"other","size":"medium","quantity":1,"grams":180}]`. Gán nhóm và đánh dấu bữa theo ảnh thực tế trước khi đo.
+
+Chạy lệnh nhập với thư mục tương ứng có quyền ghi. Lệnh kiểm ảnh, trùng checksum, nhãn và đường dẫn rồi tạo
+`manifest.json`, yêu cầu phiên bản đầu ra mới khi file đã tồn tại. Các ảnh E6, nhãn và manifest nằm ngoài Git.
+
+```sh
+python -m app.presentation.cli.eval_photos /eval-data/nutrition5k --nutrition5k
+python -m app.presentation.cli.eval_photos /eval-data/photos
+```
 
 ## Theo dõi AI và phản hồi
 
