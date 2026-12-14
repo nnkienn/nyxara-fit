@@ -64,13 +64,19 @@ class FoodSearch:
         return None
 
     # nnkienn: khớp chữ sau chuẩn hóa dấu: trùng nguyên tên trước, chứa cụm từ sau
-    def lexical(self, text: str) -> tuple[list[str], list[str]]:
+    def lexical(
+        self, text: str, *, whole_words: bool = False,
+    ) -> tuple[list[str], list[str]]:
         needle = " ".join(terms(text))
         if not needle:
             return [], []
         exact = [key for key, names in self.normalized.items() if needle in names]
-        partial = [key for key, names in self.normalized.items()
-                   if key not in exact and any(needle in name for name in names)]
+        partial = [
+            key for key, names in self.normalized.items()
+            if key not in exact and any(
+                f" {needle} " in f" {name} " if whole_words else needle in name for name in names
+            )
+        ]
         return exact, partial
 
     # nnkienn: món gần nghĩa luôn cần người dùng chọn trước khi backend dùng nhãn calo
@@ -80,14 +86,15 @@ class FoodSearch:
         keys, _ = await self.ranked(text, limit, offset, allow_backup=allow_backup)
         return keys
 
-    # nnkienn: giữ độ chắc của lượt tra đầu để chỉ sửa truy vấn yếu
+    # nnkienn: khi ghi chữ chỉ khớp trọn từ để “gà” không lấy cả “gạo”
     async def ranked(
         self, text: str, limit: int, offset: int = 0, *, allow_backup: bool = False,
+        whole_words: bool = False,
     ) -> tuple[list[str], bool]:
-        exact, partial = self.lexical(text)
-        matches = exact + partial
         if not terms(text):
             return [], False
+        exact, partial = self.lexical(text, whole_words=whole_words)
+        matches = exact + partial
         if (self.embedder is None or len(matches) >= offset + limit
                 or (self.reserve_backup_query is not None and not allow_backup)):
             return matches[offset:offset + limit], bool(exact)

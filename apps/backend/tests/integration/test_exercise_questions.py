@@ -1,9 +1,8 @@
-
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from app.application.coach import GuideClaim, write_guide
+from app.application.coach import GuideClaim, guide_answer, supported_claim, write_guide
 from app.application.training.exercise_graph import related_passages
 from app.application.training.exercise_guidance import retrieve_guide
 from app.application.training.exercise_retrieval import (
@@ -19,7 +18,13 @@ from app.domain.health.safety import has_urgent_signal
 from app.domain.ports.llm import LLMUnavailable, ToolReply
 from app.infrastructure.adapters.exercises.catalog import load_catalog
 from app.infrastructure.adapters.llm.fake import FakeLLM
-from app.presentation.cli.eval_exercise_retrieval import faithful
+from app.presentation.cli import eval_exercise_retrieval as evaluation
+
+WALL_CLAIM = GuideClaim(
+    id="wall-push-up:steps", evidence="Đặt hai tay vào tường chắc ngang ngực.",
+    text="Bạn đặt hai tay ngang ngực lên tường nhé.",
+)
+WALL_REPLY = ToolReply('{"claims":[' + WALL_CLAIM.model_dump_json() + ']}')
 
 
 # nnkienn: test RRF theo ví dụ công thức và lọc từ khóa tiếng Việt không dấu
@@ -107,14 +112,73 @@ async def test_guide_crag_claims():
     question = "Chống đẩy tường làm sao?"
     context = await retrieve_guide(retriever, catalog, question)
     source, = context.sources
-    claim = GuideClaim(id=source.id, evidence="Đặt hai tay vào tường chắc ngang ngực.",
-                       text="Bạn đặt hai tay ngang ngực lên tường nhé.")
-    valid = '{"claims":[' + claim.model_dump_json() + ']}'
-    model = FakeLLM(ToolReply(valid.replace(source.id, "fake:steps")), ToolReply(valid))
-    assert await write_guide(context, question, model) == [claim]
+    model = FakeLLM(ToolReply(WALL_REPLY.text.replace(source.id, "fake:steps")), WALL_REPLY)
+    assert await write_guide(context, question, model) == [WALL_CLAIM]
     assert len(model.calls) == 2 and "fake:steps" in model.calls[1].prompt
     judge = FakeLLM('{"supported":true}', '{"supported":false}')
-    assert await faithful(claim, source, judge)
-    unsupported = claim.model_copy(update={"text": "Đặt tay trên đầu."})
-    assert not await faithful(unsupported, source, judge)
-    assert not await faithful(unsupported, source, None)
+    assert await evaluation.faithful(WALL_CLAIM, source, judge)
+    unsupported = WALL_CLAIM.model_copy(update={"text": "Đặt tay trên đầu."})
+    assert not await evaluation.faithful(unsupported, source, judge)
+    assert await evaluation.faithful(unsupported, source, None) is None
+
+
+# nnkienn: sửa riêng vế mơ hồ, không tự lấy đoạn chưa chấm khi lần tra lại lỗi
+@pytest.mark.anyio
+async def test_guide_two_sections_and_retry():
+    catalog = load_catalog(FIXTURE_DIRECTORY / "exercises.json")
+    rank = AsyncMock(side_effect=[[3, 3], [0, 0], [2, 2], [0, 0], LLMUnavailable()])
+    retriever = ExerciseRetriever(None, AsyncMock(score=rank))
+    question = "Cách tập và lỗi khi chống đẩy tường?"
+    context = await retrieve_guide(retriever, catalog, question)
+    steps, mistake = context.sources
+    assert (steps.id, mistake.id) == ("wall-push-up:steps", "wall-push-up:mistake")
+    assert context.ranked and rank.await_count == 3
+    assert rank.await_args_list[1].args[0] != rank.await_args_list[2].args[0]
+    assert not (await retrieve_guide(retriever, catalog, "Chống đẩy tường?")).sources
+    assert rank.await_count == 5
+    claim = GuideClaim(id=mistake.id, evidence=mistake.text, text="Bạn nên võng lưng.")
+    assert not supported_claim(claim, mistake)
+    assert supported_claim(claim.model_copy(update={"text": "Bạn tránh võng lưng nhé."}), mistake)
+    copied = GuideClaim(id=steps.id, evidence=steps.text, text=steps.text)
+    assert not supported_claim(copied, steps)
+
+
+# nnkienn: câu trả lời có tên, mục và mã đoạn, tôn trọng model báo thiếu căn cứ
+@pytest.mark.anyio
+async def test_guide_citation_and_abstention():
+    catalog = load_catalog(FIXTURE_DIRECTORY / "exercises.json")
+    question = "Chống đẩy tường làm sao?"
+    retriever = ExerciseRetriever(None, AsyncMock(score=AsyncMock(return_value=[2, 2])))
+    context = await retrieve_guide(retriever, catalog, question)
+    tools = Mock()
+    tools.guidance.guide_sources = AsyncMock(return_value=context)
+    model = FakeLLM(WALL_REPLY, ToolReply('{"claims":[]}'))
+    answer = await guide_answer(tools, question, False, model)
+    assert answer.message == (
+        "Chống đẩy vào tường · Cách tập — Bạn đặt hai tay ngang ngực lên tường nhé."
+    )
+    assert answer.sources == context.sources
+    missing = await guide_answer(tools, question, False, model)
+    assert missing.status == "insufficient" and not missing.sources
+    assert len(model.calls) == 2
+
+
+# nnkienn: đối chiếu tử và mẫu, kể cả một câu sai nguồn và một lần bộ chấm gián đoạn
+@pytest.mark.anyio
+async def test_guide_metrics(monkeypatch, capsys):
+    catalog = load_catalog(FIXTURE_DIRECTORY / "exercises.json")
+    question = "Chống đẩy tường làm sao?"
+    monkeypatch.setattr(evaluation, "GOLDEN_V2", (
+        (question, {"wall-push-up:steps", "wall-push-up:mistake"}),
+        (question, set()),
+    ))
+    retriever = ExerciseRetriever(None, AsyncMock(score=AsyncMock(return_value=[2, 2])))
+    model = FakeLLM(WALL_REPLY, '{"supported":false}', WALL_REPLY, LLMUnavailable())
+    model.model = "fake"
+    await evaluation.evaluate_guides(retriever, catalog, model)
+    output = " ".join(capsys.readouterr().out.split())
+    assert "context_precision 0.500 (1/2)" in output
+    assert "context_recall 0.500 (1/2)" in output
+    assert "faithfulness 0.000 (0/1)" in output
+    assert "faithfulness_model 0.000 (0/1)" in output
+    assert "1 ý chưa chấm được" in output

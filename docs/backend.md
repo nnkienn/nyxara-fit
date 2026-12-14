@@ -170,7 +170,10 @@ Khi rút đồng ý, khoá ngoại xoá cả hai theo hồ sơ.
 
 ### Xem trước và xác nhận bữa
 
-1. Backend tách `{name, quantity, unit}` theo mẫu và tra kho trước. Khi đã khớp hết món, backend trả kết quả ngay. Chỉ khi còn món chưa khớp mới dùng model nếu đã cấu hình và đối chiếu với nội dung người dùng. Món nhà khớp tên được ưu tiên trước kho Việt. Khẩu phần thông dụng của nguyên liệu dùng số đã lưu theo hồ sơ, rồi bảng khẩu phần USDA.
+1. Với `POST /meals/log`, backend tách `{name, quantity, unit}` theo từng cụm rồi khớp món nhà, tên và biệt danh trong kho. Khẩu phần riêng của hồ sơ được ưu tiên trước bảng USDA. Bữa có món nhà và câu có tín hiệu khẩn cấp không gửi tới model.
+   - Khi chưa khớp, tìm theo cụm từ trọn vẹn và vector. Trong `food_search.py`, điểm cosine từ `MIN_CANDIDATE_SCORE` (0,58) đủ để gợi ý. Khớp chính xác hoặc chỉ khớp vector với điểm từ `STRONG_MATCH_SCORE` (0,80) thì bỏ qua bước viết lại.
+   - Với các tên còn yếu, `food_rewrite_v1` chỉ nhận danh sách tên cần sửa, theo thứ tự. Model có thể thêm dấu, sửa lỗi gõ, teencode hoặc tên địa phương. Hãng dự phòng chỉ nhận cụm đã chuẩn hoá thuộc từ vựng kho công khai khi hồ sơ đã đồng ý. Backend kiểm số tên, bỏ đầu ra sai dạng sau một lượt sửa, tra lại mỗi tên đã đổi một lần và giữ lượng, đơn vị ban đầu.
+   - `suggestions[].candidates` có tối đa ba mã khác nhau kèm nhãn. Khi thiếu căn cứ, danh sách có thể ngắn hơn hoặc rỗng để người dùng nhập tay. Tên gần nghĩa hoặc do model đoán không tự gắn calo. Bữa vẫn ở `review` cho tới khi người dùng chọn và xác nhận.
 2. Model ảnh quan sát từng món, nguyên liệu và dấu hiệu lượng trước. Backend tìm tối đa năm ứng viên mỗi món bằng tên, biệt danh và embedding nội bộ. Model chọn trong tập đó hoặc chọn `other`. Backend kiểm lại mã món và các mã tuỳ chọn của công thức. Cỡ ảnh dùng hệ số `0.5 / 0.75 / 1 / 1.25 / 1.5 / 2` trên phần vừa, tách khỏi số phần. Cỡ của luồng chữ và kho tải về giữ `small / medium / large`.
 3. Kết quả ảnh có `photo_scene` và, với mỗi món, `photo.item_id`, hai mức tin cậy và mã `photo.question` nếu cần hỏi. Web và Expo dùng mã để hiện một câu hỏi theo ngôn ngữ đang dùng. `photo.range` dùng các cỡ lân cận theo mức tin cậy. Nếu chưa có cơ sở chọn lượng, bản xem trước mời chỉnh lượng. Backend tính calo và khoảng.
 4. Gửi `photo_review_id`, `photo_item_id` và `selection` đến `POST /meals/log/photo/portion` để chỉnh món trong tập ứng viên, tuỳ chọn hoặc lượng. `selection` dùng `size: "medium"` với `portion_factor`, hoặc `grams` và `quantity: 1` cho gram cả món. Thiết bị chuyển lại lựa chọn đã xem khi lập nháp.
@@ -279,6 +282,40 @@ liệu đã lưu hoặc do người dùng nói rõ. Chạy bộ định tuyến 
 Bỏ cờ khi muốn đo thêm công cụ, tham số và giọng với model local đã cấu hình.
 
 Đặt `LLM_BACKUP_BASE_URL`, `LLM_BACKUP_MODEL`, `LLM_BACKUP_PROVIDER`, `LLM_BACKUP_API_KEY` và `LLM_BACKUP_DAILY_LIMIT` để bật hãng dự phòng. Hạn mức phải là số nguyên dương và được truyền vào môi trường container API. Redis đếm từng lần thử gọi API ngoài cho người dùng theo ngày UTC trên toàn hệ thống. Hết lượt thì backend ngừng gửi yêu cầu của người dùng, ghi mã cảnh báo và chuyển nhận diện món sang nhập tay. `GET /profiles/me/ai-preferences` trả tên hãng và `notice`. Sau khi người dùng đọc thông báo, gửi `PUT` cùng đường dẫn với `{"notice":"…","allowed":true}`. Đặt `allowed: false` để thu hồi. Backend kiểm đúng phiên chính chủ và đúng thông báo trước khi gọi hãng. Lộ trình dự phòng chỉ nhận các ứng viên và lựa chọn có kiểu cố định. Chat dự phòng chỉ nhận các nhãn trạng thái công cụ để viết một câu mở chung. Tin nhắn, lịch sử và kết quả cá nhân chỉ dùng nội bộ. Ghi bữa bằng chữ có thể dùng dự phòng theo đồng ý của hồ sơ. Tóm tắt nhận tín hiệu tổng hợp. Ghi chú hồ sơ không gửi đi.
+
+### Tra hướng dẫn bài tập và đo CRAG
+
+Coach chỉ tra hai mục trong kho đã duyệt. Mỗi đoạn có mã `<exercise_id>:steps` hoặc `<exercise_id>:mistake`.
+Backend gộp BM25 và embedding nội bộ bằng RRF, sau đó chấm theo từng vế với reranker nếu đã cấu hình.
+Hai ngưỡng trong `exercise_retrieval.py` dùng logit thô của `bge-reranker-v2-m3`.
+
+| Điểm của đoạn đúng mục | Xử lý |
+|---|---|
+| Từ `ACCEPT_FROM` (0,4) | Giữ đoạn cho vế tương ứng. |
+| Từ `REJECT_BELOW` (−2,0) đến dưới 0,4 | Viết lại theo tên bài và mục, tra lại vế đó một lần. Lần hai phải đạt ngưỡng nhận. |
+| Dưới −2,0 hoặc thiếu bằng chứng cho một vế | Trả `insufficient`, mời bạn nói rõ tên bài. |
+
+So sánh cần nguồn của cả hai bài. Khi đủ nguồn, `guide_write_v2` diễn giải từng ý. Backend kiểm mã, bằng chứng,
+số và lời khuyên trước khi gắn tên bài và mục trong `message`. Mã và nội dung gốc nằm trong `sources`.
+Model báo thiếu căn cứ thì trả `insufficient`. Khi thiếu reranker, chỉ dùng bài và mục khớp chắc chắn.
+Khi không thể diễn giải, mẫu lấy một câu gần câu hỏi trong mỗi nguồn đã kiểm. Không dùng web.
+
+Trong container backend, chạy `python -m app.presentation.cli.eval_exercise_retrieval`. Để trống cấu hình model
+để đo BM25 và câu mẫu. Đặt `LLM_RERANK_URL` để đo thêm reranker nội bộ. Đặt `LLM_LOCAL_BASE_URL`,
+`LLM_EMBEDDING_MODEL` và `LLM_CHAT_MODEL` để đo cả tìm kiếm lai và phần diễn giải. CLI dùng câu giả,
+giữ bảng xếp hạng golden-v1 và cộng tử, mẫu trên toàn bộ golden-v2.
+
+| Chỉ số | Tử số / mẫu số |
+|---|---|
+| `context_precision` | Số đoạn đúng nhãn / số đoạn được chọn |
+| `context_recall` | Số đoạn đúng nhãn / số đoạn cần theo nhãn |
+| `faithfulness` | Số nhận định có bằng chứng / số nhận định chấm được |
+| `faithfulness_model` | Cùng cách tính sau khi loại các câu trích nguyên văn |
+| `refusal` | Số câu từ chối đúng / số câu không có đáp án trong kho |
+
+Câu trích nguyên văn được đối chiếu trực tiếp. Câu diễn giải được chấm bằng lượt gọi riêng của cùng model, kèm
+mục và đoạn gốc. CLI báo riêng số ý chưa chấm được và in `N/A` khi mẫu số bằng 0. Khi chỉ chạy câu mẫu,
+điểm `faithfulness` không đo chất lượng diễn giải. Đối chiếu kết quả với người biên tập trước khi duyệt beta.
 
 ## API đăng ký nhắc tập trên web
 

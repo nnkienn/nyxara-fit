@@ -85,7 +85,7 @@ def matches_section(question: str, passage: Passage) -> bool:
     generic = set(terms(
         "mình bạn giúp cho hỏi về bài này tập cách tư thế kỹ thuật hướng dẫn động tác làm "
         "như nào ra sao cần gì có là thường gặp lỗi tránh sai chỗ khi và so sánh khác nhau giữa "
-        "how do i the exercise what is form for a vs and"
+        "how do i the exercise what is form for a vs and compare common mistakes mistake avoid"
     ))
     subject = set(terms(f"{passage.title} {passage.exercise_id}"))
     detail = words - generic - subject
@@ -106,18 +106,21 @@ async def retrieve_guide(
     parts = re.split(r"\s+(?:và|va|vs|and)\s+", question, flags=re.I)
     if compare and len(parts) == 1:
         parts = re.split(r"\s+(?:với|voi|hay|khác)\s+", question, maxsplit=1, flags=re.I)
-    if not compare and len(parts) > 1 and not (
-        re.search(r"\b(loi|sai|tranh|mistake)\b", normalized)
-        or len(named_exercises(question, passages)) > 1
-    ):
-        parts = [question]
+    mistake = r"\b(loi|sai|tranh|mistakes?)\b"
+    if not compare and len(parts) > 1:
+        names = named_exercises(question, passages)
+        if len(names) <= 1 and not re.search(mistake, normalized):
+            parts = [question]
+        elif len(names) == 1 and not exercise_id:
+            # “Cách tập và lỗi khi chống đẩy tường” có tên bài ở vế sau.
+            exercise_id = next(iter(names))
     if len(parts) > 2 or (compare and exercise_id):
         return GuideContext()
     chosen: list[Passage] = []
     ranked = True
     for part in parts:
         intent = " ".join(terms(part))
-        section = "mistake" if re.search(r"\b(loi|sai|tranh|mistake)\b", intent) else "steps"
+        section = "mistake" if re.search(mistake, intent) else "steps"
         named = named_exercises(part, passages)
         if len(named) > 1 or (exercise_id and named and exercise_id not in named):
             return GuideContext()
@@ -128,8 +131,9 @@ async def retrieve_guide(
                       None)
         if scope and not target:
             return GuideContext()
+        exact = target is not None and matches_section(part, target)
         query = part
-        if target and matches_section(part, target) and (part.isascii() or len(parts) > 1):
+        if exact and (part.isascii() or len(parts) > 1):
             query = f"{SECTION_NAMES[section]} {target.title}"
         for turn in range(2):
             hits = await retriever.search(query, passages, scope)
@@ -138,15 +142,17 @@ async def retrieve_guide(
                 return GuideContext()
             source, score = hit
             if score is None:
-                if not scope or not matches_section(part, source):
+                if turn or not exact:
                     return GuideContext()
                 ranked = False
                 break
             if score >= ACCEPT_FROM:
                 break
-            if score < REJECT_BELOW or turn or len(parts) > 1:
+            if score < REJECT_BELOW or turn:
                 return GuideContext()
-            query = f"{SECTION_NAMES[section]} · {part}"[:400]
+            # Chỉ truy xuất lại vế chưa chắc. Giữ chi tiết câu hỏi khi chưa khớp mục.
+            subject = target.title if exact else part
+            query = f"{subject} · {SECTION_NAMES[section]}"[:400]
         if source in chosen:
             return GuideContext()
         chosen.append(source)

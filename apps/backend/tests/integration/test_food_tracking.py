@@ -1,6 +1,7 @@
 import json
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
+from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
@@ -10,9 +11,14 @@ from PIL import Image
 from pydantic import ValidationError
 from test_meals import prepare_health, sign_in
 
+from app.application.nutrition.food_search import (
+    MIN_CANDIDATE_SCORE,
+    STRONG_MATCH_SCORE,
+    FoodSearch,
+)
 from app.config import Settings
 from app.domain.auth.accounts import Actor
-from app.domain.ports.llm import LLMUnavailable
+from app.domain.ports.llm import Embedder, LLMUnavailable
 from app.infrastructure.adapters.auth import rate_limiter
 from app.infrastructure.adapters.llm.fake import FakeLLM
 from app.presentation.api import main as api_main
@@ -98,9 +104,8 @@ async def test_model_meal_log_keeps_only_stated_numbers(auth_case):
     profile, headers = await sign_in(client, mail)
     await prepare_health(client, profile, headers)
     model = FakeLLM(
-        '{"items":[{"name":"cơm","quantity":1,"unit":"chén"},'
-        '{"name":"chuối","quantity":0.5,"unit":"quả"}]}',
-        '{"items":[{"name":"cơm","quantity":1,"unit":"chén"}]}',
+        '{"items":[{"name":"chuối","quantity":0.5,"unit":"quả"}]}',
+        '{"items":["chuối"]}',
     )
     client._transport.app.state.llm = model
     text = "trưa nay mình ăn 1 chén cơm với ít chuối"
@@ -109,8 +114,8 @@ async def test_model_meal_log_keeps_only_stated_numbers(auth_case):
     assert review["status"] == "review" and rice["amount_g"] == 158
     assert banana["food_id"] == "chuoi" and banana["quantity"] is None
     saved = (await client.post("/meals/log", headers=headers, json={"text": "1 chén cơm"})).json()
-    assert saved["status"] == "review" and model.calls[0].prompt == text
-    assert len(model.calls) == 1
+    assert saved["status"] == "review"
+    assert [json.loads(call.prompt) for call in model.calls] == [["ít chuối"], ["ít chuối"]]
     invalid = await client.post("/meals/log", headers=headers, json={"text": "a" * 121})
     assert invalid.status_code == 422
     assert saved["suggestions"][0]["amount_g"] == 158
@@ -518,9 +523,8 @@ async def test_text_meal_log_crag(auth_case):
     profile, headers = await sign_in(client, mail)
     await prepare_health(client, profile, headers)
     model = FakeLLM(
-        '{"items":[{"name":"chuối","quantity":2,"unit":"quả"},'
-        '{"name":"trứng luộc","quantity":150,"unit":"g"}]}',
-        '{"items":[{"name":"gà","quantity":99,"unit":"g"}]}',
+        '{"items":["trứng luộc"]}',
+        '{"items":["gà"]}',
     )
     client._transport.app.state.llm = model
 
@@ -542,5 +546,43 @@ async def test_text_meal_log_crag(auth_case):
     assert chicken["quantity"] == 80 and chicken["calories"] is None
     assert len({food["id"] for food in chicken["candidates"]}) == 3
     await preview("đau ngực, 1 chén cơm")
-    assert len(model.calls) == 2
+    assert [json.loads(call.prompt) for call in model.calls] == [["trng luoc"], ["gà"]]
+    assert all("gà" in " ".join([food["label"]["name"], *food["aliases"]]).lower()
+               for food in chicken["candidates"])
     assert (await client.get("/meals/today", headers=headers)).json()["total"] == 0
+
+
+# nnkienn: biên điểm vector, không bổ sung món thiếu căn cứ để đủ ba lựa chọn
+@pytest.mark.anyio
+async def test_food_search_score_boundaries():
+    embedder = AsyncMock(spec=Embedder)
+    search = FoodSearch({"a": ("Gạo",), "b": ("Gà luộc",)}, embedder)
+    search.vectors = {"a": [[1, 0]], "b": [[0, 1]]}
+    for score, expected in (
+        (MIN_CANDIDATE_SCORE - 0.01, ([], False)),
+        (MIN_CANDIDATE_SCORE, (["a"], False)),
+        (STRONG_MATCH_SCORE, (["a"], True)),
+    ):
+        embedder.embed.return_value = [[score, -(1 - score**2)**0.5]]
+        assert await search.ranked("món lạ", 3) == expected
+    assert search.lexical("ga", whole_words=True) == ([], ["b"])
+    assert search.lexical("ga") == ([], ["a", "b"])
+
+
+# nnkienn: điểm vector cao chỉ gợi ý, không viết lại tên hoặc tự áp gram vào nhãn
+@pytest.mark.anyio
+async def test_text_meal_semantic_match_skips_rewrite(auth_case):
+    client, mail, _ = auth_case
+    profile, headers = await sign_in(client, mail)
+    await prepare_health(client, profile, headers)
+    state = client._transport.app.state
+    state.llm = FakeLLM()
+    state.food_search.embedder = AsyncMock(spec=Embedder)
+    state.food_search.embedder.embed.return_value = [[1, 0]]
+    state.food_search.vectors = {"com-trang": [[1, 0]]}
+    response = await client.post("/meals/log", headers=headers, json={"text": "150g gạo nấu"})
+    assert response.is_success and response.json()["status"] == "review"
+    item, = response.json()["suggestions"]
+    assert [candidate["id"] for candidate in item["candidates"]] == ["com-trang"]
+    assert item["amount_g"] == 150 and item["calories"] is None and not item["food_id"]
+    assert not state.llm.calls
