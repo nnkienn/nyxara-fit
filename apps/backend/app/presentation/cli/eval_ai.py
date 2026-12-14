@@ -114,6 +114,18 @@ class Usage:
         else:
             self.spent += price
 
+    # nnkienn: tổng hợp theo endpoint, tính riêng các request không có phản hồi
+    def summary(self, prefix: str) -> Scores:
+        calls = self.totals["calls"]
+        unpriced = self.totals["unpriced"] + calls - self.totals["responses"]
+        return {
+            f"{prefix}.calls": calls,
+            f"{prefix}.input_tokens": self.totals["input_tokens"],
+            f"{prefix}.output_tokens": self.totals["output_tokens"],
+            f"{prefix}.unpriced": unpriced,
+            f"{prefix}.usd": float(self.spent) if calls and not unpriced else None,
+        }
+
 
 # nnkienn: cùng bộ câu và nhãn cho từng model, không trộn dự phòng hoặc cache kết quả
 async def evaluate(
@@ -276,14 +288,19 @@ async def main() -> int:
         for provider, name in configs:
             usage = Usage(settings)
             client = remote if provider == "backup" else local
-            clients = {c for c in (client, local) if c is not None}
-            for http in clients:
-                http.event_hooks["request"].append(usage.sent)
-                http.event_hooks["response"].append(usage.collect)
+            clients = {client: usage} if client else {}
+            local_support = Usage(settings) if provider == "backup" and local else None
+            if local_support:
+                clients[local] = local_support
+            for http, tracker in clients.items():
+                http.event_hooks["request"].append(tracker.sent)
+                http.event_hooks["response"].append(tracker.collect)
             model = OpenAICompatibleLLM(client, name, provider) if client else None
             photo = name if provider == "backup" else settings.llm_vision_model
             vision = OpenAICompatibleLLM(client, photo, provider) if client and photo else None
-            host_name = settings.llm_backup_provider if provider == "backup" else provider
+            host_name = (
+                f"backup/{settings.llm_backup_provider}" if provider == "backup" else provider
+            )
             label = f"{host_name}/{name} · {photo if vision else 'không vision'}"
             print(label, file=sys.stderr, flush=True)
             try:
@@ -291,14 +308,12 @@ async def main() -> int:
                     settings, db, args.root, model, vision, embedder, reranker, judge, usage,
                 )
             finally:
-                for http in clients:
-                    http.event_hooks["request"].remove(usage.sent)
-                    http.event_hooks["response"].remove(usage.collect)
-            usage.totals["unpriced"] += usage.totals["calls"] - usage.totals["responses"]
-            scores.update({f"usage.{key}": usage.totals[key]
-                           for key in ("calls", "input_tokens", "output_tokens", "unpriced")})
-            scores["usage.usd"] = (float(usage.spent) if usage.totals["calls"]
-                                   and not usage.totals["unpriced"] else None)
+                for http, tracker in clients.items():
+                    http.event_hooks["request"].remove(tracker.sent)
+                    http.event_hooks["response"].remove(tracker.collect)
+            scores.update(usage.summary("usage"))
+            if local_support:
+                scores.update(local_support.summary("local_support"))
             columns[label] = scores
             failed, missing = gates(scores)
             passed |= not (failed or missing)

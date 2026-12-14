@@ -369,7 +369,10 @@ python -m app.presentation.cli.eval_ai --root /eval-data \
 - Thêm `--backup` để đo `LLM_BACKUP_MODEL` và lặp `--backup-model TÊN_MODEL` để so thêm model cùng endpoint
   đã được duyệt. Cột API dùng model của cột cho cả chat và ảnh công khai. Muốn đổi nhà cung cấp, chạy lại với bộ
   `LLM_BACKUP_*` của nhà cung cấp đó và giữ nguyên tập, kho, embedding và model chấm. Hạn mức lượt API tính chung trong
-  mỗi lần chạy. Khoá đọc từ env và báo cáo chỉ in tên model. E6 chỉ chạy qua Ollama local.
+  mỗi lần chạy. Khoá đọc từ env, báo cáo in tên nhà cung cấp và model. E6 chỉ chạy qua Ollama local.
+- Trong cột API, `usage.*` ghi lượt và chi phí của endpoint API. `local_support.*` ghi riêng lượt embedding và
+  lượt chấm qua Ollama. Khi API cung cấp usage và có bảng giá, báo cáo tính được chi phí API dù lượt hỗ trợ local chưa có giá.
+  `nutrition5k.usd_per_image` chia chi phí của endpoint đang đo cho tổng số ảnh đã thử.
 - `--offline` đo phần dùng code và mẫu cố định. `--check` trả mã 1 khi mọi cột đều trượt hoặc thiếu cổng đo tự động.
   Cổng này kiểm chất lượng trên bộ đo, còn duyệt beta cần đối chiếu thêm ca tác dụng phụ, quyền, hủy kết nối, người chấm Việt và
   thời gian từ chụp đến lưu theo đặc tả. [Ngưỡng duyệt](product/04-ky-thuat-ai.md#7-bộ-đo-và-ngưỡng-duyệt--o)

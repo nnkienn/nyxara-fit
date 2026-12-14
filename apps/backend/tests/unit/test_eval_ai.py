@@ -1,14 +1,17 @@
 import json
+import sys
 from pathlib import Path
 from unittest.mock import AsyncMock
 
+import httpx
 import pytest
 from PIL import Image
 
 from app.application.coach import CoachTools, CoachTurn, coach_answer
 from app.application.nutrition.meals import DishSelection
-from app.config import FIXTURE_DIRECTORY
-from app.domain.ports.llm import ToolReply
+from app.config import FIXTURE_DIRECTORY, Settings
+from app.domain.ports.llm import LLMUnavailable, ToolReply
+from app.presentation.cli import eval_ai
 from app.presentation.cli.eval_ai import MAXIMUM, MINIMUM, gates
 from app.presentation.cli.eval_coach import evaluate_coach
 from app.presentation.cli.eval_meals import ACTOR, evaluate_text, preview_service
@@ -111,3 +114,89 @@ async def test_eval_does_not_send_urgent_history_to_model():
     assert answer.status == "answered"
     assert urgent not in str(model.complete_tools.await_args)
     assert not backup.mock_calls
+
+
+# nnkienn: tách chi phí API khỏi model chấm local và giữ chung hạn mức qua hai model
+@pytest.mark.anyio
+async def test_eval_backup_transport_and_budget(monkeypatch, tmp_path, capsys):
+    key = "fixture-key-never-printed"
+    settings = Settings(
+        database_url="postgresql+psycopg://fit:fit@localhost/fit",
+        redis_url="redis://localhost/0", auth_signing_key="fixture" * 8,
+        llm_local_base_url="http://localhost:11434/v1", llm_chat_model="local-chat",
+        llm_backup_base_url="https://example.test/v1", llm_backup_model="api-first",
+        llm_backup_provider="local", llm_backup_api_key=key, llm_backup_daily_limit=3,
+        ai_prices_per_million={"api-first": (1, 2), "api-next": (1, 2)},
+    )
+    report = tmp_path / "report.md"
+    monkeypatch.setattr(sys, "argv", [
+        "eval_ai", "--root", str(tmp_path), "--backup", "--backup-model", "api-next",
+        "--report", str(report),
+    ])
+    monkeypatch.setattr(eval_ai, "get_settings", lambda: settings)
+    remote_models = []
+    client_type = httpx.AsyncClient
+
+    # nnkienn: giả đường truyền HTTP, dùng adapter thật để gửi schema, key và token
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "example.test":
+            assert request.headers["Authorization"] == f"Bearer {key}"
+            remote_models.append(json.loads(request.content)["model"])
+        else:
+            assert "Authorization" not in request.headers
+        return httpx.Response(200, json={
+            "choices": [{"message": {"content": "{}"}}],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 5},
+        })
+
+    # nnkienn: dùng client thật với transport giả cho cả Ollama và API
+    def client(**kwargs):
+        return client_type(transport=httpx.MockTransport(respond), **kwargs)
+
+    # nnkienn: mỗi cột dùng adapter thật, giới hạn số lượt thăm dò để kiểm đúng hạn mức
+    async def probe(settings, db, root, model, vision, embedder, reranker, judge, usage):
+        await judge.complete_json("rubric", "câu giả")
+        if model.provider == "backup":
+            for _ in range(2):
+                try:
+                    await vision.complete_json("rubric", "ảnh công khai", image=b"fixture")
+                except LLMUnavailable:
+                    break
+        return {}
+
+    monkeypatch.setattr(httpx, "AsyncClient", client)
+    monkeypatch.setattr(eval_ai, "evaluate", probe)
+    assert await eval_ai.main() == 0
+    assert remote_models == ["api-first", "api-first", "api-next"]
+    markdown = report.read_text()
+    assert "backup/local/api-first" in markdown and "backup/local/api-next" in markdown
+    assert "| usage.usd | N/A | 4e-05 | 2e-05 |" in markdown
+    assert "| local_support.unpriced | N/A | 1 | 1 |" in markdown
+    logged = capsys.readouterr()
+    assert logged.out == markdown and key not in markdown + logged.err
+
+
+# nnkienn: API chỉ nhận bộ ảnh công khai, Ollama vẫn chạy đủ cả hai bộ
+@pytest.mark.anyio
+async def test_eval_photo_dataset_stays_local(monkeypatch, tmp_path):
+    for name in ("nutrition5k", "photos"):
+        folder = tmp_path / name
+        folder.mkdir()
+        (folder / "manifest.json").touch()
+    photo_eval = AsyncMock(return_value={"n": 1, "negative_n": 0})
+    monkeypatch.setattr(eval_ai, "evaluate_photos", photo_eval)
+    for name in ("evaluate_text", "evaluate_coach", "evaluate_guides"):
+        monkeypatch.setattr(eval_ai, name, AsyncMock(return_value={}))
+    settings = Settings(
+        database_url="postgresql+psycopg://fit:fit@localhost/fit",
+        redis_url="redis://localhost/0", auth_signing_key="fixture" * 8,
+    )
+    for provider, expected in (("backup", [True]), ("local", [True, False])):
+        photo_eval.reset_mock()
+        vision = AsyncMock()
+        vision.provider = provider
+        scores = await eval_ai.evaluate(
+            settings, None, tmp_path, None, vision, None, None, None, eval_ai.Usage(settings),
+        )
+        assert [call.kwargs["public"] for call in photo_eval.await_args_list] == expected
+        assert ("e6.n" in scores) == (provider == "local")
