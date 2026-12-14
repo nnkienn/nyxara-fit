@@ -42,10 +42,28 @@ function SettingRow({ title, detail, onPress, divided = false, disabled = false 
 export function HomeSettings({ model }: { model: ReturnType<typeof useHome> & { id: string; status: NonNullable<ReturnType<typeof useHome>["status"]> } }) {
   const {
     view, easy, t, dialog, settingsStyles, styles, error, status, setEdit, changeMode, id, busy, setView,
-    confirmSignOut, lock, setError, managed, locale, askConfirmation, changeLanguage, mode,
+    confirmSignOut, lock, setError, managed, locale, askConfirmation, changeLanguage, mode, saveStartingGoal,
   } = model;
   const simple = mode === "simple";
   const [billing, setBilling] = useState(false);
+  const canChangeGoal = status.stage === "ready" && !status.choose_starting_goal;
+  const goalLabels = simple ? easy.startingGoal : t.startingGoal;
+  if (view === "goal") return <Screen>
+    {dialog}
+    <Text accessibilityRole="header" style={styles.title}>{goalLabels.title}</Text>
+    {!!error && <Notice text={error} alert large={simple} />}
+    <SimpleSettings title={goalLabels.title} busy={busy}
+      choices={(["meal", "training"] as const).map(goal => ({
+        title: goalLabels[goal], disabled: goal === status.starting_goal,
+        open: async () => {
+          if (simple && await askConfirmation({
+            title: t.startingGoal.confirm, detail: goalLabels[goal], large: true,
+            cancelLabel: t.security.cancel, actionLabel: t.startingGoal.save,
+          }) !== "confirmed") return;
+          await saveStartingGoal(goal);
+        },
+      }))} />
+  </Screen>;
   if (view === "memory") return <UserMemorySettings key={id} simple={simple} />;
   if (simple && billing) return <Screen><BillingPlan simple /></Screen>;
   if (view === "data" || view === "withdraw") return <MyData key={view} id={id} simple={simple}
@@ -84,6 +102,8 @@ export function HomeSettings({ model }: { model: ReturnType<typeof useHome> & { 
             <AppearanceSettings />
             {status.stage === "ready" && <>
               <RescuePreference />
+              {canChangeGoal && <SettingRow title={goalLabels.title} onPress={() => setView("goal")}
+                detail={status.starting_goal ? goalLabels[status.starting_goal] : t.startingGoal.unset} />}
               <SettingRow title={t.memory.title} onPress={() => setView("memory")} />
             </>}
           </View>
@@ -116,6 +136,7 @@ export function HomeSettings({ model }: { model: ReturnType<typeof useHome> & { 
       { title: easy.billing.title, open: () => setBilling(true) },
       { title: t.myData.title, open: () => setView("data") },
       ...(status.stage === "ready" ? [{ title: easy.memory.title, open: () => setView("memory") }] : []),
+      ...(canChangeGoal ? [{ title: goalLabels.title, open: () => setView("goal") }] : []),
       { title: t.entry.changeMode, open: () => changeMode(id) },
       { title: t.security.title, open: () => setView("account") },
       { title: `${t.settings.language}: ${languageNames[nextLanguage]}`, open: async () => {

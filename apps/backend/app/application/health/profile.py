@@ -16,6 +16,8 @@ from app.domain.health.profile import (
     PlanStatus,
     Screening,
     ScreeningAnswers,
+    StartingGoal,
+    StartingGoalSelection,
     body_profile,
 )
 from app.domain.health.safety import URGENT_ADVICE, evaluate_screening, has_urgent_signal
@@ -123,10 +125,24 @@ class HealthProfileService:
             elif screening.result == "stop":
                 plan_status = "stopped"
             profile = health[0] if health else None
+            goal = await self.store.starting_goal(profile_id) if stage == "ready" else None
             return HealthStatus(
                 stage, plan_status, HEALTH_CONSENT_VERSION, profile, screening,
                 self._recommended_ui_mode(profile) if profile else None,
+                starting_goal=None if goal == "pending" else goal,
+                choose_starting_goal=goal == "pending",
             )
+
+    # nnkienn: chỉ lưu lựa chọn sau khi hồ sơ đã sẵn sàng
+    async def save_starting_goal(
+        self, actor: Actor, profile_id: UUID, goal: StartingGoal,
+    ) -> StartingGoalSelection:
+        authorize(actor, "write_health_profile", profile_id)
+        async with self.store.transaction():
+            await self.store.lock_profile(profile_id)
+            await require_health(self.store, profile_id)
+            await self.store.save_starting_goal(profile_id, goal, datetime.now(UTC))
+        return StartingGoalSelection(goal, "meal_entry" if goal == "meal" else "training_setup")
 
     # nnkienn: gợi ý từ mức quen dùng điện thoại, dùng tuổi khi người dùng bỏ qua câu hỏi
     @staticmethod

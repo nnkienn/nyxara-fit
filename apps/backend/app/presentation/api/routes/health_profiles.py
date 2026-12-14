@@ -11,6 +11,8 @@ from app.domain.health.profile import (
     Screening,
     ScreeningAnswers,
     Setting,
+    StartingGoal,
+    StartingGoalSelection,
     TechComfort,
 )
 from app.domain.nutrition.targets import ActivityLevel, Goal, Sex, Targets
@@ -26,6 +28,11 @@ router = APIRouter(tags=["Sức khỏe"])
 # nnkienn: yêu cầu đồng ý theo phiên bản nội dung đã hiển thị
 class ConsentInput(BaseModel):
     version: Annotated[str, Field(min_length=1, max_length=32)]
+
+
+# nnkienn: chỉ chấp nhận hai mục tiêu bắt đầu
+class StartingGoalInput(BaseModel):
+    goal: StartingGoal
 
 
 # nnkienn: xác thực hình dạng dữ liệu hồ sơ tại API
@@ -81,6 +88,14 @@ async def get_health(
     profile_id: UUID, actor: CurrentActor, service: HealthProfiles,
 ) -> HealthStatus:
     return await service.status(actor, profile_id)
+
+
+# nnkienn: dùng cùng đường ghi trong màn bắt đầu và Cài đặt
+@router.put("/profiles/{profile_id}/starting-goal", operation_id="saveStartingGoal")
+async def save_starting_goal(
+    profile_id: UUID, payload: StartingGoalInput, actor: CurrentActor, service: HealthProfiles,
+) -> StartingGoalSelection:
+    return await service.save_starting_goal(actor, profile_id, payload.goal)
 
 
 # nnkienn: tệp riêng tư trả thẳng cho chính chủ, không lưu trên máy chủ hay bộ nhớ đệm

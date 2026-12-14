@@ -182,6 +182,15 @@ export const standard = {
   logout: "Đăng xuất",
   register: "Tạo tài khoản",
   email: "Email",
+  startingGoal: {
+    question: "Bạn muốn bắt đầu bằng gì?",
+    title: "Mục tiêu bắt đầu",
+    meal: "Ghi calo",
+    training: "Bắt đầu tập",
+    unset: "Chưa chọn",
+    confirm: "Mình lưu mục tiêu này nhé?",
+    save: "Lưu lựa chọn",
+  },
   settings: {
     description: "Quản lý hồ sơ, cách hiển thị và tài khoản Nyxara Fit của bạn.",
     profileHint: "Mục tiêu, thể trạng, lịch tập và dụng cụ của bạn.",

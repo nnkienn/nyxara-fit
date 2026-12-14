@@ -39,12 +39,18 @@ user_memory = Table(
     Column("updated_at", DateTime(timezone=True), nullable=False),
     CheckConstraint("kind IN ('spice', 'usual_dish', 'workout_time')", name="ck_user_memory_kind"),
 )
+# nnkienn: lưu lựa chọn bắt đầu riêng với phiên bản thông số thể chất
 health_profiles = Table(
     "health_profiles",
     metadata,
     Column("profile_id", ForeignKey(profiles.c.id, ondelete="CASCADE"), primary_key=True),
     Column("revision", Uuid, nullable=False),
     Column("details", JSONB, nullable=False),
+    Column("starting_goal", String(16), server_default="pending"),
+    Column("first_meal_started_at", DateTime(timezone=True)),
+    CheckConstraint(
+        "starting_goal IN ('pending', 'meal', 'training')", name="ck_health_profiles_starting_goal",
+    ),
 )
 
 # nnkienn: lưu lựa chọn của chính chủ và phiên bản thông báo đã đọc

@@ -19,7 +19,7 @@ export default function Home({ workout }: { workout?: ReactNode }) {
   const model = useHome(!!workout);
   const {
     t, id, status, busy, error, load, mode, view, styles, week, plan, edit, verify, finishSetup, setVerify, setEdit,
-    planReadFailed, creating, planReady, setPlanReady, generate,
+    planReadFailed, creating, planReady, setPlanReady, generate, easy, choosingGoal, saveStartingGoal,
   } = model;
 
   if (model.offlineHome) return <Screen>
@@ -61,6 +61,18 @@ export default function Home({ workout }: { workout?: ReactNode }) {
   if (edit === "screening" || (workout && status.plan_status === "needs_screening"))
     return <CoachScreening id={id} simple={simple} onSaved={finishSetup}
       confirmChange={simple && status.plan_status !== "needs_screening"} />;
+
+  if (choosingGoal) {
+    const labels = simple ? easy.startingGoal : t.startingGoal;
+    return <Screen>
+      <View style={styles.panel}>
+        <Text accessibilityRole="header" style={styles.title}>{t.startingGoal.question}</Text>
+        {!!error && <Notice text={error} alert large={simple} />}
+        <Button title={labels.meal} large={simple} disabled={busy} onPress={() => saveStartingGoal("meal")} />
+        <Button title={labels.training} large={simple} disabled={busy} onPress={() => saveStartingGoal("training")} />
+      </View>
+    </Screen>;
+  }
 
   if (!workout) return <HomeOverview model={{ ...model, id, status }} />;
 

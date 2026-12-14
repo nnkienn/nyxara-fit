@@ -928,6 +928,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/profiles/{profile_id}/starting-goal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Starting Goal */
+        put: operations["saveStartingGoal"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/profiles/{profile_id}/data": {
         parameters: {
             query?: never;
@@ -3153,6 +3170,13 @@ export interface components {
             screening: components["schemas"]["Screening"] | null;
             /** Recommended Ui Mode */
             recommended_ui_mode?: ("simple" | "standard") | null;
+            /** Starting Goal */
+            starting_goal?: ("meal" | "training") | null;
+            /**
+             * Choose Starting Goal
+             * @default false
+             */
+            choose_starting_goal?: boolean;
         };
         /** ImageCredit */
         ImageCredit: {
@@ -4530,6 +4554,27 @@ export interface components {
             managed: boolean;
             /** Providers */
             providers: ("google" | "apple")[];
+        };
+        /** StartingGoalInput */
+        StartingGoalInput: {
+            /**
+             * Goal
+             * @enum {string}
+             */
+            goal: "meal" | "training";
+        };
+        /** StartingGoalSelection */
+        StartingGoalSelection: {
+            /**
+             * Goal
+             * @enum {string}
+             */
+            goal: "meal" | "training";
+            /**
+             * Destination
+             * @enum {string}
+             */
+            destination: "meal_entry" | "training_setup";
         };
         /** Targets */
         Targets: {
@@ -6764,6 +6809,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saveStartingGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartingGoalInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartingGoalSelection"];
+                };
             };
             /** @description Validation Error */
             422: {

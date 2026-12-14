@@ -46,7 +46,7 @@ export function useHome(training: boolean) {
   const settingsShortcut = parseStringParam(useLocalSearchParams().view, ["settings"]);
   const [mode, setMode] = useState<Mode>("standard");
   const [askConfirmation, dialog] = useConfirmDialog();
-  const [view, setView] = useState<"home" | "settings" | "account" | "device" | "report" | "data" | "withdraw" | "memory">("home");
+  const [view, setView] = useState<"home" | "settings" | "account" | "device" | "report" | "data" | "withdraw" | "memory" | "goal">("home");
   const [id, setId] = useState<string>();
   const [status, setStatus] = useState<Status>();
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -56,6 +56,7 @@ export function useHome(training: boolean) {
   const [verify, setVerify] = useState(false);
   const [edit, setEdit] = useState<"profile" | "screening">();
   const creatingRef = useRef(false);
+  const savingGoal = useRef(false);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [managed, setManaged] = useState(false);
@@ -69,7 +70,8 @@ export function useHome(training: boolean) {
   const [offlineHome, setOfflineHome] = useState(false);
   // nnkienn: vườn nhỏ — tải lại cây mỗi lần Tổng quan tải lại hoặc ghi nước
   const habit = useHabitTree(overview);
-  const overviewReady = !training && status?.stage === "ready";
+  const choosingGoal = !training && status?.choose_starting_goal === true;
+  const overviewReady = !training && status?.stage === "ready" && !choosingGoal;
   const week = useWorkoutWeek(overviewReady ? id : undefined, plan?.revision);
   useEffect(() => {
     if (!settingsShortcut || !id || !status) return;
@@ -104,7 +106,8 @@ export function useHome(training: boolean) {
       const health = apiData(await nativeApi.GET("/profiles/{profile_id}/health", { params }));
       let current = null;
       let failed = false;
-      if (health.stage === "ready" && health.plan_status === "ready") {
+      if (health.stage === "ready" && health.plan_status === "ready" &&
+        (training || !health.choose_starting_goal)) {
         try {
           current = apiData(await nativeApi.GET("/plans/{profile_id}", { params }));
         } catch (failure) {
@@ -137,7 +140,7 @@ export function useHome(training: boolean) {
     } finally {
       setBusy(false);
     }
-  }, [online, offlineWorkoutOwner, t]);
+  }, [online, offlineWorkoutOwner, t, training]);
 
   // nnkienn: dọn dữ liệu máy sau khi API đã xoá, kể cả khi chưa tải lại được hồ sơ
   async function finishWithdrawal(profile: string) {
@@ -159,6 +162,29 @@ export function useHome(training: boolean) {
   // nnkienn: chỉ đóng bước đang sửa khi vừa lưu thành công
   async function finishSetup() {
     await load("saved");
+  }
+
+  // nnkienn: mở lối ghi bữa hoặc xin lộ trình sau khi lưu trên backend
+  async function saveStartingGoal(goal: components["schemas"]["StartingGoalInput"]["goal"]) {
+    if (!id || busy || savingGoal.current) return;
+    savingGoal.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const saved = apiData(await nativeApi.PUT("/profiles/{profile_id}/starting-goal", {
+        params: { path: { profile_id: id } },
+        body: { goal },
+      }));
+      setStatus(current => current && { ...current, starting_goal: saved.goal, choose_starting_goal: false });
+      if (view === "goal") setView("settings");
+      else if (saved.destination === "meal_entry") router.navigate({ pathname: "/journal", params: { entry: "meal" } });
+      else router.navigate("/workout");
+    } catch (failure) {
+      setError(nativeError(failure, t));
+    } finally {
+      savingGoal.current = false;
+      setBusy(false);
+    }
   }
 
   // nnkienn: tích một ly trên Tổng quan và dùng lại mã nếu lần ghi chưa được xác nhận
@@ -240,7 +266,7 @@ export function useHome(training: boolean) {
   const inSession = training && !!plan && !creating && !planReady && !edit;
   useLayoutEffect(() => {
     if (inSession) return;
-    const parent = view === "withdraw" ? "data" : view === "data" || view === "memory" ? "settings"
+    const parent = view === "withdraw" ? "data" : view === "data" || view === "memory" || view === "goal" ? "settings"
       : view === "device" && mode === "simple" ? "account" : view === "account" || view === "device" ? "settings" : "home";
     navigation.setOptions({
       title: training ? t.workout.title : view === "report" ? t.journal.reports : view === "home" ? t.brand : easy.settings,
@@ -340,6 +366,6 @@ export function useHome(training: boolean) {
     planReadFailed, creating, planReady, setPlanReady, generate, easy, dialog, settingsStyles,
     changeMode, setView, finishWithdrawal, confirmSignOut, lock, setError, managed, locale, askConfirmation, changeLanguage,
     overviewStyles, overview, habit, refreshOverview, refreshing, top, theme,
-    waterError, waterSaving, logGlass,
+    waterError, waterSaving, logGlass, choosingGoal, saveStartingGoal,
   };
 }

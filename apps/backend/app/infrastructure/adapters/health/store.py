@@ -3,7 +3,7 @@ from datetime import date, datetime, timedelta
 from uuid import UUID, uuid4
 
 from pydantic import TypeAdapter
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import case, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,6 +16,8 @@ from app.domain.health.profile import (
     PlanSession,
     Screening,
     ScreeningAnswers,
+    StartingGoal,
+    StoredStartingGoal,
 )
 from app.domain.nutrition.calories import CalorieAdjustment, CalorieReview
 from app.domain.training.catalog import CatalogExercise
@@ -253,6 +255,26 @@ class SQLHealthStore:
             statement.on_conflict_do_update(
                 index_elements=[health_profiles.c.profile_id],
                 set_=values,
+            )
+        )
+
+    # nnkienn: đọc lựa chọn bắt đầu mà không đổi phiên bản lộ trình
+    async def starting_goal(self, profile_id: UUID) -> StoredStartingGoal | None:
+        return await self.db.scalar(
+            select(health_profiles.c.starting_goal)
+            .where(health_profiles.c.profile_id == profile_id)
+        )
+
+    # nnkienn: giữ nguyên mốc đo khi người dùng lưu lại hoặc đổi mục tiêu
+    async def save_starting_goal(self, profile_id: UUID, goal: StartingGoal, now: datetime) -> None:
+        columns = health_profiles.c
+        await self.db.execute(
+            update(health_profiles).where(columns.profile_id == profile_id).values(
+                starting_goal=goal,
+                first_meal_started_at=case(
+                    (columns.starting_goal == "pending", now if goal == "meal" else None),
+                    else_=columns.first_meal_started_at,
+                ),
             )
         )
 

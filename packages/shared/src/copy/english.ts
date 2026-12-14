@@ -169,6 +169,15 @@ const english: InterfaceCopy = {
     confirm: "Shall I remember this choice?", confirmRemove: "Would you like me to remove this preference?",
     saved: "I’ve updated your preferences.", unavailable: "Dish no longer in the catalog",
   },
+  startingGoal: {
+    question: "What would you like to start with?",
+    title: "Starting goal",
+    meal: "Log calories",
+    training: "Start training",
+    unset: "Not set",
+    confirm: "Shall I save this goal?",
+    save: "Save choice",
+  },
   settings: {
     description: "Manage your profile, display preferences, and Nyxara Fit account.",
     profileHint: "Your goals, health details, schedule, and equipment.",
@@ -876,6 +885,7 @@ const english: InterfaceCopy = {
 };
 
 const englishSimple: Translated<typeof simple> = {
+  startingGoal: { title: "What you want to start with", meal: "Log a meal", training: "Start training" },
   memory: { title: "What do you like?", choose: "Choose one thing you’d like to see." },
   shareEdits: { ask: "Can I use your dish and portion changes to improve recognition? Your photo stays private.", yes: "Share changes", no: "Keep private" },
   mealPhoto: { choose: "Write or use a photo", review: "Is this your portion?", estimate: "Estimate this dish", skip: "Skip this dish", edit: "Change the amount", use: "Use this portion" },

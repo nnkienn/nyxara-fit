@@ -19,6 +19,27 @@ Router tập luyện dùng chung `presentation/api/health_dependencies.py`. Đi�
 
 Người quản lý đã xác minh có thể đọc hồ sơ và báo cáo được cấp quyền, cập nhật hồ sơ, quản lý tài khoản trong hộ, ghi đồng ý, ghi hồ sơ sức khỏe, sàng lọc, tạo và chỉnh lộ trình. API bữa ăn, nước uống, cân nặng và buổi tập lấy hồ sơ từ phiên của chính người tập. Nếu use case yêu cầu quyền ghi các dữ liệu này trên hồ sơ được quản lý, `authorize` trả lỗi `NotFound` (HTTP 404).
 
+## Mục tiêu bắt đầu và thời gian ghi bữa đầu
+
+Sau khi lưu hồ sơ sức khỏe, web và Expo đọc `choose_starting_goal` từ `GET /profiles/{profile_id}/health`. Migration `0032_starting_goal` giữ hồ sơ đã có ở luồng hiện tại. Người dùng có thể chọn hoặc đổi mục tiêu trong Cài đặt và đọc lại qua `starting_goal`.
+
+`PUT /profiles/{profile_id}/starting-goal` nhận `{"goal":"meal"}` hoặc `{"goal":"training"}`. Phản hồi trả mục tiêu đã lưu và `destination` là `meal_entry` hoặc `training_setup`. Chọn tập vẫn đi qua sàng lọc trước khi tạo lộ trình. Đổi mục tiêu giữ nguyên phiên bản hồ sơ dùng cho lộ trình và tính dinh dưỡng.
+
+Để đo tỷ lệ ghi được bữa trong phút đầu, tính từ lúc backend lưu lựa chọn ban đầu **Ghi calo** đến lúc xác nhận bữa đầu tiên. Chỉ tính mẫu đã có đủ 60 giây để hoàn thành. Bản nháp và bữa xác nhận trước mốc bắt đầu không được tính.
+
+```sql
+SELECT count(*) AS started, count(*) FILTER (WHERE EXISTS (
+    SELECT 1 FROM meal_logs m
+    WHERE m.profile_id = h.profile_id
+      AND m.confirmed_at BETWEEN h.first_meal_started_at
+                             AND h.first_meal_started_at + interval '60 seconds'
+)) AS confirmed_within_60_seconds
+FROM health_profiles h
+WHERE h.first_meal_started_at <= now() - interval '60 seconds';
+```
+
+Truy vấn chỉ trả số tổng hợp. Mốc đo được xuất và xoá cùng hồ sơ sức khỏe.
+
 ## Gói tài khoản và hạn mức AI
 
 Migration `0026_billing` tạo mã mời UUID ngẫu nhiên cho từng tài khoản, kể cả tài khoản đã có.

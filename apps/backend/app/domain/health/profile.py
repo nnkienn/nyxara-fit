@@ -13,6 +13,8 @@ TechComfort = Literal["comfortable", "limited"]
 ScreeningResult = Literal["ok", "caution", "stop"]
 OnboardingStage = Literal["verify_email", "consent", "profile", "ready"]
 PlanStatus = Literal["needs_screening", "stopped", "ready"]
+StartingGoal = Literal["meal", "training"]
+StoredStartingGoal = StartingGoal | Literal["pending"]
 
 
 # nnkienn: dữ liệu sức khỏe chỉ có sau khi người dùng đồng ý
@@ -73,6 +75,15 @@ class HealthStatus:
     health: HealthProfile | None
     screening: Screening | None
     recommended_ui_mode: UIMode | None = None
+    starting_goal: StartingGoal | None = None
+    choose_starting_goal: bool = False
+
+
+# nnkienn: điểm đến sau khi lưu lựa chọn bắt đầu
+@dataclass(frozen=True)
+class StartingGoalSelection:
+    goal: StartingGoal
+    destination: Literal["meal_entry", "training_setup"]
 
 
 # nnkienn: ô đã chọn bài hoặc để trống khi thiếu bài phù hợp

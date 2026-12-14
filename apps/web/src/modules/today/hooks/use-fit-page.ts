@@ -28,7 +28,7 @@ export function useFitPage({ settings = false, today = false }: { settings?: boo
   const [family, setFamily] = useState(false);
   const [familyError, setFamilyError] = useState("");
   const [familyAttempt, setFamilyAttempt] = useState(0);
-  const [dataPage, setDataPage] = useState<"data" | "withdraw" | "memory">();
+  const [dataPage, setDataPage] = useState<"data" | "withdraw" | "memory" | "goal">();
   const [edit, setEdit] = useState<"profile" | "screening">();
   const [verify, setVerify] = useState(false);
   const modeDialog = useRef<HTMLDialogElement>(null);
@@ -43,7 +43,7 @@ export function useFitPage({ settings = false, today = false }: { settings?: boo
   const plan = snapshot?.plan;
   const simple = profile?.ui_mode === "simple";
   const stage = status?.stage;
-  const screen = `${settings}:${simple}:${dataPage}:${edit ?? stage}:${verify}:${creating}:${planReady}:${Boolean(plan)}`;
+  const screen = `${settings}:${simple}:${dataPage}:${edit ?? stage}:${status?.choose_starting_goal}:${verify}:${creating}:${planReady}:${Boolean(plan)}`;
 
   // nnkienn: chỉ hiển thị bước mới sau khi đọc đủ dữ liệu cho bước đó
   const load = useCallback(async () => {
@@ -119,6 +119,31 @@ export function useFitPage({ settings = false, today = false }: { settings?: boo
     await load();
   }
 
+  // nnkienn: chỉ chuyển màn hoặc cập nhật Cài đặt khi backend đã lưu lựa chọn
+  async function saveStartingGoal(goal: components["schemas"]["StartingGoalInput"]["goal"]) {
+    if (!profile || busy || writing.current) return;
+    writing.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const saved = apiData(await browserApi.PUT("/profiles/{profile_id}/starting-goal", {
+        params: { path: { profile_id: profile.id } },
+        body: { goal },
+      }));
+      setSnapshot(current => current && { ...current, health: {
+        ...current.health, starting_goal: saved.goal, choose_starting_goal: false,
+      } });
+      if (settings) setDataPage(undefined);
+      else router.replace(saved.destination === "meal_entry" ? "/app/journal#meal-entry" : "/app/workout");
+    } catch (failure) {
+      if (failure instanceof FitApiError && failure.status === 401) router.replace("/login");
+      else setError(errorText(failure, t.error));
+    } finally {
+      setBusy(false);
+      writing.current = false;
+    }
+  }
+
   // nnkienn: mở màn xác nhận ngay khi API đã lưu lộ trình
   async function generate() {
     if (!profile || writing.current) return;
@@ -161,6 +186,6 @@ export function useFitPage({ settings = false, today = false }: { settings?: boo
     simple, dataPage, t, easy, error, busy, modeDialog, setDataPage, family, stage, setProfileEdit,
     setEdit, status, familyError, setFamilyAttempt, profile, locale, settings, load, edit, verify, setVerify,
     profileSaved, snapshot, creating, plan, planReady, setPlanReady, generate, setSnapshot, setError, content,
-    changeMode,
+    changeMode, saveStartingGoal,
   };
 }

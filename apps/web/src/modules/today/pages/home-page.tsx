@@ -13,6 +13,7 @@ import { Dashboard } from "../components/dashboard";
 import { PlanSetup } from "../components/plan-setup";
 import { SimpleHome } from "../components/simple-home";
 import { SettingsOverview } from "@/modules/settings/components/settings-overview";
+import { StartingGoal } from "@/modules/onboarding/components/starting-goal";
 
 const setupStep = { consent: 0, profile: 1 } as const;
 
@@ -23,8 +24,9 @@ export default function FitPage({ settings = false }: { settings?: boolean }) {
   const {
     profile, status, easy, t, error, load, edit, stage, verify, locale, setVerify, profileSaved, simple, setEdit,
     busy, setProfileEdit, setError,
-    dataPage, setDataPage, content, modeDialog, changeMode,
+    dataPage, setDataPage, content, modeDialog, changeMode, saveStartingGoal,
   } = model;
+  const choosingGoal = !settings && !edit && status?.choose_starting_goal;
 
   let body;
   if (!profile || !status) {
@@ -53,6 +55,8 @@ export default function FitPage({ settings = false }: { settings?: boolean }) {
     </>;
     body = !simple && !edit && (stage === "consent" || stage === "profile")
       ? <PlanSetup step={setupStep[stage]}>{form}</PlanSetup> : form;
+  } else if (choosingGoal) {
+    body = <StartingGoal simple={simple} editing={false} busy={busy} error={error} onSave={saveStartingGoal} />;
   } else if (simple) {
     body = <SimpleHome key={profile.id} profileId={profile.id} health={status} />;
   } else {
@@ -60,7 +64,7 @@ export default function FitPage({ settings = false }: { settings?: boolean }) {
       caution={status.screening && status.screening.result !== "ok" ? status.screening.advice : undefined} error={error} />;
   }
 
-  return <Shell simple={simple} appChrome screen={!settings && !simple && !edit && stage === "ready" ? "today" : undefined} navigation={profile && !edit && (settings || stage === "ready") ? (settings ? "settings" : "today") : undefined} actions={profile && (
+  return <Shell simple={simple} appChrome screen={!settings && !simple && !edit && !choosingGoal && stage === "ready" ? "today" : undefined} navigation={profile && !edit && !choosingGoal && (settings || stage === "ready") ? (settings ? "settings" : "today") : undefined} actions={profile && (
     edit ? <button className="secondary" disabled={busy} onClick={() => {
       if (edit === "profile") {
         sessionStorage.removeItem(profileWizardKey(profile.id, simple, !!status?.health));

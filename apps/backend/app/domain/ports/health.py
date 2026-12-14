@@ -11,6 +11,8 @@ from app.domain.health.profile import (
     PlanSession,
     Screening,
     ScreeningAnswers,
+    StartingGoal,
+    StoredStartingGoal,
 )
 from app.domain.nutrition.calories import CalorieReview
 from app.domain.training.catalog import CatalogExercise
@@ -48,6 +50,12 @@ class HealthStore(Protocol):
     ) -> None: ...
     async def health_profile(self, profile_id: UUID) -> tuple[HealthProfile, UUID] | None: ...
     async def save_health_profile(self, profile_id: UUID, health: HealthProfile) -> None: ...
+    # nnkienn: đọc lựa chọn bắt đầu đã lưu của hồ sơ
+    async def starting_goal(self, profile_id: UUID) -> StoredStartingGoal | None: ...
+    # nnkienn: lưu lựa chọn và mốc bắt đầu ghi bữa lần đầu
+    async def save_starting_goal(
+        self, profile_id: UUID, goal: StartingGoal, now: datetime,
+    ) -> None: ...
     async def latest_screening(self, profile_id: UUID) -> Screening | None: ...
     async def save_screening(
         self, profile_id: UUID, screening: Screening, answers: ScreeningAnswers
