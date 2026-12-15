@@ -49,6 +49,50 @@ async def prepare_health(client, profile_id, headers):
     })).status_code == 204
 
 
+# nnkienn: nhật ký vẫn đọc và ghi được khi lần cân mới làm mục tiêu giảm mỡ mất hiệu lực
+@pytest.mark.anyio
+async def test_today_meals_without_safe_target(auth_case):
+    client, mailbox, _ = auth_case
+    profile_id, headers = await sign_in(client, mailbox)
+    await prepare_health(client, profile_id, headers)
+    health_url = f"/profiles/{profile_id}/health"
+    health = (await client.get(health_url, headers=headers)).json()["health"]
+    health["goal"] = "lose_fat"
+    assert (await client.put(health_url, headers=headers, json=health)).status_code == 204
+    url = "/meals/today?limit=10&offset=0"
+    initial = (await client.get(url, headers=headers)).json()
+    assert initial["calorie_target"] > 0
+    weight_url = f"/weight-logs/{initial['day']}"
+    weighed = await client.put(weight_url, headers=headers, json={"weight_kg": 49})
+    assert weighed.status_code == 201
+
+    denied = await client.get(f"/targets/{profile_id}", headers=headers)
+    assert denied.status_code == 422
+    today = await client.get("/meals/today?day=2026-12-15&limit=10&offset=0", headers=headers)
+    assert today.status_code == 200, today.text
+    assert today.json()["day"] == initial["day"]
+    assert today.json()["target_status"] == "unsafe_goal"
+    assert "calorie_target" not in today.json() and "macro_targets" not in today.json()
+    logged = await client.post("/meals/log/selection", headers=headers, json={"items": [MANUAL]})
+    assert logged.status_code == 200 and logged.json()["status"] == "saved"
+    assert logged.json()["remaining_calories"] is None
+    current = (await client.get(url, headers=headers)).json()
+    assert current["total"] == 1 and current["consumed_calories"] == 152
+    assert current["meals"] == [logged.json()["meal"]]
+    assert current["groups"][0]["calories"] == 152
+    assert (await client.get("/meals/rescue", headers=headers)).json()["show"] is False
+
+    week = await client.get(f"/profiles/{profile_id}/weekly-summary", headers=headers)
+    assert week.status_code == 200
+    nutrition = week.json()["nutrition"]
+    point = next(p for p in nutrition["days"] if p["day"] == initial["day"])
+    assert point["status"] == "unsafe_goal" and point["calorie_target"] is None
+    assert point["consumed_calories"] == 152 and nutrition["days_logged"] == 1
+    assert (await client.delete(weight_url, headers=headers)).status_code == 204
+    restored = (await client.get(url, headers=headers)).json()
+    assert restored["remaining_calories"] == initial["calorie_target"] - 152
+
+
 # nnkienn: chạy bản nháp, xác nhận, phạm vi chính chủ và tổng theo ngày
 @pytest.mark.anyio
 async def test_meal_confirmation_and_daily_total(auth_case, monkeypatch):

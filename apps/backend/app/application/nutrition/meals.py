@@ -86,6 +86,7 @@ from app.domain.nutrition.meals import (
     MealItem,
     MealMacros,
     MealPortion,
+    MealsWithoutTarget,
     MealType,
     MealUnit,
     MissingDish,
@@ -1139,7 +1140,8 @@ class MealService:
                 shared_items=shared_items,
             )
             daily = await self.today(actor, 1, 0)
-            return MealLog("saved", (), meal, daily.remaining_calories)
+            remaining = daily.remaining_calories if isinstance(daily, DailyMeals) else None
+            return MealLog("saved", (), meal, remaining)
         await self.require_recognition(actor)
         async with self.meals.transaction():
             personal = await self.meals.portions(actor.profile_id)
@@ -1503,7 +1505,7 @@ class MealService:
             await self.meals.delete(actor.profile_id, meal_id)
 
     # nnkienn: dùng mục tiêu đã có và lấy tổng cùng danh sách trong một giao dịch
-    async def today(self, actor: Actor, limit: int, offset: int) -> DailyMeals:
+    async def today(self, actor: Actor, limit: int, offset: int) -> DailyMeals | MealsWithoutTarget:
         profile_id = actor.profile_id
         authorize(actor, "read", profile_id)
         async with self.meals.transaction():
@@ -1516,13 +1518,15 @@ class MealService:
     async def _daily_locked(
         self, profile_id: UUID, profile: HealthProfile, revision: UUID, day: date,
         limit: int, offset: int,
-    ) -> DailyMeals:
+    ) -> DailyMeals | MealsWithoutTarget:
         targets, body = await effective_nutrition(self.health, profile_id, profile, revision, day)
-        goal = targets.calories
         calories, macros, count, meals, groups = await self.meals.confirmed(
             profile_id, day, limit, offset,
         )
+        if targets is None:
+            return MealsWithoutTarget(day, calories, count, meals, macros, groups, "unsafe_goal")
 
+        goal = targets.calories
         workouts = await self.tracking.workouts_between(profile_id, day, day)
         activities = await self.tracking.activities_between(profile_id, day, day)
         expenditure, has_workout = workout_energy(
@@ -1556,6 +1560,8 @@ class MealService:
             if window is None or mode == "simple" or not state.enabled or preferences.hidden_today:
                 return result
             daily = await self._daily_locked(profile_id, profile, revision, day, 0, 0)
+            if isinstance(daily, MealsWithoutTarget):
+                return result
             if any(group.meal_type == window.meal_type for group in daily.groups):
                 return result
             protein = daily.remaining_macros.protein_g

@@ -44,6 +44,7 @@ from app.domain.nutrition.meals import (
     Meal,
     MealHistoryDay,
     MealMacros,
+    MealsWithoutTarget,
     MealType,
     MealUnit,
     meal_item,
@@ -459,7 +460,7 @@ async def today_meals(
     actor: CurrentActor, service: Meals, response: Response,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
-) -> DailyMeals:
+) -> DailyMeals | MealsWithoutTarget:
     response.headers["Cache-Control"] = "no-store"
     return await service.today(actor, limit, offset)
 

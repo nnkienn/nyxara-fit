@@ -37,7 +37,7 @@ from app.domain.health.memory import MemoryChange
 from app.domain.health.safety import URGENT_ADVICE, has_urgent_signal
 from app.domain.numbers import round_half_up
 from app.domain.nutrition.calories import WeighIn
-from app.domain.nutrition.meals import Meal, meal_item
+from app.domain.nutrition.meals import Meal, MealsWithoutTarget, meal_item
 from app.domain.ports.llm import LLMUnavailable, ToolLLM, ToolRequest
 from app.domain.text import terms
 from app.domain.tracking import WATER_GLASS_ML, ActivityKind, Intensity, WaterEntry
@@ -996,6 +996,11 @@ async def run_coach_call(call: CoachCall, tools: CoachTools) -> CoachAnswer:
             )
         case "nutrition":
             daily = await tools.meals.today(actor, 0, 0)
+            if isinstance(daily, MealsWithoutTarget):
+                return CoachAnswer(
+                    "answered", f"Nhật ký có {daily.consumed_calories} kcal. "
+                    "Bạn kiểm tra lại mục tiêu giảm mỡ trong hồ sơ nhé.",
+                )
             protein = daily.remaining_macros.protein_g
             extra = (
                 f" Mục tiêu đạm còn {protein:g} g." if protein is not None and protein > 0 else ""
@@ -1450,11 +1455,12 @@ async def decide_action(tools: CoachTools, intent: str) -> CoachAnswer:
                 meal = await tools.meals.confirm(actor, action.meal.id)
                 memory.meal_id = meal.id
                 daily = await tools.meals.today(actor, 0, 0)
-                ending = (
-                    f"Bạn còn {daily.remaining_calories} kcal cho hôm nay."
-                    if daily.remaining_calories > 0
-                    else "Bạn đã chạm mốc ăn hôm nay rồi."
-                )
+                if isinstance(daily, MealsWithoutTarget):
+                    ending = "Bạn kiểm tra lại mục tiêu giảm mỡ trong hồ sơ nhé."
+                elif daily.remaining_calories > 0:
+                    ending = f"Bạn còn {daily.remaining_calories} kcal cho hôm nay."
+                else:
+                    ending = "Bạn đã chạm mốc ăn hôm nay rồi."
                 answer = CoachAnswer(
                     "answered",
                     f"Mình đã cất bữa {meal.calories} kcal vào Nhật ký. {ending}",

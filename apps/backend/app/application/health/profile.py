@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.application.auth.authorization import authorize, needs_health_verification
 from app.domain.auth.accounts import Actor, UIMode
-from app.domain.errors import HealthConflict, InvalidProfile, InvalidTrackingDate
+from app.domain.errors import HealthConflict, InvalidProfile, InvalidTrackingDate, UnsafeGoal
 from app.domain.health.profile import (
     HealthProfile,
     HealthStatus,
@@ -65,32 +65,40 @@ async def photo_write(store: HealthStore, profile_id: UUID) -> AsyncIterator[Non
         yield
 
 
-# nnkienn: mục tiêu hiệu lực dùng chung cho trang chỉ số và tổng nhật ký bữa ăn
-async def effective_targets(
-    store: HealthStore, profile_id: UUID, profile: HealthProfile, revision: UUID, today: date,
-) -> Targets:
-    targets, _ = await effective_nutrition(store, profile_id, profile, revision, today)
-    return targets
-
-
-# nnkienn: lấy mục tiêu và cùng số cân hiệu lực cho cả nạp và tiêu hao
-async def effective_nutrition(
-    store: HealthStore, profile_id: UUID, profile: HealthProfile, revision: UUID, today: date,
-) -> tuple[Targets, BodyProfile]:
+# nnkienn: dùng đúng lần cân gần nhất đến ngày xem cho cả mục tiêu và tiêu hao
+async def effective_body(
+    store: HealthStore, profile_id: UUID, profile: HealthProfile, today: date,
+) -> BodyProfile:
     body = body_profile(profile, today)
     last_weight = await store.latest_weight(profile_id, today)
-    if last_weight is not None:
-        body = replace(body, weight_kg=last_weight)
+    return replace(body, weight_kg=last_weight) if last_weight is not None else body
+
+
+# nnkienn: chỉ nhật ký được trả số đã ghi khi mục tiêu không còn an toàn
+async def effective_nutrition(
+    store: HealthStore, profile_id: UUID, profile: HealthProfile, revision: UUID, today: date,
+) -> tuple[Targets | None, BodyProfile]:
+    body = await effective_body(store, profile_id, profile, today)
+    try:
+        targets = await effective_targets(store, profile_id, body, revision, today)
+    except UnsafeGoal:
+        return None, body
+    return targets, body
+
+
+# nnkienn: giữ kiểm tra an toàn trước khi áp dụng điều chỉnh theo tuần
+async def effective_targets(
+    store: HealthStore, profile_id: UUID, body: BodyProfile, revision: UUID, today: date,
+) -> Targets:
     targets = calc_targets(body)
     changed = await store.calorie_review(profile_id, revision, today, changed_only=True)
     if changed is None:
-        return targets, body
+        return targets
     floor = ceil(calorie_floor(body, basal_metabolic_rate(body)))
     requested = changed.decision.new_calories
-    adjusted = with_calories(
+    return with_calories(
         replace(targets, floor_applied=requested <= floor), max(floor, requested),
     )
-    return adjusted, body
 
 
 # nnkienn: điều phối đồng ý, hồ sơ, sàng lọc và mục tiêu sức khỏe
@@ -200,4 +208,5 @@ class HealthProfileService:
         async with self.store.transaction():
             health, revision = await require_health(self.store, profile_id)
             today = datetime.now(ZoneInfo(health.timezone)).date()
-            return await effective_targets(self.store, profile_id, health, revision, today)
+            body = await effective_body(self.store, profile_id, health, today)
+            return await effective_targets(self.store, profile_id, body, revision, today)

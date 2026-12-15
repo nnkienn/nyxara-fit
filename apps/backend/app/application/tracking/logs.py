@@ -434,7 +434,8 @@ class TrackingService:
                         activities.get(point.day, ()),
                     )
                     points.append(nutrition_day(
-                        point.day, targets.calories, point.nutrition.consumed_calories, expended,
+                        point.day, targets.calories if targets else None,
+                        point.nutrition.consumed_calories, expended,
                         today=now.astimezone(ZoneInfo(profile.timezone)).date(),
                     ))
                 nutrition = summarize_nutrition(tuple(points))

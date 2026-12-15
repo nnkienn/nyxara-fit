@@ -129,6 +129,12 @@ class MealHistoryDay:
     groups: tuple[MealGroup, ...]
 
 
+# nnkienn: trả nhật ký thực tế mà không phát hành chỉ tiêu không an toàn
+@dataclass(frozen=True)
+class MealsWithoutTarget(MealHistoryDay):
+    target_status: Literal["unsafe_goal"]
+
+
 # nnkienn: số còn lại giữ nguyên dấu và thiếu dữ liệu khi tổng nạp chưa đủ
 def remaining_macro(target: int, consumed: float | None) -> float | None:
     return round_half_up(target - Decimal(str(consumed)), 2) if consumed is not None else None
