@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { router } from "expo-router";
-import { View,RefreshControl,useWindowDimensions } from "react-native";
+import { Animated, Easing, RefreshControl, StyleSheet, View, useWindowDimensions } from "react-native";
+import Svg, { Path } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useReduceMotion } from "@/components/a11y/system";
 import { Text } from "@/components/ui/typography";
-import { formatPlanDate, simpleTodayChoices, todayAction, todayBriefText } from "@nyxara-fit/shared";
+import { formatPlanDate, restDayArt, simpleTodayChoices, todayAction, todayBriefText } from "@nyxara-fit/shared";
 import { ButtonSurface,Button,Icon,Notice,Screen } from "@/components/ui/primitives";
 import { FitTabBar } from "@/components/navigation/fit-tab-bar";
 import { FitTopBar } from "@/components/navigation/fit-top-bar";
@@ -17,6 +19,88 @@ import { HabitTreeCard } from "./habit-tree";
 import type { useHome } from "../hooks/use-home";
 
 const previewCount = 3;
+
+// nnkienn: minh họa Fit ngủ trên mây dùng native driver, tự dừng hoàn toàn khi bật giảm chuyển động
+export function RestDayArt() {
+  const reduceMotion = useReduceMotion();
+  const [breathe] = useState(() => new Animated.Value(0));
+  const [twinkle] = useState(() => new Animated.Value(0));
+  const [z1] = useState(() => new Animated.Value(0));
+  const [z2] = useState(() => new Animated.Value(0));
+
+  useEffect(() => {
+    if (reduceMotion) return;
+    const wave = (value: Animated.Value, duration: number) => Animated.loop(Animated.sequence([
+      Animated.timing(value, { toValue: 1, duration: duration / 2, easing: Easing.inOut(Easing.sin), useNativeDriver: true, isInteraction: false }),
+      Animated.timing(value, { toValue: 0, duration: duration / 2, easing: Easing.inOut(Easing.sin), useNativeDriver: true, isInteraction: false }),
+    ]));
+    const drift = (value: Animated.Value, delay: number) => Animated.sequence([
+      Animated.delay(delay),
+      Animated.loop(Animated.timing(value, {
+        toValue: 1, duration: 3200, easing: Easing.inOut(Easing.quad), useNativeDriver: true, isInteraction: false,
+      })),
+    ]);
+    const animations = [wave(breathe, 3800), wave(twinkle, 3000), drift(z1, 0), drift(z2, 1400)];
+    animations.forEach(item => item.start());
+    return () => {
+      animations.forEach(item => item.stop());
+      breathe.setValue(0);
+      twinkle.setValue(0);
+      z1.setValue(0);
+      z2.setValue(0);
+    };
+  }, [breathe, reduceMotion, twinkle, z1, z2]);
+
+  const layer = (items: readonly (readonly [string, string])[]) => (
+    <Svg width="100%" height="100%" viewBox={restDayArt.viewBox}>
+      {items.map(([fill, d]) => <Path key={d} fill={fill} d={d} />)}
+    </Svg>
+  );
+
+  if (reduceMotion) return layer(restDayArt.paths);
+
+  const sleeperY = breathe.interpolate({ inputRange: [0, 1], outputRange: [0, -2.8] });
+  const cloudY = breathe.interpolate({ inputRange: [0, 1], outputRange: [0, -1.2] });
+  const moonRotate = breathe.interpolate({ inputRange: [0, 1], outputRange: ["-2.5deg", "2.5deg"] });
+  const starsAOpacity = twinkle.interpolate({ inputRange: [0, 1], outputRange: [1, 0.42] });
+  const starsBOpacity = twinkle.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] });
+  const zStyle = (value: Animated.Value) => ({
+    opacity: value.interpolate({ inputRange: [0, 0.25, 0.75, 1], outputRange: [0, 1, 0.85, 0] }),
+    transform: [
+      { translateX: value.interpolate({ inputRange: [0, 1], outputRange: [0, 5] }) },
+      { translateY: value.interpolate({ inputRange: [0, 1], outputRange: [3, -7] }) },
+      { scale: value.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.05] }) },
+    ],
+  });
+
+  return <View style={{ width: "100%", height: "100%" }}>
+    <View style={StyleSheet.absoluteFill}>{layer(restDayArt.layers.backdrop)}</View>
+    <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ rotate: moonRotate }] }]}>
+      {layer(restDayArt.layers.moon)}
+    </Animated.View>
+    <Animated.View style={[StyleSheet.absoluteFill, { opacity: starsAOpacity }]}>
+      {layer(restDayArt.layers.starsGold)}
+    </Animated.View>
+    <Animated.View style={[StyleSheet.absoluteFill, { opacity: starsBOpacity }]}>
+      {layer(restDayArt.layers.starsWhite)}
+    </Animated.View>
+    <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY: sleeperY }] }]}>
+      {layer(restDayArt.layers.sleeper)}
+    </Animated.View>
+    <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY: cloudY }] }]}>
+      {layer(restDayArt.layers.cloud)}
+    </Animated.View>
+    <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY: sleeperY }] }]}>
+      {layer(restDayArt.layers.hands)}
+    </Animated.View>
+    <Animated.View style={[StyleSheet.absoluteFill, zStyle(z1)]}>
+      {layer(restDayArt.layers.zzzLower)}
+    </Animated.View>
+    <Animated.View style={[StyleSheet.absoluteFill, zStyle(z2)]}>
+      {layer(restDayArt.layers.zzzUpper)}
+    </Animated.View>
+  </View>;
+}
 
 // nnkienn: hiển thị tổng quan Hôm nay
 export function HomeOverview({ model }: { model: ReturnType<typeof useHome> & { id: string; status: NonNullable<ReturnType<typeof useHome>["status"]> } }) {
@@ -34,6 +118,7 @@ export function HomeOverview({ model }: { model: ReturnType<typeof useHome> & { 
   const text = brief && todayBriefText(t, brief, locale);
   const preview = workout?.preview;
   const activity = workout && todayAction(t, workout.status, simple);
+  const restDay = workout?.status === "rest_day";
   const day = workout?.day ?? meals?.day ?? water?.day;
   const number = new Intl.NumberFormat(locale);
   const goal = status.health?.sessions_per_week;
@@ -122,12 +207,20 @@ export function HomeOverview({ model }: { model: ReturnType<typeof useHome> & { 
         </View>
         {caution}
         <HabitTreeCard state={habit} active={activity?.active} caution={!!caution || workout?.status === "stopped"} quickWater={water && { amount: water.glass_ml, busy: waterSaving, error: waterError, onAdd: logGlass }} />
-        <View style={[styles.panel, ui.session]}>
+        <View style={[styles.panel, ui.session, restDay && ui.restDay]}>
           {preview && <View style={ui.tagRow}>
             <Text style={ui.tag}>{t.workout.sessionPosition.replace("{number}", number.format(preview.session_number))
               .replace("{total}", number.format(preview.session_count))}</Text>
           </View>}
-          <Text accessibilityRole="header" style={styles.header}>{t.workout.title}</Text>
+          <View style={ui.sessionHeading}>
+            <View style={ui.sessionText}>
+              <Text accessibilityRole="header" style={styles.header}>{t.workout.title}</Text>
+              {restDay && <Text style={styles.muted}>{activity?.hint}</Text>}
+            </View>
+            {restDay && fontScale <= 1.3 && <View style={ui.restArt} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <RestDayArt />
+            </View>}
+          </View>
           {/* nnkienn: Hôm nay gọn — xem trước 3 bài, bỏ ScrollView lồng giữ mất thao tác cuộn trang; đủ danh sách ở Tập luyện */}
           {preview?.exercises.length ? <View accessibilityLabel={t.workout.title}>
             {preview.exercises.slice(0, previewCount).map((item, index) => <View key={item.exercise_id + ":" + index} style={ui.exerciseRow}>
@@ -136,20 +229,30 @@ export function HomeOverview({ model }: { model: ReturnType<typeof useHome> & { 
             </View>)}
             {preview.exercises.length > previewCount && <Text style={styles.muted}>
               {t.dashboard.moreExercises.replace("{count}", number.format(preview.exercises.length - previewCount))}</Text>}
-          </View> : activity && <>
+          </View> : !restDay && activity && <>
             {workout.exercise && <Text style={ui.exerciseName}>{workout.exercise.name_vi}</Text>}
             <Text style={styles.body}>{activity.hint}</Text>
-            {activity.destination === "week" && text?.next && <View style={[ui.tagRow, ui.next]}>
-              <Icon name="calendar" size={14} color={theme.waterStrong} />
-              <Text style={ui.nextText}>{text.next}</Text>
-            </View>}
             {workout.status === "complete" && workout.completed_sets !== undefined && <Text style={styles.muted}>
               {t.workout.completedSets.replace("{count}", number.format(workout.completed_sets))}
             </Text>}
           </>}
           {/* nnkienn: mở thẳng Cả tuần khi hành động dẫn đến lịch */}
-          {activity ? <Button title={activity.label}
-            onPress={() => router.navigate(activity.destination === "week" ? { pathname: "/workout", params: { view: "week" } } : "/workout")} />
+          {activity?.destination === "week" ?
+            <ButtonSurface style={ui.weekLink} accessibilityRole="link"
+              onPress={() => router.navigate({ pathname: "/workout", params: { view: "week" } })}>
+              {fontScale <= 1.3 && <View style={ui.calendar}><Icon name="calendar" size={24} color={theme.waterStrong} /></View>}
+              <View style={ui.weekContent}>
+                {text?.next && <View style={ui.next}>
+                  <Text style={styles.muted}>{t.workout.nextWorkout}</Text>
+                  <Text style={[styles.header, ui.nextDate]}>{text.next}</Text>
+                </View>}
+                <View style={ui.weekAction}>
+                  <Text style={ui.weekLabel}>{activity.label}</Text>
+                  <Icon name="forward" size={18} color={theme.primaryStrong} />
+                </View>
+              </View>
+            </ButtonSurface>
+            : activity ? <Button title={activity.label} onPress={() => router.navigate("/workout")} />
             : !current ? <View style={ui.skeleton} accessible accessibilityRole="progressbar" accessibilityLabel={t.loading} />
             : <Button title={t.retry} variant="secondary" busy={refreshing} onPress={refreshOverview} />}
           <FreeActivity key={day} onChange={() => { habit.retry(); week.retry(); }} />

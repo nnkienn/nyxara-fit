@@ -5,7 +5,7 @@ import { router,useFocusEffect,useLocalSearchParams,useNavigation } from "expo-r
 import { useCallback,useEffect,useLayoutEffect,useRef,useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text } from "@/components/ui/typography";
-import { apiData,FitApiError,waterProgressData,type components } from "@nyxara-fit/shared";
+import { apiData,FitApiError,waterProgressData,type TodayMeals,type components } from "@nyxara-fit/shared";
 import { useFitAppearance,useThemeStyle } from "@/components/ui/appearance";
 import { apiUrl,nativeApi,nativeError,storedSession } from "@/client/api";
 import { logout } from "@/modules/auth/services/auth";
@@ -27,7 +27,7 @@ export type Plan = components["schemas"]["Plan"];
 type Overview = {
   profile: string;
   workout?: components["schemas"]["TodayWorkout"];
-  meals?: components["schemas"]["DailyMeals"];
+  meals?: TodayMeals;
   water?: components["schemas"]["WaterDay"];
   brief?: components["schemas"]["TodayBrief"];
   errors: string[];

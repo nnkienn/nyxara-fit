@@ -197,51 +197,70 @@ export function HabitTreeCard({ state, simple = false, active = false, caution =
       : <View style={ui.skeleton} accessible accessibilityRole="progressbar" accessibilityLabel={t.loading} />}
   </View>;
 
+  const singleSpeaker = view.lines.every(line => line.speaker === view.lines[0]?.speaker) ? view.lines[0]?.speaker : undefined;
   const bubble = <View style={ui.bubble}>
-    <Text style={[ui.chapter, simple && styles.simpleBody]}>{view.chapter}</Text>
-    {view.lines.map(line => <Text key={line.text} style={simple ? styles.simpleBody : ui.compactBubble}>
-      <Text style={{ fontWeight: "700" }}>{line.speaker}</Text> · {line.text}
-    </Text>)}
+    <View style={ui.bubbleHead}>
+      <Text style={[ui.chapter, simple && styles.simpleBody]}>{view.chapter}</Text>
+      {singleSpeaker && !simple && <View style={ui.speakerBadge}>
+        <Text style={ui.speakerText}>{singleSpeaker}</Text>
+      </View>}
+    </View>
+    <View style={{ gap: 8 }}>
+      {view.lines.map((line, index) => {
+        const returningLine = tree.returning && index === 0 && view.lines.length > 1;
+        const showSpeaker = simple || (!singleSpeaker && (index === 0 || view.lines[index - 1]?.speaker !== line.speaker));
+        if (returningLine) {
+          return <View key={line.text} style={ui.returningBox}>
+            <Text style={simple ? styles.simpleBody : ui.returningText}>
+              {showSpeaker && <Text style={{ fontWeight: "700", color: theme.text }}>{line.speaker} · </Text>}
+              {line.text}
+            </Text>
+          </View>;
+        }
+        return <Text key={line.text} style={simple ? styles.simpleBody : ui.compactBubble}>
+          {showSpeaker && <Text style={{ fontWeight: "700", color: theme.text }}>{line.speaker} · </Text>}
+          {line.text}
+        </Text>;
+      })}
+    </View>
   </View>;
-  // nnkienn: mỗi hàng có ba mốc khi bề rộng hoặc cỡ chữ đòi hỏi thêm chỗ
-  const wrapPath = narrow || largeText;
+  // nnkienn: chỉ xuống hai hàng khi cỡ chữ hệ thống rất lớn để giữ trọn đường tiến độ 6 mốc
+  const wrapPath = largeText;
+  const pathRatio = Math.min(1, tree.stage_index / Math.max(1, view.path.length - 1));
   const path = <View style={[ui.path, wrapPath && ui.pathWrap]} accessibilityRole="list" accessibilityLabel={copy.pathLabel}>
-    {!wrapPath && <View style={ui.pathLine} />}
+    {!wrapPath && <View style={ui.pathLine}>
+      <View style={[ui.pathFill, { width: `${pathRatio * 100}%` }]} />
+    </View>}
     {view.path.map(step => <View key={step.key} style={[ui.step, wrapPath && ui.stepWrapped]} accessible
       accessibilityLabel={step.state === "past" ? `${step.label}, ${copy.done}` : step.label}
       accessibilityState={{ selected: step.state === "now" }}>
       <View style={[ui.dot, step.state === "past" && ui.dotPast, step.state === "now" && ui.dotNow]}>
-        {step.state === "past" ? <Icon name="check" size={16} color={theme.onBrand} />
-          : step.key === "fruit" && <Svg width={20} height={20} viewBox="0 0 24 24">{shapes(treeApple)}</Svg>}
+        {step.state === "past" ? <Icon name="check" size={14} color={theme.onBrand} />
+          : step.state === "now" ? <View style={ui.nowCore} />
+            : step.key === "fruit" && <Svg width={18} height={18} viewBox="0 0 24 24">{shapes(treeApple)}</Svg>}
       </View>
-      <Text style={[ui.stepLabel, step.state === "now" && ui.stepNow]}>{step.label}</Text>
+      <Text style={[ui.stepLabel, step.state === "past" && ui.stepPast, step.state === "now" && ui.stepNow]}>{step.label}</Text>
     </View>)}
   </View>;
 
   return <View style={ui.card}>
-    <View style={[ui.scene, !simple && ui.compactScene, !simple && largeText && ui.stackedScene]}>
+    <View style={ui.scene}>
       <View style={ui.hill} />
-      {/* nnkienn: dành chỗ cho bong bóng bằng cây nhỏ trên màn hẹp và xếp cột khi chữ lớn */}
-      {simple ? <>
-        <Text accessibilityRole="header" style={[ui.title, ui.simpleChip]}>{copy.title}</Text>
-        {bubble}
-        <TreeArt tree={tree} quiet={quiet} watering={watering} label={view.artLabel} height={200} />
-        <BouncingFit quiet={quiet || active} active={active} />
-      </> : <>
-        <TreeArt tree={tree} quiet={quiet} watering={watering} label={view.artLabel} height={narrow || largeText ? 82 : 130} />
-        <View style={[ui.sceneText, largeText && ui.fullSceneText]}>
-          <Text accessibilityRole="header" style={ui.title}>{copy.title}</Text>
-          {bubble}
-          <BouncingFit quiet={quiet || active} active={active} inline />
-        </View>
-      </>}
+      <Text accessibilityRole="header" style={[ui.title, simple && ui.simpleChip]}>{copy.title}</Text>
+      <View style={ui.stageArt}>
+        <TreeArt tree={tree} quiet={quiet} watering={watering} label={view.artLabel} height={simple ? 190 : 140} />
+        <BouncingFit quiet={quiet || active} active={active} inline />
+      </View>
+      {bubble}
     </View>
     <View style={ui.body}>
-      <View style={{ gap: 4 }}>
-        <Text style={[ui.stage, simple && styles.simpleBody]}>{view.stageLabel}</Text>
+      <View style={{ gap: 8, alignItems: "flex-start" }}>
+        <View style={!simple && ui.stagePill}>
+          <Text style={[ui.stage, simple && styles.simpleBody]}>{view.stageLabel}</Text>
+        </View>
         <Text style={[ui.headline, simple && ui.simpleHeadline]}>{view.headline}</Text>
       </View>
-      {!simple && <>
+      {!simple && <View style={ui.tasksSection}>
         <Text accessibilityRole="header" style={ui.tasksTitle}>{copy.goalsTitle} <Text style={styles.muted}>· {view.tasksLeft}</Text></Text>
         <View style={{ gap: 8 }}>
           {/* nnkienn: dành một hàng riêng cho nút khi cỡ chữ hệ thống lớn */}
@@ -257,7 +276,7 @@ export function HabitTreeCard({ state, simple = false, active = false, caution =
           </View>)}
         </View>
         {!!quickWater?.error && <Notice text={quickWater.error} alert />}
-      </>}
+      </View>}
       {tree.can_water ? <Button title={busy ? copy.watering : copy.action} busy={busy} large={simple} leadingIcon="water"
         minimumHeight={simple ? 72 : theme.buttonLargeHeight} style={simple ? undefined : energyGradient(theme)} onPress={water} />
         // nnkienn: vườn nhỏ — Tiêu chuẩn đã có câu hướng dẫn ở trên, chỉ hiện dòng trạng thái khi đã tưới hoặc cây ra táo
@@ -265,17 +284,24 @@ export function HabitTreeCard({ state, simple = false, active = false, caution =
           {simple && view.nextTask ? view.nextTask : view.status}
         </Text>}
       {view.fruit && !simple && <Button title={copy.talkToFit} variant="secondary" onPress={openFitCoach} />}
-      {/* nnkienn: Hôm nay gọn — hành trình 6 mốc và câu hướng dẫn gấp lại, nhiệm vụ hôm nay đứng trước */}
-      {!simple && <>
-        <ButtonSurface style={ui.moreToggle} accessibilityState={{ expanded: showPath }} onPress={() => setShowPath(open => !open)}>
-          <Text style={ui.quickText}>{showPath ? copy.hidePath : copy.pathLabel}</Text>
+      {/* nnkienn: hành trình 6 mốc nằm gọn trong khung nền phụ, đường tiến độ màu lá nối các mốc đã qua */}
+      {!simple && <View style={ui.journeyCard}>
+        <ButtonSurface style={ui.journeyToggle} accessibilityState={{ expanded: showPath }} onPress={() => setShowPath(open => !open)}>
+          <Text style={ui.journeyLabel}>{copy.pathLabel}</Text>
+          <View style={ui.journeyMeta}>
+            <View style={ui.journeyStage}><Text style={ui.journeyStageText}>{view.stage}</Text></View>
+            <Icon name="chevronDown" size={16} color={theme.muted}
+              style={{ transform: [{ rotate: showPath ? "180deg" : "0deg" }] }} />
+          </View>
         </ButtonSurface>
-        {showPath && <>
-          <Text style={styles.muted}>{view.history}</Text>
-          <Text style={styles.muted}>{copy.howTo}</Text>
+        {showPath && <View style={ui.journeyBody}>
           {path}
-        </>}
-      </>}
+          <View style={ui.journeyNotes}>
+            <Text style={ui.journeyHistory}>{view.history}</Text>
+            <Text style={ui.journeyHow}>{copy.howTo}</Text>
+          </View>
+        </View>}
+      </View>}
       {!!saveError && <Notice text={saveError} alert large={simple} />}
     </View>
   </View>;
@@ -318,39 +344,58 @@ const createStyles = (theme: FitTheme) => StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth, borderColor: theme.surfaceBorder,
     shadowColor: theme.ink, shadowOpacity: .06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
   loading: { padding: 20, gap: 12 },
-  scene: { padding: 16, paddingBottom: 18, gap: 10, alignItems: "flex-start", overflow: "hidden",
+  scene: { padding: 16, gap: 12, alignItems: "stretch", overflow: "hidden",
     backgroundColor: theme.dawnMid, backgroundImage: `linear-gradient(180deg, ${theme.dawnTo}, ${theme.dawnMid} 62%, ${theme.dawnFrom})` },
+  stageArt: { flexDirection: "row", alignItems: "flex-end", justifyContent: "center", gap: 10 },
   hill: { position: "absolute", left: "-20%", right: "-20%", bottom: -70, height: 140, borderRadius: 999, backgroundColor: theme.mascotGlow },
-  title: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: theme.buttonRadius, overflow: "hidden",
-    backgroundColor: theme.surface, color: theme.streak, fontWeight: "700", fontSize: 15 },
+  title: { alignSelf: "flex-start", paddingHorizontal: 13, paddingVertical: 5, borderRadius: theme.buttonRadius, overflow: "hidden",
+    backgroundColor: theme.surface, color: theme.streak, fontWeight: "700", fontSize: 14 },
   simpleChip: { fontSize: 27, color: theme.text },
-  bubble: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, borderBottomLeftRadius: 6,
-    gap: 5, backgroundColor: theme.surface, alignSelf: "stretch" },
-  chapter: { color: theme.waterStrong, fontSize: 16, fontWeight: "700" },
-  compactScene: { flexDirection: "row", alignItems: "flex-end", gap: 12, padding: 14 },
-  // nnkienn: văn bản trong cảnh dùng toàn chiều ngang khi xếp cột
-  stackedScene: { flexDirection: "column" },
-  sceneText: { flex: 1, minWidth: 0, gap: 8, alignItems: "flex-start", alignSelf: "stretch" },
-  fullSceneText: { flex: 0 },
-  compactBubble: { color: theme.text, fontSize: 15, lineHeight: 21 },
+  bubble: { paddingHorizontal: 16, paddingVertical: 14, borderRadius: 20,
+    gap: 8, backgroundColor: theme.surface, alignSelf: "stretch" },
+  bubbleHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  chapter: { color: theme.waterStrong, fontSize: 14.5, fontWeight: "700", flexShrink: 1 },
+  speakerBadge: { paddingHorizontal: 9, paddingVertical: 2, borderRadius: 999, backgroundColor: theme.accent },
+  speakerText: { color: theme.accentText, fontSize: 12, fontWeight: "700" },
+  returningBox: { paddingHorizontal: 11, paddingVertical: 8, borderRadius: 12, backgroundColor: theme.soft },
+  returningText: { color: theme.muted, fontSize: 13.5, lineHeight: 20, fontWeight: "500" },
+  compactBubble: { color: theme.text, fontSize: 15, lineHeight: 23, fontWeight: "500" },
   moreToggle: { minHeight: 44, alignItems: "flex-start", justifyContent: "center", backgroundColor: "transparent" },
-  body: { padding: 20, gap: 16 },
-  stage: { color: theme.streak, fontWeight: "700", fontSize: 14 },
-  headline: { color: theme.text, fontSize: 22, lineHeight: 28, fontWeight: "700" },
+  body: { padding: 16, gap: 14 },
+  stagePill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: theme.streakSurface },
+  stage: { color: theme.streak, fontWeight: "700", fontSize: 12.5 },
+  headline: { color: theme.text, fontSize: 18.5, lineHeight: 25, fontWeight: "700" },
   simpleHeadline: { fontSize: 27, lineHeight: 36 },
+  tasksSection: { gap: 10, paddingTop: 12, borderTopWidth: 1, borderTopColor: theme.border },
+  journeyCard: { borderRadius: 16, backgroundColor: theme.background, borderWidth: 1, borderColor: theme.border, overflow: "hidden" },
+  journeyToggle: {
+    flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8,
+    minHeight: 46, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: "transparent",
+  },
+  journeyLabel: { color: theme.text, fontSize: 14.5, fontWeight: "700" },
+  journeyMeta: { flexDirection: "row", alignItems: "center", gap: 6 },
+  journeyStage: { paddingHorizontal: 9, paddingVertical: 2, borderRadius: 999, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border },
+  journeyStageText: { color: theme.streak, fontSize: 12, fontWeight: "700" },
+  journeyBody: { gap: 14, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 14, borderTopWidth: 1, borderTopColor: theme.border },
+  journeyNotes: { gap: 3, paddingHorizontal: 11, paddingVertical: 9, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border },
+  journeyHistory: { color: theme.text, fontSize: 13, fontWeight: "600", lineHeight: 19 },
+  journeyHow: { color: theme.muted, fontSize: 12.5, lineHeight: 18 },
   path: { flexDirection: "row" },
-  // nnkienn: mốc hành trình có đủ chỗ xuống dòng trên màn hẹp
-  pathWrap: { flexWrap: "wrap", rowGap: 10 },
-  pathLine: { position: "absolute", left: "8%", right: "8%", top: 14, height: 4, borderRadius: 2, backgroundColor: theme.track },
+  // nnkienn: mốc hành trình có đủ chỗ xuống dòng trên màn cỡ chữ lớn
+  pathWrap: { flexWrap: "wrap", rowGap: 12 },
+  pathLine: { position: "absolute", left: "8.5%", right: "8.5%", top: 13, height: 4, borderRadius: 99, backgroundColor: theme.track, overflow: "hidden" },
+  pathFill: { height: "100%", borderRadius: 99, backgroundColor: treeDone },
   step: { flex: 1, alignItems: "center", gap: 6 },
   // nnkienn: mỗi mốc chiếm một phần ba hàng khi hành trình được xếp lại
   stepWrapped: { flex: 0, width: "33.33%" },
-  dot: { width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: theme.muted, backgroundColor: theme.surface,
+  dot: { width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, borderColor: theme.border, backgroundColor: theme.surface,
     alignItems: "center", justifyContent: "center" },
   dotPast: { borderColor: treeDone, backgroundColor: treeDone },
-  dotNow: { borderWidth: 4, borderColor: theme.primaryBright },
-  stepLabel: { color: theme.muted, fontSize: 12, lineHeight: 15, fontWeight: "600", textAlign: "center" },
-  stepNow: { color: theme.streak },
+  dotNow: { borderWidth: 2.5, borderColor: theme.primary, backgroundColor: theme.surface },
+  nowCore: { width: 9, height: 9, borderRadius: 5, backgroundColor: theme.primary },
+  stepLabel: { color: theme.muted, fontSize: 11.5, lineHeight: 14.5, fontWeight: "600", textAlign: "center" },
+  stepPast: { color: theme.text },
+  stepNow: { color: theme.streak, fontWeight: "700" },
   tasksTitle: { color: theme.text, fontSize: 16, fontWeight: "700" },
   task: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 64, paddingVertical: 10, paddingLeft: 12, paddingRight: 10,
     borderRadius: Math.max(10, theme.radius - 20), backgroundColor: theme.soft },
