@@ -1058,8 +1058,9 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
 .fit-loading .fit-skeleton:last-child { width: 72%; }
 /* nnkienn: chỉ số tuần nằm giữa thẻ khi đứng cạnh Dinh dưỡng */
 .dashboard-progress { display: grid; align-content: center; gap: 8px; min-inline-size: 0; min-block-size: 44px; padding: 16px; }
-.dashboard-progress h2 { font: 500 .875rem/1.4 var(--font-body); letter-spacing: normal; }
-.dashboard-progress-link { color: var(--fit-text); }
+.dashboard-progress h2 { display: flex; justify-content: space-between; align-items: center; font-size: 1.12rem; }
+.dashboard-progress h2 svg { color: var(--fit-primaryStrong); flex: none; }
+.dashboard-progress-link { color: var(--fit-text); background: var(--gradient-dawn); }
 .dashboard-progress-total { color: var(--fit-primaryStrong); font-size: 1.75rem; overflow-wrap: anywhere; }
 .dashboard-progress-total small { font: 500 .875rem/1.3 var(--font-body); color: var(--fit-muted); }
 .fit-workout-week-dots { display: flex; gap: 4px; margin-block-start: 8px; }

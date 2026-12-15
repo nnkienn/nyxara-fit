@@ -631,7 +631,7 @@ export const standard = {
     // nnkienn: nút ghi nhanh giữa thanh tab và thẻ tiến độ tuần
     quickLog: "Ghi nhanh",
     quickLogOpen: "Mở ghi nhanh",
-    weekTitle: "Tuần này", weekTotal: "{done} / {planned}", weekCompletedLabel: "buổi đã tập",
+    weekTitle: "Tiến độ tuần này", weekTotal: "{done} / {planned}", weekCompletedLabel: "buổi đã tập",
     waterGoal: "Mục tiêu {amount} ml", waterQuickAmount: "{amount} ml",
     weekProgress: "Tuần này {done}/{planned} buổi",
     weekDays: "Lịch tập tuần này",

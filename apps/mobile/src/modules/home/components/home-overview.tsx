@@ -121,6 +121,7 @@ export function HomeOverview({ model }: { model: ReturnType<typeof useHome> & { 
           </View>
         </View>
         {caution}
+        <HabitTreeCard state={habit} active={activity?.active} caution={!!caution || workout?.status === "stopped"} quickWater={water && { amount: water.glass_ml, busy: waterSaving, error: waterError, onAdd: logGlass }} />
         <View style={[styles.panel, ui.session]}>
           {preview && <View style={ui.tagRow}>
             <Text style={ui.tag}>{t.workout.sessionPosition.replace("{number}", number.format(preview.session_number))
@@ -153,8 +154,6 @@ export function HomeOverview({ model }: { model: ReturnType<typeof useHome> & { 
             : <Button title={t.retry} variant="secondary" busy={refreshing} onPress={refreshOverview} />}
           <FreeActivity key={day} onChange={() => { habit.retry(); week.retry(); }} />
         </View>
-        {/* nnkienn: vườn nhỏ — thẻ cây ngay sau buổi tập (buổi kế tiếp luôn đứng đầu); ghi nước ngay trong thẻ */}
-        <HabitTreeCard state={habit} active={activity?.active} caution={!!caution || workout?.status === "stopped"} quickWater={water && { amount: water.glass_ml, busy: waterSaving, error: waterError, onAdd: logGlass }} />
       </View>
       {error ? <Notice text={error} alert /> : null}
       {/* nnkienn: đặt Dinh dưỡng và Tuần này cùng hàng trên cửa sổ rộng */}
@@ -164,11 +163,15 @@ export function HomeOverview({ model }: { model: ReturnType<typeof useHome> & { 
         </View>}
         <ButtonSurface accessibilityRole="link" accessibilityLabel={t.journal.viewReport} onPress={() => setView("report")}
           style={[styles.panel, ui.tile, sideBySide && ui.weekColumn]}>
-          <Text accessibilityRole="header" style={styles.header}>{t.dashboard.weekTitle}</Text>
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <Text accessibilityRole="header" style={[styles.header, { flex: 1 }]}>{t.dashboard.weekTitle}</Text>
+            <Icon name="forward" size={18} color={theme.primaryStrong} />
+          </View>
           {done !== undefined ? <>
             <Text style={ui.weekNumber}>{values ? t.dashboard.weekTotal.replace("{done}", values.done)
               .replace("{planned}", values.planned) : number.format(done)} <Text style={styles.muted}>{t.dashboard.weekCompletedLabel}</Text></Text>
             {goal !== undefined && <WeekDots done={done} goal={goal} />}
+            <Text style={styles.muted}>{t.journal.loggedMeals.replace("{count}", number.format(week.report?.current.totals.nutrition?.confirmed_meals ?? 0))}</Text>
           </> : <Text style={styles.muted}>{week.error || t.loading}</Text>}
         </ButtonSurface>
       </View>

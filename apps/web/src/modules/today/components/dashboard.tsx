@@ -127,6 +127,15 @@ export function Dashboard({ profileId, goal, caution, error }: {
         {caution && <Notice>{caution}</Notice>}
         {error && <Notice status="alert">{error}</Notice>}
       </div>}
+      {/* nnkienn: gom Vườn nhỏ và phản hồi ghi nước vào một cột khi màn đủ rộng */}
+      <div className="dashboard-garden">
+        <HabitTreeCard state={habit} active={activity?.active} caution={!!caution || today?.status === "stopped"} quickWater={water && { amount: water.glass_ml, busy: savingWater, error: waterSaveError, onAdd: logGlass }} />
+        {waterError && <div className="flow">
+          <Notice status="alert">{waterError}</Notice>
+          <button className="secondary" onClick={() => loadWater()}>{t.retry}</button>
+        </div>}
+        {waterSaved && <p className="sr-only" role="status">{t.dashboard.waterSaved}</p>}
+      </div>
       <section className="panel dashboard-today flow" aria-labelledby="fit-today-title">
         {preview && <div className="dashboard-session-tags">
           <span className="fit-tag">{t.workout.sessionPosition.replace("{number}", number.format(preview.session_number))
@@ -161,15 +170,6 @@ export function Dashboard({ profileId, goal, caution, error }: {
         </div>}
         <FreeActivity key={day} onChange={() => { habit.retry(); retryReport(); }} />
       </section>
-      {/* nnkienn: gom Vườn nhỏ và phản hồi ghi nước vào một cột khi màn đủ rộng */}
-      <div className="dashboard-garden">
-        <HabitTreeCard state={habit} active={activity?.active} caution={!!caution || today?.status === "stopped"} quickWater={water && { amount: water.glass_ml, busy: savingWater, error: waterSaveError, onAdd: logGlass }} />
-        {waterError && <div className="flow">
-          <Notice status="alert">{waterError}</Notice>
-          <button className="secondary" onClick={() => loadWater()}>{t.retry}</button>
-        </div>}
-        {waterSaved && <p className="sr-only" role="status">{t.dashboard.waterSaved}</p>}
-      </div>
       {/* nnkienn: xếp các thẻ số liệu dưới buổi tập trên desktop và cạnh nhau ở tablet */}
       <div className="dashboard-metrics">
         <NutritionSummary title={t.dashboard.todayNutrition} meals={nutrition} loading={!nutrition && !targetError} compact>
@@ -181,11 +181,12 @@ export function Dashboard({ profileId, goal, caution, error }: {
         {reportError ? <section className="panel dashboard-progress flow">
           <Notice status="alert">{reportError}</Notice>
           <button className="secondary" onClick={retryReport}>{t.retry}</button>
-        </section> : <Link href="/app/reports" className="panel dashboard-progress dashboard-progress-link" aria-labelledby="fit-progress-title">
-          <h2 id="fit-progress-title">{t.dashboard.weekTitle}</h2>
-          {completed !== undefined ? <>
+        </section> : <Link href="/app/reports" className="panel dashboard-progress dashboard-progress-link" aria-label={t.journal.viewReport}>
+          <h2>{t.dashboard.weekTitle}<NavIcon name="forward" /></h2>
+          {report && completed !== undefined ? <>
             <p className="fit-number dashboard-progress-total">{weekTotal ?? number.format(completed)} <small>{t.dashboard.weekCompletedLabel}</small></p>
             {goal != null && <WorkoutWeekDots completed={completed} goal={goal} />}
+            <span className="muted">{t.journal.loggedMeals.replace("{count}", number.format(report.current.totals.nutrition?.confirmed_meals ?? 0))}</span>
           </> : <span className="fit-skeleton fit-water-skeleton" role="status"><span className="sr-only">{t.loading}</span></span>}
         </Link>}
       </div>

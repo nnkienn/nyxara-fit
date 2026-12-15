@@ -341,7 +341,7 @@ const english: InterfaceCopy = {
     waterProgressError: "The server didn’t return your water progress. Try again shortly.",
     // nnkienn: nút ghi nhanh giữa thanh tab và thẻ tiến độ tuần
     quickLog: "Quick log", quickLogOpen: "Open quick log",
-    weekTitle: "This week", weekTotal: "{done} / {planned}", weekCompletedLabel: "workouts completed",
+    weekTitle: "This week’s progress", weekTotal: "{done} / {planned}", weekCompletedLabel: "workouts completed",
     waterGoal: "Goal {amount} ml", waterQuickAmount: "{amount} ml",
     weekProgress: "This week {done}/{planned} sessions", weekDays: "This week’s schedule",
     weekPlanned: "Planned",
