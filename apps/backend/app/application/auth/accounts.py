@@ -27,7 +27,14 @@ from app.domain.auth.accounts import (
     TotpStatus,
     UIMode,
 )
-from app.domain.auth.oauth import ExternalIdentity, IdentityRevoker, SignInMethods
+from app.domain.auth.oauth import (
+    AppleNotification,
+    DeletionStatus,
+    ExternalIdentity,
+    IdentityRevoker,
+    Provider,
+    SignInMethods,
+)
 from app.domain.auth.passkeys import (
     INVALID_PASSKEY_LOGIN,
     Passkey,
@@ -221,6 +228,8 @@ class AuthService:
                 await record_invite(self.store, account, invite_code)
                 await reward_invite(self.store, account, datetime.now(UTC))
                 await self._audit(account.id, "registered")
+            elif identity.provider == "apple" and identity.encrypted_refresh:
+                await self.store.update_identity_credentials(account.id, identity)
             return await self._after_first_factor(account, datetime.now(UTC))
 
     # nnkienn: phát challenge cho passkey khám phá mà không hỏi định danh người dùng
@@ -339,6 +348,78 @@ class AuthService:
                 if owner is not None and owner.id != account.id:
                     raise InvalidAuthInput("Danh tính này thuộc tài khoản khác.")
             await self._add_identity(account, identity)
+            await self._audit(account.id, "provider_linked")
+
+    # nnkienn: chỉ cho gỡ liên kết khi phiên còn mới và còn ít nhất một cách đăng nhập khác
+    async def unlink_identity(self, actor: Actor, provider: Provider) -> None:
+        authorize(actor, "session", actor.profile_id)
+        async with self.store.transaction():
+            await self._recent_session(actor)
+            account = await self.store.account(actor.user_id, lock=True)
+            if account is None:
+                raise Unauthenticated(INVALID_SESSION)
+            identities = await self.store.identities(account.id)
+            target = next((item for item in identities if item.provider == provider), None)
+            if target is None:
+                raise NotFound("Phương thức này chưa được liên kết với tài khoản.")
+            if account.password_hash is None and len(identities) <= 1:
+                raise InvalidAuthInput("Cần giữ lại ít nhất một phương thức đăng nhập.")
+            await self.identity_revoker.revoke(target)
+            await self.store.remove_identity(account.id, provider)
+            await self._audit(account.id, "provider_unlinked")
+
+    # nnkienn: đồng bộ sự kiện từ máy chủ Apple khi người dùng thu hồi quyền hoặc xóa Apple ID
+    async def handle_apple_notification(self, notification: AppleNotification) -> None:
+        if notification.event_type in ("email-disabled", "email-enabled"):
+            return
+        async with self.store.transaction():
+            user_id = await self.store.clear_identity_refresh("apple", notification.subject)
+            if user_id is None:
+                return
+            now = datetime.now(UTC)
+            await self.store.revoke_sessions(user_id, now)
+            await self._audit(user_id, "sessions_revoked")
+
+    # nnkienn: xử lý webhook xóa dữ liệu Meta và cấp mã tra cứu công khai không kèm PII
+    async def handle_facebook_deletion(self, subject: str) -> str:
+        confirmation_code = secrets.token_urlsafe(16)
+        now = datetime.now(UTC)
+        async with self.store.transaction():
+            user_id = await self.store.identity_user_id("facebook", subject)
+            if user_id is None:
+                await self.store.record_deletion_request(
+                    confirmation_code, "facebook", "not_found", now
+                )
+                return confirmation_code
+            account = await self.store.account(user_id, lock=True)
+            identities = await self.store.identities(user_id)
+            if account is not None and account.password_hash is None and len(identities) <= 1:
+                await self._delete_account(user_id)
+            else:
+                await self.store.remove_identity(user_id, "facebook")
+                await self.store.revoke_sessions(user_id, now)
+                await self._audit(user_id, "provider_unlinked")
+            await self.store.record_deletion_request(
+                confirmation_code, "facebook", "completed", now
+            )
+            return confirmation_code
+
+    # nnkienn: thu hồi các phiên đang mở khi người dùng gỡ quyền ứng dụng trên Facebook
+    async def handle_facebook_deauthorize(self, subject: str) -> None:
+        async with self.store.transaction():
+            user_id = await self.store.identity_user_id("facebook", subject)
+            if user_id is None:
+                return
+            await self.store.revoke_sessions(user_id, datetime.now(UTC))
+            await self._audit(user_id, "sessions_revoked")
+
+    # nnkienn: trả trạng thái yêu cầu xóa dữ liệu theo mã xác nhận công khai
+    async def deletion_status(self, confirmation_code: str) -> DeletionStatus:
+        async with self.store.transaction():
+            record = await self.store.deletion_request(confirmation_code)
+            if record is None:
+                raise NotFound("Không tìm thấy mã yêu cầu xóa dữ liệu.")
+            return record
 
     # nnkienn: phiên cũ hoặc phiên bootstrap của quản trị viên cần đăng nhập lại
     async def _recent_session(self, actor: Actor) -> AuthSession:

@@ -1,8 +1,12 @@
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Literal, Protocol
 
-Provider = Literal["google", "apple"]
+Provider = Literal["google", "apple", "facebook"]
 OAuthPurpose = Literal["login", "link", "delete", "withdraw"]
+OAuthLocale = Literal["vi", "en"]
+AppleEventType = Literal["consent-revoked", "email-disabled", "email-enabled", "account-deleted"]
+DeletionState = Literal["completed", "not_found"]
 
 
 # nnkienn: danh tính đã xác minh với mã Apple mã hóa, chỉ adapter đọc được mã
@@ -23,6 +27,24 @@ class SignInMethods:
     providers: list[Provider]
 
 
-# nnkienn: thu hồi Apple trước khi xóa tài khoản đã liên kết
+# nnkienn: sự kiện máy chủ từ Apple để đồng bộ trạng thái thu hồi quyền hoặc xóa Apple ID
+@dataclass(frozen=True)
+class AppleNotification:
+    event_type: AppleEventType
+    subject: str
+    client_id: str
+
+
+# nnkienn: trạng thái công khai theo mã xác nhận của yêu cầu xóa dữ liệu từ nhà cung cấp
+@dataclass(frozen=True)
+class DeletionStatus:
+    confirmation_code: str
+    provider: Provider
+    status: DeletionState
+    requested_at: datetime
+    completed_at: datetime
+
+
+# nnkienn: thu hồi Apple trước khi xóa tài khoản hoặc gỡ liên kết
 class IdentityRevoker(Protocol):
     async def revoke(self, identity: ExternalIdentity) -> None: ...

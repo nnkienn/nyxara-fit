@@ -18,6 +18,8 @@ AuthEventKind = Literal[
     "refresh_reused",
     "passkey_added",
     "passkey_removed",
+    "provider_linked",
+    "provider_unlinked",
 ]
 UIMode = Literal["simple", "standard"]
 

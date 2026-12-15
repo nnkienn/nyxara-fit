@@ -15,7 +15,7 @@ from app.domain.auth.accounts import (
     RefreshToken,
     TotpFactor,
 )
-from app.domain.auth.oauth import ExternalIdentity
+from app.domain.auth.oauth import DeletionState, DeletionStatus, ExternalIdentity, Provider
 from app.domain.auth.passkeys import Passkey
 from app.domain.billing import Feature
 
@@ -68,6 +68,30 @@ class AuthStore(Protocol):
 
     # nnkienn: lấy danh tính phục vụ màn bảo mật và thu hồi nhà cung cấp
     async def identities(self, user_id: UUID) -> list[ExternalIdentity]: ...
+
+    # nnkienn: cập nhật client_id và mã thu hồi mới nhất khi đăng nhập lại bằng Apple
+    async def update_identity_credentials(
+        self, user_id: UUID, identity: ExternalIdentity
+    ) -> None: ...
+
+    # nnkienn: gỡ một liên kết nhà cung cấp của chính chủ và trả bản ghi vừa gỡ
+    async def remove_identity(
+        self, user_id: UUID, provider: Provider
+    ) -> ExternalIdentity | None: ...
+
+    # nnkienn: xóa mã thu hồi Apple khi người dùng đã thu hồi quyền từ cài đặt Apple ID
+    async def clear_identity_refresh(self, provider: Provider, subject: str) -> UUID | None: ...
+
+    # nnkienn: tra và khóa tài khoản theo danh tính nhà cung cấp cho webhook bên thứ ba
+    async def identity_user_id(self, provider: Provider, subject: str) -> UUID | None: ...
+
+    # nnkienn: lưu trạng thái yêu cầu xóa dữ liệu không kèm thông tin định danh cá nhân
+    async def record_deletion_request(
+        self, confirmation_code: str, provider: Provider, status: DeletionState, now: datetime
+    ) -> None: ...
+
+    # nnkienn: tra trạng thái yêu cầu xóa dữ liệu theo mã xác nhận công khai
+    async def deletion_request(self, confirmation_code: str) -> DeletionStatus | None: ...
 
     # nnkienn: khóa tài khoản trước khi đọc bộ đếm và cấp phiên bằng passkey
     async def passkey_account(self, credential_id: bytes) -> Account | None: ...

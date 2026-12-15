@@ -77,8 +77,13 @@ def device_label(agent: str, *, mobile: bool) -> str:
 def enforce_csrf(request: Request) -> None:
     if request.method in {"GET", "HEAD", "OPTIONS"}:
         return
-    if request.method == "POST" and request.url.path == "/auth/oauth/apple/callback":
-        # Apple gửi form_post từ origin khác. Callback tiêu thụ state một lần.
+    if request.method == "POST" and request.url.path in {
+        "/auth/oauth/apple/callback",
+        "/auth/oauth/apple/notifications",
+        "/auth/oauth/facebook/data-deletion",
+        "/auth/oauth/facebook/deauthorize",
+    }:
+        # Callback/webhook cross-site xác minh bằng state một lần, JWKS Apple hoặc HMAC Meta.
         return
     if not has_auth_cookies(request) and (
         is_mobile(request) or request.headers.get("Authorization", "").lower().startswith("bearer ")

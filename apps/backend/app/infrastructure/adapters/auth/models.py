@@ -176,7 +176,23 @@ auth_identities = Table(
     Column("client_id", String(255), nullable=False),
     Column("encrypted_refresh", Text),
     UniqueConstraint("user_id", "provider", name="uq_auth_identity_user_provider"),
-    CheckConstraint("provider IN ('google', 'apple')", name="ck_auth_identity_provider"),
+    CheckConstraint(
+        "provider IN ('google', 'apple', 'facebook')", name="ck_auth_identity_provider"
+    ),
+)
+
+oauth_deletion_requests = Table(
+    "oauth_deletion_requests",
+    metadata,
+    Column("confirmation_code", String(64), primary_key=True),
+    Column("provider", String(12), nullable=False),
+    Column("status", String(16), nullable=False),
+    Column("requested_at", DateTime(timezone=True), nullable=False),
+    Column("completed_at", DateTime(timezone=True), nullable=False),
+    CheckConstraint(
+        "provider IN ('google', 'apple', 'facebook')", name="ck_oauth_deletion_provider"
+    ),
+    CheckConstraint("status IN ('completed', 'not_found')", name="ck_oauth_deletion_status"),
 )
 
 auth_passkeys = Table(

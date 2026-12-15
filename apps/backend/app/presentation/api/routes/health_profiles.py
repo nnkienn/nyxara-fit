@@ -124,6 +124,7 @@ async def withdraw_consent(
         identity = await oauth.complete(
             payload.state, payload.verifier, "withdraw", session_id=str(actor.session_id),
             mobile=is_mobile(request), apple_code=payload.apple_code,
+            apple_id_token=payload.apple_id_token,
         )
         await service.withdraw_consent(actor, profile_id, photos, identity=identity, code=code)
     else:

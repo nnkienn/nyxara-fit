@@ -18,7 +18,7 @@ from app.domain.auth.accounts import (
     RefreshToken,
     TotpFactor,
 )
-from app.domain.auth.oauth import ExternalIdentity
+from app.domain.auth.oauth import DeletionState, DeletionStatus, ExternalIdentity, Provider
 from app.domain.auth.passkeys import Passkey
 from app.infrastructure.adapters.auth.models import (
     auth_events,
@@ -29,6 +29,7 @@ from app.infrastructure.adapters.auth.models import (
     household_members,
     households,
     managed_invites,
+    oauth_deletion_requests,
     profiles,
     recovery_codes,
     referrals,
@@ -243,6 +244,104 @@ class SQLAuthStore:
             ExternalIdentity(provider, subject, client_id, encrypted_refresh=refresh)
             for provider, subject, client_id, refresh in rows
         ]
+
+    # nnkienn: cập nhật client_id và mã thu hồi Apple khi đăng nhập lại trên thiết bị khác
+    async def update_identity_credentials(
+        self, user_id: UUID, identity: ExternalIdentity
+    ) -> None:
+        await self.db.execute(
+            update(auth_identities)
+            .where(
+                auth_identities.c.user_id == user_id,
+                auth_identities.c.provider == identity.provider,
+                auth_identities.c.subject == identity.subject,
+            )
+            .values(
+                client_id=identity.client_id,
+                encrypted_refresh=identity.encrypted_refresh,
+            )
+        )
+
+    # nnkienn: gỡ một liên kết nhà cung cấp của đúng tài khoản đang khóa
+    async def remove_identity(
+        self, user_id: UUID, provider: Provider
+    ) -> ExternalIdentity | None:
+        row = (
+            await self.db.execute(
+                delete(auth_identities)
+                .where(
+                    auth_identities.c.user_id == user_id,
+                    auth_identities.c.provider == provider,
+                )
+                .returning(
+                    auth_identities.c.provider,
+                    auth_identities.c.subject,
+                    auth_identities.c.client_id,
+                    auth_identities.c.encrypted_refresh,
+                )
+            )
+        ).one_or_none()
+        if row is None:
+            return None
+        return ExternalIdentity(row[0], row[1], row[2], encrypted_refresh=row[3])
+
+    # nnkienn: xóa mã thu hồi đã hết hiệu lực khi nhận thông báo từ Apple
+    async def clear_identity_refresh(self, provider: Provider, subject: str) -> UUID | None:
+        user_id = await self.identity_user_id(provider, subject)
+        if user_id is None:
+            return None
+        await self.db.execute(
+            update(auth_identities)
+            .where(
+                auth_identities.c.provider == provider,
+                auth_identities.c.subject == subject,
+            )
+            .values(encrypted_refresh=None)
+        )
+        return user_id
+
+    # nnkienn: khóa tài khoản chủ sở hữu danh tính để webhook xử lý nhất quán
+    async def identity_user_id(self, provider: Provider, subject: str) -> UUID | None:
+        return await self.db.scalar(
+            select(users.c.id)
+            .join(auth_identities)
+            .where(
+                auth_identities.c.provider == provider,
+                auth_identities.c.subject == subject,
+            )
+            .with_for_update(of=users)
+        )
+
+    # nnkienn: ghi biên nhận xóa dữ liệu không lưu định danh cá nhân của người dùng
+    async def record_deletion_request(
+        self, confirmation_code: str, provider: Provider, status: DeletionState, now: datetime
+    ) -> None:
+        await self.db.execute(
+            insert(oauth_deletion_requests).values(
+                confirmation_code=confirmation_code,
+                provider=provider,
+                status=status,
+                requested_at=now,
+                completed_at=now,
+            )
+        )
+
+    # nnkienn: trả trạng thái biên nhận xóa dữ liệu cho trang tra cứu công khai
+    async def deletion_request(self, confirmation_code: str) -> DeletionStatus | None:
+        row = (
+            await self.db.execute(
+                select(
+                    oauth_deletion_requests.c.confirmation_code,
+                    oauth_deletion_requests.c.provider,
+                    oauth_deletion_requests.c.status,
+                    oauth_deletion_requests.c.requested_at,
+                    oauth_deletion_requests.c.completed_at,
+                ).where(oauth_deletion_requests.c.confirmation_code == confirmation_code)
+            )
+        ).one_or_none()
+        if row is None:
+            return None
+        return DeletionStatus(*row)
 
     # nnkienn: chỉ lưu metadata xác thực đã lọc và gắn khóa ngoại để xóa cùng tài khoản
     async def record_event(self, user_id: UUID, event: AuthEvent) -> None:

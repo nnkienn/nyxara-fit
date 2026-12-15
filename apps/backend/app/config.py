@@ -52,6 +52,8 @@ class Settings(ServiceSettings):
     auth_totp_key: SecretStr = SecretStr("")
     auth_google_client_id: str = ""
     auth_google_client_secret: SecretStr = SecretStr("")
+    auth_facebook_app_id: str = ""
+    auth_facebook_app_secret: SecretStr = SecretStr("")
     auth_apple_service_id: str = ""
     auth_apple_app_id: str = ""
     auth_apple_team_id: str = ""
