@@ -1,11 +1,10 @@
-# nnkienn: hợp đồng lưu đăng ký và ghi kết quả Web Push
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Protocol
 from uuid import UUID
 
 from app.domain.health.profile import HealthProfile
-from app.domain.push import PushSubscriptionStatus
+from app.domain.push import PushSubscriptionStatus, ReminderState, WorkoutReminder
 
 
 # nnkienn: thông tin gửi chỉ được dùng trong worker
@@ -25,11 +24,26 @@ class PushStore(Protocol):
     ) -> PushSubscriptionStatus: ...
     async def remove(self, profile_id: UUID, subscription_id: UUID) -> None: ...
 
+    # nnkienn: chỉ giữ đăng ký trình duyệt được chọn
+    async def clear_web(self, profile_id: UUID, keep: UUID | None = None) -> None: ...
+
+    # nnkienn: đọc máy nhận và tùy chọn trong giao dịch của hồ sơ
+    async def preferences(self, profile_id: UUID) -> ReminderState: ...
+
+    # nnkienn: lưu máy nhận, phiên bản và lịch cục bộ
+    async def persist(self, profile_id: UUID, state: ReminderState) -> None: ...
+
     # nnkienn: đọc các hồ sơ có đăng ký và đã chọn giờ nhắc
     async def reminder_profiles(self) -> list[tuple[UUID, HealthProfile]]: ...
 
-    # nnkienn: lấy đăng ký còn hạn chưa gửi trong ngày
-    async def pending(self, profile_id: UUID, today: date) -> list[PushSubscription]: ...
+    # nnkienn: lấy đúng đích đã chọn
+    async def pending(self, profile_id: UUID, subscription_id: UUID) -> PushSubscription | None: ...
 
-    # nnkienn: ghi kết quả sau khi đã gửi
-    async def delivery(self, subscription: PushSubscription, day: date, status: int) -> None: ...
+    # nnkienn: ghi kết quả một lượt nhắc cho toàn hồ sơ
+    async def delivery(
+        self, profile_id: UUID, subscription: PushSubscription,
+        message: WorkoutReminder, status: int,
+    ) -> None: ...
+
+    # nnkienn: tổng số lần tưới đến ngày hiện tại
+    async def watered(self, profile_id: UUID, today: date) -> int: ...

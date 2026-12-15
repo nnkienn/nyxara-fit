@@ -875,6 +875,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/notification-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Preferences */
+        get: operations["getReminderPreferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change Preferences */
+        patch: operations["changeReminderPreferences"];
+        trace?: never;
+    };
     "/push-subscriptions": {
         parameters: {
             query?: never;
@@ -4208,6 +4226,9 @@ export interface components {
             /** Endpoint */
             endpoint: string;
             keys: components["schemas"]["PushKeysInput"];
+            /** Revision */
+            revision: number;
+            form?: components["schemas"]["ReminderForm"] | null;
         };
         /** PushSubscriptionStatus */
         PushSubscriptionStatus: {
@@ -4359,6 +4380,84 @@ export interface components {
              * Format: uuid
              */
             registration_id: string;
+        };
+        /** ReminderChange */
+        ReminderChange: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "enable_local" | "save" | "disable_device" | "disable_all" | "tomorrow" | "week" | "resume" | "sync";
+            /** Revision */
+            revision?: number | null;
+            form?: components["schemas"]["ReminderForm"] | null;
+        };
+        /** ReminderForm */
+        ReminderForm: {
+            /** Preferred Time */
+            preferred_time: string;
+            /** Weekdays */
+            weekdays: number[];
+            /** Quiet Start */
+            quiet_start: string | null;
+            /** Quiet End */
+            quiet_end: string | null;
+            /** Stories */
+            stories: boolean;
+            /**
+             * Locale
+             * @enum {string}
+             */
+            locale: "vi" | "en";
+        };
+        /** ReminderOptions */
+        ReminderOptions: {
+            /** Weekdays */
+            weekdays: number[];
+            /** Stories */
+            stories: boolean;
+            /** Quiet Start */
+            quiet_start: string | null;
+            /** Quiet End */
+            quiet_end: string | null;
+            /**
+             * Locale
+             * @enum {string}
+             */
+            locale: "vi" | "en";
+        };
+        /** ReminderView */
+        ReminderView: {
+            /** Revision */
+            revision: number;
+            /** Enabled */
+            enabled: boolean;
+            /** This Device */
+            this_device: boolean;
+            /** Selected Device */
+            selected_device: string | null;
+            options: components["schemas"]["ReminderOptions"];
+            /** Preferred Time */
+            preferred_time: string | null;
+            /** Timezone */
+            timezone: string;
+            /** Paused Until */
+            paused_until: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "disabled" | "time" | "quiet" | "paused" | "no_plan" | "scheduled" | "no_session";
+            next_reminder: components["schemas"]["WorkoutReminder"] | null;
+            /** Remaining */
+            remaining: number;
+            /**
+             * Destination
+             * @enum {string}
+             */
+            destination: "home" | "workout";
+            /** Public Key */
+            public_key: string | null;
         };
         /** RepeatMealInput */
         RepeatMealInput: {
@@ -5198,6 +5297,30 @@ export interface components {
             /** Image Url */
             image_url: string | null;
             image_credit: components["schemas"]["ImageCredit"] | null;
+        };
+        /** WorkoutReminder */
+        WorkoutReminder: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Title */
+            title: string;
+            /** Body */
+            body: string;
+            /** Story */
+            story: string | null;
         };
         /** WorkoutStepInput */
         WorkoutStepInput: {
@@ -6794,6 +6917,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemoryField"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getReminderPreferences: {
+        parameters: {
+            query?: {
+                opened?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changeReminderPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderView"];
                 };
             };
             /** @description Validation Error */

@@ -65,7 +65,7 @@ def review_calories() -> None:
     asyncio.run(run_calorie_reviews(datetime.now(UTC)))
 
 
-# nnkienn: kiểm lịch mới nhất tại giờ địa phương rồi gửi duy nhất mỗi trình duyệt một lần
+# nnkienn: kiểm lịch mới nhất tại giờ địa phương rồi gửi duy nhất mỗi hồ sơ một lần
 async def run_workout_reminders(now: datetime) -> int:
     key = settings.vapid_private_key()
     if key is None:
@@ -89,27 +89,28 @@ async def run_workout_reminders(now: datetime) -> int:
                     )
                 if reminders is None:
                     continue
-                today, subscriptions = reminders
-                for subscription in subscriptions:
-                    # Giữ dấu gửi theo ngày để lượt chạy song song không gửi lại bản đã đọc.
-                    reservation = f"fit:workout-reminder:{subscription.id}:{today}"
-                    attempt = uuid4().hex
-                    if not await redis.set(reservation, attempt, nx=True, ex=86400):
-                        continue
-                    try:
-                        status = await send_reminder(
-                            client, subscription.endpoint, subscription.p256dh,
-                            subscription.auth, key, settings.push_vapid_subject,
-                        )
-                    except httpx.HTTPError:
-                        logger.warning("workout_push_transport_error")
-                        status = 0
-                    async with factory.begin() as session:
-                        await SQLPushStore(session).delivery(subscription, today, status)
-                    if 200 <= status < 300:
-                        sent += 1
-                    elif status not in (404, 410):
-                        await redis.eval(RELEASE_REMINDER, 1, reservation, attempt)
+                message, subscription = reminders
+                reservation = f"fit:workout-reminder:{profile_id}:{message.day}"
+                attempt = uuid4().hex
+                if not await redis.set(reservation, attempt, nx=True, ex=86400):
+                    continue
+                ttl = min(120, int((message.at + timedelta(minutes=5) - now).total_seconds()))
+                if ttl < 1:
+                    continue
+                try:
+                    status = await send_reminder(
+                        client, subscription.endpoint, subscription.p256dh,
+                        subscription.auth, key, settings.push_vapid_subject, message, ttl,
+                    )
+                except httpx.HTTPError:
+                    logger.warning("workout_push_transport_error")
+                    status = 0
+                async with factory.begin() as session:
+                    await SQLPushStore(session).delivery(profile_id, subscription, message, status)
+                if 200 <= status < 300:
+                    sent += 1
+                elif status in (0, 429) or status >= 500:
+                    await redis.eval(RELEASE_REMINDER, 1, reservation, attempt)
     finally:
         await engine.dispose()
     return sent
