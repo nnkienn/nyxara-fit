@@ -311,6 +311,8 @@
 .fit-billing-card {
   display: grid;
   gap: 1.05rem;
+  min-width: 0;
+  max-width: 100%;
   padding: 1.15rem;
   border-radius: 22px;
   background: var(--fit-surface);
@@ -365,10 +367,12 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: .6rem;
+  min-width: 0;
 }
 .fit-quota-tile {
   display: grid;
   gap: .45rem;
+  min-width: 0;
   padding: .75rem .85rem;
   border-radius: 15px;
   background: var(--fit-background);
@@ -378,9 +382,11 @@
   display: flex;
   align-items: center;
   gap: .4rem;
+  min-width: 0;
   font-size: .8rem;
   font-weight: 650;
   color: var(--fit-muted);
+  overflow-wrap: anywhere;
 }
 .fit-quota-head svg { width: 15px; height: 15px; flex: none; color: var(--fit-primaryStrong); }
 .fit-quota-val {
@@ -390,6 +396,7 @@
 .fit-quota-val small { font-size: .82rem; font-weight: 600; color: var(--fit-muted); }
 .fit-quota-bar {
   display: block;
+  width: 100%;
   height: 5px;
   border-radius: var(--radius-pill);
   background: var(--fit-track);
@@ -397,15 +404,17 @@
 }
 .fit-quota-bar i {
   display: block;
+  width: 100%;
   height: 100%;
   border-radius: inherit;
   background: var(--fit-primary);
-  transform-origin: left;
+  transform-origin: left center;
 }
 
 .fit-billing-invite {
   display: grid;
   gap: .55rem;
+  min-width: 0;
   padding: .85rem .95rem;
   border-radius: 16px;
   background: var(--fit-background);
@@ -433,11 +442,13 @@
   display: flex;
   align-items: center;
   gap: .5rem;
-  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
 }
 .fit-billing-link-box {
-  flex: 1 1 12rem;
+  flex: 1 1 auto;
   min-width: 0;
+  max-width: 100%;
   padding: .55rem .75rem;
   border-radius: 12px;
   background: var(--fit-surface);
@@ -529,12 +540,18 @@
 
 @media (max-width: 60rem) {
   .fit-settings { grid-template-columns: minmax(0, 1fr); gap: .85rem; }
-  .fit-settings-sidebar { position: static; }
+  .fit-settings-sidebar { position: static; min-width: 0; }
   .fit-settings-sidebar nav {
-    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     display: grid;
   }
-  .fit-settings-sidebar nav a { justify-content: center; }
+  .fit-settings-sidebar nav a {
+    justify-content: center;
+    min-width: 0;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 @media (max-width: 560px) {
   .fit-billing-quotas { grid-template-columns: minmax(0, 1fr); }
