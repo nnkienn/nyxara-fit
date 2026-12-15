@@ -5,7 +5,7 @@ from urllib.parse import urljoin
 from app.application.tracking.logs import TrackingService
 from app.domain.auth.accounts import Actor
 from app.domain.errors import Forbidden
-from app.domain.habit_tree import StoryKey, garden_progress
+from app.domain.habit_tree import StoryKey
 
 
 # nnkienn: giới hạn dữ liệu có thể đưa lên thẻ tuần
@@ -26,14 +26,11 @@ class WeeklyCard:
 async def weekly_card(
     service: TrackingService, actor: Actor, day: date | None, web_url: str,
 ) -> WeeklyCard:
-    tracking = TrackingService(service.store, service.health, exercise_met=service.exercise_met)
-    summary = await tracking.weekly_summary(actor, actor.profile_id, day)
-    if summary.nutrition is None:
+    summary = await service.weekly_summary(actor, actor.profile_id, day, use_model=False)
+    garden = summary.garden
+    if summary.nutrition is None or garden is None:
         raise Forbidden("Chỉ chính chủ được chia sẻ thẻ tuần.")
     week = summary.report.current
-    async with tracking.health.transaction():
-        days, _ = await tracking.store.waterings(actor.profile_id, week.through_day)
-    garden = garden_progress(days)
     return WeeklyCard(
         tree_stage_index=garden.stage_index,
         mature_tree_count=garden.mature_tree_count,

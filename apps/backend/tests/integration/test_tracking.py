@@ -178,12 +178,15 @@ async def test_report_periods_and_totals(auth_case):
     assert daily["days"][0]["weight_kg"] is None
     assert daily["current"]["totals"]["nutrition"]["consumed_macros"] == today_macros
     legacy = await client.get(url, headers=headers, params={"period": "day", "day": "2026-02-28"})
+    assert legacy.json()["today"] == str(TODAY)
     assert legacy.json()["current"]["totals"]["nutrition"]["consumed_macros"] == unknown_macros
     logged = await client.post(
         "/activity-logs", headers=headers, json={"kind": "pickleball", "minutes": 10},
     )
     assert logged.status_code == 201
     weekly = (await client.get(url, headers=headers)).json()
+    assert weekly["goal_minutes"] == 10
+    assert weekly["current"]["totals"]["average_calories"] == 320
     assert weekly["current"]["totals"]["active_days"] == 1
     assert weekly["current"]["start_day"] == "2026-03-02"
     assert weekly["current"]["end_day"] == "2026-03-08"
@@ -207,6 +210,13 @@ async def test_report_periods_and_totals(auth_case):
         {"profile_id": profile_uuid, "day": TODAY - timedelta(days=i), "created_at": NOW}
         for i in range(21)
     ])
+    recap_url = f"/profiles/{profile_id}/weekly-summary"
+    recap = (await client.get(recap_url, headers=headers)).json()
+    assert recap["watered_days"] == 1 and recap["garden"]["story_key"] == "first_harvest"
+    past_week = (await client.get(
+        recap_url, headers=headers, params={"day": str(yesterday)},
+    )).json()
+    assert past_week["watered_days"] == 7 and past_week["garden"]["story_key"] == "green_apple"
     card_url = "/profiles/me/weekly-card"
     past = (await client.get(card_url, headers=headers, params={"day": str(yesterday)})).json()
     assert (past["tree_stage_index"], past["mature_tree_count"], past["story_key"]) == (
@@ -279,6 +289,8 @@ async def test_managed_report_hides_private_nutrition(auth_case):
     assert summary.status_code == 200
     assert summary.json()["report"]["current"]["totals"]["nutrition"] is None
     assert summary.json()["nutrition"] is None
+    assert summary.json()["garden"] is None and summary.json()["watered_days"] is None
+    assert managed["current"]["totals"]["average_calories"] is None
     assert (await client.get(url, headers=stranger)).status_code == 404
     card = "/profiles/me/weekly-card"
     assert (await client.get(card)).status_code == 401

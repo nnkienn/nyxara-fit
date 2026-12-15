@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from app.application.ai_calls import attempt, local_result
+from app.domain.habit_tree import GardenProgress
 from app.domain.nutrition.calories import CalorieReview
 from app.domain.nutrition.energy import WeeklyNutrition
 from app.domain.ports.llm import LLMClient, LLMUnavailable
@@ -29,6 +30,8 @@ class WeeklySummary:
     workout_streak_weeks: int
     nutrition: WeeklyNutrition | None = None
     trend_kg: float | None = None
+    garden: GardenProgress | None = None
+    watered_days: int | None = None
 
 
 # nnkienn: chỉ tính chuỗi tuần có buổi hoàn tất và cho tuần hiện tại thời gian để bắt đầu

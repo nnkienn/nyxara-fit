@@ -2304,6 +2304,13 @@ export interface components {
             days: components["schemas"]["ReportDay"][];
             /** New Records */
             new_records: components["schemas"]["PersonalRecord"][];
+            /** Goal Minutes */
+            goal_minutes: number;
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
         };
         /** AssertionCredential */
         AssertionCredential: {
@@ -2998,6 +3005,30 @@ export interface components {
             grams: number;
             /** Source */
             source: string;
+        };
+        /** GardenProgress */
+        GardenProgress: {
+            /** Mature Tree Count */
+            mature_tree_count: number;
+            /** Cycle Waterings */
+            cycle_waterings: number;
+            /** Stage Index */
+            stage_index: number;
+            /**
+             * Story Key
+             * @enum {string}
+             */
+            story_key: "fit_bag" | "first_leaves" | "pink_pot" | "first_butterfly" | "as_tall_as_fit" | "window_yard" | "first_flower" | "green_apple" | "first_harvest" | "wider_yard" | "garden_bench" | "next_harvest";
+            /**
+             * Speaker
+             * @enum {string}
+             */
+            speaker: "fit" | "tree";
+            /**
+             * Scene
+             * @enum {string}
+             */
+            scene: "window" | "yard" | "garden" | "bench";
         };
         /** GoalCount */
         GoalCount: {
@@ -4336,6 +4367,8 @@ export interface components {
             last_weight_kg: number | null;
             /** Weight Change Kg */
             weight_change_kg: number | null;
+            /** Average Calories */
+            average_calories: number | null;
             /**
              * Pain Reports
              * @default 0
@@ -4911,6 +4944,9 @@ export interface components {
             nutrition?: components["schemas"]["WeeklyNutrition"] | null;
             /** Trend Kg */
             trend_kg?: number | null;
+            garden?: components["schemas"]["GardenProgress"] | null;
+            /** Watered Days */
+            watered_days?: number | null;
         };
         /** WeighIn */
         WeighIn: {

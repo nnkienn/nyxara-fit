@@ -168,14 +168,17 @@ class SQLTrackingStore:
             weigh_ins.c.profile_id == profile_id, weigh_ins.c.day == day,
         ))
 
-    # nnkienn: cây thói quen — đếm ngày tưới và lấy ngày gần nhất trong một truy vấn
-    async def waterings(self, profile_id: UUID, through: date) -> tuple[int, date | None]:
-        count, last = (await self.db.execute(
-            select(func.count(), func.max(habit_waterings.c.day)).where(
-                habit_waterings.c.profile_id == profile_id, habit_waterings.c.day <= through,
+    # nnkienn: cây thói quen — đọc cả mốc truyện và số ngày tưới trong kỳ ở cùng thời điểm
+    async def waterings(
+        self, profile_id: UUID, through: date, since: date,
+    ) -> tuple[int, date | None, int]:
+        day = habit_waterings.c.day
+        count, last, in_period = (await self.db.execute(
+            select(func.count(), func.max(day), func.count().filter(day >= since)).where(
+                habit_waterings.c.profile_id == profile_id, day <= through,
             )
         )).one()
-        return count, last
+        return count, last, in_period
 
     # nnkienn: cây thói quen — bấm tưới lại trong ngày không cộng thêm
     async def save_watering(self, profile_id: UUID, day: date, now: datetime) -> None:

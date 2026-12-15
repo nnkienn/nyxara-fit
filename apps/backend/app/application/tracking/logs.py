@@ -24,7 +24,7 @@ from app.application.training.today_workout import TodayWorkoutService
 from app.application.training.training_plan import active_plan_locked
 from app.domain.auth.accounts import Actor
 from app.domain.errors import HealthConflict, InvalidTrackingDate, NotFound, UnsafeGoal
-from app.domain.habit_tree import HabitTree, habit_goals, habit_tree
+from app.domain.habit_tree import HabitTree, garden_progress, habit_goals, habit_tree
 from app.domain.health.profile import HealthProfile, body_profile
 from app.domain.nutrition.calories import (
     CalorieReview,
@@ -53,6 +53,7 @@ from app.domain.ports.health import HealthStore
 from app.domain.ports.llm import LLMClient, VisionClient
 from app.domain.ports.tracking import TrackingStore
 from app.domain.tracking import (
+    ACTIVE_MINUTES,
     MAX_ACTIVITY_MINUTES,
     ActivityEntry,
     ActivityKind,
@@ -360,6 +361,7 @@ class TrackingService:
             ReportWindow(start, end, through, summarize(current)),
             ReportWindow(previous_start, previous_end, previous_through, summarize(previous)),
             current, tuple(record for record in records.values() if record.day >= start),
+            goal_minutes=ACTIVE_MINUTES, today=today,
         ), history
 
     # nnkienn: không đưa mục tiêu riêng của người tập vào báo cáo của người quản lý
@@ -408,7 +410,13 @@ class TrackingService:
             trend = weight_trend(readings, through).trend_kg
             review = None
             nutrition = None
+            garden = None
+            watered_days = None
             if own_profile:
+                total, _, watered_days = await self.store.waterings(
+                    profile_id, through, report.current.start_day,
+                )
+                garden = garden_progress(total)
                 review = await self.health.calorie_review(profile_id, revision, through)
                 activities = await self.store.activities_between(
                     profile_id, report.current.start_day, through,
@@ -438,7 +446,10 @@ class TrackingService:
         message = await weekly_message(
             report.current.totals, self.llm if use_model else None, backup if use_model else None,
         )
-        return WeeklySummary(report, review, message, streak, nutrition, trend)
+        return WeeklySummary(
+            report, review, message, streak, nutrition, trend,
+            garden=garden, watered_days=watered_days,
+        )
 
     # nnkienn: cây thói quen — ba việc hôm nay và độ lớn cây đọc trong cùng giao dịch hồ sơ
     async def _habit_tree(self, profile_id: UUID) -> HabitTree:
@@ -448,7 +459,7 @@ class TrackingService:
             workouts=await self.store.workouts_between(profile_id, view.day, view.day),
         )
         nutrition = point.nutrition or NutritionTotals()
-        count, last = await self.store.waterings(profile_id, view.day)
+        count, last, _ = await self.store.waterings(profile_id, view.day, view.day)
         goals = habit_goals(
             nutrition.water_ml, nutrition.confirmed_meals, point.active, view.status, view.stopped,
         )

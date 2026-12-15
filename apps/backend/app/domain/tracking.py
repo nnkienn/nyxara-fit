@@ -120,6 +120,7 @@ class ReportTotals:
     first_weight_kg: float | None
     last_weight_kg: float | None
     weight_change_kg: float | None
+    average_calories: int | None
     pain_reports: int | None = 0
     partial_workouts: int = 0
 
@@ -143,6 +144,8 @@ class ActivityReport:
     previous: ReportWindow
     days: tuple[ReportDay, ...]
     new_records: tuple[PersonalRecord, ...]
+    goal_minutes: int
+    today: date
 
 
 # nnkienn: tuần bắt đầu thứ Hai, tháng bám theo lịch địa phương
@@ -158,9 +161,11 @@ def period_bounds(anchor: date, period: Period) -> tuple[date, date]:
 # nnkienn: tổng hợp điểm biểu đồ và chỉ tính chênh lệch khi có hai lần cân
 def summarize(days: tuple[ReportDay, ...]) -> ReportTotals:
     nutrition = [day.nutrition for day in days if day.nutrition is not None]
+    logged = [day.consumed_calories for day in nutrition if day.confirmed_meals]
     weights = [day.weight_kg for day in days if day.weight_kg is not None]
     return ReportTotals(
         active_days=sum(day.active for day in days),
+        average_calories=int(round_half_up(sum(logged) / len(logged))) if logged else None,
         nutrition=NutritionTotals(
             water_ml=sum(day.water_ml for day in nutrition),
             water_entries=sum(day.water_entries for day in nutrition),
