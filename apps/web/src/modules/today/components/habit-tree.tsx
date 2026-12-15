@@ -143,16 +143,32 @@ export function HabitTreeCard({ state, simple = false, active = false, caution =
       : <div className="fit-skeleton habit-tree-skeleton" role="status"><span className="sr-only">{t.loading}</span></div>}
   </section>;
 
+  const singleSpeaker = view.lines.every(line => line.speaker === view.lines[0]?.speaker) ? view.lines[0]?.speaker : undefined;
+
   return <section id="habit-tree" className="habit-tree" data-quiet={quiet || undefined} data-simple={simple || undefined}
     aria-labelledby="habit-tree-title" style={{ "--tree-done": treeDone } as CSSProperties}>
     <div className="habit-tree-scene" data-grew={!!grew && !quiet || undefined}>
       <h2 id="habit-tree-title" className="habit-tree-title">{copy.title}</h2>
-      <div className="habit-tree-bubble" key={tree.story_key}>
-        <strong>{view.chapter}</strong>
-        {view.lines.map(line => <p key={line.text}><b>{line.speaker}</b> · {line.text}</p>)}
+      <div className="habit-tree-stage-art">
+        <TreeArt tree={tree} quiet={quiet} watering={watering && !quiet} grew={!!grew && !quiet} label={view.artLabel} />
+        <Image data-active={active || undefined} className="habit-tree-fit" src={fitMascot} alt="" sizes="60px" />
       </div>
-      <TreeArt tree={tree} quiet={quiet} watering={watering && !quiet} grew={!!grew && !quiet} label={view.artLabel} />
-      <Image data-active={active || undefined} className="habit-tree-fit" src={fitMascot} alt="" sizes="60px" />
+      <div className="habit-tree-bubble" key={tree.story_key}>
+        <div className="habit-tree-bubble-head">
+          <strong>{view.chapter}</strong>
+          {singleSpeaker && !simple && <span className="habit-tree-speaker">{singleSpeaker}</span>}
+        </div>
+        <div className="habit-tree-lines">
+          {view.lines.map((line, index) => {
+            const returningLine = tree.returning && index === 0 && view.lines.length > 1;
+            const showSpeaker = simple || (!singleSpeaker && (index === 0 || view.lines[index - 1]?.speaker !== line.speaker));
+            return <p key={line.text} className={returningLine ? "habit-tree-returning" : "habit-tree-line"}>
+              {showSpeaker && <span className="habit-tree-speaker-inline">{line.speaker}</span>}
+              <span>{line.text}</span>
+            </p>;
+          })}
+        </div>
+      </div>
     </div>
     <div className="habit-tree-body">
       <div className="habit-tree-head">
@@ -179,20 +195,35 @@ export function HabitTreeCard({ state, simple = false, active = false, caution =
         : (simple || tree.watered_today || view.fruit) && <p ref={status} tabIndex={-1} className="habit-tree-status" data-watered={tree.watered_today || undefined}>
           {tree.watered_today && <NavIcon name="check" />}{simple && view.nextTask ? view.nextTask : view.status}</p>}
       {view.fruit && !simple && <button type="button" className="secondary" aria-haspopup="dialog" onClick={openFitCoach}>{copy.talkToFit}</button>}
-      {/* nnkienn: báo trạng thái mở hành trình theo hành vi gốc của details */}
-      {!simple && <details className="habit-tree-more" onToggle={event => setShowPath(event.currentTarget.open)}>
-        <summary aria-expanded={showPath}>{copy.pathLabel}<NavIcon name="chevronDown" /></summary>
-        <p className="habit-tree-how">{view.history}</p>
-        <p className="habit-tree-how">{copy.howTo}</p>
-        <ol className="habit-tree-path" aria-label={copy.pathLabel}>
-          {view.path.map(step => <li key={step.key} data-state={step.state} aria-current={step.state === "now" ? "step" : undefined}>
-            <span className="habit-tree-dot" aria-hidden="true">{step.state === "past" ? <NavIcon name="check" />
-              : step.key === "fruit" ? <svg viewBox="0 0 24 24">{shapes(treeApple)}</svg> : null}</span>
-            <span>{step.label}</span>
-            {step.state === "past" && <span className="sr-only">{copy.done}</span>}
-          </li>)}
-        </ol>
-      </details>}
+      {/* nnkienn: hành trình 6 mốc mở theo state với đường tiến độ màu lá nối các mốc đã qua */}
+      {!simple && <div className="habit-tree-journey" data-open={showPath || undefined}>
+        <button type="button" className="habit-tree-journey-toggle" aria-expanded={showPath}
+          onClick={() => setShowPath(open => !open)}>
+          <span className="habit-tree-journey-label">{copy.pathLabel}</span>
+          <span className="habit-tree-journey-meta">
+            <span className="habit-tree-journey-stage">{view.stage}</span>
+            <NavIcon name="chevronDown" />
+          </span>
+        </button>
+        {showPath && <div className="habit-tree-journey-body">
+          <ol className="habit-tree-path" aria-label={copy.pathLabel}
+            style={{ "--path-fill": Math.min(1, tree.stage_index / Math.max(1, view.path.length - 1)) } as CSSProperties}>
+            {view.path.map(step => <li key={step.key} data-state={step.state} aria-current={step.state === "now" ? "step" : undefined}>
+              <span className="habit-tree-dot" aria-hidden="true">
+                {step.state === "past" ? <NavIcon name="check" />
+                  : step.state === "now" ? <i className="habit-tree-now-core" />
+                    : step.key === "fruit" ? <svg viewBox="0 0 24 24">{shapes(treeApple)}</svg> : null}
+              </span>
+              <span className="habit-tree-step-label">{step.label}</span>
+              {step.state === "past" && <span className="sr-only">{copy.done}</span>}
+            </li>)}
+          </ol>
+          <div className="habit-tree-journey-notes">
+            <p className="habit-tree-history">{view.history}</p>
+            <p className="habit-tree-how">{copy.howTo}</p>
+          </div>
+        </div>}
+      </div>}
       {saveError && <Notice status="alert">{saveError}</Notice>}
       <p className="sr-only" role="status">{announcement}</p>
     </div>

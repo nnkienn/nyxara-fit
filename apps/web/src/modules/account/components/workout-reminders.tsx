@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { apiData, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
-import { Notice } from "@/components/layout/shell";
+import { NavIcon, Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 
 // nnkienn: đăng ký nhắc tập theo trình duyệt, chỉ hỏi quyền khi người dùng bấm bật
@@ -74,14 +74,22 @@ export function WorkoutReminders({ profileId }: { profileId: string }) {
 
   return <section className="fit-setting-group" aria-labelledby="fit-settings-reminders">
     <h2 id="fit-settings-reminders">{copy.reminders}</h2>
-    <div className="panel flow fit-setting-detail" aria-busy={busy}>
-      <p>{copy.remindersHint}</p>
-      {!settings && !error && <p role="status">{t.loading}</p>}
-      {settings && !settings.public_key && <p className="muted">{copy.remindersUnconfigured}</p>}
-      {settings?.public_key && !supported && <p className="muted">{copy.remindersUnsupported}</p>}
-      {settings && supported && (settings.public_key || id) && <button className="secondary" type="button" disabled={busy} onClick={toggle}>
-        {id ? copy.remindersDisable : copy.remindersEnable}
-      </button>}
+    <div className="fit-setting-card" aria-busy={busy}>
+      <div className="fit-setting-card-head">
+        <span className="fit-setting-icon" data-tone="water" aria-hidden="true"><NavIcon name="history" /></span>
+        <div>
+          <strong>{copy.reminders}</strong>
+          <p>{copy.remindersHint}</p>
+        </div>
+      </div>
+      {!settings && !error && <p role="status" className="muted">{t.loading}</p>}
+      {settings && !settings.public_key && <span className="fit-setting-status-pill">{copy.remindersUnconfigured}</span>}
+      {settings?.public_key && !supported && <span className="fit-setting-status-pill">{copy.remindersUnsupported}</span>}
+      {settings && supported && (settings.public_key || id) && <div className="fit-billing-actions">
+        <button className={id ? "secondary" : "button"} type="button" disabled={busy} onClick={toggle}>
+          {id ? copy.remindersDisable : copy.remindersEnable}
+        </button>
+      </div>}
       {message && <Notice>{message}</Notice>}
       {error && <Notice status="alert">{error}</Notice>}
       {error && !settings && <button className="secondary" onClick={() => setAttempt(current => current + 1)}>{t.retry}</button>}

@@ -13,8 +13,9 @@ import { ManualMeal } from "./manual-meal";
 export type DishSeed = { id: string; serving?: DishServing };
 
 // nnkienn: tìm món trong kho và đọc lại khẩu phần khi đổi cách chế biến
-export function DishPicker({ seed, busy, onPick, onManual }: {
+export function DishPicker({ seed, busy, onPick, onManual, initialQuery, catalogOnly, onDish }: {
   seed?: DishSeed; busy: boolean; onPick: (item: DraftItem, display: MealItemDisplay) => void; onManual: (name: string) => void;
+  initialQuery?: string; catalogOnly?: boolean; onDish?: (id: string) => void;
 }) {
   const { t, locale } = useFitCopy();
   const copy = t.nutrition;
@@ -28,6 +29,11 @@ export function DishPicker({ seed, busy, onPick, onManual }: {
   const [quantity, setQuantity] = useState("1");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    const q = initialQuery?.trim();
+    if (q) setSearch({ q });
+  }, [initialQuery]);
 
   useEffect(() => {
     if (!search) return;
@@ -73,22 +79,26 @@ export function DishPicker({ seed, busy, onPick, onManual }: {
     setSearch({ q });
   }
 
-  return <section className="fit-meal-suggestion flow" aria-busy={loading || busy}>
+  return <section className={catalogOnly ? "flow fit-photo-find" : "fit-meal-suggestion flow"} aria-busy={loading || busy}>
     {!seed && <form className="flow" onSubmit={find}>
-      <label>{copy.search}<input name="dish-query" type="search" maxLength={120} required disabled={busy} /></label>
+      <label>{copy.query}<input name="dish-query" type="search" maxLength={120} required disabled={busy}
+        defaultValue={initialQuery} /></label>
       <button className="secondary" disabled={busy || loading}>{copy.search}</button>
     </form>}
     {loading && <p role="status">{t.loading}</p>}
     {error && <Notice status="alert">{error}</Notice>}
-    {!loading && !selected && matches?.length === 0 && search && <>
+    {!loading && !selected && matches?.length === 0 && search && (catalogOnly ? <>
+      <p>{copy.noDishes}</p>
+      <button type="button" className="text-button" disabled={busy} onClick={() => onManual(search.q)}>{copy.manual}</button>
+    </> : <>
       <p>{copy.noDishes}</p>
       <DishEstimate key={search.q} name={search.q} busy={busy} onPick={onPick} onManual={onManual} onCatalog={setSelected} />
-    </>}
+    </>)}
     {!selected && matches?.map(item => "serving" in item
       ? <RecipePicker key={item.id} recipe={item} busy={busy || loading} onPick={onPick} />
       : <button key={item.id} className="secondary" type="button" disabled={busy || loading}
-      onClick={() => { setPortion(undefined); setOptions([]); setSelected(item.id); }}>{item.name_vi}</button>)}
-    {dish && <div className="flow">
+      onClick={() => onDish ? onDish(item.id) : (setPortion(undefined), setOptions([]), setSelected(item.id))}>{item.name_vi}</button>)}
+    {dish && !onDish && <div className="flow">
       <h3>{dish.name_vi}</h3>
       {dish.options.length > 0 && <fieldset className="flow">
         <legend>{copy.options}</legend>
@@ -117,19 +127,20 @@ export function DishPicker({ seed, busy, onPick, onManual }: {
 }
 
 // nnkienn: giữ kết quả ước tính, nhập nhãn hoặc chọn lại từ kho trong đúng dòng của bữa
-export function OtherDish({ name, photo, busy, onStart, onPick }: {
+export function OtherDish({ name, photo, busy, onStart, onPick, onDish }: {
   name: string; photo?: PhotoReference; busy: boolean; onStart: () => void; onPick: (item: DraftItem, display: MealItemDisplay) => void;
+  onDish?: (id: string) => void;
 }) {
-  const { t } = useFitCopy();
   const [manual, setManual] = useState<string>();
   const [catalog, setCatalog] = useState<string>();
-  const [search, setSearch] = useState(false);
+  if (photo) return <>
+    {!manual && <DishPicker initialQuery={name || undefined} catalogOnly onDish={onDish} busy={busy} onPick={onPick} onManual={setManual} />}
+    {manual && <ManualMeal inMeal busy={busy} suggestedName={manual}
+      onPreview={([item], [display]) => onPick(item, display)} />}
+  </>;
   return <>
-    {photo && !search && <button type="button" className="secondary" disabled={busy}
-      onClick={() => { onStart(); setSearch(true); }}>{t.nutrition.search}</button>}
-    {catalog || search ? <DishPicker seed={catalog ? { id: catalog } : undefined} busy={busy} onPick={onPick} onManual={setManual} />
+    {catalog ? <DishPicker seed={{ id: catalog }} busy={busy} onPick={onPick} onManual={setManual} />
       : <DishEstimate onStart={onStart} name={name} photo={photo} busy={busy} onPick={onPick} onManual={setManual} onCatalog={setCatalog} />}
-    {photo && !manual && <button type="button" className="secondary" disabled={busy} onClick={() => setManual(name)}>{t.nutrition.manual}</button>}
     {manual && <ManualMeal inMeal busy={busy} suggestedName={manual}
       onPreview={([item], [display]) => onPick(item, display)} />}
   </>;

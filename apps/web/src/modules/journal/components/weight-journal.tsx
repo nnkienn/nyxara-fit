@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { apiData, formatPlanDate, type components } from "@nyxara-fit/shared";
+import { apiData, formatPlanDate, weightInput, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { NavIcon, Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
@@ -47,7 +47,11 @@ export function WeightJournal({ day, onWeightChange, simple = false, onBack }: {
   const [message, setMessage] = useState("");
   const [confirmation, setConfirmation] = useState<{ weight: string; previous: WeighIn }>();
   const [deletingDay, setDeletingDay] = useState<string>();
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [showAllWeights, setShowAllWeights] = useState(false);
+  const weightPreviewLimit = 5;
   const composer = useRef<HTMLDialogElement>(null);
+  const filePicker = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const number = new Intl.NumberFormat(locale);
   const signed = new Intl.NumberFormat(locale, { signDisplay: "exceptZero" });
@@ -114,7 +118,7 @@ export function WeightJournal({ day, onWeightChange, simple = false, onBack }: {
       if (result.response.status === 429) { setError(photo.limited); return; }
       const { weight_kg } = apiData(result);
       if (weight_kg == null) { setError(photo.invalid); return; }
-      setWeight(String(weight_kg));
+      setWeight(weight_kg.toLocaleString(locale, { maximumFractionDigits: 20 }));
       setFromPhoto(true);
     } catch (failure) {
       setError(errorText(failure, photo.invalid, t.offline));
@@ -126,8 +130,7 @@ export function WeightJournal({ day, onWeightChange, simple = false, onBack }: {
   // nnkienn: gửi lại đúng mốc API vừa trả khi người dùng chấp nhận số cân mới
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
-    const weight_kg = weight;
+    if (busy || !weight_kg) return;
     const confirmed_previous = confirmation?.weight === weight_kg ? confirmation.previous : undefined;
     const params = { path: { day } };
     setBusy(true);
@@ -170,42 +173,69 @@ export function WeightJournal({ day, onWeightChange, simple = false, onBack }: {
   }
 
   const latest = history?.[0];
+  const sparkPoints = history && history.length >= 2 ? (() => {
+    const ordered = [...history].reverse();
+    const values = ordered.map(item => item.weight_kg);
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    const span = max - min;
+    return ordered.map((item, index) => ({
+      x: 4 + (88 * index) / (ordered.length - 1),
+      y: span === 0 ? 17 : 28 - ((item.weight_kg - min) / span) * 22,
+    }));
+  })() : undefined;
+  const weight_kg = weightInput(weight);
+  const invalid = !!weight && !weight_kg;
   const reviewing = simple || fromPhoto || !!confirmation;
   const form = <form className={simple ? "flow" : "fit-weight-edit"} onSubmit={save} aria-busy={busy}>
-    <label>{simple ? copy.weightValue : copy.weight}
-      <span className={simple ? undefined : "fit-weight-input"}>
-        <input name="weight" type="number" inputMode="decimal" required min={30} max={250} step=".01"
-          disabled={busy} value={weight} onChange={event => {
-            setWeight(event.currentTarget.value);
-            setFromPhoto(false);
-            setConfirmation(undefined);
-            setError("");
-          }} aria-label={copy.weightValue} aria-describedby={confirmation ? "weight-confirmation" : undefined} />
-        {!simple && <span aria-hidden="true">{copy.kg}</span>}
-      </span>
+    <label className={simple ? undefined : "fit-weight-input"}>
+      {simple ? copy.weightValue : <NavIcon name="weight" />}
+      <input name="weight" inputMode="decimal" autoComplete="off" required placeholder={simple ? undefined : "—"}
+        disabled={busy} value={weight} onChange={event => {
+          setWeight(event.currentTarget.value);
+          setFromPhoto(false);
+          setConfirmation(undefined);
+          setError("");
+        }} aria-label={copy.weightValue} aria-invalid={invalid}
+        aria-describedby={invalid ? "weight-invalid" : confirmation ? "weight-confirmation" : latest ? "weight-last" : undefined} />
+      {!simple && <span aria-hidden="true">{copy.kg}</span>}
     </label>
-    {latest && !confirmation && <p className="fit-weight-last">{copy.recentWeight} <strong>{number.format(latest.weight_kg)} {copy.kg}</strong></p>}
-    {!confirmation && (!simple || !weight) && !photoQuota && <div className="flow">
-      <p id="weight-photo-hint">{photo.hint}</p>
-      <input id="weight-photo" className="fit-meal-photo-input" type="file" accept="image/*"
-        aria-describedby="weight-photo-hint" disabled={busy} onChange={event => {
-          const file = event.currentTarget.files?.[0];
-          event.currentTarget.value = "";
-          if (file) void recognizePhoto(file);
-        }} />
-      <label className="secondary fit-meal-photo-label" htmlFor="weight-photo"><NavIcon name="camera" />{photo.choose}</label>
-    </div>}
+    {latest && !confirmation && <p className="fit-weight-last" id="weight-last">
+      <NavIcon name="history" />{copy.recentWeight} <strong>{number.format(latest.weight_kg)} {copy.kg}</strong>
+    </p>}
+    {!confirmation && (!simple || !weight) && !photoQuota && <>
+      <input ref={filePicker} hidden type="file" accept="image/*" disabled={busy} onChange={event => {
+        const file = event.currentTarget.files?.[0];
+        event.currentTarget.value = "";
+        if (file) void recognizePhoto(file);
+      }} />
+      {simple && <p>{photo.hint}</p>}
+      <button type="button" className={simple ? "secondary" : "fit-weight-photo"} disabled={busy}
+        onClick={() => filePicker.current?.click()}>
+        <NavIcon name={fromPhoto ? "check" : "camera"} />
+        {simple ? photo.choose : <>
+          <span aria-live="polite">
+            <strong>{fromPhoto ? t.weightPhoto.review : photo.choose}</strong>
+            {fromPhoto && <span className="sr-only">{weight} {copy.kg}</span>}
+            {fromPhoto ? t.weightPhoto.check : photo.hint}
+          </span>
+          {fromPhoto ? <b>{t.weightPhoto.change}</b> : <NavIcon name="forward" />}
+        </>}
+      </button>
+    </>}
     {photoQuota && (simple ? <Notice status="alert">{easy.billing.exhausted}</Notice> : <QuotaNotice />)}
     {confirmation ? <p className={simple ? undefined : "fit-weight-confirmation"} id="weight-confirmation" role="status">
       {copy.weightConfirm.replace("{weight}", number.format(confirmation.previous.weight_kg)).replace("{newWeight}", number.format(Number(confirmation.weight)))}
-    </p> : reviewing && weight && <Notice>
-      {(fromPhoto ? photo.review : easy.weightPhoto.confirm).replace("{weight}", number.format(Number(weight)))}
+    </p> : simple && weight_kg && <Notice>
+      {(fromPhoto ? easy.weightPhoto.review : easy.weightPhoto.confirm).replace("{weight}", number.format(Number(weight_kg)))}
     </Notice>}
     {error && <Notice status="alert">{error}</Notice>}
-    <div className={simple ? "flow" : "actions"}>
+    {invalid ? <p id="weight-invalid" role="status">{copy.weightInvalid}</p>
+      : !simple && !confirmation && <p className="fit-weight-basis">{copy.weightBasis}</p>}
+    <div className={simple ? "flow" : "fit-weight-buttons"}>
       {simple && !weight ? <button type="button" className="secondary" disabled={busy} onClick={onBack}>{easy.back}</button>
         : <button type="button" className="secondary" disabled={busy} onClick={simple ? resetForm : () => composer.current?.close()}>{copy.cancel}</button>}
-      {(!simple || weight) && <button className="button" disabled={busy || !weight}>
+      {(!simple || weight) && <button className="button" disabled={busy || !weight_kg}>
         {busy ? copy.working : reviewing ? copy.confirmWeight : copy.saveWeight}
       </button>}
     </div>
@@ -219,55 +249,97 @@ export function WeightJournal({ day, onWeightChange, simple = false, onBack }: {
   </section>;
 
   return <section className="fit-nutrition-card fit-nutrition-weight" id="weight-entry" tabIndex={-1} aria-labelledby="weight-title">
-    <header className="fit-weight-heading">
-      <h2 id="weight-title">{copy.weight}</h2>
+    <header className="fit-weight-card-head">
+      <div className="fit-weight-card-title">
+        <span className="fit-weight-badge" aria-hidden="true"><NavIcon name="weight" /></span>
+        <div>
+          <h2 id="weight-title">{copy.weight}</h2>
+          <p className="fit-weight-sub">
+            {latest ? <>{copy.recentWeight} · <time dateTime={latest.day}>{formatPlanDate(latest.day, locale)}</time></>
+              : history ? copy.weightEmpty : t.loading}
+          </p>
+        </div>
+      </div>
+      {history && history.length > 0 && <button type="button" className="text-button fit-weight-history-btn"
+        aria-expanded={historyOpen} onClick={() => setHistoryOpen(open => !open)}>
+        <span>{copy.history}</span>
+        <NavIcon name="chevronDown" />
+      </button>}
     </header>
-    <div className="fit-nutrition-weight-summary" aria-live="polite">
-      {latest ? <>
-        <p>{copy.recentWeight}</p>
-        <strong>{number.format(latest.weight_kg)} {copy.kg}</strong>
-        <time dateTime={latest.day}>{formatPlanDate(latest.day, locale)}</time>
-      </> : history && <p>{copy.weightEmpty}</p>}
-    </div>
-    <button type="button" className="secondary fit-weight-trigger" data-entry-open ref={trigger} onClick={openForm}
-      aria-haspopup="dialog"><NavIcon name="weight" />{t.dashboard.logWeight}</button>
+
+    {latest && <div className="fit-weight-hero" aria-live="polite">
+      <div className="fit-weight-hero-value">
+        <strong>{number.format(latest.weight_kg)}</strong>
+        <small>{copy.kg}</small>
+      </div>
+      {sparkPoints && <svg className="fit-weight-spark" viewBox="0 0 96 34" aria-hidden="true">
+        <polyline points={sparkPoints.map(point => `${point.x},${point.y}`).join(" ")} />
+        <circle cx={sparkPoints[sparkPoints.length - 1].x} cy={sparkPoints[sparkPoints.length - 1].y} r="3.5" />
+      </svg>}
+    </div>}
+
+    {!trend?.fluctuation && trend?.trend_kg != null && <p className="fit-weight-trend-pill">
+      {copy.weightTrend.replace("{amount}", signed.format(trend.trend_kg))}
+    </p>}
+
+    <button type="button" className="fit-weight-trigger" data-entry-open ref={trigger} onClick={openForm}
+      aria-haspopup="dialog"><NavIcon name="plus" /><span>{t.dashboard.logWeight}</span></button>
+
     {/* nnkienn: thẻ dao động cân hiện theo cờ backend, không nêu nguyên nhân riêng cho từng người */}
     {trend?.fluctuation && trend.day_change_kg != null && <aside className="fit-weight-insight" aria-label={copy.weight}>
       <strong>{copy.weightChange.replace("{amount}", signed.format(trend.day_change_kg))}</strong>
       <p>{copy.weightFluctuation}</p>
       <p>{trend.trend_kg != null ? copy.weightTrend.replace("{amount}", signed.format(trend.trend_kg)) : copy.weightTrendMissing}</p>
     </aside>}
-    <dialog className="fit-weight-dialog" ref={composer} onClose={resetForm} onCancel={event => { if (busy) event.preventDefault(); }}
+
+    <dialog className="fit-weight-dialog fit-weigh-in" ref={composer} onClose={resetForm} onCancel={event => { if (busy) event.preventDefault(); }}
       aria-labelledby="weight-dialog-title">
       <header className="fit-weight-dialog-heading">
         <div>
           <h2 id="weight-dialog-title">{t.dashboard.logWeight}</h2>
-          <time dateTime={day}>{formatPlanDate(day, locale)}</time>
-          <p>{copy.weightBasis}</p>
+          <time dateTime={day}><NavIcon name="calendar" />{formatPlanDate(day, locale)}</time>
         </div>
-        <button className="secondary icon-button" type="button" aria-label={copy.closeWeight} disabled={busy} onClick={() => composer.current?.close()}><NavIcon name="close" /></button>
+        <button className="icon-button" type="button" aria-label={copy.closeWeight} disabled={busy} onClick={() => composer.current?.close()}><NavIcon name="close" /></button>
       </header>
       {form}
     </dialog>
+
     {error && deletingDay && <Notice status="alert">{error}</Notice>}
     {message && <Notice>{message}</Notice>}
     {loadError && <><Notice status="alert">{loadError}</Notice><button className="secondary" onClick={() => load()}>{t.retry}</button></>}
-    {!history && !loadError && <Notice>{t.loading}</Notice>}
-    {history && history.length > 0 && <details className="fit-nutrition-disclosure fit-weight-history">
-      <summary className="fit-nutrition-toggle">{copy.weightHistory}</summary>
-      <ul className="fit-nutrition-records">
-      {history.map(record => <li key={record.day}>
-        <span><strong>{number.format(record.weight_kg)} {copy.kg}</strong><br />
-          <time className="muted" dateTime={record.day}>{formatPlanDate(record.day, locale)}</time></span>
-        {deletingDay === record.day ? <div className="flow fit-weight-delete">
-          <p role="status">{copy.confirmDelete}</p>
-          <div className="actions">
-            <button className="danger-button" disabled={busy} onClick={() => remove(record)}>{copy.remove}</button>
-            <button className="secondary" disabled={busy} onClick={() => setDeletingDay(undefined)}>{copy.cancel}</button>
-          </div>
-        </div> : <button className="danger-button" disabled={busy} onClick={() => setDeletingDay(record.day)}>{copy.remove}</button>}
-      </li>)}
-      </ul>
-    </details>}
+
+    {historyOpen && history && history.length > 0 && (() => {
+      const hiddenWeights = Math.max(0, history.length - weightPreviewLimit);
+      const visibleWeights = showAllWeights || hiddenWeights === 0 ? history : history.slice(0, weightPreviewLimit);
+      return <div className="fit-weight-history">
+        <h3>{copy.weightHistory}</h3>
+        <ul className="fit-weight-records">
+          {visibleWeights.map(record => <li key={record.day} data-deleting={deletingDay === record.day || undefined}>
+            {deletingDay === record.day ? <div className="fit-weight-confirm">
+              <p role="status">{copy.confirmDelete}</p>
+              <div className="actions">
+                <button type="button" className="danger-button" disabled={busy} onClick={() => remove(record)}>{copy.remove}</button>
+                <button type="button" className="secondary" disabled={busy} onClick={() => setDeletingDay(undefined)}>{copy.cancel}</button>
+              </div>
+            </div> : <>
+              <div className="fit-weight-record-info">
+                <strong>{number.format(record.weight_kg)} {copy.kg}</strong>
+                <time dateTime={record.day}>{formatPlanDate(record.day, locale)}</time>
+              </div>
+              <button type="button" className="fit-meal-icon-btn fit-meal-del-btn"
+                aria-label={`${copy.remove} ${number.format(record.weight_kg)} ${copy.kg}, ${formatPlanDate(record.day, locale)}`}
+                title={copy.remove} disabled={busy} onClick={() => setDeletingDay(record.day)}>
+                <NavIcon name="trash" />
+              </button>
+            </>}
+          </li>)}
+        </ul>
+        {hiddenWeights > 0 && <button type="button" className="fit-list-toggle" aria-expanded={showAllWeights}
+          onClick={() => setShowAllWeights(value => !value)}>
+          <span>{showAllWeights ? copy.showLess : copy.showMoreCount.replace("{count}", number.format(hiddenWeights))}</span>
+          <NavIcon name="chevronDown" />
+        </button>}
+      </div>;
+    })()}
   </section>;
 }

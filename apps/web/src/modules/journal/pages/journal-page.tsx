@@ -44,7 +44,15 @@ function StandardJournal({ profileId, sessionError, retry }: { profileId?: strin
   const end = calendarEnd ?? today;
   const first = end && shiftCalendarDay(end, -6);
   const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
-  const dayOfMonth = new Intl.DateTimeFormat(locale, { day: "2-digit", timeZone: "UTC" });
+  const dayOfMonth = new Intl.DateTimeFormat(locale, { day: "numeric", timeZone: "UTC" });
+
+  // nnkienn: di chuyển ngày được chọn và trượt dải 7 ngày khi ra ngoài khung hiện tại
+  function pickDay(next: string) {
+    if (mealLock || (today && next > today)) return;
+    setDay(next);
+    if (first && next < first) setCalendarEnd(shiftCalendarDay(next, 6));
+    else if (end && next > end) setCalendarEnd(today && next > today ? today : next);
+  }
 
   // nnkienn: làm mới dấu nhật ký sau khi ghi hoặc xóa bữa ăn hay nước uống
   const refreshCalendar = useCallback(() => setLogVersion(version => version + 1), []);
@@ -114,20 +122,44 @@ function StandardJournal({ profileId, sessionError, retry }: { profileId?: strin
           <JournalCalendar anchor={selected} today={today} onSelect={closeCalendar} />
         </div>}
       </header>
-      {!calendarOpen && first && <div className="fit-nutrition-days" role="group" aria-label={t.journal.chooseDate}>
-        {Array.from({ length: 7 }, (_, index) => shiftCalendarDay(first, index)).map(date => {
-          const formatted = new Date(`${date}T00:00:00Z`);
-          const logged = loggedDays.has(date);
-          return <button key={date} type="button" aria-pressed={selected === date} disabled={!!mealLock}
-            aria-label={`${formatPlanDate(date, locale)}${logged ? `, ${t.journal.loggedDay}` : ""}`}
-            data-logged={logged} onClick={() => setDay(date)}>
-            <span>{weekday.format(formatted)}</span><time dateTime={date}>{dayOfMonth.format(formatted)}</time>
-            <span className="fit-nutrition-day-dot" aria-hidden="true" />
-          </button>;
-        })}
-      </div>}
+      {!calendarOpen && first && selected && <section className="fit-nutrition-strip" aria-label={t.journal.chooseDate}>
+        <div className="fit-nutrition-strip-head">
+          <div className="fit-nutrition-strip-date">
+            <strong>{formatPlanDate(selected, locale)}</strong>
+            {today && selected !== today && <button type="button" className="fit-nutrition-today-btn" disabled={!!mealLock}
+              onClick={() => { setDay(today); setCalendarEnd(today); }}>{t.dashboard.today}</button>}
+          </div>
+          <div className="fit-nutrition-strip-nav">
+            <button type="button" className="fit-strip-arrow" aria-label={t.journal.previousDay}
+              disabled={!!mealLock} onClick={() => pickDay(shiftCalendarDay(selected, -1))}>
+              <NavIcon name="back" />
+            </button>
+            <button type="button" className="fit-strip-arrow" aria-label={t.journal.nextDay}
+              disabled={!!mealLock || selected === today} onClick={() => pickDay(shiftCalendarDay(selected, 1))}>
+              <NavIcon name="forward" />
+            </button>
+          </div>
+        </div>
+        <div className="fit-nutrition-days" role="group" aria-label={t.journal.chooseDate}>
+          {Array.from({ length: 7 }, (_, index) => shiftCalendarDay(first, index)).map(date => {
+            const formatted = new Date(`${date}T00:00:00Z`);
+            const logged = loggedDays.has(date);
+            const isToday = date === today;
+            const shortWeek = weekday.format(formatted).replace(/^Thứ\s+/i, "T");
+            return <button key={date} type="button" aria-pressed={selected === date} disabled={!!mealLock}
+              aria-current={isToday ? "date" : undefined}
+              aria-label={`${formatPlanDate(date, locale)}${logged ? `, ${t.journal.loggedDay}` : ""}`}
+              data-logged={logged} data-today={isToday || undefined} onClick={() => setDay(date)}>
+              <span>{shortWeek}</span>
+              <time dateTime={date}>{dayOfMonth.format(formatted)}</time>
+              <span className="fit-nutrition-day-dot" aria-hidden="true" />
+            </button>;
+          })}
+        </div>
+      </section>}
       {/* nnkienn: vườn nhỏ — chỉ ngày hôm nay mới chăm cây; tải lại sau mỗi lần ghi hoặc xoá bữa, nước */}
       {selected && selected === today && <HabitTreeStrip version={logVersion} />}
+      {selected && selected !== today && profileId && <DayNutritionNotice key={`${selected}:${logVersion}`} profileId={profileId} day={selected} />}
       {calendarError && <div className="actions"><Notice status="alert">{calendarError}</Notice>
         <button className="secondary" onClick={refreshCalendar}>{t.retry}</button></div>}
       {mealLock === "draft" && <Notice>{t.journal.discardMeal}</Notice>}
@@ -135,12 +167,13 @@ function StandardJournal({ profileId, sessionError, retry }: { profileId?: strin
       {error && <><Notice status="alert">{error}</Notice><button className="secondary" onClick={retryToday}>{t.retry}</button></>}
       {!selected && !error && !sessionError && <NutritionSummary title={t.journal.summary} compact loading /> }
       {selected && <div className="fit-nutrition-day-content" key={selected}>
-        {selected !== today && profileId && <DayNutritionNotice key={logVersion} profileId={profileId} day={selected} />}
-        <div className="fit-nutrition-grid">
-          <MealJournal day={selected} today={selected === today} targetVersion={targetVersion} onLockChange={setMealLock} onChange={refreshCalendar} />
-          <WaterJournal day={selected} onChange={refreshCalendar} />
-        </div>
-        <WeightJournal day={selected} onWeightChange={() => setTargetVersion(version => version + 1)} />
+        <MealJournal day={selected} today={selected === today} targetVersion={targetVersion} onLockChange={setMealLock} onChange={refreshCalendar} />
+        <aside className="fit-nutrition-aside" aria-label={`${t.dashboard.water}, ${t.journal.weight}`}>
+          <div className="fit-nutrition-aside-sticky">
+            <WaterJournal day={selected} onChange={refreshCalendar} />
+            <WeightJournal day={selected} onWeightChange={() => setTargetVersion(version => version + 1)} />
+          </div>
+        </aside>
       </div>}
     </div>
   </Shell>;

@@ -54,13 +54,20 @@ export function AppearanceControl({ compact = false }: { compact?: boolean }) {
   </HeaderDropdown>;
 
   return <div className="fit-appearance">
-    <header><h3>{t.settings.colors}</h3><p className="muted">{t.settings.appearanceDevice}</p></header>
-    <fieldset>
+    <header className="fit-appearance-head">
+      <span className="fit-setting-icon" aria-hidden="true"><NavIcon name={modeIcons[value.mode]} /></span>
+      <div>
+        <h3>{t.settings.colors}</h3>
+        <p>{t.settings.appearanceDevice}</p>
+      </div>
+    </header>
+    <fieldset className="fit-appearance-segment">
       <legend>{t.settings.colorMode}</legend>
-      <div>{appearanceModes.map(mode => <label key={mode}>
+      {appearanceModes.map(mode => <label className="fit-appearance-opt" key={mode}>
         <input type="radio" name="fit-appearance-mode" checked={value.mode === mode} onChange={() => change(mode)} />
-        {t.settings.colorModes[mode]}
-      </label>)}</div>
+        <NavIcon name={modeIcons[mode]} />
+        <span>{t.settings.colorModes[mode]}</span>
+      </label>)}
     </fieldset>
     {error && <p className="notice alert" role="alert">{t.error}</p>}
   </div>;

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiData, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
-import { Notice } from "@/components/layout/shell";
+import { NavIcon, Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 
 // nnkienn: hiển thị nhà cung cấp và chỉ gửi lựa chọn theo phiên bản thông báo đã đọc
@@ -52,16 +52,38 @@ export function AIPreferences() {
 
   return <section className="fit-setting-group" aria-labelledby="fit-settings-ai">
     <h2 id="fit-settings-ai">{t.settings.ai}</h2>
-    <div className="panel flow fit-setting-detail" aria-busy={busy}>
+    <div className="fit-setting-card" aria-busy={busy}>
       {preference?.provider && preference.notice ? <>
-        <p>{t.settings.aiNotice.replace("{provider}", () => preference.provider ?? "")}</p>
-        <p className="muted">{preference.allowed === true ? t.settings.aiAllow
-          : preference.allowed === false ? t.settings.aiLocal : t.settings.aiUnselected}</p>
-        <div className="actions">
-          <button className="secondary" type="button" disabled={busy || preference.allowed === false || !!error} onClick={() => save(false)}>{t.settings.aiLocal}</button>
-          <button className="secondary" type="button" disabled={busy || preference.allowed === true || !!error} onClick={() => save(true)}>{t.settings.aiAllow}</button>
+        <div className="fit-setting-card-head">
+          <span className="fit-setting-icon" aria-hidden="true"><NavIcon name="coach" /></span>
+          <div>
+            <strong>{t.settings.ai}</strong>
+            <p>{t.settings.aiNotice.replace("{provider}", () => preference.provider ?? "")}</p>
+          </div>
         </div>
-      </> : !error && <p role="status">{preference ? t.settings.aiUnavailable : t.loading}</p>}
+        <span className="fit-setting-status-pill" data-on={preference.allowed === true || undefined}>
+          {preference.allowed === true ? t.settings.aiAllow
+            : preference.allowed === false ? t.settings.aiLocal : t.settings.aiUnselected}
+        </span>
+        <div className="fit-ai-choices">
+          <button className="fit-ai-choice" type="button" aria-pressed={preference.allowed === false}
+            disabled={busy || preference.allowed === false || !!error} onClick={() => save(false)}>
+            {preference.allowed === false && <NavIcon name="check" />}
+            <span>{t.settings.aiLocal}</span>
+          </button>
+          <button className="fit-ai-choice" type="button" aria-pressed={preference.allowed === true}
+            disabled={busy || preference.allowed === true || !!error} onClick={() => save(true)}>
+            {preference.allowed === true && <NavIcon name="check" />}
+            <span>{t.settings.aiAllow}</span>
+          </button>
+        </div>
+      </> : !error && <div className="fit-setting-card-head">
+        <span className="fit-setting-icon" aria-hidden="true"><NavIcon name="coach" /></span>
+        <div>
+          <strong>{t.settings.ai}</strong>
+          <p role="status">{preference ? t.settings.aiUnavailable : t.loading}</p>
+        </div>
+      </div>}
       {message && <Notice>{message}</Notice>}
       {error && <><Notice status="alert">{error}</Notice><button className="secondary" type="button" onClick={() => load()}>{t.retry}</button></>}
     </div>

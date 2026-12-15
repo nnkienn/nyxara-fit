@@ -16,7 +16,7 @@ const { recordSetInput, restOptions, advancePrompt, finishQuestion, workoutSumma
   await import("../../../packages/shared/src/workout-clock.ts");
 const { activityChart, activityHistory, workoutCalendar, workoutWeekStats } = await import("../../../packages/shared/src/copy/workout.ts");
 const { weeklyGardenView } = await import("../../../packages/shared/src/habit-tree-view.ts");
-const { progressView } = await import("../../../packages/shared/src/nutrition.ts");
+const { progressView, weightInput } = await import("../../../packages/shared/src/nutrition.ts");
 hooks.deregister();
 
 const { t } = interfaceCopy("vi");
@@ -208,4 +208,11 @@ test("progress uses the selected week's garden, calories, and measured weights",
   const empty = { ...report, current: { totals: {} }, days: [] };
   assert.equal(progressView(empty, t, "vi").empty, true);
   assert.equal(progressView(empty, t, "vi", summary).empty, false);
+});
+
+// nnkienn: số cân nhập tay và đọc từ ảnh dùng cùng giới hạn của nhật ký
+test("weight input accepts decimal commas and dots without rounding", () => {
+  assert.equal(weightInput(" 49,8 "), "49.8");
+  for (const value of ["30", "77.75", "250.00"]) assert.equal(weightInput(value), value);
+  for (const value of ["", "29,99", "250.01", "77.777", "49,", "5e1", "49,8.2"]) assert.equal(weightInput(value), undefined);
 });

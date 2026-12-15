@@ -47,7 +47,7 @@ export function DishEstimate({ name, photo, busy, onPick, onManual, onCatalog, o
       const request = { amount: valid ? quantity : undefined };
       const result = apiData(await browserApi.POST("/meals/estimate", { body: photo ? { ...photo, ...request } : { name, ...request } }));
       setQuote(result);
-      if (result.status === "manual") onManual(name);
+      if (result.status === "manual" && !photo) onManual(name);
       else if (result.dish_id) onCatalog(result.dish_id);
       else if (result.item) setAmount(String(result.item.amount));
     } catch (failure) {

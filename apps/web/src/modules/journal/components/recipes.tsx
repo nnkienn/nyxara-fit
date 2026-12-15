@@ -31,23 +31,28 @@ export function useRecipes() {
 // nnkienn: dùng cùng ô số phần cho danh sách riêng và kết quả tìm món
 export function RecipePicker({ recipe, busy, onPick }: { recipe: Recipe; busy: boolean; onPick: PickRecipe }) {
   const { t, locale } = useFitCopy();
+  const [open, setOpen] = useState(false);
   const nutrition = mealItemNutrition(recipe.serving, t, locale);
-  return <details className="flow">
-    <summary className="secondary">
-      {recipe.name} · {t.recipes.perServing} · {nutrition.energy} <NavIcon name="chevronDown" />
-    </summary>
-    {nutrition.macros && <p>{nutrition.macros}</p>}
-    <form className="flow" onSubmit={event => {
+  return <div className="fit-recipe-card" data-open={open || undefined}>
+    <button type="button" className="fit-recipe-row" aria-expanded={open} disabled={busy}
+      onClick={() => setOpen(current => !current)}>
+      <span>
+        <strong>{recipe.name}</strong>
+        <small>{t.recipes.perServing} · {nutrition.energy}{nutrition.macros ? ` · ${nutrition.macros}` : ""}</small>
+      </span>
+      <NavIcon name={open ? "close" : "plus"} />
+    </button>
+    {open && <form className="flow fit-recipe-form" onSubmit={event => {
       event.preventDefault();
       const quantity = Number(new FormData(event.currentTarget).get("quantity"));
       onPick({ source: "recipe", recipe_id: recipe.id, quantity },
         { name: recipe.name, amount: quantity, unit: t.journal.units.serving });
     }}>
-      <label>{t.recipes.quantity}<input name="quantity" type="number" inputMode="decimal" required
+      <label>{t.recipes.quantity}<input name="quantity" type="number" inputMode="decimal" required autoFocus
         defaultValue="1" min=".01" max="20" step="any" /></label>
       <button className="button" disabled={busy}>{t.journal.preview}</button>
-    </form>
-  </details>;
+    </form>}
+  </div>;
 }
 
 // nnkienn: tạo từ bữa hoặc sửa nguyên liệu qua mã nguồn, không gửi số dinh dưỡng
@@ -124,7 +129,9 @@ export function SaveMealRecipe({ meal }: { meal: components["schemas"]["Meal"] }
   if (meal.items.length < 2) return null;
   if (state === "saved") return <Notice>{t.recipes.saved}</Notice>;
   return state === "editing" ? <RecipeForm meal={meal} cancel={() => setState("idle")} onSave={() => setState("saved")} />
-    : <button className="secondary" type="button" onClick={() => setState("editing")}>{t.recipes.fromMeal}</button>;
+    : <button className="secondary fit-meal-save-recipe" type="button" onClick={() => setState("editing")}>
+      <NavIcon name="bowl" /><span>{t.recipes.fromMeal}</span>
+    </button>;
 }
 
 // nnkienn: quản lý món riêng trong biểu mẫu ghi bữa tiêu chuẩn
@@ -147,8 +154,7 @@ export function RecipeBook({ onPick }: { onPick: PickRecipe }) {
     });
   }
 
-  return <details className="fit-meal-suggestion flow">
-    <summary className="secondary"><strong>{t.recipes.title}</strong> <NavIcon name="chevronDown" /></summary>
+  return <div className="flow">
     {confirmation}
     {(error || actions.error) && <Notice status="alert">{error || actions.error}</Notice>}
     {editing ? <RecipeForm recipe={editing === "new" ? undefined : editing} cancel={() => setEditing(undefined)}
@@ -169,5 +175,5 @@ export function RecipeBook({ onPick }: { onPick: PickRecipe }) {
         </div>
       </div>)}
     </>}
-  </details>;
+  </div>;
 }

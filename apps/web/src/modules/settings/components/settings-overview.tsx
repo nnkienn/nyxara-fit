@@ -62,10 +62,18 @@ export function SettingsOverview({ model }: { model: ReturnType<typeof useFitPag
       <h2 id="fit-settings-health">{t.profile}</h2>
       <div className="fit-setting-list">
         <button className="fit-setting-row" type="button" onClick={() => setProfileEdit(true)}>
-          <span><strong>{t.profileForm.edit}</strong><small>{t.settings.profileHint}</small></span><NavIcon name="forward" />
+          <span className="fit-setting-lead">
+            <span className="fit-setting-icon" aria-hidden="true"><NavIcon name="account" /></span>
+            <span className="fit-setting-copy"><strong>{t.profileForm.edit}</strong><small>{t.settings.profileHint}</small></span>
+          </span>
+          <span className="fit-setting-chevron" aria-hidden="true"><NavIcon name="forward" /></span>
         </button>
         {status.plan_status !== "needs_screening" && <button className="fit-setting-row" type="button" onClick={() => setEdit("screening")}>
-          <span><strong>{t.settings.screening}</strong><small>{t.settings.screeningHint}</small></span><NavIcon name="forward" />
+          <span className="fit-setting-lead">
+            <span className="fit-setting-icon" data-tone="water" aria-hidden="true"><NavIcon name="heart" /></span>
+            <span className="fit-setting-copy"><strong>{t.settings.screening}</strong><small>{t.settings.screeningHint}</small></span>
+          </span>
+          <span className="fit-setting-chevron" aria-hidden="true"><NavIcon name="forward" /></span>
         </button>}
       </div>
     </section>}
@@ -73,21 +81,42 @@ export function SettingsOverview({ model }: { model: ReturnType<typeof useFitPag
       <h2 id="fit-settings-display">{t.settings.preferences}</h2>
       <div className="fit-setting-list">
         <div className="fit-setting-row">
-          <span><strong>{t.settings.appearance}</strong><small>{t.entry.standard}</small>
-            {status.recommended_ui_mode === "simple" && <small>{t.entry.recommendedSimple}</small>}</span>
+          <span className="fit-setting-lead">
+            <span className="fit-setting-icon" aria-hidden="true"><NavIcon name="system" /></span>
+            <span className="fit-setting-copy">
+              <strong>{t.settings.appearance}</strong>
+              <small>{t.entry.standard}</small>
+              {status.recommended_ui_mode === "simple" && <small>{t.entry.recommendedSimple}</small>}
+            </span>
+          </span>
           <button className="secondary" type="button" disabled={busy} aria-haspopup="dialog" onClick={() => modeDialog.current?.showModal()}>{t.entry.changeMode}</button>
         </div>
-        <div className="fit-setting-row"><strong>{t.settings.language}</strong><LanguageSwitch full /></div>
+        <div className="fit-setting-row">
+          <span className="fit-setting-lead">
+            <span className="fit-setting-icon" data-tone="water" aria-hidden="true"><NavIcon name="globe" /></span>
+            <span className="fit-setting-copy"><strong>{t.settings.language}</strong></span>
+          </span>
+          <LanguageSwitch full />
+        </div>
         <AppearanceControl />
         {stage === "ready" && <>
           <RescuePreference />
           {canChangeGoal && <button className="fit-setting-row" type="button" onClick={() => setDataPage("goal")}>
-            <span><strong>{t.startingGoal.title}</strong>
-              <small>{status.starting_goal ? t.startingGoal[status.starting_goal] : t.startingGoal.unset}</small></span>
-            <NavIcon name="forward" />
+            <span className="fit-setting-lead">
+              <span className="fit-setting-icon" aria-hidden="true"><NavIcon name="workout" /></span>
+              <span className="fit-setting-copy">
+                <strong>{t.startingGoal.title}</strong>
+                <small>{status.starting_goal ? t.startingGoal[status.starting_goal] : t.startingGoal.unset}</small>
+              </span>
+            </span>
+            <span className="fit-setting-chevron" aria-hidden="true"><NavIcon name="forward" /></span>
           </button>}
           <button className="fit-setting-row" type="button" onClick={() => setDataPage("memory")}>
-            <strong>{t.memory.title}</strong><NavIcon name="forward" />
+            <span className="fit-setting-lead">
+              <span className="fit-setting-icon" data-tone="water" aria-hidden="true"><NavIcon name="coach" /></span>
+              <span className="fit-setting-copy"><strong>{t.memory.title}</strong></span>
+            </span>
+            <span className="fit-setting-chevron" aria-hidden="true"><NavIcon name="forward" /></span>
           </button>
         </>}
       </div>
@@ -96,13 +125,25 @@ export function SettingsOverview({ model }: { model: ReturnType<typeof useFitPag
       <h2 id="fit-settings-account">{t.settings.account}</h2>
       <div className="fit-setting-list">
         <button className="fit-setting-row" type="button" onClick={() => setDataPage("data")}>
-          <strong>{t.myData.title}</strong><NavIcon name="forward" />
+          <span className="fit-setting-lead">
+            <span className="fit-setting-icon" data-tone="water" aria-hidden="true"><NavIcon name="journal" /></span>
+            <span className="fit-setting-copy"><strong>{t.myData.title}</strong></span>
+          </span>
+          <span className="fit-setting-chevron" aria-hidden="true"><NavIcon name="forward" /></span>
         </button>
         <Link className="fit-setting-row" href="/account/security">
-          <span><strong>{t.security.title}</strong><small>{t.settings.securityHint}</small></span><NavIcon name="forward" />
+          <span className="fit-setting-lead">
+            <span className="fit-setting-icon" aria-hidden="true"><NavIcon name="eye" /></span>
+            <span className="fit-setting-copy"><strong>{t.security.title}</strong><small>{t.settings.securityHint}</small></span>
+          </span>
+          <span className="fit-setting-chevron" aria-hidden="true"><NavIcon name="forward" /></span>
         </Link>
         {family && <Link className="fit-setting-row" href="/account/family">
-          <span><strong>{t.security.family}</strong><small>{t.settings.familyHint}</small></span><NavIcon name="forward" />
+          <span className="fit-setting-lead">
+            <span className="fit-setting-icon" data-tone="water" aria-hidden="true"><NavIcon name="qr" /></span>
+            <span className="fit-setting-copy"><strong>{t.security.family}</strong><small>{t.settings.familyHint}</small></span>
+          </span>
+          <span className="fit-setting-chevron" aria-hidden="true"><NavIcon name="forward" /></span>
         </Link>}
         <SignOutButton asRow />
       </div>
@@ -113,9 +154,27 @@ export function SettingsOverview({ model }: { model: ReturnType<typeof useFitPag
     <section className="fit-setting-group" aria-labelledby="fit-settings-help">
       <h2 id="fit-settings-help">{t.settings.help}</h2>
       <div className="fit-setting-list">
-        <a className="fit-setting-row" href={localizedPaths.privacy[locale]}><strong>{t.legal.privacy.title}</strong><NavIcon name="forward" /></a>
-        <a className="fit-setting-row" href={localizedPaths.terms[locale]}><strong>{t.legal.terms.title}</strong><NavIcon name="forward" /></a>
-        <a className="fit-setting-row" href={localizedPaths.guide[locale]}><strong>{t.entry.guide}</strong><NavIcon name="forward" /></a>
+        <a className="fit-setting-row" href={localizedPaths.privacy[locale]}>
+          <span className="fit-setting-lead">
+            <span className="fit-setting-icon" data-tone="water" aria-hidden="true"><NavIcon name="check" /></span>
+            <span className="fit-setting-copy"><strong>{t.legal.privacy.title}</strong></span>
+          </span>
+          <span className="fit-setting-chevron" aria-hidden="true"><NavIcon name="forward" /></span>
+        </a>
+        <a className="fit-setting-row" href={localizedPaths.terms[locale]}>
+          <span className="fit-setting-lead">
+            <span className="fit-setting-icon" aria-hidden="true"><NavIcon name="journal" /></span>
+            <span className="fit-setting-copy"><strong>{t.legal.terms.title}</strong></span>
+          </span>
+          <span className="fit-setting-chevron" aria-hidden="true"><NavIcon name="forward" /></span>
+        </a>
+        <a className="fit-setting-row" href={localizedPaths.guide[locale]}>
+          <span className="fit-setting-lead">
+            <span className="fit-setting-icon" data-tone="water" aria-hidden="true"><NavIcon name="today" /></span>
+            <span className="fit-setting-copy"><strong>{t.entry.guide}</strong></span>
+          </span>
+          <span className="fit-setting-chevron" aria-hidden="true"><NavIcon name="forward" /></span>
+        </a>
       </div>
     </section>
   </SettingsLayout>;

@@ -4,8 +4,8 @@ import { useFitCopy } from "@/i18n/copy";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { Link, useRouter } from "@/i18n/navigation";
-import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { apiData, FitApiError, formatPlanDate, formatRestTime, previewWorkoutSwap, workoutDose, type components } from "@nyxara-fit/shared";
+import { Suspense, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { apiData, FitApiError, formatPlanDate, formatRestTime, previewWorkoutSwap, restDayArt, workoutDose, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { doseLabel, highlightLabel, previousLabel, resultLabel, workoutWeekStats } from "../../../../../../packages/shared/src/copy/workout";
 import { browserSets, useBrowserSets } from "../browser-sets";
@@ -14,7 +14,6 @@ import { useHoldTimer } from "../session-tools";
 import { advancePrompt, finishQuestion, recordSetInput, restOptions, workoutSummary,
   type InitialLoad, type RestAction, type WorkoutCommand } from "../../../../../../packages/shared/src/workout-clock";
 import { useConfirmation } from "@/components/layout/confirm-dialog";
-import { ProgressRing } from "@/modules/journal/components/nutrition-summary";
 import { WorkoutStreak } from "@/modules/journal/components/weekly-nutrition";
 import { useActivityReport } from "@/modules/journal/use-activity-report";
 import { Loading, NavIcon, Notice, Shell } from "@/components/layout/shell";
@@ -134,6 +133,10 @@ function WorkoutContent() {
     void loadWeek(controller.signal);
     return () => controller.abort();
   }, [loadWeek, profileId, simple, week]);
+
+  useEffect(() => {
+    document.title = `${week ? t.plan.title : copy.title} | ${t.brand}`;
+  }, [copy.title, t.brand, t.plan.title, week]);
 
   const resting = workout?.status === "rest" && !painStep && !urgent;
   useEffect(() => {
@@ -257,7 +260,7 @@ function WorkoutContent() {
   const endEarly = simple
     ? <label className="check"><input type="checkbox" disabled={busy} checked={early}
         onChange={() => { setError(""); setEarly(true); }} />{copy.early}</label>
-    : <button type="button" className="text-button" disabled={busy}
+    : <button type="button" className="fit-session-ghost" disabled={busy}
         onClick={() => { setError(""); setEarly(true); }}>{copy.early}</button>;
   const details = current && <>
     {target && <p className={simple ? undefined : "fit-session-target"}>
@@ -371,59 +374,70 @@ function WorkoutContent() {
       {details}
       <div className="fit-session-tip">
         <p>{current.explanation}</p>
-        <Link className="text-button" href={`/exercises/${encodeURIComponent(current.exercise_id)}?from=workout`}>
-          {copy.guideAndProgress} <NavIcon name="forward" />
+        <Link className="fit-session-guide-link" href={`/exercises/${encodeURIComponent(current.exercise_id)}?from=workout`}>
+          <NavIcon name="workout" />
+          <span>{copy.guideAndProgress}</span>
+          <NavIcon name="forward" />
         </Link>
       </div>
       {timed ? <>
         {setDots}
         <p role="timer" className="workout-clock">{clockText}</p>
         <button className="button fit-session-main" disabled={busy} onClick={recordRound}>{timerLabel}</button>
-      </> : chooseLoad ? <>
-        <h2>{copy.initialTitle}</h2>
-        <p>{copy.initialHint}</p>
+      </> : chooseLoad ? <div className="fit-session-setup">
+        <div className="fit-session-setup-head">
+          <h2>{copy.initialTitle}</h2>
+          <p>{copy.initialHint}</p>
+        </div>
         <button type="button" className="button fit-session-main" disabled={busy}
           onClick={() => setLoadChoice("skip")}>{copy.logOnly}</button>
-        <button type="button" className="secondary" disabled={busy}
+        <button type="button" className="secondary fit-session-setup-alt" disabled={busy}
           onClick={() => setLoadChoice("edit")}>{copy.setReps}</button>
-      </> : loadChoice === "edit" ? <form key="target" className="flow" onSubmit={event => {
+      </div> : loadChoice === "edit" ? <form key="target" className="fit-session-setup" onSubmit={event => {
         event.preventDefault();
         const load = formLoad(event.currentTarget);
         if (!load) { setError(copy.invalidLoad); return; }
         setError("");
         setLoadChoice(load);
       }}>
-        <h2>{copy.setReps}</h2>
-        <p>{copy.targetHint}</p>
+        <div className="fit-session-setup-head">
+          <h2>{copy.setReps}</h2>
+          <p>{copy.targetHint}</p>
+        </div>
         <LoadInputs />
         <button className="button fit-session-main" disabled={busy}>{copy.setLoad}</button>
-        <button type="button" className="secondary" disabled={busy}
+        <button type="button" className="secondary fit-session-setup-alt" disabled={busy}
           onClick={() => { setError(""); setLoadChoice(undefined); }}>{t.back}</button>
       </form> : <>
         {setDots}
-        <form key="actual" className="flow" onSubmit={event => {
+        <form key="actual" className="fit-session-form" onSubmit={event => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
           const command = recordSetInput(String(form.get("reps")), String(form.get("weight")), initialLoad);
           if (!command) { setError(copy.invalidSet); return; }
           void send(command);
         }}>
-          <fieldset className="fit-session-more">
-            <legend>{initialLoad ? copy.repsRequired : copy.setDetails}</legend>
-            <label>{copy.actualReps}<input type="number" name="reps" min="1" max="300" inputMode="numeric" required={!!initialLoad} /></label>
-            <label>{t.planEdit.weight}<input name="weight" inputMode="decimal"
-              defaultValue={target?.weight_kg ?? ""} /></label>
+          <fieldset className="fit-session-inputs">
+            <legend className="sr-only">{initialLoad ? copy.repsRequired : copy.setDetails}</legend>
+            <p className="fit-session-inputs-title" aria-hidden="true">{initialLoad ? copy.repsRequired : copy.setDetails}</p>
+            <div className="fit-session-inputs-grid">
+              <label><span>{copy.actualReps}</span><input type="number" name="reps" min="1" max="300" inputMode="numeric" required={!!initialLoad} /></label>
+              <label><span>{t.planEdit.weight}</span><input name="weight" inputMode="decimal"
+                defaultValue={target?.weight_kg ?? ""} /></label>
+            </div>
           </fieldset>
           <button className="button fit-session-main" disabled={busy} aria-busy={busy || undefined}>{copy.recordSet}</button>
         </form>
       </>}
-      <div className="fit-session-more">
-        <button className="secondary" disabled={busy} onClick={openSwap}>{t.planEdit.replace}</button>
-        <button className="secondary" disabled={busy} onClick={() => advance("next")}>{nextLabel}</button>
-      </div>
-      <div className="fit-session-foot">
-        {endEarly}
-        {reportPain}
+      <div className="fit-session-secondary-bar">
+        <div className="fit-session-more">
+          <button type="button" className="secondary" disabled={busy} onClick={openSwap}>{t.planEdit.replace}</button>
+          <button type="button" className="secondary" disabled={busy} onClick={() => advance("next")}>{nextLabel}</button>
+        </div>
+        <div className="fit-session-foot">
+          {endEarly}
+          {reportPain}
+        </div>
       </div>
     </>;
   } else if (!early && status === "rest" && current && workout?.rest_started_at && rest) {
@@ -448,10 +462,11 @@ function WorkoutContent() {
         <button className="button" disabled={busy}>{copy.guided}</button>
         {reportPain}
       </div>
-    </form> : <>
+    </form> : <div className="fit-rest-body">
       <div className="fit-rest-clock">
         <svg viewBox="0 0 270 270" aria-hidden="true">
-          <circle cx="135" cy="135" r="120" />
+          <circle className="fit-rest-ring-track" cx="135" cy="135" r="120" />
+          <circle className="fit-rest-ring-fill" cx="135" cy="135" r="120" />
         </svg>
         <div className="fit-rest-time">
           <span>{copy.rest}</span><time className="fit-number">{clock}</time>
@@ -460,24 +475,24 @@ function WorkoutContent() {
       <div className="fit-rest-exercise">
         <h1 ref={heading} tabIndex={-1}>{current.name_vi}</h1>
         <p className="fit-tag">{copy.completedSets.replace("{count}", number.format(setsDone))}</p>
-        {rest.remaining && <p>{rest.remaining}</p>}
+        {rest.remaining && <p className="fit-rest-sub">{rest.remaining}</p>}
         {nextExercise && <p className="fit-rest-next">{copy.nextUp.replace("{name}", nextExercise.name_vi)}</p>}
-        <div className="actions">
-          <button className="text-button" disabled={busy} onClick={openSwap}>{t.planEdit.replace}</button>
-          {endEarly}
+        <div className="fit-rest-links">
+          <button type="button" className="fit-rest-chip" disabled={busy} onClick={openSwap}>{t.planEdit.replace}</button>
+          <button type="button" className="fit-rest-chip" disabled={busy} onClick={() => { setError(""); setEarly(true); }}>{copy.early}</button>
         </div>
       </div>
       <div className="fit-rest-actions">
-        <button className="button fit-session-main" disabled={busy} aria-busy={busy || undefined} aria-disabled={busy || undefined}
+        <button type="button" className="button fit-session-main" disabled={busy} aria-busy={busy || undefined} aria-disabled={busy || undefined}
           onClick={() => advance(rest.action)}>{rest.label}</button>
-        <div className={rest.action === "resume" ? "fit-session-more" : "workout-actions"}>
-          {rest.action === "resume" && <button className="secondary" disabled={busy} onClick={() => advance("next")}>{nextLabel}</button>}
+        <div className={rest.action === "resume" ? "fit-session-more" : "fit-rest-sub-actions"}>
+          {rest.action === "resume" && <button type="button" className="secondary" disabled={busy} onClick={() => advance("next")}>{nextLabel}</button>}
           {reportPain}
         </div>
       </div>
-    </>;
+    </div>;
   } else if (workout && (early || status === "effort")) {
-    actions = <form className="flow" noValidate onSubmit={event => {
+    actions = <form className={simple ? "flow" : "fit-effort-form"} noValidate onSubmit={event => {
       event.preventDefault();
       if (!early && !effort && workout.completed_sets) {
         setError(copy.chooseEffort);
@@ -486,33 +501,56 @@ function WorkoutContent() {
       }
       void send({ action: early ? "end_early" : "finish", effort });
     }}>
-      {(early || !!workout.untrained_count) && <p>{finishQuestion(workout, copy, number)}</p>}
-      {early && !!workout.completed_sets && <p>{copy.keepSets}</p>}
+      {(early || !!workout.untrained_count) && <p className="fit-effort-lead">{finishQuestion(workout, copy, number)}</p>}
+      {early && !!workout.completed_sets && <p className="fit-effort-note">{copy.keepSets}</p>}
       {workout.completed_sets ? <fieldset className="workout-efforts fit-effort">
-        <legend className={early ? undefined : "sr-only"}>{copy.effortChoice}</legend>
+        <legend className={early ? "fit-effort-legend" : "sr-only"}>{copy.effortChoice}</legend>
         {efforts.map(level => <label className="check" key={level} data-level={level}>
           <input type="radio" name="workout-effort" value={level} required={!early} checked={effort === level}
             onChange={() => { setEffort(level); setError(""); }} />
           {!simple && <span className="fit-effort-meter" aria-hidden="true"><i /><i /><i /></span>}
           {copy.effortLabels[level - 1]}
         </label>)}
-      </fieldset> : <p>{copy.noSets}</p>}
-      <button className="button fit-session-main" disabled={busy}>{copy.save}</button>
-      {early ? <button type="button" className="secondary" disabled={busy}
-        onClick={() => { setEarly(false); setEffort(undefined); setError(""); }}>{t.back}</button> : simple && back}
+      </fieldset> : <p className="fit-effort-note">{copy.noSets}</p>}
+      <div className="fit-effort-actions">
+        <button className="button fit-session-main" disabled={busy}>{copy.save}</button>
+        {early ? <button type="button" className="secondary" disabled={busy}
+          onClick={() => { setEarly(false); setEffort(undefined); setError(""); }}>{t.back}</button> : simple && back}
+      </div>
     </form>;
   } else if (terminal && summary) {
     actions = <div className={simple ? "flow" : "fit-workout-done"}>
-      {!simple && <>
-        {status === "complete" && <Image src={fitMascot} alt="" sizes="128px" />}
-        <h1>{title}</h1>
+      {!simple ? <>
+        <div className="fit-workout-done-head">
+          {status === "complete" && <Image src={fitMascot} alt="" sizes="92px" />}
+          <div>
+            <h2>{title}</h2>
+            {summary.highlight && <p>{highlightLabel(t, number, workout!.completion!, summary.highlight)}</p>}
+          </div>
+        </div>
+        <div className="fit-workout-done-stats">
+          <div>
+            <strong className="fit-number">{summary.sets}</strong>
+            <span>{copy.totalSets}</span>
+          </div>
+          <div>
+            <strong>{summary.exercises}</strong>
+            <span>{copy.scheduled}</span>
+          </div>
+        </div>
+      </> : <>
+        <p><strong className="fit-number">{summary.sets}</strong> {copy.totalRounds} · {summary.exercises}</p>
+        {summary.highlight && <p>{highlightLabel(t, number, workout!.completion!, summary.highlight)}</p>}
       </>}
-      <p><strong className="fit-number">{summary.sets}</strong> {simple ? copy.totalRounds : copy.totalSets} · {summary.exercises}</p>
-      {summary.highlight && <p>{highlightLabel(t, number, workout!.completion!, summary.highlight)}</p>}
       {workout?.completion?.new_records?.map(record => <p className="notice" key={record.exercise_id}>
         <strong>{copy.newBest}</strong> {record.name_vi} · {resultLabel(t, number, record)}
       </p>)}
-      {summary.garden && <p className={simple ? undefined : "fit-tag"}>{summary.garden}</p>}
+      {summary.garden && <p className={simple ? undefined : "fit-workout-done-garden"}>
+        {!simple && <NavIcon name="check" />}{summary.garden}
+      </p>}
+      {!simple && <div className="fit-workout-done-cta">
+        <Link className="secondary" href="/app/workout?view=week"><NavIcon name="calendar" />{copy.wholeWeek}</Link>
+      </div>}
       {simple && <>
         <p>{summary.week}</p>
         {workout?.completion && <WorkoutWeekDots completed={workout.completion.week_completed} goal={workout.completion.week_planned} />}
@@ -554,7 +592,16 @@ function WorkoutContent() {
   const credits = [...new Map(exercises.flatMap(item =>
     item.image_credit ? [[item.image_credit.source + item.image_credit.license_url, item.image_credit] as const] : [])).values()];
 
-  const exerciseList = <>
+  const exerciseList = <section className="panel fit-workout-queue" aria-label={copy.scheduled}>
+    <header className="fit-workout-queue-head">
+      <div>
+        <h2>{copy.scheduled}</h2>
+        <p>{copy.guideHint}</p>
+      </div>
+      <span className="fit-workout-queue-count" aria-label={t.dashboard.exerciseCount.replace("{count}", number.format(exercises.length))}>
+        {number.format(exercises.length)}
+      </span>
+    </header>
     <ol className="fit-workout-exercises" aria-label={copy.title}>
       {exercises.map((item, index) => <li key={`${item.exercise_id}-${index}`}>
         <Link href={`/exercises/${encodeURIComponent(item.exercise_id)}?from=workout`} className="fit-workout-exercise">
@@ -570,110 +617,168 @@ function WorkoutContent() {
     {credits.length > 0 && <p className="fit-workout-credit">{t.guide.illustration}:{credits.map(credit => <span key={credit.source + credit.license_url}>
       {" "}<a href={credit.source} target="_blank" rel="noreferrer">{credit.author}</a>{" "}
       <a href={credit.license_url} target="_blank" rel="noreferrer">{t.guide.license}</a></span>)}</p>}
-  </>;
+  </section>;
+
+  const viewSwitch = <div className="fit-workout-switch" role="group" aria-label={t.dashboard.training}>
+    {/* nnkienn: đồng bộ hai phân đoạn Tập luyện với URL */}
+    <button type="button" className="segment-button" aria-pressed={!week}
+      onClick={() => router.replace("/app/workout", { scroll: false })}>{t.dashboard.today}</button>
+    <button type="button" className="segment-button" aria-pressed={week}
+      onClick={() => router.replace("/app/workout?view=week", { scroll: false })}>{copy.wholeWeek}</button>
+  </div>;
 
   // nnkienn: tab Tập luyện chế độ Tiêu chuẩn: xem trước buổi rồi vào thẻ bài hiện tại, mỗi bước một chuyển động
   return <Shell appChrome navigation="workout" screen={restView ? "rest" : "workout"}>
     <section className="fit-workout" data-view={overview ? "overview" : "session"} aria-busy={busy}>
       {overview ? <>
-        <div className="fit-workout-switch" role="group" aria-label={t.dashboard.training}>
-          {/* nnkienn: đồng bộ hai phân đoạn Tập luyện với URL */}
-          <button type="button" className="segment-button" aria-pressed={!week}
-            onClick={() => router.replace("/app/workout", { scroll: false })}>{t.dashboard.today}</button>
-          <button type="button" className="segment-button" aria-pressed={week}
-            onClick={() => router.replace("/app/workout?view=week", { scroll: false })}>{copy.wholeWeek}</button>
-        </div>
-        {error && <Notice status="alert">{error}</Notice>}
-        {notice && <Notice>{notice}</Notice>}
-        {week && progress.error && <>
-          <Notice status="alert">{progress.error}</Notice>
-          <button className="text-button" onClick={progress.retry}>{t.retry}</button>
-        </>}
-        {week ? <>
-          <div className="fit-week-layout">
-            <div className="fit-week-overview">
-              <header className="fit-week-heading">
-                <h1>{copy.weekProgressTitle}</h1>
-                <Link href="/app/reports">{t.journal.progress}<NavIcon name="forward" /></Link>
-              </header>
-              {stats ? <section className="panel fit-week-summary">
-                <header><p>{stats.range}</p>{progress.summary && <WorkoutStreak weeks={progress.summary.workout_streak_weeks} />}</header>
-                <div className="fit-week-main">
-                  <div className="fit-week-rings" aria-hidden="true">
-                    {stats.metrics.map(metric => metric.fraction != null &&
-                      <div key={metric.key} style={{ color: `var(--fit-${metric.color})` }}><ProgressRing fraction={metric.fraction} /></div>)}
-                    <NavIcon name="workout" />
-                  </div>
-                  <dl>{stats.metrics.slice(0, 2).map(metric =>
-                    <div key={metric.key}><dt>{metric.label}</dt>
-                      <dd style={{ color: `var(--fit-${metric.color})` }}>{metric.value}<small>{metric.denominator}</small></dd></div>)}</dl>
-                </div>
-                {stats.partial && <p>{stats.partial}</p>}
-                <p>{stats.rule}</p>
-                <dl className="fit-week-extra">{stats.metrics.slice(2).map(metric =>
-                  <div key={metric.key}><dt>{metric.label}</dt><dd style={{ color: `var(--fit-${metric.color})` }}>{metric.value}</dd></div>)}</dl>
-                <details>
-                  <summary>{copy.compare}</summary>
-                  <p>{stats.periods}</p>
-                  <dl>{stats.metrics.map(metric => <div key={metric.key}><dt>{metric.label}</dt>
-                    <dd>{metric.previous} → <strong style={{ color: `var(--fit-${metric.color})` }}>{metric.value}</strong></dd></div>)}</dl>
-                </details>
-              </section> : !progress.error && <Loading />}
-            </div>
-            {weekError ? <div className="flow"><Notice status="alert">{weekError}</Notice><button className="secondary" onClick={() => void loadWeek()}>{t.retry}</button></div>
-            : plan && profileId ? <WeekPlan key={plan.id} fromWorkout plan={plan} profileId={profileId} today={workout.day}
-              initialDay={params.get("day") ?? workout.day} report={progress.report}
-              pullForwardId={idle ? workout.pull_forward_session_id : null}
-              onChange={next => { setPlan(next); void load(); }} />
-            : plan === null ? <div className="panel flow"><p>{t.plan.empty}</p><Link className="button" href="/app">{t.plan.create}</Link></div>
-            : <Loading />}
-            <div className="fit-week-history">
-              {!!progress.report?.new_records.length && <section className="panel flow">
-                <h2>{copy.newRecords}</h2>
-                {progress.report.new_records.map(record => <Link key={record.exercise_id}
-                  href={`/exercises/${encodeURIComponent(record.exercise_id)}?from=workout`}>
-                  {record.name_vi} · {resultLabel(t, number, record)} <NavIcon name="forward" /></Link>)}
-              </section>}
-              {progress.report && <FreeActivity report={progress.report} onChange={progress.retry} />}
+        <header className="fit-week-topbar">
+          <div className="fit-week-title-group">
+            <h1 ref={heading} tabIndex={-1}>{week ? t.plan.title : copy.title}</h1>
+            <div className="fit-week-meta">
+              {week ? <>
+                {stats ? <p>{stats.range}</p> : plan && <p>{t.plan.from} <time dateTime={plan.week_start}>{formatPlanDate(plan.week_start, locale)}</time></p>}
+                {progress.summary && <WorkoutStreak weeks={progress.summary.workout_streak_weeks} />}
+              </> : <p><time dateTime={workout.day}>{formatPlanDate(workout.day, locale)}</time></p>}
             </div>
           </div>
-        </> : ready ? <>
-          <header className="fit-workout-hero" data-photo={heroPhoto ? true : undefined}>
-            {heroPhoto && <Image className="fit-workout-photo" src={heroPhoto} alt="" fill sizes="(max-width: 700px) 700px, 520px" preload />}
-            <div className="fit-workout-hero-copy">
-              <p>{formatPlanDate(workout.day, locale)}</p>
-              <h1>{copy.title}</h1>
-              {status === "ended" && <p>{copy.restartHint}</p>}
-              <ul><li>{copy.sessionPosition.replace("{number}", number.format(preview.session_number))
-                .replace("{total}", number.format(preview.session_count))}</li>
-                <li><NavIcon name="workout" />{t.dashboard.exerciseCount.replace("{count}", number.format(preview.exercises.length))}</li>
-                <li>{t.profileForm.settings[preview.setting]}</li></ul>
+          {viewSwitch}
+        </header>
+        {error && <Notice status="alert">{error}</Notice>}
+        {notice && <Notice>{notice}</Notice>}
+        {week ? <>
+          <div className="fit-week-layout">
+            <div className="fit-week-primary">
+              {weekError ? <section className="panel flow">
+                <Notice status="alert">{weekError}</Notice>
+                <button type="button" className="secondary" onClick={() => void loadWeek()}>{t.retry}</button>
+              </section>
+              : plan && profileId ? <WeekPlan key={plan.id} fromWorkout plan={plan} profileId={profileId} today={workout.day}
+                initialDay={params.get("day") ?? workout.day} report={progress.report}
+                pullForwardId={idle ? workout.pull_forward_session_id : null}
+                onChange={next => { setPlan(next); void load(); progress.retry(); }} />
+              : plan === null ? <section className="panel flow">
+                <p>{t.plan.empty}</p>
+                <Link className="button" href="/app">{t.plan.create}</Link>
+              </section>
+              : <section className="panel flow"><Loading lines={4} /></section>}
             </div>
-            {!heroPhoto && <Image className="fit-workout-mascot" src={fitMascot} alt="" sizes="96px" />}
-          </header>
-          <p className="fit-workout-guide-hint">{copy.guideHint}</p>
-          {exerciseList}
-          <div className="fit-workout-dock"><button className="button" disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined} onClick={() => send({ action: "start" })}>
-            <span><NavIcon name="play" />{copy.startTraining}</span>
-            <span className="fit-workout-start-count">{t.dashboard.exerciseCount.replace("{count}", number.format(preview.exercises.length))}</span>
-          </button></div>
-        </> : idle || (terminal && summary) ? <>
-          {status === "complete" ? <div className="panel fit-workout-state">{actions}</div>
-            : <header className="fit-workout-hero">
-              <div className="fit-workout-hero-copy">
-                <p>{formatPlanDate(workout.day, locale)}</p>
-                <h1>{idle ? copy.overviewTitles[status] : copy.stopped}</h1>
-                {status === "no_plan" && <Link className="button" href="/app">{t.plan.create}</Link>}
+            <aside className="fit-week-aside" aria-label={copy.weekProgressTitle}>
+              <div className="fit-week-aside-sticky">
+                <section className="panel fit-week-summary" aria-labelledby="fit-week-progress-title">
+                  <header className="fit-week-summary-head">
+                    <h2 id="fit-week-progress-title">{copy.weekProgressTitle}</h2>
+                    <Link className="fit-week-report-link" href="/app/reports">
+                      {t.journal.reports}<NavIcon name="forward" />
+                    </Link>
+                  </header>
+                  {progress.error ? <div className="flow">
+                    <Notice status="alert">{progress.error}</Notice>
+                    <button type="button" className="secondary" onClick={progress.retry}>{t.retry}</button>
+                  </div> : stats ? <>
+                    <dl className="fit-week-meters">
+                      {stats.metrics.slice(0, 2).map(metric => <div key={metric.key} className="fit-week-meter-row" data-tone={metric.color}>
+                        <div className="fit-week-meter-label">
+                          <dt>{metric.label}</dt>
+                          <dd>{metric.value}<small>{metric.denominator}</small></dd>
+                        </div>
+                        {metric.fraction != null && <span className="fit-week-meter" aria-hidden="true"
+                          style={{ "--meter-fill": metric.fraction } as CSSProperties} />}
+                      </div>)}
+                    </dl>
+                    <dl className="fit-week-extra">
+                      {stats.metrics.slice(2).map(metric => <div key={metric.key} data-tone={metric.color}>
+                        <dt>{metric.label}</dt>
+                        <dd>{metric.value}</dd>
+                      </div>)}
+                    </dl>
+                    {stats.partial && <p className="fit-week-note">{stats.partial}</p>}
+                    <p className="fit-week-note">{stats.rule}</p>
+                    <details className="fit-week-compare">
+                      <summary><span>{copy.compare}</span><NavIcon name="down" /></summary>
+                      <p>{stats.periods}</p>
+                      <dl>{stats.metrics.map(metric => <div key={metric.key}><dt>{metric.label}</dt>
+                        <dd>{metric.previous} → <strong style={{ color: `var(--fit-${metric.color})` }}>{metric.value}</strong></dd></div>)}</dl>
+                    </details>
+                  </> : <Loading lines={3} />}
+                </section>
+                {!!progress.report?.new_records.length && <section className="panel fit-week-records">
+                  <h2>{copy.newRecords}</h2>
+                  <ul>{progress.report.new_records.map(record => <li key={record.exercise_id}>
+                    <Link href={`/exercises/${encodeURIComponent(record.exercise_id)}?from=workout`}>
+                      <span><strong>{record.name_vi}</strong><small>{resultLabel(t, number, record)}</small></span>
+                      <NavIcon name="forward" />
+                    </Link>
+                  </li>)}</ul>
+                </section>}
+                {progress.report && <FreeActivity report={progress.report} onChange={() => { progress.retry(); void load(); }} />}
               </div>
-              <Image className="fit-workout-mascot" src={fitMascot} alt="" sizes="96px" />
-            </header>}
-        </> : <div className="panel flow fit-workout-state">{actions}</div>}
-        {!week && <FreeActivity key={workout.day} today={workout.day} />}
-        {!week && upcoming && <Link className="panel fit-workout-next" href={`/app/workout?view=week&day=${upcoming.day}`}>
-          <NavIcon name="calendar" />
-          <span>{copy.nextWorkout}<time dateTime={upcoming.day}>{formatPlanDate(upcoming.day, locale)}</time></span>
-          <NavIcon name="forward" />
-        </Link>}
+            </aside>
+          </div>
+        </> : <div className="fit-week-layout">
+          <div className="fit-week-primary">
+            {ready ? <>
+              <header className="fit-workout-hero" data-photo={heroPhoto ? true : undefined}>
+                {heroPhoto && <Image className="fit-workout-photo" src={heroPhoto} alt="" fill sizes="(max-width: 960px) 100vw, 640px" preload />}
+                <div className="fit-workout-hero-copy">
+                  <div className="fit-workout-hero-tags">
+                    <span className="fit-workout-hero-pill"><NavIcon name="workout" />{t.dashboard.exerciseCount.replace("{count}", number.format(preview.exercises.length))}</span>
+                    <span className="fit-workout-hero-pill">{t.profileForm.settings[preview.setting]}</span>
+                  </div>
+                  <h2>{copy.sessionPosition.replace("{number}", number.format(preview.session_number))
+                    .replace("{total}", number.format(preview.session_count))}</h2>
+                  {status === "ended" && <p>{copy.restartHint}</p>}
+                  <div className="fit-workout-hero-cta">
+                    <button type="button" className="button" disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined}
+                      onClick={() => send({ action: "start" })}>
+                      <NavIcon name="play" />{copy.startTraining}
+                    </button>
+                  </div>
+                </div>
+                {!heroPhoto && <Image className="fit-workout-mascot" src={fitMascot} alt="" sizes="120px" />}
+              </header>
+              {exerciseList}
+            </> : idle || (terminal && summary) ? <>
+              {status === "complete" ? <div className="panel fit-workout-state">{actions}</div>
+                : <header className="fit-workout-hero" data-rest={status === "rest_day" || undefined}>
+                  <div className="fit-workout-hero-copy">
+                    <h2>{idle ? copy.overviewTitles[status] : copy.stopped}</h2>
+                    {status === "rest_day" && <p className="fit-workout-rest-sub">{t.planEdit.restHint}</p>}
+                    {status === "no_plan" && <p className="fit-workout-rest-sub">{copy.noPlan}</p>}
+                    {status === "no_exercises" && <p className="fit-workout-rest-sub">{copy.noExercises}</p>}
+                    <div className="fit-workout-hero-cta">
+                      {status === "no_plan"
+                        ? <Link className="button" href="/app">{t.plan.create}</Link>
+                        : <Link className="secondary" href="/app/workout?view=week"><NavIcon name="calendar" />{copy.wholeWeek}</Link>}
+                    </div>
+                  </div>
+                  {status === "rest_day" ? <svg className="fit-rest-art fit-workout-rest-art" viewBox={restDayArt.viewBox} aria-hidden="true">
+                    <g>{restDayArt.layers.backdrop.map(([fill, d]) => <path key={d} fill={fill} d={d} />)}</g>
+                    <g className="fit-rest-moon">{restDayArt.layers.moon.map(([fill, d]) => <path key={d} fill={fill} d={d} />)}</g>
+                    <g className="fit-rest-stars-a">{restDayArt.layers.starsGold.map(([fill, d]) => <path key={d} fill={fill} d={d} />)}</g>
+                    <g className="fit-rest-stars-b">{restDayArt.layers.starsWhite.map(([fill, d]) => <path key={d} fill={fill} d={d} />)}</g>
+                    <g className="fit-rest-sleeper">{restDayArt.layers.sleeper.map(([fill, d]) => <path key={d} fill={fill} d={d} />)}</g>
+                    <g className="fit-rest-cloud">{restDayArt.layers.cloud.map(([fill, d]) => <path key={d} fill={fill} d={d} />)}</g>
+                    <g className="fit-rest-sleeper">{restDayArt.layers.hands.map(([fill, d]) => <path key={d} fill={fill} d={d} />)}</g>
+                    <g className="fit-rest-z1">{restDayArt.layers.zzzLower.map(([fill, d]) => <path key={d} fill={fill} d={d} />)}</g>
+                    <g className="fit-rest-z2">{restDayArt.layers.zzzUpper.map(([fill, d]) => <path key={d} fill={fill} d={d} />)}</g>
+                  </svg> : <Image className="fit-workout-mascot" src={fitMascot} alt="" sizes="120px" />}
+                </header>}
+            </> : <div className="panel flow fit-workout-state">{actions}</div>}
+          </div>
+          <aside className="fit-week-aside" aria-label={t.freeActivity.today}>
+            <div className="fit-week-aside-sticky">
+              <FreeActivity key={workout.day} today={workout.day} />
+              {upcoming && <Link className="panel fit-workout-next" href={`/app/workout?view=week&day=${upcoming.day}`}>
+                <span className="fit-workout-next-icon" aria-hidden="true"><NavIcon name="calendar" /></span>
+                <span className="fit-workout-next-copy">
+                  <small>{copy.nextWorkout}</small>
+                  <time dateTime={upcoming.day}>{formatPlanDate(upcoming.day, locale)}</time>
+                </span>
+                <NavIcon name="forward" />
+              </Link>}
+            </div>
+          </aside>
+        </div>}
       </> : <div className="panel fit-session" data-status={early ? "effort" : painStep ? "pain" : alternatives ? "swap" : status}
         key={`${workout.revision}-${status}-${current?.exercise_id ?? ""}-${painStep ?? ""}-${alternatives ? 1 : 0}`}>
         {moving && <div className="fit-session-track">

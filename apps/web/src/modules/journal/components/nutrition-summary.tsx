@@ -1,8 +1,7 @@
 import { useId, type CSSProperties, type ReactNode } from "react";
-import type { components } from "@nyxara-fit/shared";
+import type { MealDay } from "@nyxara-fit/shared";
+import { NavIcon } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
-
-type MealDay = components["schemas"]["DailyMeals" | "MealHistoryDay"];
 
 // nnkienn: cùng vòng tiến độ cho dinh dưỡng và vận động
 export function ProgressRing({ fraction }: { fraction: number }) {
@@ -26,52 +25,81 @@ export function NutritionSummary({ title, meals, loading, children, compact }: {
   const number = new Intl.NumberFormat(locale);
   const macroGrams = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
   const daily = meals && "calorie_target" in meals ? meals : undefined;
+  const hasGoal = !!daily && daily.calorie_target > 0;
   const macros = [
     ["protein_g", t.plan.protein, "protein"],
     ["carb_g", t.plan.carbs, "carbs"],
     ["fat_g", t.plan.fat, "fat"],
   ] as const;
+  const totalMacroGrams = meals
+    ? macros.reduce((sum, [key]) => sum + Math.max(0, meals.consumed_macros[key] ?? 0), 0)
+    : 0;
+
   return <section className="fit-energy-card" data-compact={compact} aria-labelledby={id}>
     <h2 id={id} className={compact ? "sr-only" : undefined}>{title}</h2>
     {meals && <>
-      <div className="fit-energy-row">
-        <dl className="fit-energy-main" data-goal={!!daily && daily.calorie_target > 0} data-over={!!daily && daily.remaining_calories < 0}>
-          <dt>{compact && `${t.plan.calorieUnit} `}{daily ? daily.remaining_calories < 0
+      {hasGoal ? <div className="fit-energy-row">
+        <dl className="fit-energy-main" data-goal="true" data-over={daily.remaining_calories < 0}>
+          <dt>{compact && `${t.plan.calorieUnit} `}{daily.remaining_calories < 0
             ? compact ? t.journal.overCaloriesSmall : t.journal.overCalories
-            : compact ? t.journal.remainingSmall : t.journal.remaining
-            : compact ? t.journal.consumedSmall : t.journal.consumed}</dt>
+            : compact ? t.journal.remainingSmall : t.journal.remaining}</dt>
           <dd>
-            {daily && daily.calorie_target > 0 && <ProgressRing fraction={meals.consumed_calories / daily.calorie_target} />}
-            {number.format(daily ? Math.abs(daily.remaining_calories) : meals.consumed_calories)}
+            <ProgressRing fraction={meals.consumed_calories / daily.calorie_target} />
+            {number.format(Math.abs(daily.remaining_calories))}
             {!compact && <> <small>{t.plan.calorieUnit}</small></>}
           </dd>
         </dl>
-        {daily && <dl className="fit-energy-values">
-          <div><dt>{t.journal.consumed}</dt><dd>{number.format(meals.consumed_calories)} <small>{t.plan.calorieUnit}</small></dd></div>
-          <div><dt>{t.nutrition.expended}</dt><dd>{number.format(daily.expended_calories)} <small>{t.plan.calorieUnit}</small></dd></div>
-        </dl>}
-      </div>
-      {daily?.has_workout && daily.protein_shortfall_g != null && <p className="muted">
-        {t.nutrition.proteinShortfall.replace("{amount}", number.format(daily.protein_shortfall_g))}
-      </p>}
+        <dl className="fit-energy-values">
+          <div className="fit-energy-stat">
+            <dt><span className="fit-energy-stat-dot" data-tone="primary" aria-hidden="true" />{t.journal.consumed}</dt>
+            <dd>{number.format(meals.consumed_calories)} <small>{t.plan.calorieUnit}</small></dd>
+          </div>
+          <div className="fit-energy-stat">
+            <dt><span className="fit-energy-stat-dot" data-tone="water" aria-hidden="true" />{t.nutrition.expended}</dt>
+            <dd>{number.format(daily.expended_calories)} <small>{t.plan.calorieUnit}</small></dd>
+          </div>
+        </dl>
+      </div> : <div className="fit-energy-consumed">
+        <span className="fit-energy-badge" aria-hidden="true"><NavIcon name="flame" /></span>
+        <dl className="fit-energy-consumed-copy">
+          <dt>{t.journal.consumed}</dt>
+          <dd>
+            <strong>{number.format(meals.consumed_calories)}</strong>
+            <small>{t.plan.calorieUnit}</small>
+          </dd>
+        </dl>
+      </div>}
+
       <dl className="fit-energy-macros">
         {macros.map(([key, label, metric]) => {
           const amount = meals.consumed_macros[key];
           const goal = daily?.macro_targets[key];
-          return <div key={key}>
-            <dt>{label}</dt>
+          const fill = amount == null ? undefined
+            : goal != null && goal > 0 ? Math.min(1, amount / goal)
+              : totalMacroGrams > 0 ? Math.min(1, amount / totalMacroGrams) : 0;
+          return <div className="fit-macro-tile" data-metric={metric} key={key}>
+            <dt><i aria-hidden="true" />{label}</dt>
             <dd>
-              <span>
+              <span className="fit-macro-num">
                 {amount == null ? <><span aria-hidden="true">—</span><span className="sr-only">{t.journal.noValue}</span></> : <strong>{macroGrams.format(amount)}</strong>}
-                {goal != null && <>{compact ? "/" : " / "}{number.format(goal)}</>}
+                {goal != null && <span className="fit-macro-goal"> / {number.format(goal)}</span>}
                 {(amount != null || goal != null) && <small>&nbsp;{t.plan.gram}</small>}
               </span>
-              {amount != null && goal != null && goal > 0 && <span className="fit-metric-meter" data-metric={metric}
-                aria-hidden="true" style={{ "--metric-fill": Math.min(1, amount / goal) } as CSSProperties} />}
+              {fill != null && <span className="fit-metric-meter" data-metric={metric}
+                aria-hidden="true" style={{ "--metric-fill": fill } as CSSProperties} />}
             </dd>
           </div>;
         })}
       </dl>
+
+      {"target_status" in meals && <p className="fit-energy-notice" role="status">
+        <NavIcon name="weight" />
+        <span>{t.nutrition.goalPaused}</span>
+      </p>}
+      {daily?.has_workout && daily.protein_shortfall_g != null && <p className="fit-energy-notice">
+        <NavIcon name="flame" />
+        <span>{t.nutrition.proteinShortfall.replace("{amount}", number.format(daily.protein_shortfall_g))}</span>
+      </p>}
     </>}
     {loading && <div className="fit-energy-skeleton" role="status">
       <span className="sr-only">{t.loading}</span><span /><span /><span />

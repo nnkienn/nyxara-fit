@@ -67,6 +67,8 @@ export function CalorieChart({ report, nutrition }: { report: Summary["report"];
     </div>
     {nutrition && <ul className="fit-calorie-legend">
       {statuses.map(status => <li key={status}><i data-status={status} />{t.nutrition[status]}</li>)}
+      {nutrition.days.some(point => point.status === "unsafe_goal") &&
+        <li><i data-status="unsafe_goal" />{t.nutrition.unsafe_goal}</li>}
       <li><i className="fit-calorie-target" />{t.dashboard.calorieGoal}</li>
     </ul>}
     <details>

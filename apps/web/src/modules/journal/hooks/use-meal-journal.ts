@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback,useEffect,useEffectEvent,useRef,useState,type FormEvent } from "react";
-import { apiData, type DraftItem, type MealItemDisplay, type components } from "@nyxara-fit/shared";
+import { apiData, type DraftItem, type TodayMeals, type MealItemDisplay, type components } from "@nyxara-fit/shared";
 import { browserApi,errorText } from "@/client/api";
 import { useConfirmation } from "@/components/layout/confirm-dialog";
 import { useFitCopy } from "@/i18n/copy";
@@ -31,8 +31,9 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
   const meal = useMealActions();
   const { busy, error, setError } = meal;
   const [photoQuota, setPhotoQuota] = useState(false);
+  const [photoWait, setPhotoWait] = useState(false);
   const [history, setHistory] = useState<components["schemas"]["MealHistoryDay"]>();
-  const [daily, setDaily] = useState<components["schemas"]["DailyMeals"]>();
+  const [daily, setDaily] = useState<TodayMeals>();
   const [suggestions, setSuggestions] = useState<Suggestion[]>();
   const [photoReviewId, setPhotoReviewId] = useState<string>();
   const accepted = useRef(new Set<string>());
@@ -56,13 +57,13 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
   // nnkienn: đọc tổng cả ngày và đúng trang danh sách từ API
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoadError("");
-    const query = { day, limit: pageSize, offset };
+    const query = { limit: pageSize, offset };
     try {
       if (today) {
         const result = apiData(await browserApi.GET("/meals/today", { params: { query }, signal }));
         if (!signal?.aborted) setDaily(result);
       } else {
-        const result = apiData(await browserApi.GET("/meals", { params: { query }, signal }));
+        const result = apiData(await browserApi.GET("/meals", { params: { query: { day, ...query } }, signal }));
         if (!signal?.aborted) setHistory(result);
       }
     } catch (failure) {
@@ -126,6 +127,12 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
     });
   }
 
+  // nnkienn: quay lại ô nhập thì bỏ cả nhận dạng lẫn mã ảnh đi kèm
+  function clearRecognition() {
+    setSuggestions(undefined);
+    setPhotoReviewId(undefined);
+  }
+
   // nnkienn: bữa backend đã tự lưu thì đóng ô ghi, báo calo còn lại và cho hoàn tác; còn lại hiện món để chọn
   async function applyLog(result: MealLog) {
     if (result.photo_scene && result.photo_scene !== "food") {
@@ -139,8 +146,7 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
       setPhotoReviewId(result.photo_review_id ?? undefined);
       return;
     }
-    setSuggestions(undefined);
-    setPhotoReviewId(undefined);
+    clearRecognition();
     composer.current?.close();
     setUndoable(result.meal);
     setMessage(today && result.remaining_calories != null
@@ -159,10 +165,10 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
     const text = String(new FormData(form).get("meal")).trim();
     if (!text) return;
     void run(async () => {
-      setSuggestions(undefined);
-      setPhotoReviewId(undefined);
-      await applyLog(await meal.log({ text, day, meal_type: mealType }));
-      form.reset();
+      clearRecognition();
+      const result = await meal.log({ text, day, meal_type: mealType });
+      await applyLog(result);
+      if (result.status === "saved") form.reset();
     });
   }
 
@@ -179,9 +185,9 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
 
   // nnkienn: nén còn 768 px và bỏ metadata ảnh trước khi gửi đến API ghi bữa
   function analyzePhoto(file: File) {
+    setPhotoWait(true);
     void run(async () => {
-      setSuggestions(undefined);
-      setPhotoReviewId(undefined);
+      clearRecognition();
       setDishSeed(undefined);
       let image: Blob;
       try { image = await compressMealPhoto(file); }
@@ -193,7 +199,7 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
       if (quotaExceeded(result.error)) { setPhotoQuota(true); return; }
       if (result.response.status === 429) { setError(t.nutrition.photoLimited); return; }
       await applyLog(apiData(result));
-    });
+    }).finally(() => setPhotoWait(false));
   }
 
   // nnkienn: dùng chung bước nhận dạng và giữ bản nháp đang chờ xác nhận
@@ -229,7 +235,7 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
 
   // nnkienn: lấy lại bữa cũ thành bản nháp trước khi xác nhận
   function repeat(entry: Meal) {
-    openComposer(entry.meal_type ?? undefined);
+    if (!composer.current?.open) openComposer(entry.meal_type ?? undefined);
     void run(async () => {
       accepted.current = new Set();
       const created = await meal.write(async confirm_unusual => apiData(await browserApi.POST("/meals/{meal_id}/repeat", {
@@ -261,8 +267,7 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
       }
       setUndoable(saved);
       setDraft(undefined);
-      setSuggestions(undefined);
-      setPhotoReviewId(undefined);
+      clearRecognition();
       setMessage(copy.mealSaved);
       composer.current?.close();
       onChange();
@@ -305,8 +310,7 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
   function openComposer(type?: MealType, seed?: DishSeed) {
     setPhotoQuota(false);
     setError("");
-    setSuggestions(undefined);
-    setPhotoReviewId(undefined);
+    clearRecognition();
     setDishSeed(seed);
     setComposerVersion(current => current + 1);
     setMealType(type);
@@ -314,7 +318,7 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
   }
 
   return {
-    photoQuota, composer, busy, draft, copy, mealType, setMealType, analyzePhoto, analyze, suggestions, preview, t, photo,
+    day, clearRecognition, photoQuota, photoWait, composer, busy, draft, copy, mealType, setMealType, analyzePhoto, analyze, suggestions, preview, t, photo,
     number, confirm, remove, error, daily, history, loadError, load, openComposer, message, undoable, undo, rescue,
     macroGrams, rescueError, time, editing, savePortions, setEditing, offset, setOffset, repeat, toggleFavorite,
     dishSeed, composerVersion, rescueIndex, setRescueIndex, dismissRescue, locale, recognitionVersion,

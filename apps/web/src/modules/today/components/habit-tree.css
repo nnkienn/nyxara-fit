@@ -12,85 +12,147 @@
 .habit-tree-loading .habit-tree-title { justify-self: start; }
 .habit-tree-skeleton { height: 260px; border-radius: var(--tree-tile); }
 
-/* Cảnh: trời bình minh, mặt trời, đồi hồng; chip → bong bóng → chậu cây xếp theo dòng nên không bao giờ đè nhau */
+/* Cảnh: trời bình minh, mặt trời, đồi hồng; tiêu đề → sân khấu cây → thẻ truyện rộng thoáng */
 .habit-tree-scene {
-  position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
-  min-height: 380px; padding: 16px 16px 18px; overflow: hidden;
+  position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: stretch; gap: 12px;
+  min-height: 0; padding: 16px; overflow: hidden;
   background:
     radial-gradient(120% 70px at 50% 100%, color-mix(in srgb, var(--fit-pink) 45%, var(--fit-dawnFrom)) 98%, transparent 100%),
     linear-gradient(180deg, var(--fit-dawnTo), var(--fit-dawnMid) 62%, var(--fit-dawnFrom));
 }
 /* .habit-tree đứng trước để thắng cỡ chữ h2 chung của trang */
 .habit-tree .habit-tree-title {
-  margin: 0; padding: 6px 14px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--fit-surface) 88%, transparent);
-  color: var(--fit-streak); font: 700 .9375rem/1.3 var(--font-body); letter-spacing: 0;
+  align-self: flex-start; margin: 0; padding: 5px 13px; border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--fit-surface) 90%, transparent);
+  color: var(--fit-streak); font: 700 .875rem/1.3 var(--font-body); letter-spacing: 0;
 }
-.habit-tree-art { align-self: center; flex: none; height: 230px; width: auto; margin-block-start: auto; overflow: visible; }
+.habit-tree-stage-art {
+  position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 10px;
+  padding-inline: 8px;
+}
+.habit-tree-art { flex: none; height: 152px; width: auto; overflow: visible; }
 .habit-tree-plant { transform-box: fill-box; transform-origin: 50% 100%; }
 .habit-tree-fit {
-  position: absolute; inset-block-end: 14px; inset-inline-end: 14px; width: 56px; height: auto;
+  width: 52px; height: auto; margin-bottom: 4px;
   transform-origin: 50% 100%; pointer-events: none;
 }
 .habit-tree-bubble {
-  max-width: min(19rem, 82%); margin: 0; padding: 10px 14px; border-radius: 18px 18px 18px 6px;
-  background: var(--fit-surface); color: var(--fit-text); font-weight: 600; font-size: 1rem; line-height: 1.4; text-wrap: pretty;
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--fit-ink) 10%, transparent), 0 8px 20px -12px color-mix(in srgb, var(--fit-ink) 40%, transparent);
+  display: grid; gap: 8px; width: 100%; margin: 0; padding: 14px 16px; border-radius: 20px;
+  background: color-mix(in srgb, var(--fit-surface) 95%, transparent); color: var(--fit-text);
+  text-wrap: pretty;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--fit-ink) 8%, transparent), 0 8px 20px -14px color-mix(in srgb, var(--fit-ink) 35%, transparent);
 }
-.habit-tree-bubble p { margin: .3em 0 0; }
-.habit-tree-bubble strong { color: var(--fit-waterStrong); }
+.habit-tree-bubble-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.habit-tree-bubble-head strong {
+  font-size: .88rem; font-weight: 760; color: var(--fit-waterStrong); letter-spacing: -.005em;
+}
+.habit-tree-speaker {
+  padding: 2px 9px; border-radius: var(--radius-pill);
+  background: var(--fit-accent); color: var(--fit-accentText);
+  font-size: .74rem; font-weight: 720; flex: none;
+}
+.habit-tree-lines { display: grid; gap: 8px; }
+.habit-tree-line {
+  margin: 0; font-size: .94rem; font-weight: 480; line-height: 1.55; color: var(--fit-text);
+}
+.habit-tree-returning {
+  margin: 0; padding: 8px 11px; border-radius: 12px;
+  background: var(--fit-soft); color: var(--fit-muted);
+  font-size: .84rem; font-weight: 550; line-height: 1.45;
+}
+.habit-tree-speaker-inline {
+  display: inline-block; margin-inline-end: 6px; padding: 1px 7px; border-radius: var(--radius-pill);
+  background: var(--fit-background); border: 1px solid var(--fit-border);
+  color: var(--fit-text); font-size: .76rem; font-weight: 720; vertical-align: 1px;
+}
 .habit-tree[data-quiet] :is(.habit-tree-scene, .habit-tree-body) * { animation: none; transition: none; }
-
-/* nnkienn: giữ phần lớn chiều ngang cho bong bóng, kể cả khi chữ phóng to */
-.habit-tree:not([data-simple]) .habit-tree-scene {
-  display: grid; grid-template-columns: clamp(5.5rem, 36%, 12rem) minmax(0, 1fr);
-  grid-template-areas: "art title" "art bubble" "art fit";
-  align-content: center; align-items: start; column-gap: 10px; min-block-size: 0; padding: 14px 16px;
-}
-.habit-tree:not([data-simple]) .habit-tree-title { grid-area: title; justify-self: start; }
-/* nnkienn: chỉ thêm khoảng cách khi có bong bóng hoặc linh vật */
-.habit-tree:not([data-simple]) .habit-tree-bubble { grid-area: bubble; max-inline-size: none; margin-block-start: 8px; font-size: .9375rem; }
-/* nnkienn: cây co theo cột của cảnh */
-.habit-tree:not([data-simple]) .habit-tree-art { grid-area: art; align-self: center; inline-size: 100%; block-size: auto; margin: 0; }
-/* nnkienn: linh vật nằm sát bong bóng khi xuất hiện */
-.habit-tree:not([data-simple]) .habit-tree-fit { grid-area: fit; position: static; justify-self: end; inline-size: 48px; }
 
 /* nnkienn: thu nhỏ Fit khi đang tập */
 .habit-tree .habit-tree-scene .habit-tree-fit[data-active] { inline-size: 34px; animation: none; }
 
 /* Thân thẻ */
-.habit-tree-body { display: grid; gap: 16px; align-content: start; min-width: 0; padding: var(--tree-pad); }
-/* nnkienn: thu gọn khoảng cách theo chiều dọc trong thân thẻ Tiêu chuẩn */
-.habit-tree:not([data-simple]) .habit-tree-body { --tree-pad: 16px; gap: 10px; }
-.habit-tree-head { display: grid; gap: 4px; }
-.habit-tree-stage { margin: 0; color: var(--fit-streak); font-weight: 700; font-size: .875rem; }
-.habit-tree-headline { margin: 0; font: 700 1.375rem/1.25 var(--font-display); letter-spacing: -.01em; color: var(--fit-text); text-wrap: balance; }
-.habit-tree-how { margin: 0; color: var(--fit-muted); }
-
-.habit-tree-path { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
-.habit-tree-path::before {
-  content: ""; position: absolute; inset-inline: 8%; inset-block-start: 14px; height: 4px; border-radius: 2px; background: var(--fit-track);
+.habit-tree-body { display: grid; gap: 14px; align-content: start; min-width: 0; padding: var(--tree-pad); }
+.habit-tree:not([data-simple]) .habit-tree-body { --tree-pad: 16px; gap: 14px; }
+.habit-tree-head { display: grid; gap: 8px; justify-items: start; }
+.habit-tree-stage {
+  margin: 0; padding: 4px 10px; border-radius: var(--radius-pill);
+  background: var(--fit-streakSurface); color: var(--fit-streak); font-weight: 700; font-size: .78rem; line-height: 1.3;
 }
-.habit-tree-path li { position: relative; display: grid; justify-items: center; gap: 6px; text-align: center; font-size: .8125rem; font-weight: 600; color: var(--fit-muted); }
+.habit-tree-headline { margin: 0; font: 700 1.15rem/1.35 var(--font-display); letter-spacing: -.01em; color: var(--fit-text); text-wrap: balance; }
+.habit-tree-journey {
+  display: grid; border-radius: 16px;
+  background: var(--fit-background); border: 1px solid var(--fit-border);
+}
+.habit-tree-journey-toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%;
+  min-height: 46px; padding: 8px 12px; border: 0; border-radius: 15px;
+  background: transparent; color: var(--fit-text); text-align: start; cursor: pointer;
+}
+.habit-tree-journey-label { font-size: .9rem; font-weight: 720; color: var(--fit-text); }
+.habit-tree-journey-meta { display: inline-flex; align-items: center; gap: 6px; color: var(--fit-muted); flex: none; }
+.habit-tree-journey-stage {
+  padding: 2px 9px; border-radius: var(--radius-pill);
+  background: var(--fit-surface); border: 1px solid var(--fit-border);
+  font-size: .76rem; font-weight: 700; color: var(--fit-streak);
+}
+.habit-tree-journey-meta svg { width: 16px; height: 16px; }
+.habit-tree-journey[data-open] .habit-tree-journey-meta svg { rotate: 180deg; }
+
+.habit-tree-journey-body {
+  display: grid; gap: 14px; padding: 6px 12px 14px;
+  border-block-start: 1px solid var(--fit-border);
+}
+.habit-tree-path {
+  position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin: 4px 0 0; padding: 0; list-style: none;
+}
+.habit-tree-path::before, .habit-tree-path::after {
+  content: ""; position: absolute; inset-inline: 8.5%; inset-block-start: 13px;
+  height: 4px; border-radius: 99px;
+}
+.habit-tree-path::before { background: var(--fit-track); }
+.habit-tree-path::after {
+  background: var(--tree-done); transform-origin: left; transform: scaleX(var(--path-fill, 0));
+}
+.habit-tree-path li {
+  position: relative; z-index: 1; display: grid; justify-items: center; align-content: start; gap: 6px;
+  text-align: center;
+}
 .habit-tree-dot {
-  display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
-  border: 2px solid var(--fit-muted); background: var(--fit-surface); color: var(--fit-onBrand);
+  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  border: 1.5px solid var(--fit-border); background: var(--fit-surface); color: var(--fit-onBrand);
 }
-.habit-tree-dot svg { width: 18px; height: 18px; }
+.habit-tree-dot svg { width: 15px; height: 15px; }
 .habit-tree-path [data-state="past"] .habit-tree-dot { border-color: var(--tree-done); background: var(--tree-done); }
-.habit-tree-path [data-state="now"] { color: var(--fit-streak); }
-.habit-tree-path [data-state="now"] .habit-tree-dot { border: 4px solid var(--fit-primaryBright); box-shadow: 0 0 0 4px var(--fit-streakSurface); }
-.habit-tree-path [data-state="next"] .habit-tree-dot svg { width: 22px; height: 22px; }
-
-.habit-tree-tasks-wrap { display: grid; gap: 10px; }
-/* nnkienn: chỉ tạo khoảng cách cho hành trình đang mở */
-.habit-tree-more[open] > :not(summary) { margin-block-start: 10px; }
-.habit-tree-more > summary {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px;
-  color: var(--fit-accentText); font-weight: 600; cursor: pointer; list-style: none;
+.habit-tree-path [data-state="now"] .habit-tree-dot {
+  border: 2.5px solid var(--fit-primary); background: var(--fit-surface);
+  box-shadow: 0 0 0 4px var(--fit-streakSurface);
 }
-.habit-tree-more > summary::-webkit-details-marker { display: none; }
-.habit-tree-more > summary svg { width: 18px; height: 18px; flex: none; }
-.habit-tree-more[open] > summary svg { rotate: 180deg; }
+.habit-tree-now-core { width: 9px; height: 9px; border-radius: 50%; background: var(--fit-primary); }
+.habit-tree-path [data-state="next"] .habit-tree-dot svg { width: 19px; height: 19px; }
+.habit-tree-step-label {
+  font-size: .74rem; font-weight: 600; line-height: 1.25; color: var(--fit-muted);
+  overflow-wrap: anywhere;
+}
+.habit-tree-path [data-state="past"] .habit-tree-step-label { color: var(--fit-text); }
+.habit-tree-path [data-state="now"] .habit-tree-step-label { color: var(--fit-streak); font-weight: 740; }
+
+.habit-tree-journey-notes {
+  display: grid; gap: 3px; padding: 9px 11px; border-radius: 12px;
+  background: var(--fit-surface); border: 1px solid var(--fit-border);
+}
+.habit-tree-history { margin: 0; font-size: .82rem; font-weight: 660; color: var(--fit-text); line-height: 1.4; }
+.habit-tree-how { margin: 0; font-size: .8rem; color: var(--fit-muted); line-height: 1.45; }
+
+.habit-tree-tasks-wrap {
+  display: grid; gap: 10px;
+  padding-block-start: 12px; border-block-start: 1px solid var(--fit-border);
+}
+@media (hover: hover) {
+  .habit-tree-journey-toggle:hover { background: var(--fit-raised); }
+}
 .habit-tree .habit-tree-tasks-title { margin: 0; font: 700 1rem/1.3 var(--font-body); letter-spacing: 0; }
 .habit-tree-tasks-title span { color: var(--fit-muted); font-weight: 600; }
 .habit-tree-tasks { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -135,18 +197,16 @@
 /* nnkienn: cảnh và danh sách việc đứng cạnh nhau khi cả hai đủ rộng */
 @container garden-card (inline-size >= 40rem) {
   .habit-tree:not([data-simple], .habit-tree-loading) { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
-  .habit-tree:not([data-simple]) .habit-tree-scene { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .habit-tree:not([data-simple]) .habit-tree-scene { justify-content: space-between; }
 }
-/* nnkienn: hành trình chia hai hàng để nhãn mốc có chỗ xuống dòng */
-@container garden (inline-size < 22rem) {
-  .habit-tree-path { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 6px; }
-  .habit-tree-path::before { display: none; }
+/* nnkienn: hành trình chỉ chia hai hàng trên màn siêu hẹp */
+@container garden (inline-size < 18rem) {
+  .habit-tree-path { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 6px; }
+  .habit-tree-path::before, .habit-tree-path::after { display: none; }
 }
 @media (max-width: 30rem) {
   .habit-tree-path li { font-size: .75rem; line-height: 1.2; }
-  /* nnkienn: vườn nhỏ — trên điện thoại cảnh co theo nội dung để thẻ buổi tập không bị đẩy quá xa */
-  .habit-tree-scene { min-height: 0; }
-  .habit-tree-art { height: 180px; }
+  .habit-tree-art { height: 136px; }
 }
 @media (max-width: 25rem) {
   .habit-tree { --tree-pad: 16px; }
@@ -157,20 +217,12 @@
   .habit-tree-quick { padding-inline: 12px; }
 }
 
-/* nnkienn: thẻ hẹp dành đủ chiều ngang cho lời thoại */
-@container garden (inline-size < 22rem) {
-  .habit-tree:not([data-simple]) .habit-tree-scene {
-    grid-template-columns: 1fr auto;
-    grid-template-areas: "title title" "bubble bubble" "art fit";
-  }
-  .habit-tree:not([data-simple]) .habit-tree-art { width: 144px; justify-self: center; }
-  .habit-tree:not([data-simple]) .habit-tree-fit { align-self: end; }
-}
 /* nnkienn: chữ và màu tương phản cao theo chế độ Đơn giản */
-.habit-tree[data-simple] :is(.habit-tree-title, .habit-tree-stage, .habit-tree-bubble strong) { color: var(--fit-text); }
+.habit-tree[data-simple] :is(.habit-tree-title, .habit-tree-stage, .habit-tree-bubble strong, .habit-tree-returning) { color: var(--fit-text); }
+.habit-tree[data-simple] .habit-tree-art { height: 210px; }
 .habit-tree[data-simple] .habit-tree-water { background-image: none; }
 .habit-tree[data-simple] { --tree-pad: 24px; }
-.habit-tree[data-simple] .habit-tree-bubble { font-size: 1em; max-width: 100%; }
+.habit-tree[data-simple] :is(.habit-tree-line, .habit-tree-returning) { font-size: 1em; line-height: 1.5; }
 .habit-tree[data-simple] :is(.habit-tree-title, .habit-tree-stage, .habit-tree-status) { font-size: 1em; }
 .habit-tree[data-simple] .habit-tree-status { color: var(--fit-text); font-weight: 600; }
 .habit-tree[data-simple] .habit-tree-headline { font-size: 1.1em; }
@@ -205,6 +257,7 @@
   .habit-tree-bubble { animation: habit-pop 320ms var(--ease-out) 150ms both; transform-origin: 0 100%; }
   .habit-tree-arc { transition: stroke-dashoffset 600ms var(--ease-out); }
   .habit-tree-tasks li { transition: background-color 300ms var(--ease-out); }
+  .habit-tree-journey-meta svg { transition: rotate var(--dur-micro) var(--ease-out); }
   [data-grew] .habit-tree-plant { animation: habit-grow 600ms cubic-bezier(.2, 0, 0, 1) both, habit-sway 1s ease-in-out 600ms 4 alternate; }
   .habit-tree-burst > g { animation: habit-burst 900ms cubic-bezier(.2, 0, 0, 1) 200ms both; }
 }

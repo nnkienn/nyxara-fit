@@ -49,19 +49,20 @@ function AnswerFeedback({ callId, question }: { callId: string; question: string
     }
   }
 
-  return <div>
-    <div className="actions">
-      {(["up", "down"] as const).map(value => <button type="button" key={value} className="secondary"
+  return <div className="flow" style={{ gap: ".45rem" }}>
+    <div className="fit-feedback-row">
+      {(["up", "down"] as const).map(value => <button type="button" key={value} className="fit-feedback-btn"
         aria-label={copy[value]} title={copy[value]} aria-pressed={vote?.feedback === value}
         disabled={sending} onClick={() => rate(value, value === "down" && shared)}>
-        {value === "up" ? "👍" : "👎"}
+        <NavIcon name={value} />
       </button>)}
+      {vote && !error && <small role="status" className="muted">{copy.thanks}</small>}
     </div>
     {vote?.feedback === "down" && <label className="check">
       <input type="checkbox" checked={shared} disabled={sending} onChange={event => rate("down", event.target.checked)} />
       {copy.share}
     </label>}
-    {error ? <Notice status="alert">{error}</Notice> : vote && <small role="status">{copy.thanks}</small>}
+    {error && <Notice status="alert">{error}</Notice>}
   </div>;
 }
 
@@ -128,23 +129,28 @@ export function ExerciseQuestions({ exerciseId, embedded = false, suggestions }:
     }
   }
 
-  if (!embedded) return <section className="panel flow">
-    <h2>{exerciseId ? t.guide.askThis : t.guide.ask}</h2>
+  if (!embedded) return <section className="fit-exercise-ask">
+    <header className="fit-exercise-ask-head">
+      <Image src={fitMascot} alt="" width={38} height={38} />
+      <div>
+        <h2>{exerciseId ? t.guide.askThis : t.guide.ask}</h2>
+        <p>{t.coach.askHint}</p>
+      </div>
+    </header>
     {busy && <div className="flow" role="status"><FitMascotActivity compact /><p>{latest?.partial ?? t.coach.thinking}</p></div>}
-    <form method="post" className="flow" aria-busy={busy} onSubmit={event => { event.preventDefault(); void ask(draft); }}>
-      <label>{t.guide.question}
-        <input type="text" name="question" value={draft} onChange={event => setDraft(event.target.value)}
-          maxLength={400} required disabled={busy} />
-      </label>
-      <button className="button" disabled={busy}>{busy ? t.loading : t.guide.sendQuestion}</button>
+    <form method="post" className="fit-exercise-ask-form" aria-busy={busy} onSubmit={event => { event.preventDefault(); void ask(draft); }}>
+      <input type="text" name="question" aria-label={t.guide.question} placeholder={t.guide.question}
+        value={draft} onChange={event => setDraft(event.target.value)} maxLength={400} required disabled={busy} />
+      <button className="button" disabled={busy || !draft.trim()}>{busy ? t.loading : t.guide.sendQuestion}</button>
     </form>
     {latest?.limited ? <QuotaNotice /> : latest?.error && <Notice status="alert">{latest.error}</Notice>}
-    {latest?.answer && <>
-      <Notice status={latest.answer.status === "urgent" ? "alert" : "status"}>{latest.answer.message}</Notice>
+    {latest?.answer && <div className="fit-exercise-answer" data-urgent={latest.answer.status === "urgent" || undefined}
+      role={latest.answer.status === "urgent" ? "alert" : "status"}>
+      <p>{latest.answer.message}</p>
       <QuestionSources sources={latest.answer.sources} />
       {latest.answer.call_id && <AnswerFeedback key={latest.answer.call_id} callId={latest.answer.call_id} question={latest.question} />}
       <AnswerActions answer={latest.answer} busy={busy} decide={(label, decision) => ask(label, undefined, decision)} />
-    </>}
+    </div>}
   </section>;
 
   return <section className="fit-coach-chat" aria-label={t.coach.name}>
