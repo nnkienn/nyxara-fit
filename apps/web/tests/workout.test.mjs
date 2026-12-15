@@ -14,6 +14,7 @@ const { interfaceCopy } = await import("../../../packages/shared/src/copy/englis
 const { loadFields, readLoad, doseText, loadChangeText } = await import("../../../packages/shared/src/plan-edits.ts");
 const { recordSetInput, restOptions, advancePrompt, finishQuestion, workoutSummary, setList } =
   await import("../../../packages/shared/src/workout-clock.ts");
+const { activityChart, activityHistory, workoutCalendar, workoutWeekStats } = await import("../../../packages/shared/src/copy/workout.ts");
 hooks.deregister();
 
 const { t } = interfaceCopy("vi");
@@ -89,7 +90,8 @@ test("completion uses backend highlight, garden, actual schedule and next sessio
   assert.equal(result.sets, "1");
   assert.match(result.week, /2\/2/);
   assert.match(result.highlight, /Đứng lên.*6 lần → 8 lần/);
-  assert.match(result.next, /13\/12.*Đi bộ/);
+  assert.match(result.next, /13\/12/);
+  assert.doesNotMatch(result.next, /Đi bộ/);
   assert.equal(result.garden, copy.garden);
   assert.equal(workoutSummary({ status: "stopped", completion }, t, "vi"), undefined);
   const early = workoutSummary({ status: "complete", completion: { ...completion, highlight: { kind: "ended_early" } } }, t, "vi");
@@ -99,4 +101,87 @@ test("completion uses backend highlight, garden, actual schedule and next sessio
   assert.equal(ended.highlight, "");
   assert.equal(ended.garden, "");
   assert.equal(ended.next, copy.noUpcoming);
+});
+
+// nnkienn: lịch giữ đúng ngày hiện tại, ngày nghỉ và buổi không ghi hiệp khi qua năm
+test("workout calendar keeps seven dates and distinguishes ended from completed", () => {
+  const sessions = ["done", "skipped", "missed", "ended", "today", "upcoming"].map((status, i) => ({
+    status, day: ["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-03"][i],
+  }));
+  const { days, legend } = workoutCalendar({ week_start: "2026-12-28", sessions }, "2027-01-01", t, "vi");
+  assert.deepEqual(days.map(day => day.weekday), ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]);
+  assert.deepEqual(days.map(day => day.icon), ["check", "pause", "close", "history", "workout", "moon", "workout"]);
+  assert.equal(days[3].label, t.planEdit.sessionStatus.ended);
+  assert.match(days[4].heading, /Hôm nay.*01\/01/);
+  assert.equal(days[5].session, undefined);
+  assert.equal(legend.size, 6);
+  assert.equal(legend.get("workout"), t.dashboard.weekPlanned);
+});
+
+// nnkienn: số tuần từ báo cáo, ngày nghỉ theo lịch vẫn xem được phút đã ghi
+test("week rings, comparison and daily results use the reported window and units", () => {
+  const totals = { completed_workouts: 1, active_days: 2, completed_sets: 4, activity_minutes: 17, partial_workouts: 1 };
+  const report = {
+    current: { start_day: "2026-12-28", end_day: "2027-01-03", through_day: "2026-12-29", totals },
+    previous: { start_day: "2026-12-21", through_day: "2026-12-22", totals: { ...totals, activity_minutes: 0 } },
+    goal_minutes: 12,
+    days: [{ day: "2026-12-28", completed_sets: 4, activity_minutes: 0 },
+      { day: "2026-12-29", completed_sets: 0, activity_minutes: 17 }],
+  };
+  const stats = workoutWeekStats(report, 3, t, "vi");
+  assert.deepEqual(stats.metrics.map(metric => metric.fraction), [1 / 3, 2 / 7, undefined, undefined]);
+  assert.match(stats.periods, /21.12 – 22.12 → 28.12 – 29.12/);
+  assert.match(stats.rule, /12 phút/);
+  assert.match(stats.partial, /1 buổi/);
+  assert.equal(stats.metrics[3].previous, "0 phút");
+  assert.equal(stats.metrics[3].value, "17 phút");
+  const { days } = workoutCalendar({ week_start: report.current.start_day, sessions: [] }, "2026-12-29", t, "vi", report);
+  assert.match(days[0].result, /4/);
+  assert.equal(days[1].status, "rest");
+  assert.match(days[1].result, /17 phút/);
+  assert.equal(days[2].result, "");
+  const noPlan = workoutWeekStats(report, undefined, interfaceCopy("en").t, "en");
+  assert.equal(noPlan.metrics[0].fraction, undefined);
+  assert.equal(noPlan.metrics[0].denominator, "");
+  assert.equal(noPlan.metrics[3].value, "17 min");
+});
+
+// nnkienn: lịch sử ghép đúng ngày, phân biệt không có số liệu và giá trị bằng 0
+test("activity history and charts preserve logged days, units, zero and future dates", () => {
+  const totals = { completed_workouts: 1, completed_sets: 6, activity_minutes: 15 };
+  const report = {
+    period: "week", current: { start_day: "2026-12-28", totals },
+    previous: { totals: { ...totals, activity_minutes: 0 } },
+    days: [
+      { day: "2026-12-28", completed_workouts: 1, completed_sets: 6, activity_minutes: 0 },
+      { day: "2026-12-29", completed_workouts: 0, completed_sets: 0, activity_minutes: 0 },
+      { day: "2026-12-30", completed_workouts: 0, completed_sets: 0, activity_minutes: 15 },
+    ],
+  };
+  const entries = [
+    { day: "2026-12-30", kind: "walking", intensity: "light", minutes: 10, estimated_kcal: 0 },
+    { day: "2026-12-30", kind: "other", name: "Leo cầu thang", minutes: 5, estimated_kcal: null },
+  ];
+  const history = activityHistory(report, entries, t, "vi");
+  assert.deepEqual(history.map(item => item.day), ["2026-12-30", "2026-12-28"]);
+  assert.equal(history[0].minutes, "15 phút");
+  assert.match(history[0].activities[0].detail, /Nhẹ.*0 kcal/);
+  assert.equal(history[0].activities[1].detail, "");
+  assert.equal(history[0].activities[1].name, "Leo cầu thang");
+  assert.deepEqual(history[1].workout, ["1 buổi theo lịch", "6 hiệp"]);
+  assert.equal(history[1].activities.length, 0);
+  const { metrics: [, sets, minutes], defaultIndex } = activityChart(report, t, "vi");
+  assert.equal(defaultIndex, 0);
+  assert.equal(sets.points.length, 3);
+  assert.equal(sets.points[0].fraction, 1);
+  assert.equal(sets.points[0].summary, "1 buổi · 6 hiệp · 0 phút ngoài lịch");
+  assert.equal(sets.points[1].value, "0");
+  assert.equal(minutes.previous, "0 phút");
+  assert.equal(minutes.points[2].value, "15 phút");
+  assert.equal(activityChart({ ...report, period: "month" }, t, "vi").metrics[1].points.length, 3);
+  assert.equal(activityChart({ ...report, days: report.days.slice(0, 1) }, t, "vi").defaultIndex, -1);
+  const current = { totals: { completed_sets: 0, completed_workouts: 0, activity_minutes: 0, weigh_ins: 1 } };
+  assert.equal(activityChart({ ...report, current }, t, "vi").hasActivity, false);
+  current.totals.activity_minutes = 5;
+  assert.equal(activityChart({ ...report, current }, t, "vi").defaultIndex, 2);
 });

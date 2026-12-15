@@ -67,7 +67,7 @@ export function workoutSummary(workout: Workout, t: InterfaceCopy, locale: Local
     garden: result.garden_change === "workout_goal_completed" ? copy.garden : "",
     week: t.dashboard.weekProgress.replace("{done}", number.format(result.week_completed))
       .replace("{planned}", number.format(result.week_planned)),
-    next: next_session ? `${copy.nextWorkout} · ${formatPlanDate(next_session.day, locale)} · ${next_session.preview.exercises.map(item => item.name_vi).join(", ")}`
+    next: next_session ? `${copy.nextWorkout} · ${formatPlanDate(next_session.day, locale)}`
       : copy.noUpcoming,
   };
 }
