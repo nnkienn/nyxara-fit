@@ -21,21 +21,31 @@ export function LegalDocument({ page, locale }: { page: Page; locale: Locale }) 
   const email = process.env.FIT_CONTACT_EMAIL?.trim();
   return <main className="landing">
     <article className="landing-wrap public-guide">
-      <nav className="flex items-center justify-between gap-3">
+      <nav className="public-guide-bar">
         <a className="landing-text-link" href={localizedPaths.home[locale]}>{t.brand}</a>
         <LanguageSwitch paths={localizedPaths[page]} full />
       </nav>
       <header>
+        <p className="public-guide-meta">{t.legal.effective} · {t.legal.version}</p>
         <h1>{document.title}</h1>
-        <p>{t.legal.effective}</p>
-        <small>{t.legal.version}</small>
       </header>
-      {document.sections.map(({ title, body }) => <section key={title}>
-        <h2>{title}</h2>
-        <p>{body}</p>
-      </section>)}
-      {email && <p className="wrap-anywhere">{t.legal.contact} · <a className="underline" href={`mailto:${email}`}>{email}</a></p>}
-      <a className="landing-text-link" href={localizedPaths[other][locale]}>{t.legal[other].title}</a>
+      <nav className="public-guide-toc" aria-label={document.title}>
+        <ol>
+          {document.sections.map(({ title }, index) => <li key={title}>
+            <a href={`#muc-${index + 1}`}>{title}</a>
+          </li>)}
+        </ol>
+      </nav>
+      <div className="public-guide-body">
+        {document.sections.map(({ title, body }, index) => <section id={`muc-${index + 1}`} key={title}>
+          <h2><span aria-hidden="true">{index + 1}</span>{title}</h2>
+          <p>{body}</p>
+        </section>)}
+      </div>
+      <footer className="public-guide-foot">
+        {email && <p className="wrap-anywhere">{t.legal.contact} · <a className="underline" href={`mailto:${email}`}>{email}</a></p>}
+        <a className="landing-text-link" href={localizedPaths[other][locale]}>{t.legal[other].title}</a>
+      </footer>
     </article>
   </main>;
 }

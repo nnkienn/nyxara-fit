@@ -530,13 +530,42 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
   font-size: .875rem; color: var(--fit-muted);
 }
 
-.public-guide { max-width: 48rem; display: grid; gap: 16px; padding-block: 24px; }
-.public-guide :is(header, section) { display: grid; gap: 8px; padding: 24px; border-radius: var(--radius-card); }
-.public-guide header { background: var(--gradient-dawn); }
-.public-guide section { background: var(--fit-surface); border: 1px solid var(--fit-border); }
-.public-guide h1 { font: 700 2.125rem/1.12 var(--font-display); }
-.public-guide h2 { font: 600 1.25rem/1.2 var(--font-display); }
-.public-guide p { color: var(--fit-text); line-height: 1.55; }
+.public-guide { max-width: 42rem; display: grid; gap: 1.25rem; padding-block: 1.5rem 3rem; }
+.public-guide-bar { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.public-guide header { display: grid; gap: .4rem; padding: 0; background: none; }
+.public-guide-meta { color: var(--fit-muted); font-size: .875rem; font-weight: 650; }
+.public-guide h1 { max-width: 18ch; font: 700 2.125rem/1.15 var(--font-display); }
+.public-guide header p:not(.public-guide-meta) { max-width: 58ch; color: var(--fit-muted); line-height: 1.5; }
+.public-guide-toc ol {
+  display: grid; gap: .1rem; margin: 0; padding: .35rem; list-style: none; counter-reset: guide;
+  background: var(--fit-surface); border: 1px solid var(--fit-border); border-radius: var(--radius-card);
+}
+.public-guide-toc a {
+  display: flex; align-items: baseline; gap: .7rem; min-height: 44px; padding: .5rem .7rem;
+  border-radius: 12px; color: var(--fit-text); text-decoration: none; counter-increment: guide;
+}
+.public-guide-toc a::before {
+  content: counter(guide, decimal-leading-zero); flex: none; width: 1.7rem;
+  color: var(--fit-primaryStrong); font-weight: 750; font-variant-numeric: tabular-nums;
+}
+.public-guide-body {
+  display: grid; background: var(--fit-surface); border: 1px solid var(--fit-border); border-radius: var(--radius-card);
+}
+.public-guide-body section {
+  display: grid; gap: .4rem; padding: 1.15rem 1.25rem 1.3rem; background: none; border: 0; border-radius: 0;
+  border-block-start: 1px solid var(--fit-border); scroll-margin-block-start: 1.25rem;
+}
+.public-guide-body section:first-child { border-block-start: 0; }
+.public-guide h2 {
+  display: flex; align-items: baseline; gap: .65rem; margin: 0;
+  font: 650 1.15rem/1.35 var(--font-display);
+}
+.public-guide h2 span { flex: none; color: var(--fit-primaryStrong); font-variant-numeric: tabular-nums; }
+.public-guide p { max-width: 65ch; margin: 0; color: var(--fit-text); line-height: 1.6; }
+.public-guide-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; }
+@media (hover: hover) {
+  .public-guide-toc a:hover { background: var(--fit-soft); }
+}
 @media (hover: hover) {
   .landing-nav a:hover, .landing-login:hover { color: var(--fit-primaryStrong); text-decoration: underline; text-underline-offset: 4px; }
   .landing-footer li a:hover { color: var(--fit-text); text-decoration: underline; }

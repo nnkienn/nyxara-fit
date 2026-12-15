@@ -21,17 +21,30 @@ export function GettingStarted({ locale }: { locale: Locale }) {
   const { t } = interfaceCopy(locale);
   const copy = t.entry.gettingStarted;
   const nutrition = t.entry.nutrition;
+  const steps = [
+    { id: "calo-va-khau-phan", title: nutrition.guideTitle, body: nutrition.guideBody, source: nutrition.source },
+    ...copy.sections.map(({ title, body }, index) => ({ id: `buoc-${index + 2}`, title, body, source: "" })),
+  ];
   return <PublicShell locale={locale} page="guide">
     <article className="landing-wrap public-guide">
-      <header><h1>{copy.title}</h1><p>{copy.description}</p></header>
-      <section id="calo-va-khau-phan">
-        <h2>{nutrition.guideTitle}</h2>
-        <p>{nutrition.guideBody}</p>
-        <a className="landing-text-link" href="https://www.fda.gov/food/nutrition-facts-label/calories-nutrition-facts-label">
-          {nutrition.source}
-        </a>
-      </section>
-      {copy.sections.map(({ title, body }) => <section key={title}><h2>{title}</h2><p>{body}</p></section>)}
+      <header>
+        <h1>{copy.title}</h1>
+        <p>{copy.description}</p>
+      </header>
+      <nav className="public-guide-toc" aria-label={copy.title}>
+        <ol>
+          {steps.map(step => <li key={step.id}><a href={`#${step.id}`}>{step.title}</a></li>)}
+        </ol>
+      </nav>
+      <div className="public-guide-body">
+        {steps.map((step, index) => <section id={step.id} key={step.id}>
+          <h2><span aria-hidden="true">{index + 1}</span>{step.title}</h2>
+          <p>{step.body}</p>
+          {step.source && <a className="landing-text-link" href="https://www.fda.gov/food/nutrition-facts-label/calories-nutrition-facts-label">
+            {step.source}
+          </a>}
+        </section>)}
+      </div>
       <div className="actions">
         <PublicEntryLink locale={locale} label={t.register} />
         <Link href={localizedPaths.home[locale]} className="secondary">{t.entry.home}</Link>
