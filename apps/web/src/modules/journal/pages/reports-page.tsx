@@ -1,13 +1,12 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Notice, Shell } from "@/components/layout/shell";
+import { NavIcon, Notice, Shell } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 import { Link } from "@/i18n/navigation";
-import { JournalSwitch } from "../components/journal-switch";
 import { ActivityReport, ReportLoading } from "../components/activity-report";
-import { useJournalProfile } from "../use-journal-profile";
+import { useJournalProfile, useJournalToday } from "../use-journal-profile";
 import { useActivityReport, useWorkoutGoal, weekProgressText } from "../use-activity-report";
 
 // nnkienn: đọc tiến độ tuần bằng một câu và trở về Hôm nay
@@ -31,7 +30,12 @@ function SimpleReport({ profileId }: { profileId: string }) {
 // nnkienn: chỉ đọc bộ lọc URL cho báo cáo cá nhân ở chế độ Tiêu chuẩn
 function PersonalReport({ profileId }: { profileId: string }) {
   const params = useSearchParams();
-  return <ActivityReport profileId={profileId} query={params} />;
+  const { t } = useFitCopy();
+  const [initialDay] = useState(() => params.get("day"));
+  const { today, error, retry } = useJournalToday(initialDay ? profileId : undefined);
+  if (error) return <><Notice status="alert">{error}</Notice><button className="secondary" onClick={retry}>{t.retry}</button></>;
+  if (initialDay && !today) return <ReportLoading />;
+  return <ActivityReport profileId={profileId} query={params} initialDay={initialDay && today && initialDay <= today ? initialDay : undefined} />;
 }
 
 // nnkienn: báo cáo theo chế độ của cùng hồ sơ đã xác thực
@@ -40,10 +44,12 @@ export function ReportsPage() {
   const { profile, error, retry } = useJournalProfile();
   if (profile?.ui_mode === "simple") return <SimpleReport profileId={profile.id} />;
 
-  return <Shell appChrome navigation={profile ? "journal" : undefined}>
+  return <Shell appChrome navigation={profile ? "today" : undefined}>
     <div className="flow fit-reports">
-      <h1>{t.journal.reports}</h1>
-      <JournalSwitch current="reports" />
+      <header className="fit-reports-title">
+        <Link href="/app"><NavIcon name="back" />{t.dashboard.today}</Link>
+        <h1>{t.journal.yourProgress}</h1>
+      </header>
       {error ? <><Notice status="alert">{error}</Notice><button className="secondary" onClick={retry}>{t.retry}</button></>
         : <Suspense fallback={<ReportLoading />}>
           {profile ? <PersonalReport profileId={profile.id} /> : <ReportLoading />}

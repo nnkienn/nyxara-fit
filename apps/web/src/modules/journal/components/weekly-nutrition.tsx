@@ -22,27 +22,6 @@ export function WorkoutStreak({ weeks }: { weeks: number }) {
   </span> : null;
 }
 
-// nnkienn: tổng kết tuần chỉ dùng số liệu và phân loại của backend
-export function WeeklyNutrition({ summary }: { summary: Summary }) {
-  const { t, locale } = useFitCopy();
-  const { nutrition, trend_kg, workout_streak_weeks } = summary;
-  const number = new Intl.NumberFormat(locale);
-  return <section className="panel flow fit-report-week">
-    <div className="actions"><h2>{t.nutrition.weekly}</h2><WorkoutStreak weeks={workout_streak_weeks} /></div>
-    {locale === "vi" && <p>{summary.message}</p>}
-    <p>{t.freeActivity.days} · {number.format(summary.report.current.totals.active_days)}</p>
-    <p>{t.freeActivity.summary.replace("{count}", number.format(summary.report.current.totals.activity_minutes))}</p>
-    <dl className="fit-report-values">
-      <div><dt>{t.nutrition.inTarget}</dt><dd>{nutrition
-        ? `${number.format(nutrition.days_in_target)}/${number.format(nutrition.days_logged)}` : t.journal.noValue}</dd></div>
-      <div><dt>{t.nutrition.trend}</dt><dd>{trend_kg == null
-        ? t.journal.noValue : `${number.format(trend_kg)} ${t.journal.kg}`}</dd></div>
-    </dl>
-    {nutrition?.days.map(point => point.status === "possibly_underlogged" &&
-      <Notice key={point.day}>{nutritionDayLabel(point, t, locale)}</Notice>)}
-  </section>;
-}
-
 const statuses = ["within_target", "outside_target", "possibly_underlogged", "unlogged"] as const;
 
 // nnkienn: chỉ đổi tỷ lệ hiển thị, tháng không có mục tiêu hay phân loại từng ngày
@@ -62,7 +41,7 @@ export function CalorieChart({ report, nutrition }: { report: Summary["report"];
     return value == null ? copy.noValue : `${number.format(value)} ${t.plan.calorieUnit}`;
   }
 
-  return <section className="panel flow fit-calories">
+  return <section className="flow fit-calories">
     <h2>{copy.caloriesByDay}</h2>
     <div className="fit-calorie-plot" role="group" aria-label={copy.caloriesByDay}>
       {[4, 3, 2, 1, 0].map(tick => <span className="fit-calorie-grid" key={tick} aria-hidden="true"

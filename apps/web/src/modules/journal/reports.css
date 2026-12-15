@@ -1,40 +1,91 @@
 /* nnkienn: lọc kỳ theo lịch hồ sơ, giữ vùng chạm khi nhãn xuống dòng */
 .fit-reports, .fit-report, .fit-report .flow { grid-template-columns: minmax(0, 1fr); }
 .fit-reports, .fit-report { min-width: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.fit-report .fit-journal-bar { align-items: center; padding: .75rem; gap: .5rem; }
+.fit-reports { width: min(100%, 52rem); margin-inline: auto; }
+.fit-reports-title { display: grid; justify-items: start; }
+.fit-reports-title a { margin-top: -.65rem; font-size: .92rem; }
+.fit-reports-title h1 { font-size: clamp(1.65rem, 6vw, 2.2rem); }
+.fit-reports-title a, .fit-activity-empty a {
+  display: inline-flex; align-items: center; min-height: 44px; gap: .35rem; color: var(--fit-primaryStrong); font-weight: 650;
+}
+.fit-report .panel.fit-report-picker { padding: .4rem; }
+.fit-report-range [aria-expanded] { color: var(--fit-text); }
+.fit-report-range svg { flex: none; }
+.fit-report-range [aria-expanded=true] { grid-column: 1 / -1; }
+.fit-report-range [aria-expanded=true] svg, .fit-trend-row[aria-expanded=true] svg { rotate: 180deg; }
+.fit-report-calendar { width: min(100%, 23rem); margin: .5rem auto 0; display: grid; gap: .4rem; }
 .fit-report-periods { display: flex; flex-wrap: wrap; padding: .2rem; border-radius: var(--radius-card); background: var(--fit-background); }
-.fit-report-periods .segment-button { flex: 1; padding-inline: .8rem; min-height: 44px; }
-.fit-report-range { min-width: 0; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: .35rem; align-items: center; }
-.fit-report-range .icon-button:not(:disabled) { --button-fill: var(--fit-soft); }
-.fit-report-range strong { min-height: 1.5em; text-align: center; font-size: .94rem; }
-.fit-report-range time { display: inline-block; max-width: 100%; }
-.fit-journal-bar label { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4rem; font-size: .875rem; }
-.fit-journal-bar input {
-  min-width: 0; max-width: 100%; min-height: 44px; padding: .35rem .5rem; font-size: 1rem;
-  background: var(--fit-surface); border: 1px solid var(--fit-inputBorder); border-radius: var(--radius-field);
-}
-.fit-report-filter-loading { min-height: 5rem; }
+.fit-report-periods .segment-button { flex: 1 0 auto; padding-inline: .8rem; min-height: 44px; }
+.fit-report-calendar .segment-button[aria-pressed=true] { --button-shadow: var(--panel-shadow); --button-fill: var(--fit-surface); }
+.fit-report-filter-loading { min-height: 3.6rem; }
 
-/* nnkienn: cùng kích thước thẻ khi tải và khi hiện số liệu */
-.fit-report-kpis { display: grid; gap: var(--fit-gap); grid-template-columns: minmax(0, 1fr); }
-.fit-report-kpis > div {
-  display: flex; flex-direction: column; gap: .35rem; min-height: 9.75rem; padding: 1rem;
-  background: linear-gradient(150deg, var(--fit-soft), var(--fit-surface) 75%);
+/* nnkienn: Vườn nhỏ kể chuyện trước khi mở từng nhóm số liệu */
+.fit-week-story { display: grid; gap: .8rem; background: var(--gradient-dawn); }
+.fit-week-scene { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.fit-week-scene span { font-weight: 650; font-size: .85rem; color: var(--fit-waterStrong); }
+.fit-week-scene h2 { font-size: clamp(1.25rem, 4vw, 1.6rem); margin: .2rem 0 .45rem; }
+.fit-week-scene p, .fit-week-recap p { font-size: .94rem; line-height: 1.5; }
+.fit-week-tree { width: min(30%, 8.5rem); flex: none; }
+.fit-week-recap { display: flex; gap: .65rem; align-items: center; background: var(--fit-surface); border-radius: var(--radius-field); padding: .75rem; }
+.fit-week-recap img { width: 44px; height: auto; flex: none; }
+.fit-progress-sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: .7rem; }
+.fit-report .panel.fit-progress-section { padding: 0; }
+.fit-progress-section > summary {
+  display: flex; gap: .8rem; align-items: center; padding: 1rem; min-height: 74px; color: var(--fit-muted); font-size: .92rem;
 }
-.fit-report-kpis > [data-metric="water"], .fit-report-kpis > [data-metric="check"] {
-  background: linear-gradient(150deg, var(--fit-waterSurface), var(--fit-surface) 75%);
+.fit-progress-section > summary::-webkit-details-marker { display: none; }
+.fit-progress-section > summary span { flex: 1; }
+.fit-progress-section > summary strong { display: block; color: var(--fit-text); font: 700 1.15rem/1.45 var(--font-display); margin-bottom: .15rem; }
+.fit-progress-section > summary svg { flex: none; }
+.fit-progress-section > summary svg:first-child { width: 42px; height: 42px; padding: 9px; border-radius: 50%; background: var(--fit-accent); color: var(--fit-primaryStrong); }
+.fit-progress-section:nth-child(2) > summary svg:first-child { background: var(--fit-waterSurface); color: var(--fit-waterStrong); }
+.fit-progress-section:nth-child(3) > summary svg:first-child { background: var(--fit-soft); color: var(--fit-text); }
+.fit-progress-section[open] > summary svg:last-child { rotate: 180deg; }
+.fit-progress-section > .flow { margin-inline: 1rem; padding-block: .75rem 1rem; border-top: 1px solid var(--fit-border); }
+.fit-progress-section .actions:empty { display: none; }
+.fit-progress-section .actions { justify-content: space-between; }
+.fit-progress-section .fit-report-values dt { flex: 1; }
+.fit-progress-section a { color: var(--fit-primaryStrong); font-weight: 650; }
+.fit-weight-chart { width: 100%; max-height: 10rem; color: var(--fit-waterStrong); }
+
+/* nnkienn: cùng một biểu đồ cho số hiệp, phút ngoài lịch và buổi theo lịch */
+.fit-activity-trend {
+  display: grid; gap: .9rem; grid-template-columns: minmax(0, 1fr);
+  --tone: var(--fit-primaryStrong); --tint: var(--fit-accent); --bars: var(--gradient-energy);
 }
-.fit-report-kpis dt { display: flex; align-items: center; gap: .45rem; font-weight: 650; }
-.fit-report-kpis svg { color: var(--fit-primary); flex: none; }
-.fit-report-kpis :is([data-metric="water"], [data-metric="check"]) svg { color: var(--fit-water); }
-.fit-report-kpis dd:not(.fit-number) { color: var(--fit-muted); font-size: .85rem; }
-.fit-report-kpis dd:last-child { margin-top: auto; }
-.fit-report-kpis .fit-number { font-size: clamp(1.45rem, 2.6vw, 1.9rem); }
-.fit-report-kpis .fit-workout-week-dots { margin: .2rem 0; }
+.fit-activity-trend[data-color="water"] {
+  --tone: var(--fit-waterStrong); --tint: var(--fit-waterSurface); --bars: var(--fit-water);
+}
+.fit-activity-empty { display: grid; align-content: center; justify-items: start; gap: .5rem; }
+.fit-activity-empty svg { flex: none; color: var(--fit-primaryStrong); }
+.fit-activity-empty p, .fit-activity-trend p { color: var(--fit-muted); font-size: .9rem; }
+.fit-trend-row {
+  display: grid; width: 100%; grid-template-columns: minmax(0, 1fr) 24% 24% 1rem; gap: .3rem; align-items: center;
+  min-height: 48px; padding: .4rem 0; text-align: right; font-size: .9rem; color: var(--fit-muted);
+}
+.fit-trend-row + .fit-trend-row { border-top: 1px solid var(--fit-border); }
+.fit-trend-row span:first-child { color: var(--fit-text); text-align: left; font-weight: 550; }
+.fit-trend-row strong { color: var(--fit-text); font-size: 1rem; }
+.fit-trend-row svg { width: 1rem; color: var(--fit-primaryStrong); }
+.fit-trend-head { font-weight: 600; font-size: .82rem; }
+.fit-trend-head small { display: block; font-size: .76rem; font-weight: 400; }
+.fit-trend-row[aria-expanded=true] :is(strong, span:first-child, svg), .fit-trend-label { color: var(--tone); }
+.fit-trend-label { font-size: .95rem; }
+.fit-trend-bars { display: flex; overflow-x: auto; padding: .2rem; gap: .25rem; }
+.fit-trend-bars button {
+  display: grid; gap: .35rem; flex: 1 0 1.85rem; padding-block: .25rem; border-radius: .7rem;
+  color: var(--fit-muted); font-size: .83rem; font-weight: 650;
+}
+.fit-trend-bars button[aria-pressed=true] { color: var(--tone); background: var(--tint); }
+.fit-trend-bars button:focus-visible, .fit-trend-row:focus-visible { outline: 2px solid var(--focus-ring); }
+.fit-trend-bars i { border-bottom: 2px solid var(--fit-track); height: 6rem; display: flex; align-items: end; justify-content: center; }
+.fit-trend-bars b { width: min(65%, 2rem); background: var(--bars); border-radius: 8px; }
+.fit-trend-bars button:hover { background: var(--fit-raised); }
+.fit-trend-day { display: grid; padding: .85rem; gap: .25rem; font-size: .9rem; border-radius: var(--radius-field); background: var(--gradient-dawn); }
+
 .fit-report-pain { background: var(--fit-dangerSurface); color: var(--fit-danger); }
 p.fit-report-pain { display: flex; align-items: center; gap: .6rem; padding: 1rem; border-radius: var(--radius-field); }
 .fit-report-pain svg { flex: none; }
-.fit-report-week .actions { justify-content: space-between; }
 .fit-report-days { gap: 0; }
 .fit-report-days h2 { margin-bottom: .8rem; }
 .fit-report-day summary { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; font-size: .9rem; }
@@ -79,18 +130,11 @@ p.fit-report-pain { display: flex; align-items: center; gap: .6rem; padding: 1re
 .fit-calories table { width: 100%; table-layout: fixed; font-size: .82rem; text-align: start; }
 .fit-calories :is(th, td) { padding: .5rem .2rem; border-top: 1px solid var(--fit-border); text-align: start; }
 
-@media (min-width: 900px) {
-  .fit-report-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
 @media (max-width: 899px) {
   .fit-report-grid { grid-template-columns: minmax(0, 1fr); }
-  .fit-report .fit-journal-bar { flex-direction: column; align-items: stretch; }
-  .fit-report-filter-loading { min-height: 12rem; }
-  .fit-report-kpis { gap: .6rem; }
-  .fit-report-kpis > div { min-height: 7.75rem; }
 }
 @media (max-width: 520px) {
-  .fit-report .panel { padding: .85rem; }
+  .fit-report .panel { padding: .9rem; }
   .fit-report-periods .segment-button { padding-inline: .3rem; }
-  .fit-report-range strong { font-size: .85rem; }
+  .fit-report-range button { font-size: .88rem; }
 }

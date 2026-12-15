@@ -5,5 +5,5 @@ export { ReportsPage as default } from "@/modules/journal/pages/reports-page";
 
 // nnkienn: giữ báo cáo sức khỏe ngoài chỉ mục tìm kiếm
 export async function generateMetadata(props: LocaleParams) {
-  return { title: interfaceCopy(await routeLocale(props)).t.journal.reports, robots: { index: false } };
+  return { title: interfaceCopy(await routeLocale(props)).t.journal.progress, robots: { index: false } };
 }

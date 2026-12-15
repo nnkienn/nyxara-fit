@@ -130,7 +130,6 @@ const english: InterfaceCopy = {
     otherDish: "Next dish",
     hideToday: "Hide today",
     photoLimited: "Photo limit reached. You can search for a dish or enter the meal in text.",
-    weekly: "Weekly summary",
     inTarget: "Days within target",
     netEnergy: "Net calories",
     trend: "Weight trend",
@@ -396,7 +395,7 @@ const english: InterfaceCopy = {
     date: "Date", save: "Save", edit: "Edit", remove: "Delete", cancel: "Cancel", more: "Show more",
     confirmDelete: "Would you like to delete this entry from your journal?",
     // nnkienn: điều hướng và số liệu báo cáo cá nhân
-    reports: "Reports", nextPeriod: "Next period", reportWorkouts: "Planned workouts completed", reportSets: "Sets completed",
+    reports: "Reports", nextPeriod: "Next period", reportSets: "Sets completed",
     sinceStart: "{amount} since the start of the period", painDays: "Days with pain", hadPain: "Pain reported",
     caloriesByDay: "Daily calories", intake: "Intake", status: "Status", showTable: "View data table",
     emptyReport: "No data for this period yet. Log a meal or complete a workout to see your report.",

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { apiData, habitTreeStripLine, habitTreeView, treeApple, treeArt, treeBurst, treeCan, treeDone, treeDrops, treeViewBox,
+import { apiData, habitTreeStripLine, habitTreeView, weeklyGardenView, treeApple, treeArt, treeBurst, treeCan, treeDone, treeDrops, treeViewBox,
   type components, type TreeShape } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { useFitCopy } from "@/i18n/copy";
@@ -24,13 +24,14 @@ const shapes = (list: TreeShape[]) => list.map((shape, i) => <Shape key={i} shap
 
 // nnkienn: vườn nhỏ — chậu có mặt; bình tưới khi đang tưới, lá bung khi vừa lên mốc; không có nhãn thì chỉ để trang trí
 function TreeArt({ tree, label, quiet, watering = false, grew = false, className = "habit-tree-art" }: {
-  tree: HabitTree; label?: string; quiet: boolean; watering?: boolean; grew?: boolean; className?: string;
+  tree: HabitTree | components["schemas"]["GardenProgress"]; label?: string; quiet: boolean; watering?: boolean; grew?: boolean; className?: string;
 }) {
-  const { background, plant, pot } = treeArt(tree.stage_index, tree.mood, tree.mature_tree_count, tree.story_key, quiet ? { scene: tree.scene } : tree);
+  const { background, plant, pot } = treeArt(tree.stage_index, "mood" in tree ? tree.mood : "happy",
+    tree.mature_tree_count, tree.story_key, quiet ? { scene: tree.scene } : tree);
   return <svg className={className} viewBox={`0 0 ${treeViewBox.width} ${treeViewBox.height}`}
     role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
     <g>{shapes(background)}</g>
-    <g key={tree.stage} className="habit-tree-plant">{shapes(plant)}</g>
+    <g key={tree.stage_index} className="habit-tree-plant">{shapes(plant)}</g>
     <g>{shapes(pot)}</g>
     {watering && <g className="habit-tree-can">{shapes(treeCan)}<g className="habit-tree-drops">{shapes(treeDrops)}</g></g>}
     {grew && <g className="habit-tree-burst">{treeBurst.map(({ angle, shapes: leaf }) =>
@@ -220,5 +221,26 @@ export function HabitTreeStrip({ version }: { version: unknown }) {
     <Link className={tree.can_water ? "button habit-strip-link" : "habit-tree-quick habit-strip-link"} href="/app#habit-tree">
       {tree.can_water && <NavIcon name="water" />}{tree.can_water ? copy.waterNow : copy.seeGarden}
     </Link>
+  </section>;
+}
+
+// nnkienn: chương truyện của tuần đã chọn, không có thao tác tưới cây trong quá khứ
+export function WeeklyGarden({ summary }: { summary: components["schemas"]["WeeklySummary"] }) {
+  const { t, locale } = useFitCopy();
+  const view = weeklyGardenView(t, locale, summary);
+  if (!view) return null;
+  return <section className="panel fit-week-story">
+    <div className="fit-week-scene">
+      <div>
+        <span>{t.habitTree.title}</span>
+        <h2>{view.story.title}</h2>
+        <p><strong>{view.speaker}</strong> · {view.story.line}</p>
+      </div>
+      <TreeArt className="fit-week-tree" tree={view.garden} quiet />
+    </div>
+    <div className="fit-week-recap">
+      <Image src={fitMascot} alt={t.habitTree.speakers.fit} width={48} height={48} />
+      <p>{view.message}</p>
+    </div>
   </section>;
 }

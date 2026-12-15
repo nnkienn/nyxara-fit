@@ -132,7 +132,6 @@ export const standard = {
     otherDish: "Món khác",
     hideToday: "Ẩn hôm nay",
     photoLimited: "Đã tới giới hạn gửi ảnh. Bạn có thể tìm món hoặc nhập bữa bằng chữ.",
-    weekly: "Tổng kết tuần",
     inTarget: "Ngày ăn trong mục tiêu",
     netEnergy: "Tổng nạp trừ tiêu hao",
     trend: "Xu hướng cân",
@@ -687,7 +686,7 @@ export const standard = {
     date: "Ngày", save: "Lưu", edit: "Sửa", remove: "Xóa", cancel: "Hủy", more: "Xem thêm",
     confirmDelete: "Bạn muốn xóa mục này khỏi nhật ký?",
     // nnkienn: điều hướng và số liệu báo cáo cá nhân
-    reports: "Báo cáo", nextPeriod: "Kỳ sau", reportWorkouts: "Buổi theo lộ trình", reportSets: "Hiệp đã tập",
+    reports: "Báo cáo", nextPeriod: "Kỳ sau", reportSets: "Hiệp đã tập",
     sinceStart: "{amount} so với đầu kỳ", painDays: "Ngày có đau", hadPain: "Có đau",
     caloriesByDay: "Calo theo ngày", intake: "Đã nạp", status: "Trạng thái", showTable: "Xem bảng số liệu",
     emptyReport: "Chưa có dữ liệu trong kỳ này. Bạn có thể ghi lại bữa ăn hoặc buổi tập đầu tiên.",
