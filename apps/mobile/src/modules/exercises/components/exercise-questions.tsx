@@ -58,17 +58,22 @@ const createChatStyles = (theme: FitTheme) => StyleSheet.create({
   root: { flex: 1, minHeight: 0, backgroundColor: theme.background },
   transcript: { gap: 12, padding: 12 },
   turn: { gap: 8 },
-  incoming: { flexDirection: "row", alignItems: "flex-end", gap: 6 },
+  incoming: { flexDirection: "row", alignItems: "flex-start", gap: 6 },
+  stack: { flexShrink: 1, maxWidth: "88%", gap: 6 },
   avatar: { width: 28, height: 28, borderRadius: 14, backgroundColor: theme.accent },
   message: { flexShrink: 1, maxWidth: "88%", paddingHorizontal: 12, paddingVertical: 9, borderRadius: 17,
     borderBottomLeftRadius: 5, backgroundColor: theme.surface, gap: 6 },
   outgoing: { alignSelf: "flex-end", borderBottomLeftRadius: 17, borderBottomRightRadius: 5, backgroundColor: theme.primary },
   outgoingText: { color: theme.primaryText },
   error: { backgroundColor: theme.dangerSurface },
-  composer: { flexDirection: "row", alignItems: "flex-end", gap: 8, padding: 10, backgroundColor: theme.surface,
+  composer: { padding: 8, backgroundColor: theme.surface,
     borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.surfaceBorder },
-  input: { flex: 1, minHeight: 44, maxHeight: 96, paddingVertical: 8, borderRadius: 20, backgroundColor: theme.raised },
-  send: { width: theme.buttonIconSize, height: theme.buttonIconSize, alignItems: "center", justifyContent: "center", borderRadius: 22 },
+  field: { flexDirection: "row", alignItems: "flex-end", gap: 2, paddingLeft: 14, paddingRight: 3, paddingVertical: 3,
+    borderRadius: 22, backgroundColor: theme.raised },
+  input: { flex: 1, minHeight: 36, maxHeight: 96, paddingVertical: 8, paddingHorizontal: 0, borderWidth: 0,
+    borderRadius: 0, backgroundColor: "transparent", fontSize: 16 },
+  send: { width: 36, height: 36, minHeight: 36, alignItems: "center", justifyContent: "center", borderRadius: 18 },
+  sendIdle: { backgroundColor: "transparent" },
   retry: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center", paddingHorizontal: 6 },
 });
 
@@ -110,14 +115,21 @@ function AnswerFeedback({ callId, question }: { callId: string; question: string
   }
 
   const styles = useFitStyles();
-  return <View>
-    <View style={{ flexDirection: "row", gap: 8 }}>
-      {(["up", "down"] as const).map(value => <ButtonSurface key={value} accessibilityLabel={copy[value]}
-        accessibilityState={{ selected: vote?.feedback === value }} disabled={sending}
-        style={[styles.iconButton, vote?.feedback === value && styles.controlSelected]}
-        onPress={() => rate(value, value === "down" && shared)}>
-        <Text style={styles.body}>{value === "up" ? "👍" : "👎"}</Text>
-      </ButtonSurface>)}
+  const { theme } = useFitAppearance();
+  return <View style={{ alignItems: "flex-start", gap: 6 }}>
+    <View style={{ flexDirection: "row", alignItems: "center", padding: 2, borderRadius: 999,
+      backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
+      {(["up", "down"] as const).map(value => {
+        const selected = vote?.feedback === value;
+        return <ButtonSurface key={value} accessibilityLabel={copy[value]}
+          accessibilityState={{ selected }} disabled={sending}
+          style={{ width: 36, height: 32, minHeight: 32, alignItems: "center", justifyContent: "center",
+            borderRadius: 999, backgroundColor: selected ? theme.accent : "transparent" }}
+          onPress={() => rate(value, value === "down" && shared)}>
+          <Icon name="thumbUp" size={16} color={selected ? theme.primaryStrong : theme.muted}
+            style={value === "down" ? { transform: [{ rotate: "180deg" }] } : undefined} />
+        </ButtonSurface>;
+      })}
     </View>
     {vote?.feedback === "down" && <ButtonSurface accessibilityRole="checkbox"
       accessibilityState={{ checked: shared }} disabled={sending} style={{ minHeight: 44, justifyContent: "center" }}
@@ -205,15 +217,17 @@ export function ExerciseChat({ thread }: { thread: ReturnType<typeof useExercise
         </View>
         <View style={ui.incoming}>
           <Image source={fitMascot} style={ui.avatar} accessible={false} />
-          {turn.answer ? <View style={ui.message}>
-            <Text accessibilityRole={turn.answer.status === "urgent" ? "alert" : undefined}
-              accessibilityLiveRegion={turn.answer.status === "urgent" ? "assertive" : "polite"}
-              style={styles.body}>{turn.answer.message}</Text>
-            <ExerciseSources sources={turn.answer.sources} />
-            {turn.answer.call_id && <AnswerFeedback callId={turn.answer.call_id} question={turn.question} />}
+          {turn.answer ? <View style={ui.stack}>
+            <View style={[ui.message, { maxWidth: "100%" }]}>
+              <Text accessibilityRole={turn.answer.status === "urgent" ? "alert" : undefined}
+                accessibilityLiveRegion={turn.answer.status === "urgent" ? "assertive" : "polite"}
+                style={styles.body}>{turn.answer.message}</Text>
+              <ExerciseSources sources={turn.answer.sources} />
+            </View>
             {!turns.some(item => item.answer && item.decision?.id &&
               (item.decision.id === turn.answer?.confirmation_id || item.decision.id === turn.answer?.undo_id)) &&
               <AnswerActions answer={turn.answer} busy={busy} decide={(label, decision) => ask(label, undefined, decision)} /> }
+            {turn.answer.call_id && <AnswerFeedback callId={turn.answer.call_id} question={turn.question} />}
           </View> : turn.limited ? <View style={ui.message}><QuotaNotice /></View> : turn.error ? <View style={[ui.message, ui.error]}>
             <Text accessibilityRole="alert" accessibilityLiveRegion="assertive"
               style={[styles.body, styles.dangerText]}>{turn.error}</Text>
@@ -227,13 +241,17 @@ export function ExerciseChat({ thread }: { thread: ReturnType<typeof useExercise
       </View>)}
     </ScrollView>
     <View style={ui.composer} accessibilityState={{ busy }}>
-      <TextInput accessibilityLabel={t.guide.question} style={[styles.input, ui.input]}
-        placeholder={t.coach.chatPlaceholder} value={draft} onChangeText={setDraft}
-        maxLength={400} multiline submitBehavior="submit" returnKeyType="send" onSubmitEditing={send} />
-      <ButtonSurface accessibilityLabel={t.guide.sendQuestion} style={[styles.primary, ui.send]}
-        pressedStyle={styles.primaryPressed} disabled={busy || !draft.trim()} onPress={send}>
-        <Icon name="back" color={theme.primaryText} style={{ transform: [{ rotate: "90deg" }] }} />
-      </ButtonSurface>
+      <View style={ui.field}>
+        <TextInput accessibilityLabel={t.guide.question} style={[styles.input, ui.input]}
+          placeholder={t.coach.chatPlaceholder} placeholderTextColor={theme.muted} value={draft} onChangeText={setDraft}
+          maxLength={400} multiline submitBehavior="submit" returnKeyType="send" onSubmitEditing={send} />
+        <ButtonSurface accessibilityLabel={t.guide.sendQuestion}
+          style={[ui.send, draft.trim() && !busy ? styles.primary : ui.sendIdle]}
+          pressedStyle={styles.primaryPressed} disabled={busy || !draft.trim()} onPress={send}>
+          <Icon name="up" size={18} color={draft.trim() && !busy ? theme.primaryText : theme.muted}
+            style={{ transform: [{ rotate: "45deg" }] }} />
+        </ButtonSurface>
+      </View>
     </View>
   </View>;
 }

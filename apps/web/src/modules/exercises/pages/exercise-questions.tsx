@@ -49,18 +49,18 @@ function AnswerFeedback({ callId, question }: { callId: string; question: string
     }
   }
 
-  return <div className="flow" style={{ gap: ".45rem" }}>
-    <div className="fit-feedback-row">
+  return <div className="fit-coach-feedback">
+    <div className="fit-feedback-row" role="group" aria-label={copy.thanks}>
       {(["up", "down"] as const).map(value => <button type="button" key={value} className="fit-feedback-btn"
         aria-label={copy[value]} title={copy[value]} aria-pressed={vote?.feedback === value}
         disabled={sending} onClick={() => rate(value, value === "down" && shared)}>
-        <NavIcon name={value} />
+        <span className={value === "down" ? "fit-feedback-down" : undefined}><NavIcon name="thumbUp" /></span>
       </button>)}
-      {vote && !error && <small role="status" className="muted">{copy.thanks}</small>}
+      {vote && !error && <small role="status" className="fit-feedback-thanks">{copy.thanks}</small>}
     </div>
-    {vote?.feedback === "down" && <label className="check">
+    {vote?.feedback === "down" && <label className="fit-coach-share">
       <input type="checkbox" checked={shared} disabled={sending} onChange={event => rate("down", event.target.checked)} />
-      {copy.share}
+      <span>{copy.share}</span>
     </label>}
     {error && <Notice status="alert">{error}</Notice>}
   </div>;
@@ -169,32 +169,40 @@ export function ExerciseQuestions({ exerciseId, embedded = false, suggestions }:
         <p className="fit-coach-message fit-coach-outgoing"><span className="sr-only">{t.coach.you}. </span>{turn.question}</p>
         <div className="fit-coach-incoming">
           <Image src={fitMascot} alt="" width={28} height={28} />
-          {turn.answer ? <div className="fit-coach-message" role={turn.answer.status === "urgent" ? "alert" : undefined}>
-            <p><span className="sr-only">{t.coach.name}. </span>{turn.answer.message}</p>
-            <QuestionSources sources={turn.answer.sources} />
-            {turn.answer.call_id && <AnswerFeedback callId={turn.answer.call_id} question={turn.question} />}
-            {!turns.some(item => item.answer && item.decision?.id &&
-              (item.decision.id === turn.answer?.confirmation_id || item.decision.id === turn.answer?.undo_id)) &&
-              <AnswerActions answer={turn.answer} busy={busy} decide={(label, decision) => ask(label, undefined, decision)} /> }
-          </div> : turn.limited ? <QuotaNotice /> : turn.error ? <div className="fit-coach-message fit-coach-error">
-            <p role="alert">{turn.error}</p>
-            <button className="text-button" type="button" disabled={busy} onClick={() => ask(turn.question, turn)}>{t.retry}</button>
-          </div> : <p className="fit-coach-message fit-coach-pending" aria-live={turn.partial ? "off" : "polite"}>{turn.partial ?? t.coach.thinking}</p>}
+          <div className="fit-coach-stack">
+            {turn.answer ? <>
+              <div className="fit-coach-message" role={turn.answer.status === "urgent" ? "alert" : undefined}>
+                <p><span className="sr-only">{t.coach.name}. </span>{turn.answer.message}</p>
+                <QuestionSources sources={turn.answer.sources} />
+              </div>
+              {!turns.some(item => item.answer && item.decision?.id &&
+                (item.decision.id === turn.answer?.confirmation_id || item.decision.id === turn.answer?.undo_id)) &&
+                <div className="fit-coach-actions">
+                  <AnswerActions answer={turn.answer} busy={busy} decide={(label, decision) => ask(label, undefined, decision)} />
+                </div>}
+              {turn.answer.call_id && <AnswerFeedback callId={turn.answer.call_id} question={turn.question} />}
+            </> : turn.limited ? <QuotaNotice /> : turn.error ? <>
+              <div className="fit-coach-message fit-coach-error"><p role="alert">{turn.error}</p></div>
+              <button className="text-button" type="button" disabled={busy} onClick={() => ask(turn.question, turn)}>{t.retry}</button>
+            </> : <p className="fit-coach-message fit-coach-pending" aria-live={turn.partial ? "off" : "polite"}>{turn.partial ?? t.coach.thinking}</p>}
+          </div>
         </div>
       </div>)}
     </div>
     <form method="post" className="fit-coach-composer" aria-busy={busy}
       onSubmit={event => { event.preventDefault(); void ask(draft); }}>
-      <textarea ref={input} name="question" aria-label={t.guide.question} placeholder={t.coach.chatPlaceholder}
-        value={draft} rows={1} maxLength={400} enterKeyHint="send"
-        onChange={event => setDraft(event.target.value)} onKeyDown={event => {
-          if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
-          event.preventDefault();
-          void ask(draft);
-        }} />
-      <button className="button icon-button" type="submit" aria-label={t.guide.sendQuestion} disabled={busy || !draft.trim()}>
-        <NavIcon name="up" />
-      </button>
+      <div className="fit-coach-field">
+        <textarea ref={input} name="question" aria-label={t.guide.question} placeholder={t.coach.chatPlaceholder}
+          value={draft} rows={1} maxLength={400} enterKeyHint="send" autoComplete="off"
+          onChange={event => setDraft(event.target.value)} onKeyDown={event => {
+            if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            void ask(draft);
+          }} />
+        <button className="fit-coach-send" type="submit" aria-label={t.guide.sendQuestion} disabled={busy || !draft.trim()}>
+          <NavIcon name="up" />
+        </button>
+      </div>
     </form>
   </section>;
 }

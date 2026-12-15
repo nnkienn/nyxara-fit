@@ -349,26 +349,6 @@
   border-color: var(--fit-danger);
 }
 .fit-exercise-answer p { margin: 0; font-size: .94rem; line-height: 1.58; color: var(--fit-text); }
-.fit-feedback-row { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; }
-.fit-feedback-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid var(--fit-border);
-  background: var(--fit-surface);
-  color: var(--fit-muted);
-  cursor: pointer;
-}
-.fit-feedback-btn svg { width: 16px; height: 16px; }
-.fit-feedback-btn[aria-pressed="true"] {
-  border-color: var(--fit-primary);
-  background: var(--fit-accent);
-  color: var(--fit-primaryStrong);
-}
 
 @media (min-width: 860px) {
   .fit-exercise-layout {
