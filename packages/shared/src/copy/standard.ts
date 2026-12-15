@@ -686,7 +686,7 @@ export const standard = {
     weight: "Cân nặng", weightValue: "Cân nặng (kg)", weightEmpty: "Bạn chưa ghi cân nặng.",
     weightSaved: "Đã lưu cân nặng.", saveWeight: "Lưu cân nặng", confirmWeight: "Xác nhận số cân", closeWeight: "Đóng ô ghi cân nặng", kg: "kg",
     weightConfirm: "Lần cân gần nhất là {weight} kg. Bạn xác nhận lưu {newWeight} kg cho ngày đã chọn?",
-    date: "Ngày", load: "Xem ngày", save: "Lưu", edit: "Sửa", remove: "Xóa", cancel: "Hủy", more: "Xem thêm",
+    date: "Ngày", save: "Lưu", edit: "Sửa", remove: "Xóa", cancel: "Hủy", more: "Xem thêm",
     confirmDelete: "Bạn muốn xóa mục này khỏi nhật ký?",
     // nnkienn: điều hướng và số liệu báo cáo cá nhân
     reports: "Báo cáo", nextPeriod: "Kỳ sau", reportWorkouts: "Buổi theo lộ trình", reportSets: "Hiệp đã tập",

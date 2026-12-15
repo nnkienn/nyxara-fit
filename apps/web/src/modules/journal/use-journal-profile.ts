@@ -34,3 +34,28 @@ export function useJournalProfile() {
 
   return { profile, error, retry: () => setAttempt(current => current + 1) };
 }
+
+// nnkienn: giới hạn lịch và đường dẫn báo cáo theo ngày nhật ký của hồ sơ
+export function useJournalToday(profileId?: string) {
+  const { t } = useFitCopy();
+  const router = useRouter();
+  const [today, setToday] = useState<string>();
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!profileId) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    setError("");
+    void browserApi.GET("/water-logs", { params: { query: { limit: 1 } }, signal }).then(apiData)
+      .then(current => { if (!signal.aborted) setToday(current.day); }).catch((failure: unknown) => {
+        if (signal.aborted) return;
+        if (failure instanceof FitApiError && failure.status === 401) router.replace("/login");
+        else setError(errorText(failure, t.error, t.offline));
+      });
+    return () => controller.abort();
+  }, [attempt, profileId, router, t.error, t.offline]);
+
+  return { today, error, retry: () => setAttempt(current => current + 1) };
+}

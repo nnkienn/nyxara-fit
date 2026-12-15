@@ -35,23 +35,13 @@
 .fit-nutrition-day-dot { width: 5px; height: 5px; border-radius: 50%; }
 .fit-nutrition-days [data-logged="true"] .fit-nutrition-day-dot { background: var(--fit-primary); }
 .fit-nutrition-days [aria-pressed="true"][data-logged="true"] .fit-nutrition-day-dot { background: var(--fit-primaryText); }
-.fit-nutrition-date-picker { position: relative; }
-.fit-nutrition-date-picker summary {
+.fit-nutrition-date-picker {
   border-radius: 50%; --button-fill: var(--fit-surface); --button-text: var(--fit-text); --button-shadow: var(--icon-shadow);
 }
-.fit-nutrition-date-picker form {
-  position: absolute;
-  z-index: 4;
-  inset-block-start: calc(100% + .4rem);
-  inset-inline-end: 0;
-  min-width: 15rem;
-  padding: 1rem;
-  border-radius: 14px;
-  background: var(--fit-surface);
-}
+.fit-nutrition-calendar { flex: 0 0 100%; min-width: 0; padding: .5rem; }
 .fit-nutrition-grid, .fit-nutrition-day-content { display: grid; gap: var(--nutrition-space); min-width: 0; }
 /* nnkienn: các thẻ nhật ký dùng cùng cạnh và bóng với tổng quan */
-.fit-nutrition-card, .fit-weight-dialog, .fit-nutrition-date-picker form {
+.fit-nutrition-card, .fit-weight-dialog {
   border: 1px solid var(--panel-edge);
   box-shadow: var(--panel-shadow);
 }

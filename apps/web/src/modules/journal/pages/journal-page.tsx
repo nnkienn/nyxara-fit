@@ -1,20 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { apiData, FitApiError, formatPlanDate, shiftCalendarDay } from "@nyxara-fit/shared";
-import { browserApi, errorText } from "@/client/api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { formatPlanDate, shiftCalendarDay } from "@nyxara-fit/shared";
+import { errorText } from "@/client/api";
 import { NavIcon, Notice, Shell } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
-import { useRouter } from "@/i18n/navigation";
 import { SimpleMealJournal } from "../components/simple-meal-journal";
 import { NutritionSummary } from "../components/nutrition-summary";
 import { MealJournal } from "../components/meal-journal";
 import { WaterJournal } from "../components/water-journal";
 import { WeightJournal } from "../components/weight-journal";
-import { JournalSwitch } from "../components/journal-switch";
+import { JournalCalendar } from "../components/journal-calendar";
 import { DayNutritionNotice } from "../components/weekly-nutrition";
 import { loadActivityReport } from "../use-activity-report";
-import { useJournalProfile } from "../use-journal-profile";
+import { useJournalProfile, useJournalToday } from "../use-journal-profile";
 import { useMealCapture } from "../meal-capture";
 import { HabitTreeStrip } from "@/modules/today/components/habit-tree";
 import "../nutrition.css";
@@ -29,14 +28,13 @@ export function JournalPage() {
 // nnkienn: dùng ngày hiện tại do máy chủ xác định theo múi giờ của hồ sơ
 function StandardJournal({ profileId, sessionError, retry }: { profileId?: string; sessionError: string; retry: () => void }) {
   const { t, locale } = useFitCopy();
-  const router = useRouter();
+  const { today, error, retry: retryToday } = useJournalToday(profileId);
   const { photo } = useMealCapture();
-  const [today, setToday] = useState<string>();
   const [day, setDay] = useState<string>();
-  const [error, setError] = useState("");
-  const [attempt, setAttempt] = useState(0);
   const [mealLock, setMealLock] = useState<"busy" | "draft">();
   const [targetVersion, setTargetVersion] = useState(0);
+  const picker = useRef<HTMLButtonElement>(null);
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const [calendarEnd, setCalendarEnd] = useState<string>();
   const [loggedDays, setLoggedDays] = useState<ReadonlySet<string>>(new Set());
   const [calendarError, setCalendarError] = useState("");
@@ -50,20 +48,6 @@ function StandardJournal({ profileId, sessionError, retry }: { profileId?: strin
 
   // nnkienn: làm mới dấu nhật ký sau khi ghi hoặc xóa bữa ăn hay nước uống
   const refreshCalendar = useCallback(() => setLogVersion(version => version + 1), []);
-
-  useEffect(() => {
-    if (!profileId) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    setError("");
-    void browserApi.GET("/water-logs", { params: { query: { limit: 1 } }, signal }).then(apiData)
-      .then(current => { if (!signal.aborted) setToday(current.day); }).catch((failure: unknown) => {
-        if (signal.aborted) return;
-        if (failure instanceof FitApiError && failure.status === 401) router.replace("/login");
-        else setError(errorText(failure, t.error, t.offline));
-      });
-    return () => controller.abort();
-  }, [attempt, profileId, router, t.error, t.offline]);
 
   useEffect(() => {
     if (!profileId || !first || !end) return;
@@ -105,47 +89,32 @@ function StandardJournal({ profileId, sessionError, retry }: { profileId?: strin
     setEntry(undefined);
   }, [entry, selected]);
 
-  // nnkienn: nạp ngày mới khi người dùng xác nhận bộ lọc
-  function selectDay(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const value = new FormData(event.currentTarget).get("day");
-    if (mealLock || typeof value !== "string" || !value || !today || value > today) return;
-    showDay(value, event.currentTarget);
-  }
-
-  // nnkienn: đặt lại dải bảy ngày khi chọn mốc qua lịch
-  function showDay(value: string, form: HTMLFormElement) {
-    const picker = form.closest("details");
-    if (picker) {
-      picker.open = false;
-      picker.querySelector("summary")?.focus();
+  // nnkienn: trả tiêu điểm về nút lịch và chỉ đổi dải bảy ngày khi chọn ngày mới
+  function closeCalendar(value?: string) {
+    setCalendarOpen(false);
+    picker.current?.focus();
+    if (value && !mealLock) {
+      setDay(value);
+      setCalendarEnd(value);
     }
-    setDay(value);
-    setCalendarEnd(value);
   }
 
   return <Shell appChrome navigation={profileId ? "journal" : undefined} screen="nutrition">
     <div className="fit-nutrition">
-      <header className="fit-nutrition-header">
+      <header className="fit-nutrition-header" onKeyDown={event => {
+        if (calendarOpen && event.key === "Escape") closeCalendar();
+      }}>
         <h1>{t.journal.title}</h1>
-        {selected &&
-          <details className="fit-nutrition-date-picker">
-            <summary className="secondary icon-button" aria-label={t.journal.chooseDate}>
-              <NavIcon name="calendar" />
-            </summary>
-            <form className="flow" onSubmit={selectDay} key={selected}>
-              <label>{t.journal.date}<input name="day" type="date" max={today} defaultValue={selected} required disabled={!!mealLock} /></label>
-              <div className="actions">
-                <button className="button" disabled={!!mealLock}>{t.journal.load}</button>
-                {selected !== today && <button type="button" className="secondary" disabled={!!mealLock} onClick={event => {
-                  if (today && event.currentTarget.form) showDay(today, event.currentTarget.form);
-                }}>{t.dashboard.today}</button>}
-              </div>
-            </form>
-          </details>}
+        {selected && <button type="button" ref={picker} className="secondary icon-button fit-nutrition-date-picker"
+          aria-label={calendarOpen ? t.journal.cancel : t.journal.chooseDate} aria-expanded={calendarOpen}
+          disabled={!!mealLock && !calendarOpen} onClick={() => calendarOpen ? closeCalendar() : setCalendarOpen(true)}>
+          <NavIcon name={calendarOpen ? "close" : "calendar"} />
+        </button>}
+        {calendarOpen && selected && today && <div className="panel fit-nutrition-calendar">
+          <JournalCalendar anchor={selected} today={today} onSelect={closeCalendar} />
+        </div>}
       </header>
-      <JournalSwitch current="journal" />
-      {first && <div className="fit-nutrition-days" role="group" aria-label={t.journal.chooseDate}>
+      {!calendarOpen && first && <div className="fit-nutrition-days" role="group" aria-label={t.journal.chooseDate}>
         {Array.from({ length: 7 }, (_, index) => shiftCalendarDay(first, index)).map(date => {
           const formatted = new Date(`${date}T00:00:00Z`);
           const logged = loggedDays.has(date);
@@ -163,7 +132,7 @@ function StandardJournal({ profileId, sessionError, retry }: { profileId?: strin
         <button className="secondary" onClick={refreshCalendar}>{t.retry}</button></div>}
       {mealLock === "draft" && <Notice>{t.journal.discardMeal}</Notice>}
       {sessionError && <><Notice status="alert">{sessionError}</Notice><button className="secondary" onClick={retry}>{t.retry}</button></>}
-      {error && <><Notice status="alert">{error}</Notice><button className="secondary" onClick={() => setAttempt(current => current + 1)}>{t.retry}</button></>}
+      {error && <><Notice status="alert">{error}</Notice><button className="secondary" onClick={retryToday}>{t.retry}</button></>}
       {!selected && !error && !sessionError && <NutritionSummary title={t.journal.summary} compact loading /> }
       {selected && <div className="fit-nutrition-day-content" key={selected}>
         {selected !== today && profileId && <DayNutritionNotice key={logVersion} profileId={profileId} day={selected} />}

@@ -393,7 +393,7 @@ const english: InterfaceCopy = {
     weight: "Weight", weightValue: "Weight (kg)", weightEmpty: "You haven’t logged your weight yet.",
     weightSaved: "Weight saved.", saveWeight: "Save weight", confirmWeight: "Confirm weight", closeWeight: "Close weight entry", kg: "kg",
     weightConfirm: "Your previous weight was {weight} kg. Save {newWeight} kg for the selected date?",
-    date: "Date", load: "View date", save: "Save", edit: "Edit", remove: "Delete", cancel: "Cancel", more: "Show more",
+    date: "Date", save: "Save", edit: "Edit", remove: "Delete", cancel: "Cancel", more: "Show more",
     confirmDelete: "Would you like to delete this entry from your journal?",
     // nnkienn: điều hướng và số liệu báo cáo cá nhân
     reports: "Reports", nextPeriod: "Next period", reportWorkouts: "Planned workouts completed", reportSets: "Sets completed",
