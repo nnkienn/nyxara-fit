@@ -30,25 +30,34 @@ type WeekPlanProps = {
   readonly onChange: (plan: Plan | null, error?: string) => void;
 };
 
-// nnkienn: dải bảy ngày chia đều cả khi khung hẹp
+// nnkienn: dải bảy ngày chia đều và danh sách bài gọn theo hai thẻ tách bạch
 const ui = StyleSheet.create({
-  days: { flexDirection: "row", marginHorizontal: -10 },
-  day: { flex: 1, minWidth: 0, paddingVertical: 8, alignItems: "center", gap: 4, borderRadius: 40 },
+  wrap: { gap: 12 },
+  stripPanel: { padding: 10, borderRadius: 24, borderWidth: 1 },
+  days: { flexDirection: "row", gap: 4 },
+  day: { flex: 1, minWidth: 0, paddingVertical: 8, alignItems: "center", gap: 3, borderRadius: 14, borderWidth: 1.5, borderColor: "transparent" },
   dayLabel: { textAlign: "center", fontSize: 12, fontWeight: "600" },
-  legend: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 10 },
-  key: { flexDirection: "row", alignItems: "center", gap: 3 },
-  session: { gap: 10 },
-  card: { gap: 8, padding: 10, borderRadius: 12 },
-  itemHeader: { flexDirection: "row", gap: 8 },
-  itemDetails: { flex: 1 },
-  number: { minWidth: 28, height: 28, paddingHorizontal: 4, borderRadius: 14, textAlign: "center", fontVariant: ["tabular-nums"] },
-  link: { minHeight: 44, justifyContent: "center" },
+  dayCard: { borderRadius: 24, borderWidth: 1, overflow: "hidden" },
+  dayHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, paddingHorizontal: 16, paddingVertical: 14 },
+  dayPad: { paddingHorizontal: 16, paddingBottom: 12, gap: 10 },
+  resultBar: { flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 16, marginBottom: 12, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12 },
+  session: { gap: 0 },
+  itemsWrap: { borderTopWidth: 1 },
+  itemRow: { paddingHorizontal: 16, paddingVertical: 12, gap: 8 },
+  itemDivider: { borderTopWidth: 1 },
+  card: { gap: 8, padding: 12, borderRadius: 14 },
+  itemHeader: { flexDirection: "row", alignItems: "center", gap: 10 },
+  itemDetails: { flex: 1, gap: 2 },
+  number: { width: 32, height: 32, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  numberText: { fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  link: { minHeight: 36, justifyContent: "center" },
   actions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
   iconButton: { width: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
   editor: { gap: 8, padding: 10, borderRadius: 12 },
   chip: { minHeight: 44, maxWidth: "100%", borderRadius: 999, paddingHorizontal: 12 },
   field: { flexBasis: "45%", flexGrow: 1, gap: 4 },
   sets: { flexBasis: "100%" },
+  footer: { paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: 1 },
 });
 
 // nnkienn: dùng cùng bàn phím và nhãn khi chỉnh lịch và trước hiệp đầu
@@ -87,7 +96,7 @@ export function WeekPlan({ plan, profileId, today, initialDay, report, pullForwa
   const [notice, setNotice] = useState("");
   const writing = useRef(false);
   const number = new Intl.NumberFormat(locale);
-  const { days, legend } = workoutCalendar(plan, today, t, locale, report);
+  const { days } = workoutCalendar(plan, today, t, locale, report);
   const current = days.find(item => item.day === picked) ?? days.find(item => item.day === initialDay) ?? days[0];
   const { day: selected, session: selectedSession } = current;
   const [editingId, setEditingId] = useState<string>();
@@ -260,154 +269,164 @@ export function WeekPlan({ plan, profileId, today, initialDay, report, pullForwa
       (here.change.position === undefined || here.change.position === "add") ? here.change : undefined;
     const testID = `week-plan.${session.id}`;
     return <View style={ui.session}>
-      {session.editable && !editing && <Text style={styles.muted}>{copy.editHint}</Text>}
-      {session.day === today && session.status === "today" && !editing &&
-        <Button {...locked} title={t.workout.open} onPress={onToday} />}
-      {session.id === pullForwardId && !editing && <Button {...locked} title={t.workout.pullForward}
-        variant="secondary" onPress={() => void run(async () => {
-          const path = { profile_id: profileId, session_id: session.id };
-          onChange(await savePlanChange(nativeApi, { path, revision }, today));
-          onToday();
-        })} />}
-      {session.status === "ended" ? <Text style={styles.muted}>{t.workout.overviewTitles.ended}</Text>
-        : session.status === "missed" && session.can_reschedule ? <>
+      {((session.day === today && session.status === "today") || session.id === pullForwardId || session.status === "ended"
+        || (session.status === "missed" && session.can_reschedule)) && !editing && <View style={ui.dayPad}>
+        {session.day === today && session.status === "today" &&
+          <Button {...locked} title={t.workout.open} leadingIcon="play" onPress={onToday} />}
+        {session.id === pullForwardId && <Button {...locked} title={t.workout.pullForward}
+          variant="secondary" onPress={() => void run(async () => {
+            const path = { profile_id: profileId, session_id: session.id };
+            onChange(await savePlanChange(nativeApi, { path, revision }, today));
+            onToday();
+          })} />}
+        {session.status === "ended" && <Text style={styles.muted}>{t.workout.overviewTitles.ended}</Text>}
+        {session.status === "missed" && session.can_reschedule && <>
           <Text style={styles.muted}>{copy.missedHint}</Text>
           {sessionChoices ? renderChoices(sessionChoices) : <Button {...locked} title={copy.moveDay} variant="secondary"
             testID={`${testID}.move-button`} onPress={() => handlePreview(session)} />}
-        </> : session.status !== "skipped" && !session.editable && <Text style={styles.muted}>{copy.locked}</Text>}
-      {!!current.result && <Text style={styles.header}>{t.workout.scheduled}</Text>}
-      {session.items.map((item, index) => {
-        const exerciseId = item.exercise_id;
-        const pattern = t.plan.patterns[item.pattern];
-        const name = item.name_vi ?? pattern;
-        const mine = here?.kind === "choices" ? here.change.position === item.position ? here : undefined
-          : here?.position === item.position ? here : undefined;
-        const itemTestID = `${testID}.item-${item.position}`;
-        return <View key={item.position} style={[ui.card, { backgroundColor: theme.background }]}>
-          <View style={ui.itemHeader}>
-            <Text style={[styles.muted, ui.number, { color: theme.primaryStrong, backgroundColor: theme.soft }]}>
-              {number.format(index + 1)}
-            </Text>
-            <View style={ui.itemDetails}>
-              <Text style={[styles.muted, { color: theme.primaryStrong }]}>{pattern}</Text>
-              {exerciseId && <ButtonSurface {...locked} accessibilityRole="link" accessibilityLabel={name}
-                testID={`${itemTestID}.exercise-link`}
-                onPress={() => router.push({ pathname: "/exercise/[exerciseId]", params: { exerciseId } })}
-                style={ui.link}>
-                <Text style={styles.link}>{name}</Text>
-              </ButtonSurface>}
-              {exerciseId && <Text style={item.prescription ? styles.body : styles.muted}>{item.prescription ? doseLabel(t, number, item.prescription) : copy.noLoad}</Text>}
-              <Text style={styles.muted}>{item.explanation}</Text>
-            </View>
-          </View>
-          {editing && <View style={ui.actions} accessibilityLabel={copy.actionsFor.replace("{name}", name)}>
-            {exerciseId && !item.prescription?.hold_seconds && <Button {...locked} title={item.prescription ? copy.editLoad : t.workout.setReps} variant="secondary"
-              testID={`${itemTestID}.load-button`} onPress={() => handleOpenItem(session.id, item, "load")} />}
-            <Button {...locked} title={copy.replace} variant="secondary" testID={`${itemTestID}.replace-button`}
-              onPress={() => handlePreview(session, item.position)} />
-            <ButtonSurface {...locked} accessibilityLabel={`${copy.remove}, ${name}`}
-              testID={`${itemTestID}.remove-button`} onPress={() => handleOpenItem(session.id, item, "remove")}
-              style={[ui.iconButton, styles.destructive]} pressedStyle={styles.destructivePressed}>
-              <Icon name="trash" color={theme.danger} />
-            </ButtonSurface>
-            {session.items.length > 1 && <>
-              <ButtonSurface {...locked} disabled={busy || index === 0} accessibilityLabel={copy.moveUp.replace("{name}", name)}
-                testID={`${itemTestID}.up-button`} style={[ui.iconButton, styles.secondary]}
-                onPress={() => handleReorder(session, index, -1)}>
-                <Icon name="back" color={theme.text} style={{ transform: [{ rotate: "90deg" }] }} />
-              </ButtonSurface>
-              <ButtonSurface {...locked} disabled={busy || index === session.items.length - 1}
-                accessibilityLabel={copy.moveDown.replace("{name}", name)}
-                testID={`${itemTestID}.down-button`} style={[ui.iconButton, styles.secondary]}
-                onPress={() => handleReorder(session, index, 1)}>
-                <Icon name="back" color={theme.text} style={{ transform: [{ rotate: "-90deg" }] }} />
-              </ButtonSurface>
-            </>}
-          </View>}
-          {mine?.kind === "choices" && renderChoices(mine.change)}
-          {mine?.kind === "load" && <View style={editorStyle}>
-            <Text accessibilityRole="header" style={styles.header}>{copy.editLoad}</Text>
-            <LoadInputs values={mine.fields} busy={busy} onChange={fields => setPanel({ ...mine, fields })} />
-            {alert}
-            <View style={ui.actions}>
-              <Button {...locked} title={copy.save} testID={`${itemTestID}.save-button`} onPress={() => handleSaveLoad(mine)} />
-              <Button {...locked} title={t.security.cancel} variant="secondary" onPress={handleCancel} />
-            </View>
-          </View>}
-          {mine?.kind === "remove" && <View style={[ui.editor, styles.destructive]}>
-            <Text style={styles.body}>{copy.removeConfirm.replace("{name}", name)}</Text>
-            {alert}
-            <View style={ui.actions}>
-              <Button {...locked} title={copy.remove} variant="destructive"
-                testID={`${itemTestID}.confirm-remove-button`} onPress={() => handleRemove(mine)} />
-              <Button {...locked} title={copy.keep} variant="secondary" onPress={handleCancel} />
-            </View>
-          </View>}
-        </View>;
-      })}
-      {!editing && !here && (session.editable || session.can_undo_skip) && <Button {...locked} variant="secondary"
-        title={session.can_undo_skip ? copy.undoSkip : session.status === "today" ? copy.skipToday : copy.skipSession}
-        onPress={() => changeRest(session)} />}
-      {editing && sessionChoices && renderChoices(sessionChoices)}
-      {editing && <View style={ui.actions}>
-        <Button {...locked} title={copy.add} leadingIcon="plus" variant="secondary" testID={`${testID}.add-button`}
-          onPress={() => handlePreview(session, "add")} />
-        {session.can_reschedule && <Button {...locked} title={copy.move} variant="secondary" testID={`${testID}.move-button`}
-          onPress={() => handlePreview(session)} />}
+        </>}
       </View>}
+      <View style={[ui.itemsWrap, { borderTopColor: theme.surfaceBorder }]}>
+        {session.items.map((item, index) => {
+          const exerciseId = item.exercise_id;
+          const pattern = t.plan.patterns[item.pattern];
+          const name = item.name_vi ?? pattern;
+          const mine = here?.kind === "choices" ? here.change.position === item.position ? here : undefined
+            : here?.position === item.position ? here : undefined;
+          const itemTestID = `${testID}.item-${item.position}`;
+          return <View key={item.position} style={[ui.itemRow, index > 0 && [ui.itemDivider, { borderTopColor: theme.surfaceBorder }]]}>
+            <View style={ui.itemHeader}>
+              <View style={[ui.number, exerciseId ? { backgroundColor: theme.accent }
+                : { backgroundColor: theme.background, borderWidth: 1, borderColor: theme.surfaceBorder }]}>
+                <Text style={[ui.numberText, { color: exerciseId ? theme.accentText : theme.muted }]}>
+                  {number.format(index + 1)}
+                </Text>
+              </View>
+              <View style={ui.itemDetails}>
+                <Text style={[ui.dayLabel, { textAlign: "left", color: theme.muted }]}>{pattern}</Text>
+                {exerciseId ? <ButtonSurface {...locked} accessibilityRole="link" accessibilityLabel={name}
+                  testID={`${itemTestID}.exercise-link`}
+                  onPress={() => router.push({ pathname: "/exercise/[exerciseId]", params: { exerciseId } })}
+                  style={ui.link}>
+                  <Text style={[styles.body, { fontWeight: "700", color: theme.text }]}>{name}</Text>
+                </ButtonSurface> : <Text style={styles.muted}>{item.explanation}</Text>}
+                {exerciseId && <Text style={item.prescription ? [styles.muted, { color: theme.primaryStrong, fontWeight: "600" }] : styles.muted}>
+                  {item.prescription ? doseLabel(t, number, item.prescription) : copy.noLoad}
+                </Text>}
+              </View>
+              {exerciseId && !editing && <Icon name="forward" size={18} color={theme.muted} />}
+            </View>
+            {editing && <View style={ui.actions} accessibilityLabel={copy.actionsFor.replace("{name}", name)}>
+              {exerciseId && !item.prescription?.hold_seconds && <Button {...locked} title={item.prescription ? copy.editLoad : t.workout.setReps} variant="secondary"
+                testID={`${itemTestID}.load-button`} onPress={() => handleOpenItem(session.id, item, "load")} />}
+              <Button {...locked} title={copy.replace} variant="secondary" testID={`${itemTestID}.replace-button`}
+                onPress={() => handlePreview(session, item.position)} />
+              <ButtonSurface {...locked} accessibilityLabel={`${copy.remove}, ${name}`}
+                testID={`${itemTestID}.remove-button`} onPress={() => handleOpenItem(session.id, item, "remove")}
+                style={[ui.iconButton, styles.destructive]} pressedStyle={styles.destructivePressed}>
+                <Icon name="trash" color={theme.danger} />
+              </ButtonSurface>
+              {session.items.length > 1 && <>
+                <ButtonSurface {...locked} disabled={busy || index === 0} accessibilityLabel={copy.moveUp.replace("{name}", name)}
+                  testID={`${itemTestID}.up-button`} style={[ui.iconButton, styles.secondary]}
+                  onPress={() => handleReorder(session, index, -1)}>
+                  <Icon name="back" color={theme.text} style={{ transform: [{ rotate: "90deg" }] }} />
+                </ButtonSurface>
+                <ButtonSurface {...locked} disabled={busy || index === session.items.length - 1}
+                  accessibilityLabel={copy.moveDown.replace("{name}", name)}
+                  testID={`${itemTestID}.down-button`} style={[ui.iconButton, styles.secondary]}
+                  onPress={() => handleReorder(session, index, 1)}>
+                  <Icon name="back" color={theme.text} style={{ transform: [{ rotate: "-90deg" }] }} />
+                </ButtonSurface>
+              </>}
+            </View>}
+            {mine?.kind === "choices" && renderChoices(mine.change)}
+            {mine?.kind === "load" && <View style={editorStyle}>
+              <Text accessibilityRole="header" style={styles.header}>{copy.editLoad}</Text>
+              <LoadInputs values={mine.fields} busy={busy} onChange={fields => setPanel({ ...mine, fields })} />
+              {alert}
+              <View style={ui.actions}>
+                <Button {...locked} title={copy.save} testID={`${itemTestID}.save-button`} onPress={() => handleSaveLoad(mine)} />
+                <Button {...locked} title={t.security.cancel} variant="secondary" onPress={handleCancel} />
+              </View>
+            </View>}
+            {mine?.kind === "remove" && <View style={[ui.editor, styles.destructive]}>
+              <Text style={styles.body}>{copy.removeConfirm.replace("{name}", name)}</Text>
+              {alert}
+              <View style={ui.actions}>
+                <Button {...locked} title={copy.remove} variant="destructive"
+                  testID={`${itemTestID}.confirm-remove-button`} onPress={() => handleRemove(mine)} />
+                <Button {...locked} title={copy.keep} variant="secondary" onPress={handleCancel} />
+              </View>
+            </View>}
+          </View>;
+        })}
+      </View>
+      {editing && sessionChoices && <View style={ui.dayPad}>{renderChoices(sessionChoices)}</View>}
+      {editing && <View style={[ui.footer, { borderTopColor: theme.surfaceBorder }]}>
+        <View style={ui.actions}>
+          <Button {...locked} title={copy.add} leadingIcon="plus" variant="secondary" testID={`${testID}.add-button`}
+            onPress={() => handlePreview(session, "add")} />
+          {session.can_reschedule && <Button {...locked} title={copy.move} variant="secondary" testID={`${testID}.move-button`}
+            onPress={() => handlePreview(session)} />}
+        </View>
+      </View>}
+      {!editing && !here && (session.editable || session.can_undo_skip || (session.status !== "skipped" && !session.editable)) && (
+        <View style={[ui.footer, { borderTopColor: theme.surfaceBorder, backgroundColor: theme.background }]}>
+          {session.status !== "skipped" && !session.editable ? <Text style={styles.muted}>{copy.locked}</Text>
+            : <Button {...locked} variant="secondary"
+              title={session.can_undo_skip ? copy.undoSkip : session.status === "today" ? copy.skipToday : copy.skipSession}
+              onPress={() => changeRest(session)} />}
+        </View>
+      )}
     </View>;
   }
 
-  return <View style={styles.panel} accessibilityState={{ busy }}>
-    <View style={styles.row}>
-      <Text accessibilityRole="header" style={styles.header}>{t.plan.title}</Text>
-      <Text style={styles.muted}>{t.workout.dayPicker}</Text>
-    </View>
-    <View style={ui.days} accessibilityRole="tablist" accessibilityLabel={t.dashboard.weekDays}>
-      {days.map(({ day, weekday, number, session, heading, label, icon }) => {
-        const active = day === selected;
-        const color = active ? theme.primaryText : theme.text;
-        return <ButtonSurface key={day} {...locked} accessibilityRole="tab" accessibilityState={{ selected: active }}
-          accessibilityLabel={`${heading}, ${label}`}
-          testID={session ? `week-plan.${session.id}.expand-button` : undefined}
-          style={[ui.day, active && { backgroundColor: theme.primary }]}
-          onPress={() => { handleCancel(); setEditingId(undefined); setPicked(day); setNotice(""); }}>
-          <Text style={[ui.dayLabel, { color }]}>{weekday}</Text>
-          <Text style={[styles.body, { color, fontWeight: "700", textDecorationLine: day === today ? "underline" : "none" }]}>{number}</Text>
-          <Icon name={icon} size={18} color={active ? color : icon === "workout" ? theme.primary : icon === "check" ? theme.waterStrong : theme.muted} />
-        </ButtonSurface>;
-      })}
-    </View>
-    <View style={ui.legend} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {Array.from(legend, ([icon, label]) => <View key={icon} style={ui.key}>
-        <Icon name={icon} size={16} color={theme.muted} />
-        <Text style={[ui.dayLabel, { color: theme.muted }]}>{label}</Text>
-      </View>)}
+  return <View style={ui.wrap} accessibilityState={{ busy }}>
+    <View style={[ui.stripPanel, { backgroundColor: theme.surface, borderColor: theme.surfaceBorder }]}>
+      <View style={ui.days} accessibilityRole="tablist" accessibilityLabel={t.dashboard.weekDays}>
+        {days.map(({ day, weekday, number, session, heading, label, icon }) => {
+          const active = day === selected;
+          const color = active ? theme.primaryText : theme.text;
+          return <ButtonSurface key={day} {...locked} accessibilityRole="tab" accessibilityState={{ selected: active }}
+            accessibilityLabel={`${heading}, ${label}`}
+            testID={session ? `week-plan.${session.id}.expand-button` : undefined}
+            style={[ui.day, { backgroundColor: theme.background }, day === today && !active && { borderColor: theme.primary }, active && { backgroundColor: theme.primary, borderColor: theme.primary }]}
+            onPress={() => { handleCancel(); setEditingId(undefined); setPicked(day); setNotice(""); }}>
+            <Text style={[ui.dayLabel, { color: active ? color : theme.muted }]}>{weekday}</Text>
+            <Text style={[styles.body, { color, fontWeight: "700" }]}>{number}</Text>
+            <Icon name={icon} size={16} color={active ? color : icon === "workout" ? theme.primaryStrong : icon === "check" ? theme.waterStrong : theme.muted} />
+          </ButtonSurface>;
+        })}
+      </View>
     </View>
     {!activePanel && alert}
     {notice ? <Notice text={notice} /> : null}
     {busy && <Notice text={t.loading} />}
-    <View style={[ui.actions, { justifyContent: "space-between" }]}>
-      <View>
-        <Text accessibilityRole="header" style={styles.header}>{current.heading}</Text>
-        <Text style={styles.muted}>{current.label}</Text>
+    <View style={[ui.dayCard, { backgroundColor: theme.surface, borderColor: theme.surfaceBorder }]}>
+      <View style={ui.dayHead}>
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Text accessibilityRole="header" style={styles.header}>{current.heading}</Text>
+          <Text style={styles.muted}>{current.label}</Text>
+        </View>
+        {selectedSession?.editable && <Button {...locked} title={editing ? copy.finish : copy.editSession}
+          variant={editing ? "primary" : "secondary"}
+          onPress={() => { handleCancel(); setEditingId(editing ? undefined : selectedSession.id); }} />}
       </View>
-      {selectedSession?.editable && <Button {...locked} title={editing ? copy.finish : copy.editSession}
-        variant={editing ? "primary" : "secondary"}
-        onPress={() => { handleCancel(); setEditingId(editing ? undefined : selectedSession.id); }} />}
+      {!!current.result && <View style={[ui.resultBar, { backgroundColor: theme.waterSurface }]} accessibilityLiveRegion="polite">
+        <Icon name="check" size={16} color={theme.waterStrong} />
+        <Text style={[styles.body, { color: theme.waterStrong, fontWeight: "600", flex: 1 }]}>{t.workout.dayResult}: {current.result}</Text>
+      </View>}
+      {selectedSession ? renderSession(selectedSession)
+        : <View style={ui.dayPad}><Text style={styles.muted}>{copy.restHint}</Text></View>}
     </View>
-    {!!current.result && <View style={[ui.card, { backgroundColor: theme.waterSurface }]} accessibilityLiveRegion="polite">
-      <Text style={[styles.body, { fontWeight: "700", color: theme.waterStrong }]}>{t.workout.dayResult}</Text>
-      <Text style={styles.body}>{current.result}</Text>
-    </View>}
-    {selectedSession ? renderSession(selectedSession) : <Text style={styles.muted}>{copy.restHint}</Text>}
-    {!!plan.load_changes?.length && <>
+    {!!plan.load_changes?.length && <View style={styles.panel}>
       <Text accessibilityRole="header" style={styles.header}>{t.workout.changes}</Text>
       {plan.load_changes.map(change => <View key={change.exercise_id} style={styles.divider}>
         <Text style={styles.header}>{change.name_vi}</Text>
         <Text style={styles.body}>{changeLabel(t, number, change)}</Text>
         <Text style={styles.muted}>{change.decision.reason}</Text>
       </View>)}
-    </>}
+    </View>}
   </View>;
 }

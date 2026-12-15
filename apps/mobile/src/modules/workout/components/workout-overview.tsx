@@ -10,6 +10,7 @@ import { FitTopBar } from "@/components/navigation/fit-top-bar";
 import { Button, ButtonSurface, Icon, Notice, Screen } from "@/components/ui/primitives";
 import { Text } from "@/components/ui/typography";
 import { fitMascot } from "@/modules/health/components/fit-mascot-activity";
+import { RestDayArt } from "@/modules/home/components/home-overview";
 import type { useWorkout } from "../hooks/use-workout";
 import { FreeActivity } from "./free-activity";
 import { WeekPlan } from "./week-plan";
@@ -62,32 +63,41 @@ export function WorkoutOverview({ model, workout, updateWeekPlan, completionDeta
           {([[false, t.dashboard.today], [true, copy.wholeWeek]] as const).map(([value, label]) => <ButtonSurface key={label}
             accessibilityRole="tab" accessibilityState={{ selected: week === value }}
             onPress={() => selectWeek(value)}
-            style={[ui.segmentItem, week === value && styles.controlSelected]} pressedStyle={styles.controlSelected}>
+            style={[ui.segmentItem, week === value && ui.segmentItemActive]} pressedStyle={ui.segmentItemActive}>
             <Text style={[ui.segmentText, week === value && ui.segmentTextActive]}>{label}</Text>
           </ButtonSurface>)}
         </View>
         {error ? <Notice text={error} alert /> : null}
         {notice ? <Notice text={notice} /> : null}
-        {!week && !completionDetails && <View style={ui.hero}>
+        {!week && !completionDetails && <View style={status === "rest_day" ? ui.heroRest : ui.hero}>
           {heroPhoto && <Image source={heroPhoto} resizeMode="cover" style={ui.heroImage} accessible={false} />}
           <View style={ui.heroRow}>
             <View style={ui.heroCopy}>
               {ready ? <>
                 <Text style={styles.muted}>{formatPlanDate(workout.day, locale)}</Text>
-                <Text accessibilityRole="header" style={styles.title}>{copy.title}</Text>
+                <Text accessibilityRole="header" style={styles.title}>{copy.sessionPosition.replace("{number}", number.format(ready.session_number))
+                  .replace("{total}", number.format(ready.session_count))}</Text>
                 {status === "ended" && <Text style={styles.body}>{copy.restartHint}</Text>}
                 <View style={ui.tags}>
-                  <Text style={ui.tag}>{copy.sessionPosition.replace("{number}", number.format(ready.session_number))
-                    .replace("{total}", number.format(ready.session_count))}</Text>
+                  <Text style={ui.tag}>{exerciseCount}</Text>
                   <Text style={[ui.tag, ui.skyTag]}>{t.profileForm.settings[ready.setting]}</Text>
                 </View>
               </> : <>
                 <Text style={styles.muted}>{formatPlanDate(workout.day, locale)}</Text>
                 <Text accessibilityRole="header" style={styles.header}>{overviewTitle}</Text>
-                {status === "no_plan" && <Button title={t.plan.create} onPress={() => router.dismissTo("/")} />}
+                {status === "rest_day" && <Text style={styles.muted}>{t.planEdit.restHint}</Text>}
+                {status === "no_plan" && <Text style={styles.muted}>{copy.noPlan}</Text>}
+                {status === "no_exercises" && <Text style={styles.muted}>{copy.noExercises}</Text>}
+                <View style={ui.heroAction}>
+                  {status === "no_plan"
+                    ? <Button title={t.plan.create} onPress={() => router.dismissTo("/")} />
+                    : <Button title={copy.wholeWeek} variant="secondary" leadingIcon="calendar" onPress={() => selectWeek(true)} />}
+                </View>
               </>}
             </View>
-            {!heroPhoto && <Image source={fitMascot} style={ui.heroMascot} accessible={false} />}
+            {!heroPhoto && (status === "rest_day"
+              ? <View style={ui.restArt} accessible={false}><RestDayArt /></View>
+              : <Image source={fitMascot} style={ui.heroMascot} accessible={false} />)}
           </View>
         </View>}
         {week && !!weekChangeError && <Notice text={weekChangeError} alert />}
@@ -101,32 +111,45 @@ export function WorkoutOverview({ model, workout, updateWeekPlan, completionDeta
             <Button title={t.plan.create} onPress={() => router.dismissTo("/")} /></View> : <Notice text={t.loading} />}
           {progress.report && <FreeActivity report={progress.report} onChange={progress.retry} />}
         </> : <>
-          {ready && <View style={ui.list}>
-            <Text style={styles.muted}>{copy.guideHint}</Text>
-            {ready.exercises.map((item, index) =>
-              <ButtonSurface key={`${item.exercise_id}-${index}`} accessibilityRole="link" style={ui.exercise}
-                pressedStyle={ui.exercisePressed}
-                onPress={() => router.push({ pathname: "/exercise/[exerciseId]", params: { exerciseId: item.exercise_id } })}>
-                <View style={ui.thumbnail}>
-                  {item.image_url && apiUrl ? <Image source={{ uri: apiUrl + item.image_url }} style={ui.thumbnailImage} accessible={false} />
-                    : <Icon name="workout" color={theme.primaryStrong} />}
-                  <View style={ui.badge}><Text style={ui.badgeText}>{number.format(index + 1)}</Text></View>
-                </View>
-                <View style={{ flex: 1, gap: 6, alignItems: "flex-start" }}>
-                  <Text style={ui.exerciseName}>{item.name_vi}</Text>
-                  {renderDose(item.prescription)}
-                </View>
-                <Icon name="back" size={18} color={theme.muted} style={{ transform: [{ rotate: "180deg" }] }} />
-              </ButtonSurface>)}
+          {ready && <View style={ui.queueCard}>
+            <View style={ui.queueHead}>
+              <View style={ui.queueTitleWrap}>
+                <Text accessibilityRole="header" style={ui.queueTitle}>{copy.scheduled}</Text>
+                <Text style={styles.muted}>{copy.guideHint}</Text>
+              </View>
+              <View style={ui.queueCount} accessibilityLabel={exerciseCount}>
+                <Text style={ui.queueCountText}>{number.format(ready.exercises.length)}</Text>
+              </View>
+            </View>
+            <View style={ui.queueList}>
+              {ready.exercises.map((item, index) =>
+                <ButtonSurface key={`${item.exercise_id}-${index}`} accessibilityRole="link"
+                  style={[ui.exerciseRow, index > 0 && ui.queueRowDivider]}
+                  pressedStyle={ui.exercisePressed}
+                  onPress={() => router.push({ pathname: "/exercise/[exerciseId]", params: { exerciseId: item.exercise_id } })}>
+                  <View style={ui.thumbnail}>
+                    {item.image_url && apiUrl ? <Image source={{ uri: apiUrl + item.image_url }} style={ui.thumbnailImage} accessible={false} />
+                      : <Icon name="workout" color={theme.primaryStrong} />}
+                    <View style={ui.badge}><Text style={ui.badgeText}>{number.format(index + 1)}</Text></View>
+                  </View>
+                  <View style={{ flex: 1, gap: 6, alignItems: "flex-start" }}>
+                    <Text style={ui.exerciseName}>{item.name_vi}</Text>
+                    {renderDose(item.prescription)}
+                  </View>
+                  <Icon name="forward" size={18} color={theme.muted} />
+                </ButtonSurface>)}
+            </View>
           </View>}
           {completionDetails}
           <FreeActivity key={workout.day} today={workout.day} />
-          {next && <ButtonSurface accessibilityRole="button" style={ui.exercise} pressedStyle={ui.exercisePressed}
+          {next && <ButtonSurface accessibilityRole="button" style={ui.nextCard} pressedStyle={ui.exercisePressed}
             onPress={() => selectWeek(true, next.day)}>
-            <Icon name="calendar" color={theme.primaryStrong} />
-            <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 4 }}>
-              <Text style={styles.body}>{copy.nextWorkout}</Text>
-              <Text style={ui.trackLabel}>{formatPlanDate(next.day, locale)}</Text>
+            <View style={ui.nextIcon} accessible={false}>
+              <Icon name="calendar" size={19} color={theme.primaryStrong} />
+            </View>
+            <View style={ui.nextCopy}>
+              <Text style={ui.nextLabel}>{copy.nextWorkout}</Text>
+              <Text style={ui.nextDate}>{formatPlanDate(next.day, locale)}</Text>
             </View>
             <Icon name="forward" size={18} color={theme.muted} />
           </ButtonSurface>}
