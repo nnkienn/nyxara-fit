@@ -209,6 +209,7 @@ const english: InterfaceCopy = {
     aiSaved: "Your AI preference was saved.",
     reminders: {
       changed: "Settings changed on another device. Check which device is receiving reminders.",
+      weeklyRecap: "Look back on last week with Fit",
       title: "Notifications", workout: "Workout reminders", time: "Reminder time", days: "Reminder days",
       hint: "Only for planned workouts you haven’t started. At most once a day on one device.",
       intro: "Would you like reminders on workout days?",

@@ -229,6 +229,7 @@ export const standard = {
     aiSaved: "Đã lưu lựa chọn AI của bạn.",
     reminders: {
       changed: "Cài đặt đã thay đổi trên thiết bị khác. Hãy kiểm tra lại máy nhận.",
+      weeklyRecap: "Xem lại tuần vừa qua cùng Fit",
       title: "Thông báo", workout: "Nhắc tập", time: "Giờ nhắc", days: "Ngày nhận",
       hint: "Chỉ nhắc khi có buổi chưa bắt đầu. Tối đa một lần mỗi ngày trên một thiết bị.",
       intro: "Bạn muốn Fit nhắc vào ngày có lịch tập?",

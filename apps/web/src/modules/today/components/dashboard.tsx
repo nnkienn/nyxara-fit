@@ -212,6 +212,10 @@ export function Dashboard({ profileId, goal, caution, error }: {
           </> : <span className="fit-skeleton fit-water-skeleton" role="status"><span className="sr-only">{t.loading}</span></span>}
         </Link>}
       </div>
+      {report?.weekly_recap_day && <Link className="secondary"
+        href={"/app/reports?period=week&day=" + report.weekly_recap_day}>
+        {t.settings.reminders.weeklyRecap}<NavIcon name="forward" />
+      </Link>}
     </div>
   </div>;
 }
