@@ -1,5 +1,6 @@
 "use client";
 
+import { Link } from "@/i18n/navigation";
 import { useFitCopy } from "@/i18n/copy";
 import { FitMascotActivity } from "./fit-mascot-activity";
 
@@ -16,5 +17,6 @@ export function PlanBuildStatus({ onOpen }: { onOpen?: () => void }) {
     {onOpen
       ? <button className="button" onClick={onOpen}>{t.setup.openPlan}</button>
       : <div className="fit-skeleton plan-build-track" aria-hidden="true" />}
+    {complete && <Link className="secondary" href="/account?edit=notifications">{t.settings.reminders.intro}</Link>}
   </section>;
 }

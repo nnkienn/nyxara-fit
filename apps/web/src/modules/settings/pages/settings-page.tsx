@@ -12,6 +12,7 @@ import { useFitPage } from "@/modules/today/hooks/use-fit-page";
 import { BillingPlan } from "../components/billing-plan";
 import { MyData } from "../components/my-data";
 import { SettingsOverview } from "../components/settings-overview";
+import { ReminderSettings } from "@/modules/notifications/pages/reminder-settings";
 import { UserMemorySettings } from "../components/user-memory";
 import { settingsSection, settingsSections } from "../settings-section";
 
@@ -58,6 +59,10 @@ export default function SettingsPage() {
       description = t.startingGoal.question;
       body = <StartingGoal key={profile.id} simple={simple} editing current={status.starting_goal}
         busy={busy} error={error} onSave={saveStartingGoal} />;
+      break;
+    case "notifications":
+      title = t.settings.reminders.title;
+      body = <ReminderSettings key={profile.id} profile={profile.id} simple={simple} />;
       break;
     case "memory":
       title = t.memory.title;

@@ -26,3 +26,5 @@ export { profileWizardSteps, profileFieldLabels, profileChoices, profileDraft, p
 export { treeApple, treeArt, treeBurst, treeCan, treeDone, treeDrops, treeViewBox, type TreeMood, type TreeShape } from "./habit-tree-art";
 export { habitTreeStripLine, habitTreeView, weeklyGardenView } from "./habit-tree-view";
 export { fitIcons, type FitIconName } from "./icons";
+export { reminderForm, validReminder, reminderSummary, reminderActions,
+  type ReminderView, type ReminderForm, type ReminderAction } from "./reminders";
