@@ -8,7 +8,7 @@ import { nativeApi, nativeError } from "@/client/api";
 import { deleteAccount } from "@/modules/auth/services/auth";
 import { Button, Notice, Screen, useFitStyles } from "@/components/ui/primitives";
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";
-import { availableProviders, deleteWithProvider, type Provider } from "@/modules/auth/services/provider-login";
+import { availableProviders, deleteWithProvider, usesNativeApple, type Provider } from "@/modules/auth/services/provider-login";
 
 // nnkienn: mở luồng xóa và xác thực lại ngay trong ứng dụng
 export default function DeleteAccountScreen() {
@@ -59,7 +59,7 @@ export default function DeleteAccountScreen() {
     } catch (failure) {
       setError(nativeError(failure, t));
     } finally {
-      if (provider === "google") router.dismissTo("/delete-account");
+      if (provider && !usesNativeApple(provider)) router.dismissTo("/delete-account");
       setBusy(false);
     }
   }
@@ -100,7 +100,8 @@ export default function DeleteAccountScreen() {
               onPress={() => confirm()} disabled={busy || !password || (requiresCode && code.trim().length < 6)} />}
             {providers.map((provider) => <Button key={provider} variant="secondary"
               icon={provider === "google" ? require("../../../../../../packages/shared/assets/sign-in-google.png")
-                : require("../../../../../../packages/shared/assets/sign-in-apple.png")}
+                : provider === "apple" ? require("../../../../../../packages/shared/assets/sign-in-apple.png")
+                : undefined}
               title={t.security.continueWith + " " + t.security[provider]}
               onPress={() => confirm(provider)} disabled={busy || (requiresCode && code.trim().length < 6)} />)}
           </>}

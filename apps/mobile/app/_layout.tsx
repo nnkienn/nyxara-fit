@@ -1,7 +1,11 @@
 import { useReminders } from "@/modules/notifications/hooks/use-reminders";
 import { Stack } from "expo-router";
 import { useFonts } from "expo-font";
+import * as WebBrowser from "expo-web-browser";
 import { View } from "react-native";
+
+// nnkienn: đóng phiên trình duyệt OAuth sạch sẽ trên cả iOS và Android sau khi quay lại app
+WebBrowser.maybeCompleteAuthSession();
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LanguageProvider, LanguageSwitch, useLanguage } from "@/components/localization/language";
 import { AppearanceProvider, useFitAppearance } from "@/components/ui/appearance";

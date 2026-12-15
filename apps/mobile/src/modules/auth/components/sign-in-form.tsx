@@ -2,18 +2,36 @@ import { useLanguage } from "@/components/localization/language";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
 import { useFitAppearance } from "@/components/ui/appearance";
 import { Text, TextInput } from "@/components/ui/typography";
 import { apiData, FitApiError } from "@nyxara-fit/shared";
 import { mobileHeaders, nativeError, publicApi } from "@/client/api";
-import { Button, Notice, useFitStyles } from "@/components/ui/primitives";
+import { Button, ButtonSurface, Notice, useFitStyles } from "@/components/ui/primitives";
+import { LegalLinks } from "@/modules/health/components/legal-links";
 import { confirmMfa, login } from "../services/auth";
-import { availableProviders, loginProvider, type Provider } from "../services/provider-login";
+import { availableProviders, loginProvider, usesNativeApple, type Provider } from "../services/provider-login";
 
 type Mode = "login" | "register" | "forgot";
 
-// nnkienn: dùng cùng các bước xác thực trên app với bàn phím và autofill theo loại ô nhập
+// nnkienn: nút Facebook đúng màu nhận diện, dùng OAuth trình duyệt hệ thống nên không kích hoạt ATT
+function FacebookButton({ title, disabled, onPress }: { title: string; disabled: boolean; onPress: () => void }) {
+  const styles = useFitStyles();
+  return <ButtonSurface disabled={disabled} onPress={onPress} accessibilityLabel={title}
+    style={[styles.button, { backgroundColor: "#1877F2", borderWidth: 1.5, borderColor: "#1877F2" }]}
+    pressedStyle={{ backgroundColor: "#1464CC" }}>
+    <View style={{ width: 24, height: 24, borderRadius: 5, backgroundColor: "#fff", alignItems: "center", justifyContent: "center" }}
+      accessible={false} importantForAccessibility="no">
+      <Svg width={18} height={18} viewBox="0 0 24 24">
+        <Path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.8 1.4-3.8 3.9v2.3H8v3h2.5V21h3z" fill="#1877F2" />
+      </Svg>
+    </View>
+    <Text style={[styles.buttonText, { color: "#fff" }]}>{title}</Text>
+  </ButtonSurface>;
+}
+
+// nnkienn: dùng cùng các bước xác thực trên app với bàn phím, autofill và liên kết pháp lý trước đăng nhập
 export function SignInForm({ onSignedIn, checkingSession, sessionError, initialMode = "login" }: {
   onSignedIn: () => Promise<void>;
   checkingSession: boolean;
@@ -28,6 +46,7 @@ export function SignInForm({ onSignedIn, checkingSession, sessionError, initialM
   const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [legalAccepted, setLegalAccepted] = useState(false);
   const [registration, setRegistration] = useState<string>();
   const [challenge, setChallenge] = useState<string>();
   const [code, setCode] = useState("");
@@ -48,6 +67,7 @@ export function SignInForm({ onSignedIn, checkingSession, sessionError, initialM
     setChallenge(undefined);
     setPassword("");
     setCode("");
+    setLegalAccepted(false);
     setError("");
     setNotice("");
   }
@@ -104,17 +124,17 @@ export function SignInForm({ onSignedIn, checkingSession, sessionError, initialM
     }
   }
 
-  // nnkienn: giữ nút Apple native và dùng lại bước nhập mã xác thực
+  // nnkienn: giữ nút Apple native chuẩn Apple HIG trên iOS và hỗ trợ đầy đủ Google, Facebook, Apple Web
   async function signInProvider(provider: Provider) {
     setBusy(true);
     setError("");
     try {
       const result = await loginProvider(provider, inviteCode);
-      if (provider === "google") router.dismissTo("/");
+      if (!usesNativeApple(provider)) router.dismissTo("/");
       if (result) setChallenge(result);
       else if (result !== null) await onSignedIn();
     } catch (failure) {
-      if (provider === "google") router.dismissTo("/");
+      if (!usesNativeApple(provider)) router.dismissTo("/");
       setError(nativeError(failure, t));
     } finally {
       setBusy(false);
@@ -129,7 +149,7 @@ export function SignInForm({ onSignedIn, checkingSession, sessionError, initialM
   const caption = challenge ? t.security.twoFactorPrompt : registration ? t.verificationDescription
     : mode === "login" ? t.entry.securityIntro : mode === "register" ? t.entry.registerIntro : "";
   const canSubmit = enteringCode ? (registration ? /^[0-9]{6}$/.test(code) : code.trim().length >= 6)
-    : Boolean(email.trim()) && (mode === "forgot" || password.length >= (mode === "register" ? 8 : 1));
+    : Boolean(email.trim()) && (mode === "forgot" || (password.length >= (mode === "register" ? 8 : 1) && (mode !== "register" || legalAccepted)));
   return <>
     {loginForm && <View style={styles.welcome}>
       <Text style={styles.welcomeTitle}>{t.entry.headline} {t.entry.headlineAccent}</Text>
@@ -156,6 +176,13 @@ export function SignInForm({ onSignedIn, checkingSession, sessionError, initialM
             maxLength={128} value={password} onChangeText={setPassword} editable={!busy} style={styles.input} />
           {mode === "register" && <Text style={styles.muted}>{t.passwordHint}</Text>}
         </>}
+        {mode === "register" && <ButtonSurface accessibilityRole="checkbox"
+          accessibilityState={{ checked: legalAccepted, disabled: busy }}
+          accessibilityLabel={t.entry.legalAccept} disabled={busy}
+          onPress={() => setLegalAccepted(value => !value)}
+          style={[styles.button, styles.secondary, legalAccepted && styles.controlSelected, { justifyContent: "flex-start" }]}>
+          <Text style={styles.body}>{legalAccepted ? "☑ " : "☐ "}{t.entry.legalAccept}</Text>
+        </ButtonSurface>}
       </>}
       {error ? <Notice text={error} alert /> : null}
       {notice ? <Notice text={notice} /> : null}
@@ -167,18 +194,27 @@ export function SignInForm({ onSignedIn, checkingSession, sessionError, initialM
       {loginForm && <>
         <Button title={t.register} variant="secondary" disabled={busy} onPress={() => switchMode("register")} />
         <Button title={t.security.forgotPassword} variant="secondary" disabled={busy} onPress={() => switchMode("forgot")} />
-        <Button title={t.security.continueWith + " " + t.security.google}
-          icon={require("../../../../../../packages/shared/assets/sign-in-google.png")}
-          variant="secondary" disabled={busy || !providers?.includes("google")} onPress={() => signInProvider("google")} />
-        {providers?.includes("apple") && !busy ? <AppleAuthentication.AppleAuthenticationButton
-          buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
-          buttonStyle={dark ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-          cornerRadius={theme.buttonRadius} style={{ width: "100%", height: theme.buttonHeight }} onPress={() => void signInProvider("apple")} />
+        {providers?.includes("apple") && (Platform.OS === "ios"
+          ? <View pointerEvents={busy ? "none" : "auto"} style={busy ? { opacity: 0.6 } : undefined}>
+            <AppleAuthentication.AppleAuthenticationButton
+              buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
+              buttonStyle={dark ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+              cornerRadius={theme.buttonRadius} style={{ width: "100%", height: theme.buttonHeight }} onPress={() => void signInProvider("apple")} />
+          </View>
           : <Button title={t.security.continueWith + " " + t.security.apple}
             icon={require("../../../../../../packages/shared/assets/sign-in-apple.png")}
-            variant="secondary" disabled onPress={() => signInProvider("apple")} />}
-        {providers && providers.length < 2 && <Text style={styles.muted}>{t.security.providerUnavailable}</Text>}
+            variant="secondary" disabled={busy} onPress={() => signInProvider("apple")} />)}
+        {providers?.includes("google") && <Button title={t.security.continueWith + " " + t.security.google}
+          icon={require("../../../../../../packages/shared/assets/sign-in-google.png")}
+          variant="secondary" disabled={busy} onPress={() => signInProvider("google")} />}
+        {providers?.includes("facebook") && <FacebookButton
+          title={t.security.continueWith + " " + t.security.facebook}
+          disabled={busy} onPress={() => void signInProvider("facebook")} />}
       </>}
+      {!enteringCode && <View style={{ gap: 4 }}>
+        <Text style={styles.muted}>{t.entry.legalNotice}</Text>
+        <LegalLinks simple={false} />
+      </View>}
     </View>
   </>;
 }

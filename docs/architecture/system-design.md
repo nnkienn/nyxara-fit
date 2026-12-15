@@ -167,7 +167,8 @@ bịa số và câu có tín hiệu khẩn cấp.
 ### Xóa tài khoản
 
 - Người dùng mở **Xóa tài khoản** từ màn chính khi đã đăng nhập app, hoặc mở `/delete-account` trên web. Trang web công khai giải thích dữ liệu bị xóa và cho phép đăng nhập để tự hoàn tất.
-- API xác thực lại bằng mật khẩu hoặc Google/Apple, yêu cầu mã thứ hai nếu tài khoản đã bật 2FA và thu hồi token Apple đã liên kết trước khi xóa. Tài khoản, hồ sơ, sàng lọc, lộ trình, mã dùng một lần và mọi phiên liên quan bị xóa qua khóa ngoại trong một giao dịch Postgres. Hồ sơ phụ thuộc có người quản lý khác tiếp tục thuộc người đó.
+- API xác thực lại bằng mật khẩu hoặc Google/Apple/Facebook, yêu cầu mã thứ hai nếu tài khoản đã bật 2FA và thu hồi token Apple đã liên kết trước khi xóa (bỏ qua nếu token đã được Apple thu hồi trước đó qua webhook `POST /auth/oauth/apple/notifications`). Tài khoản, hồ sơ, sàng lọc, lộ trình, mã dùng một lần và mọi phiên liên quan bị xóa qua khóa ngoại trong một giao dịch Postgres. Hồ sơ phụ thuộc có người quản lý khác tiếp tục thuộc người đó.
+- Với Facebook Login, webhook `POST /auth/oauth/facebook/data-deletion` xác minh `signed_request` HMAC-SHA256, xóa tài khoản Facebook-only (hoặc gỡ liên kết Facebook và thu hồi phiên nếu tài khoản còn phương thức khác) và cấp mã tra cứu công khai tại `/deletion-status?code=...` không lưu PII. Webhook `POST /auth/oauth/facebook/deauthorize` thu hồi toàn bộ phiên đang hoạt động.
 - Dấu băm dùng cho giới hạn chống lạm dụng trong Redis tự hết hạn trong tối đa 24 giờ. Web và app nêu thời hạn này trước khi người dùng xác nhận.
 - Khi khai báo Data safety, điền URL HTTPS trực tiếp của `/delete-account` trên tên miền phát hành. [Chính sách Google Play](https://support.google.com/googleplay/android-developer/answer/13327111) · [Hướng dẫn Apple](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion/)
 

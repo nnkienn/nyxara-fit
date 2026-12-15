@@ -42,7 +42,11 @@ Sửa trong `.env.production`:
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | theo Resend hoặc Brevo, xem `.env.example` |
 | `LLM_BACKUP_BASE_URL`, `LLM_BACKUP_MODEL`, `LLM_BACKUP_PROVIDER`, `LLM_BACKUP_API_KEY`, `LLM_BACKUP_DAILY_LIMIT` | nhà cung cấp AI đã chọn |
 | `TUNNEL_TOKEN` | token tunnel ở bước 1 |
+| `FIT_CONTACT_EMAIL` | email liên hệ công khai của bên kiểm soát dữ liệu trên trang `/privacy` và `/terms` (bắt buộc khi phát hành) |
 | `PUSH_VAPID_PRIVATE_KEY`, `PUSH_VAPID_SUBJECT` | khi bật nhắc tập trên web |
+| `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET` | khi bật đăng nhập Google |
+| `AUTH_APPLE_SERVICE_ID`, `AUTH_APPLE_APP_ID`, `AUTH_APPLE_TEAM_ID`, `AUTH_APPLE_KEY_ID`, `AUTH_APPLE_PRIVATE_KEY`, `AUTH_APPLE_TOKEN_KEY` | khi bật Sign in with Apple trên web, Android và iOS |
+| `AUTH_FACEBOOK_APP_ID`, `AUTH_FACEBOOK_APP_SECRET` | khi bật Facebook Login và webhook xóa dữ liệu Meta |
 
 Giữ nguyên `AUTH_TOTP_KEY` và `POSTGRES_PASSWORD` giữa các lần triển khai. `.env.production` không được commit.
 
@@ -79,3 +83,24 @@ docker compose --env-file .env.production -f compose.yml -f compose.prod.yml exe
   đã đồng ý dùng AI bên thứ ba, hồ sơ khác vẫn tìm theo chữ.
 - Nạp USDA một lần (và mỗi khi đổi model hoặc số chiều):
   `docker compose --env-file .env.production -f compose.yml -f compose.prod.yml run --rm --no-deps api python -m app.presentation.cli.seed_usda`
+
+## 6. Cấu hình đăng nhập Google, Apple và Facebook đúng quy định nền tảng
+
+1. **Google Auth Platform (Google Cloud Console)**:
+   - Xác minh tên miền gốc `<tên miền>` trên Google Search Console.
+   - Khai báo Authorized Redirect URI: `https://<tên miền>/api/auth/oauth/google/callback`.
+   - Cấu hình Homepage `https://<tên miền>`, Privacy Policy `https://<tên miền>/privacy`, Terms `https://<tên miền>/terms` và nộp **Brand Verification** (phạm vi tối thiểu `openid email`).
+2. **Sign in with Apple (Apple Developer Portal)**:
+   - Bật **Sign in with Apple** cho App ID `com.nyxara.fit` (`AUTH_APPLE_APP_ID`).
+   - Tạo Services ID (`AUTH_APPLE_SERVICE_ID`), xác minh tên miền `<tên miền>`, khai báo Return URL `https://<tên miền>/api/auth/oauth/apple/callback` và **Server-to-Server Notification Endpoint** `https://<tên miền>/api/auth/oauth/apple/notifications`.
+   - Vào **Certificates, Identifiers & Profiles → More → Sign in with Apple for Email Communication**, đăng ký tên miền gửi `SMTP_FROM` cùng SPF/DKIM để gửi được email tới địa chỉ `@privaterelay.appleid.com`.
+   - Giữ cố định `AUTH_APPLE_TOKEN_KEY` (Fernet) giữa các lần triển khai để luôn giải mã và thu hồi được mã Apple khi người dùng xóa tài khoản.
+3. **Facebook Login (Meta for Developers — chỉ cần khi bật Facebook)**:
+   - Hoàn tất Business Verification để chuyển ứng dụng sang Live mode.
+   - Khai báo Valid OAuth Redirect URI: `https://<tên miền>/api/auth/oauth/facebook/callback`.
+   - Khai báo Privacy Policy `https://<tên miền>/privacy`, Terms `https://<tên miền>/terms`, **Data Deletion Callback URL** `https://<tên miền>/api/auth/oauth/facebook/data-deletion` và **Deauthorize Callback URL** `https://<tên miền>/api/auth/oauth/facebook/deauthorize`.
+   - Bật **App Secret Proof** trong Settings → Advanced. App mobile dùng trình duyệt hệ thống (`ASWebAuthenticationSession` / Chrome Custom Tabs) nên không nhúng Facebook Native SDK và không phát sinh tracking ATT trên iOS.
+4. **Khai báo Store & pháp lý Việt Nam**:
+   - Đặt `FIT_CONTACT_EMAIL` trong `.env.production`.
+   - Google Play Data safety: điền URL xóa tài khoản `https://<tên miền>/delete-account`.
+   - Luật BVDLCN 91/2025/QH15 & NĐ 356/2025/NĐ-CP: lập hồ sơ đánh giá tác động xử lý dữ liệu nhạy cảm (DPIA) và chuyển dữ liệu ra nước ngoài (TIA) gửi Cục A05 (Bộ Công an) trong vòng 60 ngày kể từ khi vận hành chính thức.
