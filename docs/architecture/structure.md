@@ -44,6 +44,7 @@ Mỗi module trong `modules/` là một khu vực của sản phẩm. Tên dùng
 | `landing` (web) | Trang giới thiệu sản phẩm |
 | `today` (web), `home` (app) | Hôm nay, tổng quan tuần và thiết lập lộ trình |
 | `settings` (web), `home/components/home-settings.tsx` (app) | Tổng quan cài đặt và tuỳ chọn |
+| `notifications` | Cài đặt nhắc tập, đăng ký Web Push, đồng bộ lịch cục bộ và xử lý thao tác mở thông báo. Biểu mẫu dùng chung ở `packages/shared/src/reminders.ts`. |
 | `onboarding` (web) | Trang hướng dẫn bắt đầu |
 | `journal` | Nhật ký, kho món, gợi ý, tổng kết tuần và đồng bộ offline trên app |
 | `workout` | Lộ trình tuần, buổi tập |
