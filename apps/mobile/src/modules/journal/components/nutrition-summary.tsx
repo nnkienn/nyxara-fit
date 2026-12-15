@@ -46,7 +46,7 @@ export function NutritionSummary({ meals, title }: { meals: MealDay; title?: str
   return <View style={[styles.panel, ui.card]}>
     <Text accessibilityRole="header" style={styles.header}>{title ?? copy.summary}</Text>
     <View style={ring ? ui.energy : ui.energyStack}>
-      {ring ? <CalorieRing fraction={daily.consumed_calories / daily.calorie_target}>{energy}</CalorieRing>
+      {ring ? <ProgressRing fraction={daily.consumed_calories / daily.calorie_target}>{energy}</ProgressRing>
         : <View style={ui.energyStack}>{energy}</View>}
       {daily && <View style={[ui.energyDetail, ring && { flex: 1 }]}>
         <Text style={ui.label}>{copy.consumed}</Text>
@@ -62,8 +62,8 @@ export function NutritionSummary({ meals, title }: { meals: MealDay; title?: str
   </View>;
 }
 
-// nnkienn: hai nửa viền phủ phần chưa ăn lên gradient, giữ chữ độc lập khỏi hình trang trí
-function CalorieRing({ fraction, children }: { fraction: number; children: ReactNode }) {
+// nnkienn: vòng tiến độ dùng chung cho dinh dưỡng và vận động, giữ chữ độc lập khỏi hình trang trí
+export function ProgressRing({ fraction, children }: { fraction: number; children: ReactNode }) {
   const { theme } = useFitAppearance();
   const reduce = useReduceMotion();
   const size = 124;

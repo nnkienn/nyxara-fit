@@ -9,8 +9,8 @@ import { useFitAppearance } from "@/components/ui/appearance";
 import { useNutritionStyles } from "../components/nutrition-summary";
 
 // nnkienn: biểu mẫu ghi nhật ký mở từ đáy và cuộn được khi bàn phím hiện
-export function JournalSheet({ title, close, locked, children }: {
-  title: string; close: () => void; locked: boolean; children: ReactNode;
+export function JournalSheet({ title, close, locked, children, footer }: {
+  title: string; close: () => void; locked: boolean; children: ReactNode; footer?: ReactNode;
 }) {
   const ui = useNutritionStyles();
   const styles = useFitStyles();
@@ -32,6 +32,7 @@ export function JournalSheet({ title, close, locked, children }: {
         <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={ui.sheetBody}>
           {children}
         </ScrollView>
+        {footer && <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>{footer}</View>}
       </View>
     </KeyboardAvoidingView>
   </Modal>;

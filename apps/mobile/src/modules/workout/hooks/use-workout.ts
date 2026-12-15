@@ -5,7 +5,7 @@ import { router,useFocusEffect,useLocalSearchParams,useNavigation } from "expo-r
 import { useCallback,useEffect,useRef,useState } from "react";
 import { useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { apiData,FitApiError,previewWorkoutSwap, savePlanChange,type components } from "@nyxara-fit/shared";
+import { apiData,FitApiError,previewWorkoutSwap,type components } from "@nyxara-fit/shared";
 import { useFitAppearance,useThemeStyle } from "@/components/ui/appearance";
 import { nativeApi,nativeApiForProfile,nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
@@ -37,8 +37,6 @@ export function useWorkout() {
   const [workout, setWorkout] = useState<Workout>();
   const [profileId, setProfileId] = useState<string>();
   const [week, setWeek] = useState(false);
-  const [reportOpen, setReportOpen] = useState(false);
-  const [weeklyGoal, setWeeklyGoal] = useState<number | null>();
   const [plan, setPlan] = useState<components["schemas"]["Plan"] | null>();
   const [weekError, setWeekError] = useState("");
   const [weekChangeError, setWeekChangeError] = useState("");
@@ -59,21 +57,7 @@ export function useWorkout() {
   const status = workout?.status;
   const terminal = complete || status === "ended";
   const idle = status === "skipped" || status === "rest_day" || status === "no_exercises" || status === "no_plan";
-  const showProgress = (terminal && reportOpen) || (idle && (reportOpen || (!week && !weekShortcut)));
-  const progressProfile = !simple && showProgress ? profileId : undefined;
-  const progress = useWorkoutWeek(progressProfile, workout?.revision, workout?.day);
-
-  // nnkienn: ngày nghỉ dùng số buổi xếp thật trong tuần từ bản tin hôm nay
-  useEffect(() => {
-    if (!progressProfile || !idle) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    setWeeklyGoal(undefined);
-    void nativeApi.GET("/profiles/me/today", { signal })
-      .then(apiData).then(result => { if (!signal.aborted) setWeeklyGoal(result.week_planned); })
-      .catch(() => { if (!signal.aborted) setWeeklyGoal(null); });
-    return () => controller.abort();
-  }, [progressProfile, idle, workout?.day]);
+  const progress = useWorkoutWeek(!simple && week ? profileId : undefined, workout?.revision, workout?.day);
 
   // nnkienn: lấy lại tiến độ khi chuyển ứng dụng hoặc quay về từ màn hướng dẫn
   const load = useCallback(async () => {
@@ -173,22 +157,13 @@ export function useWorkout() {
   }
 
   // nnkienn: lưu một thao tác và đọc lại khi buổi đã đổi trên thiết bị khác
-  async function send(command: WorkoutCommand | "pullForward", version: WorkoutVersion | undefined = workout) {
+  async function send(command: WorkoutCommand, version: WorkoutVersion | undefined = workout) {
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      if (command === "pullForward") {
-        if (!profileId || !workout?.pull_forward_session_id) return;
-        setPlan(await savePlanChange(nativeApi, {
-          path: { profile_id: profileId, session_id: workout.pull_forward_session_id },
-          revision: workout.revision ?? 0,
-        }, workout.day));
-        await load();
-        return;
-      }
       if (!version?.plan_id || !profileId) return;
       const body = { ...command, plan_id: version.plan_id, day: version.day, revision: version.revision ?? 0 };
       const next = body.action === "record_set"
@@ -224,7 +199,8 @@ export function useWorkout() {
     simple, styles, workout, locale, copy, t, easy, urgent, pending, discardConflict, painStep, alternatives, askConfirmation,
     send, setPainStep, busy, error, notice, setError, setUrgent, pain, setPain, resting, now, setAlternatives,
     steps, ui, openSwap, effort, setEffort, progress,
-    weeklyGoal, setReportOpen, load, navigation, plan, setPlan, setWeekChangeError, left, right, bottom, reportOpen,
+    load, navigation, plan, setPlan, setWeekChangeError, left, right, bottom,
+    overviewTitle: idle ? copy.overviewTitles[status] : copy.stopped,
     complete, terminal, idle, top, week, setWeek, loadWeek, weekError, profileId, weekChangeError, theme, dialog, fontScale,
   };
 }

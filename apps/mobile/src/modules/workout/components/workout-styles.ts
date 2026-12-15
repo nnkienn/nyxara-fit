@@ -58,5 +58,4 @@ export const createUi = (theme: FitTheme) => StyleSheet.create({
   restTag: { alignSelf: "center", paddingHorizontal: 12, paddingVertical: 5, borderRadius: theme.buttonRadius,
     overflow: "hidden", backgroundColor: theme.accent, color: theme.accentText, fontSize: 14, fontWeight: "600" },
   efforts: { gap: 10 },
-  completionWeek: { padding: 14, borderRadius: 20, backgroundColor: theme.waterSurface, gap: 8 },
 });

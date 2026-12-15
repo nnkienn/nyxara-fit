@@ -12,14 +12,12 @@ import { formatRestTime } from "@nyxara-fit/shared";
 import { FitTabBar } from "@/components/navigation/fit-tab-bar";
 import { ButtonSurface,Button,Icon,Notice,Screen } from "@/components/ui/primitives";
 import { ChangeOptions } from "../components/change-options";
-import { LoadInputs, WeekPlan } from "../components/week-plan";
-import { WeekDots, WeekReport } from "../components/week-progress";
-import { WeeklyNutrition } from "@/modules/journal/components/weekly-nutrition";
+import { LoadInputs } from "../components/week-plan";
+import { WeekDots } from "../components/week-progress";
 
 import type { Pain, useWorkout } from "../hooks/use-workout";
 import { TrackStep,SetTracker,RestClock,EffortTile,DoneBadge,WorkoutChoice } from "./workout-controls";
 
-import { FreeActivity } from "./free-activity";
 import { WorkoutOverview } from "./workout-overview";
 
 const efforts = [1, 2, 3] as const;
@@ -29,14 +27,15 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
   const {
     simple, styles, workout, locale, copy, t, easy, urgent, pending, discardConflict, painStep, alternatives, askConfirmation,
     send, setPainStep, busy, error, notice, setError, setUrgent, pain, setPain, resting, now, setAlternatives,
-    steps, ui, openSwap, effort, setEffort, progress,
-    setReportOpen, load, navigation, plan, setPlan, setWeekChangeError, left, right, bottom, reportOpen,
-    complete, terminal, idle, top, week, setWeek, loadWeek, weekError, profileId, weekChangeError, theme, dialog, fontScale,
+    steps, ui, openSwap, effort, setEffort,
+    load, navigation, plan, setPlan, setWeekChangeError, left, right, bottom,
+    complete, terminal, idle, top, theme, dialog, fontScale,
   } = model;
   const [reps, setReps] = useState("");
   const [weight, setWeight] = useState<string>();
   const [fields, setFields] = useState(loadFields);
-  const [initialLoad, setInitialLoad] = useState<InitialLoad | null>();
+  const [loadChoice, setLoadChoice] = useState<InitialLoad | "edit" | "skip">();
+  const initialLoad = typeof loadChoice === "object" ? loadChoice : undefined;
   const [early, setEarly] = useState(false);
   const [moveOn, setMoveOn] = useState(false);
 
@@ -46,7 +45,7 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
   const number = new Intl.NumberFormat(locale);
   const rest = workout && restOptions(workout, copy, !!simple, number);
   const summary = workout && workoutSummary(workout, t, locale);
-  const settingLoad = !simple && current?.needs_initial_load && initialLoad === undefined;
+  const chooseLoad = current?.needs_initial_load && !loadChoice;
   const target = current?.prescription ?? initialLoad;
   const kg = weight ?? String(target?.weight_kg ?? "");
   const nextExercise = workout?.exercise_number && workout.preview?.exercises[workout.exercise_number];
@@ -188,23 +187,32 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
     </> : <>
       {details}
       <Text style={ui.tip}>{current.explanation}</Text>
+      <ButtonSurface accessibilityRole="link" style={ui.guide} onPress={() => router.push({
+        pathname: "/exercise/[exerciseId]", params: { exerciseId: current.exercise_id },
+      })}><Text style={styles.link}>{copy.guideAndProgress}</Text></ButtonSurface>
       {timed ? <>
         {setTracker}
         <Text style={[styles.title, ui.center]}>{clockText}</Text>
-      </> : settingLoad ? <>
+      </> : chooseLoad ? <>
         <Text style={styles.header}>{copy.initialTitle}</Text>
+        <Text style={styles.body}>{copy.initialHint}</Text>
+        <Button title={copy.logOnly} disabled={busy} onPress={() => setLoadChoice("skip")} />
+        <Button title={copy.setReps} variant="secondary" disabled={busy} onPress={() => setLoadChoice("edit")} />
+      </> : loadChoice === "edit" ? <>
+        <Text style={styles.header}>{copy.setReps}</Text>
+        <Text style={styles.body}>{copy.targetHint}</Text>
         <LoadInputs values={fields} busy={busy} onChange={setFields} />
         <Button title={copy.setLoad} disabled={busy} onPress={() => {
           const load = readLoad(fields);
           if (!load) { setError(copy.invalidLoad); return; }
           setError("");
-          setInitialLoad(load);
+          setLoadChoice(load);
         }} />
-        <Button title={copy.logOnly} variant="secondary" disabled={busy}
-          onPress={() => { setError(""); setInitialLoad(null); }} />
+        <Button title={t.back} variant="secondary" disabled={busy}
+          onPress={() => { setError(""); setLoadChoice(undefined); }} />
       </> : <>
         {setTracker}
-        <Text style={styles.muted}>{copy.setDetails}</Text>
+        <Text style={styles.muted}>{initialLoad ? copy.repsRequired : copy.setDetails}</Text>
         <View style={ui.actionRow}>
           <View style={ui.actionColumn}>
             <Text style={styles.body}>{copy.actualReps}</Text>
@@ -223,13 +231,10 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
         <Button style={ui.actionColumn} title={nextLabel} variant="secondary" disabled={busy} onPress={() => advance("next")} />
       </View>
       {earlyControl}
-      <ButtonSurface accessibilityRole="link" style={ui.guide} onPress={() => router.push({
-        pathname: "/exercise/[exerciseId]", params: { exerciseId: current.exercise_id },
-      })}><Text style={styles.link}>{t.exercise}</Text></ButtonSurface>
     </>;
     pinnedActions = <>
       {simple || timed ? <Button title={timed ? timerLabel : copy.recordRound} large busy={busy} onPress={recordRound} />
-        : !settingLoad && <Button title={copy.recordSet} busy={busy} minimumHeight={56} onPress={recordSet} />}
+        : !chooseLoad && loadChoice !== "edit" && <Button title={copy.recordSet} busy={busy} minimumHeight={56} onPress={recordSet} />}
       {painAction}
     </>;
   } else if (!early && resting && current && workout?.rest_started_at && rest) {
@@ -295,16 +300,13 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
         {copy.newBest} {record.name_vi} · {resultLabel(t, number, record)}
       </Text>)}
       {!!summary.garden && <Text style={body}>{summary.garden}</Text>}
-      <View style={simple ? styles.row : ui.completionWeek}>
-        <Text style={body}>{summary.week}</Text>
-        {workout?.completion && <WeekDots done={workout.completion.week_completed} goal={workout.completion.week_planned} />}
-        <Text style={body}>{summary.next}</Text>
-      </View>
-      <Button title={copy.backToday} large={simple} onPress={() => router.dismissTo("/")} />
-      {!simple && <>
-        <Button title={copy.weekReport} variant="secondary" onPress={() => setReportOpen(true)} />
-        {complete && <Text style={styles.body}>{copy.moreActivity}</Text>}
-        <FreeActivity onChange={progress.retry} />
+      {simple && <>
+        <View style={styles.row}>
+          <Text style={body}>{summary.week}</Text>
+          {workout?.completion && <WeekDots done={workout.completion.week_completed} goal={workout.completion.week_planned} />}
+          <Text style={body}>{summary.next}</Text>
+        </View>
+        <Button title={copy.backToday} large onPress={() => router.dismissTo("/")} />
       </>}
     </>;
   } else if (terminal) {
@@ -322,7 +324,7 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
 
   const custom = simple === false && !!workout;
   const overview = !pending && custom && !urgent && !painStep && !alternatives
-    && (status === "ready" || idle);
+    && (status === "ready" || idle || (terminal && summary));
   const moving = !early && !urgent && !painStep && !alternatives && (status === "exercise" || status === "rest");
   const restScreen = moving && resting;
   useLayoutEffect(() => {
@@ -342,31 +344,17 @@ export function WorkoutSession({ model }: { model: ReturnType<typeof useWorkout>
     {pinnedActions}
   </View>;
 
-  if (!stopped && reportOpen && (terminal || idle) && workout && !simple) return <View style={[styles.background, { flex: 1, paddingTop: top }]}>
-    <Screen tabbed>
-      <Text accessibilityRole="header" style={styles.title}>{t.journal.reports}</Text>
-      <Button title={t.back} variant="secondary" onPress={() => setReportOpen(false)} />
-      <WeekReport week={progress} />
-      {profileId && <WeeklyNutrition key={profileId} profileId={profileId} />}
-      {!week && <Button title={copy.wholeWeek} variant="secondary" onPress={() => { setWeek(true); void loadWeek(); }} />}
-      {week && (weekError ? <><Notice text={weekError} alert /><Button title={t.retry} variant="secondary" onPress={loadWeek} /></>
-        : plan && profileId ? <WeekPlan key={plan.id} plan={plan} profileId={profileId} today={workout.day}
-          initialDay={idle && status !== "skipped" ? workout.next?.day ?? workout.day : workout.day}
-          onChange={updateWeekPlan} />
-        : <Notice text={plan === null ? t.plan.empty : t.loading} />)}
-      {week && weekChangeError && <Notice text={weekChangeError} alert />}
-    </Screen>
-    <FitTabBar active="workout" />
-  </View>;
-
   if (overview && workout) return <WorkoutOverview model={model} workout={workout}
-    updateWeekPlan={updateWeekPlan} />;
+    updateWeekPlan={updateWeekPlan} completionDetails={complete && <View style={styles.panel}>
+      <Text accessibilityRole="header" style={styles.header}>{copy.done}</Text>
+      {actions}
+    </View>} />;
 
   if (custom && workout) {
     const centered = early || status === "effort" || terminal;
     return <View style={[styles.background, { flex: 1 }, restScreen && ui.restBackground]}>
       {dialog}
-      <ScrollView key={`${early}-${painStep}-${settingLoad}-${stopped}`} keyboardShouldPersistTaps="handled"
+      <ScrollView key={`${early}-${painStep}-${typeof loadChoice === "string" ? loadChoice : "set"}-${stopped}`} keyboardShouldPersistTaps="handled"
         contentContainerStyle={[ui.sessionPage,
         { paddingTop: top + 12, paddingLeft: 16 + left, paddingRight: 16 + right, paddingBottom: 16 },
         restScreen && { flexGrow: 1 }]}>

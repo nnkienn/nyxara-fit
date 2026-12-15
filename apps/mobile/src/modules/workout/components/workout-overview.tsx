@@ -1,4 +1,5 @@
 import { doseLabel } from "../../../../../../packages/shared/src/copy/workout";
+import { useState, type ReactNode } from "react";
 import { router } from "expo-router";
 import { impactAsync, ImpactFeedbackStyle } from "expo-haptics";
 import { Image, View } from "react-native";
@@ -20,23 +21,24 @@ const parkPhoto = require("../../../../../web/public/images/dashboard-run.webp")
 const workoutPhotos = { gym: gymPhoto, home: homePhoto, park: parkPhoto, other: undefined } as const;
 
 // nnkienn: ghép xem trước buổi hôm nay với lịch cả tuần
-export function WorkoutOverview({ model, workout, updateWeekPlan }: {
+export function WorkoutOverview({ model, workout, updateWeekPlan, completionDetails }: {
+  completionDetails: ReactNode;
   model: ReturnType<typeof useWorkout>;
   workout: components["schemas"]["TodayWorkout"];
   updateWeekPlan: (plan: ReturnType<typeof useWorkout>["plan"], conflict?: string) => void;
 }) {
   const { t, copy, locale, styles, ui, top, left, right, theme, busy, send, error, notice,
-    week, setWeek, loadWeek, weekError, weekChangeError, plan, profileId, progress, weeklyGoal, setReportOpen } = model;
-  const { status, preview, next } = workout;
+    week, setWeek, loadWeek, weekError, weekChangeError, plan, profileId, progress, idle, overviewTitle } = model;
+  const { status, preview, completion } = workout;
+  const [initialDay, setInitialDay] = useState<string>();
+  const next = completion ? completion.next_session : workout.next;
   const heroPhoto = !week && preview && workoutPhotos[preview.setting];
-  const idle = status === "skipped" || status === "rest_day" || status === "no_exercises" || status === "no_plan";
-  const title = week ? copy.wholeWeek : idle ? copy.overviewTitles[status] : copy.title;
   const number = new Intl.NumberFormat(locale);
-  const ready = status === "ready" && preview;
+  const ready = workout.primary_action === "start" && preview;
   const exerciseCount = t.dashboard.exerciseCount.replace("{count}", number.format(preview?.exercises.length ?? 0));
-  // nnkienn: dùng cùng nhãn liều tập ở danh sách hôm nay và buổi kế tiếp
+  // nnkienn: hiển thị liều tập được giao trong buổi hôm nay
   function renderDose(rx: components["schemas"]["Prescription"] | null | undefined) {
-    if (!rx) return <Text style={styles.muted}>{t.planEdit.noLoad}</Text>;
+    if (!rx) return <Text style={styles.muted}>{copy.freeSets}</Text>;
     const { volume, weight } = rx.hold_seconds ? { volume: doseLabel(t, number, rx), weight: undefined } : workoutDose(t, number, rx);
     return <View style={ui.tags}>
       <Text style={ui.dose}>{volume}</Text>
@@ -45,29 +47,16 @@ export function WorkoutOverview({ model, workout, updateWeekPlan }: {
   }
 
   // nnkienn: nút xem cả tuần mở cùng phân đoạn và cùng luồng tải lịch
-  function selectWeek(value: boolean) {
+  function selectWeek(value: boolean, day?: string) {
+    if (value === week) return;
+    setInitialDay(day);
     setWeek(value);
-    if (value && !week) void loadWeek();
+    if (value) void loadWeek();
   }
 
   return <View style={{ flex: 1, backgroundColor: theme.background }}>
     <Screen tabbed>
       <View style={{ paddingTop: top }}><FitTopBar /></View>
-      <View style={[ui.overview, ui.hero]}>
-        {heroPhoto && <Image source={heroPhoto} resizeMode="cover" style={ui.heroImage} accessible={false} />}
-        <View style={ui.heroRow}>
-          <View style={ui.heroCopy}>
-            <Text style={styles.muted}>{formatPlanDate(workout.day, locale)}</Text>
-            <Text accessibilityRole="header" style={styles.title}>{title}</Text>
-            {!week && preview && <View style={ui.tags}>
-              <Text style={ui.tag}>{copy.sessionPosition.replace("{number}", number.format(preview.session_number))
-                .replace("{total}", number.format(preview.session_count))}</Text>
-              <Text style={[ui.tag, ui.skyTag]}>{t.profileForm.settings[preview.setting]}</Text>
-            </View>}
-          </View>
-          {!heroPhoto && <Image source={fitMascot} style={ui.heroMascot} accessible={false} />}
-        </View>
-      </View>
       <View style={[ui.overview, ui.body]}>
         <View style={ui.segment} accessibilityRole="tablist">
           {([[false, t.dashboard.today], [true, copy.wholeWeek]] as const).map(([value, label]) => <ButtonSurface key={label}
@@ -79,56 +68,69 @@ export function WorkoutOverview({ model, workout, updateWeekPlan }: {
         </View>
         {error ? <Notice text={error} alert /> : null}
         {notice ? <Notice text={notice} /> : null}
-        {!week && workout.pull_forward_session_id && <Button title={copy.pullForward}
-          disabled={busy} onPress={() => send("pullForward")} />}
-        {!week && <FreeActivity key={workout.day} onChange={progress.retry} />}
+        {!week && !completionDetails && <View style={ui.hero}>
+          {heroPhoto && <Image source={heroPhoto} resizeMode="cover" style={ui.heroImage} accessible={false} />}
+          <View style={ui.heroRow}>
+            <View style={ui.heroCopy}>
+              {ready ? <>
+                <Text style={styles.muted}>{formatPlanDate(workout.day, locale)}</Text>
+                <Text accessibilityRole="header" style={styles.title}>{copy.title}</Text>
+                {status === "ended" && <Text style={styles.body}>{copy.restartHint}</Text>}
+                <View style={ui.tags}>
+                  <Text style={ui.tag}>{copy.sessionPosition.replace("{number}", number.format(ready.session_number))
+                    .replace("{total}", number.format(ready.session_count))}</Text>
+                  <Text style={[ui.tag, ui.skyTag]}>{t.profileForm.settings[ready.setting]}</Text>
+                </View>
+              </> : <>
+                <Text style={styles.muted}>{formatPlanDate(workout.day, locale)}</Text>
+                <Text accessibilityRole="header" style={styles.header}>{overviewTitle}</Text>
+                {status === "no_plan" && <Button title={t.plan.create} onPress={() => router.dismissTo("/")} />}
+              </>}
+            </View>
+            {!heroPhoto && <Image source={fitMascot} style={ui.heroMascot} accessible={false} />}
+          </View>
+        </View>}
         {week && !!weekChangeError && <Notice text={weekChangeError} alert />}
-        {week ? weekError ? <><Notice text={weekError} alert /><Button title={t.retry} variant="secondary" onPress={loadWeek} /></>
+        {week ? <>
+          <WorkoutWeekSummary week={progress} goal={plan?.sessions.length} />
+          {weekError ? <><Notice text={weekError} alert /><Button title={t.retry} variant="secondary" onPress={loadWeek} /></>
           : plan && profileId ? <WeekPlan key={plan.id} plan={plan} profileId={profileId} today={workout.day}
-            initialDay={idle && status !== "skipped" ? next?.day ?? workout.day : workout.day}
+            initialDay={initialDay ?? workout.day} report={progress.report} pullForwardId={idle ? workout.pull_forward_session_id : null} onToday={() => selectWeek(false)}
             onChange={updateWeekPlan} />
-          : <Notice text={plan === null ? t.plan.empty : t.loading} />
-        : ready ? <View style={ui.list}>
-          {ready.exercises.map((item, index) =>
-            <ButtonSurface key={`${item.exercise_id}-${index}`} accessibilityRole="link" style={ui.exercise}
-              pressedStyle={ui.exercisePressed}
-              onPress={() => router.push({ pathname: "/exercise/[exerciseId]", params: { exerciseId: item.exercise_id } })}>
-              <View style={ui.thumbnail}>
-                {item.image_url && apiUrl ? <Image source={{ uri: apiUrl + item.image_url }} style={ui.thumbnailImage} accessible={false} />
-                  : <Icon name="workout" color={theme.primaryStrong} />}
-                <View style={ui.badge}><Text style={ui.badgeText}>{number.format(index + 1)}</Text></View>
-              </View>
-              <View style={{ flex: 1, gap: 6, alignItems: "flex-start" }}>
-                <Text style={ui.exerciseName}>{item.name_vi}</Text>
-                {renderDose(item.prescription)}
-              </View>
-              <Icon name="back" size={18} color={theme.muted} style={{ transform: [{ rotate: "180deg" }] }} />
-            </ButtonSurface>)}
-        </View> : idle ? <>
-          <View style={styles.panel}>
-            <Text accessibilityRole="header" style={styles.header}>{copy.nextWorkout}</Text>
-            {next ? <>
-              <View style={ui.tags}>
-                <Text style={styles.body}>{formatPlanDate(next.day, locale)}</Text>
-                <Text style={ui.tag}>{t.dashboard.exerciseCount.replace("{count}", number.format(next.preview.exercises.length))}</Text>
-              </View>
-              {next.preview.exercises.slice(0, 3).map((item, index) => <View key={`${item.exercise_id}-${index}`} style={styles.divider}>
-                <Text style={ui.exerciseName}>{item.name_vi}</Text>
-                {renderDose(item.prescription)}
-              </View>)}
-              {next.preview.exercises.length > 3 && <Text style={styles.muted}>
-                {t.dashboard.moreExercises.replace("{count}", number.format(next.preview.exercises.length - 3))}
-              </Text>}
-            </> : <Text style={styles.muted}>{status === "no_plan" ? copy.noPlan : copy.noUpcoming}</Text>}
-            {status === "no_plan" ? <Button title={t.plan.create} onPress={() => router.dismissTo("/")} />
-              : <Button title={copy.viewWeek} onPress={() => selectWeek(true)} />}
-          </View>
-          <View style={[styles.panel, ui.completionWeek]}>
-            <Text accessibilityRole="header" style={styles.header}>{copy.weekProgressTitle}</Text>
-            <WorkoutWeekSummary week={progress} goal={weeklyGoal} />
-            <Button title={copy.weekReport} variant="secondary" onPress={() => setReportOpen(true)} />
-          </View>
-        </> : null}
+          : plan === null ? <View style={styles.panel}><Text style={styles.body}>{t.plan.empty}</Text>
+            <Button title={t.plan.create} onPress={() => router.dismissTo("/")} /></View> : <Notice text={t.loading} />}
+          {progress.report && <FreeActivity report={progress.report} onChange={progress.retry} />}
+        </> : <>
+          {ready && <View style={ui.list}>
+            <Text style={styles.muted}>{copy.guideHint}</Text>
+            {ready.exercises.map((item, index) =>
+              <ButtonSurface key={`${item.exercise_id}-${index}`} accessibilityRole="link" style={ui.exercise}
+                pressedStyle={ui.exercisePressed}
+                onPress={() => router.push({ pathname: "/exercise/[exerciseId]", params: { exerciseId: item.exercise_id } })}>
+                <View style={ui.thumbnail}>
+                  {item.image_url && apiUrl ? <Image source={{ uri: apiUrl + item.image_url }} style={ui.thumbnailImage} accessible={false} />
+                    : <Icon name="workout" color={theme.primaryStrong} />}
+                  <View style={ui.badge}><Text style={ui.badgeText}>{number.format(index + 1)}</Text></View>
+                </View>
+                <View style={{ flex: 1, gap: 6, alignItems: "flex-start" }}>
+                  <Text style={ui.exerciseName}>{item.name_vi}</Text>
+                  {renderDose(item.prescription)}
+                </View>
+                <Icon name="back" size={18} color={theme.muted} style={{ transform: [{ rotate: "180deg" }] }} />
+              </ButtonSurface>)}
+          </View>}
+          {completionDetails}
+          <FreeActivity key={workout.day} today={workout.day} />
+          {next && <ButtonSurface accessibilityRole="button" style={ui.exercise} pressedStyle={ui.exercisePressed}
+            onPress={() => selectWeek(true, next.day)}>
+            <Icon name="calendar" color={theme.primaryStrong} />
+            <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 4 }}>
+              <Text style={styles.body}>{copy.nextWorkout}</Text>
+              <Text style={ui.trackLabel}>{formatPlanDate(next.day, locale)}</Text>
+            </View>
+            <Icon name="forward" size={18} color={theme.muted} />
+          </ButtonSurface>}
+        </>}
         <Text style={styles.muted}>{t.medicalNote}</Text>
       </View>
     </Screen>
