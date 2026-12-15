@@ -188,7 +188,14 @@ class HealthProfileService:
             await self.store.lock_profile(profile_id)
             await require_consent(self.store, profile_id)
             previous = await self.store.health_profile(profile_id)
-            if previous is None or previous[0] != health:
+            if previous and previous[0] == health:
+                return
+            if previous and replace(previous[0], preferred_time=health.preferred_time) == health:
+                value = health.preferred_time
+                await self.store.save_reminder_time(
+                    profile_id, value.isoformat() if value else None,
+                )
+            else:
                 await self.store.save_health_profile(profile_id, health)
 
     # nnkienn: thay kết quả hiện hành bằng lần sàng lọc mới nhất

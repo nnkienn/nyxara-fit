@@ -247,6 +247,12 @@ class SQLHealthStore:
         ).one_or_none()
         return (health_schema.validate_python(row.details), row.revision) if row else None
 
+    # nnkienn: chỉ đổi giờ, giữ nguyên phiên bản đầu vào tính lộ trình và calo
+    async def save_reminder_time(self, profile_id: UUID, value: str | None) -> None:
+        await self.db.execute(update(health_profiles).where(
+            health_profiles.c.profile_id == profile_id,
+        ).values(details=health_profiles.c.details.op("||")({"preferred_time": value})))
+
     # nnkienn: lưu hồ sơ với revision mới để loại lộ trình đã cũ khỏi màn hiện hành
     async def save_health_profile(self, profile_id: UUID, health: HealthProfile) -> None:
         values = {"revision": uuid4(), "details": health_schema.dump_python(health, mode="json")}
