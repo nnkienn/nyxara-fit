@@ -54,6 +54,16 @@ export function useFitPage({ settings = false, today = false }: { settings?: boo
         router.replace(entry.destination);
         return;
       }
+      // nnkienn: xác minh lại mã mở sau khi client đã xoay phiên web hết hạn
+      if (today && location.hash.startsWith("#reminder=")) {
+        const opened = location.hash.slice("#reminder=".length);
+        history.replaceState(history.state, "", location.pathname + location.search);
+        const result = await browserApi.GET("/me/notification-preferences", { params: { query: { opened } } });
+        if (result.data?.destination === "workout") {
+          router.replace("/app/workout");
+          return;
+        }
+      }
       const me = apiData(await browserApi.GET("/profiles/me"));
       const params = { path: { profile_id: me.id } };
       const health = apiData(await browserApi.GET("/profiles/{profile_id}/health", { params }));

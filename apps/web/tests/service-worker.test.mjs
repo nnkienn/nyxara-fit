@@ -65,3 +65,38 @@ test("dev retires the old worker and removes only Fit caches before notifying ta
     "skip-waiting", "nyxara-fit-static-v3", "nyxara-fit-static-v4", "claim", "unregister", "nyxara-fit-dev-worker-retired",
   ]);
 });
+
+// nnkienn: chỉ mở đích được máy chủ xác nhận, không dùng URL từ thông báo
+test("reminder click reuses a matching Fit tab and rejects stale and external destinations", async () => {
+  const events = [];
+  let notification;
+  let destination = "workout";
+  const handlers = loadWorker("sw.js", {
+    registration: { showNotification: async (title, options) => { notification = { title, ...options }; } },
+    clients: {
+      matchAll: async () => [
+        { url: "https://example.org/app/workout", focus: () => assert.fail("wrong origin") },
+        { url: origin + "/en/app/workout", focus: () => events.push("focus") },
+      ],
+      openWindow: path => events.push(path),
+    },
+  }, {}, async (path, options) => {
+    assert.equal(path, "/api/me/notification-preferences?opened=opaque");
+    assert.equal(options.cache, "no-store");
+    return destination === "expired" ? new Response(null, { status: 401 }) : Response.json({ destination });
+  });
+  let done;
+  const event = { waitUntil: task => { done = task; } };
+  handlers.get("push")({ ...event, data: { json: () => ({
+    id: "opaque", title: "Fit", body: "Lời nhắc", url: "https://example.org",
+  }) } });
+  await done;
+  assert.equal(notification.tag, "fit-workout");
+  assert.equal(notification.body, "Lời nhắc");
+  assert.deepEqual(Object.keys(notification.data), ["id"]);
+  for (destination of ["workout", "home", "https://example.org", "expired"]) {
+    handlers.get("notificationclick")({ ...event, notification: { ...notification, close() {} } });
+    await done;
+  }
+  assert.deepEqual(events, ["focus", "/app", "/app", "/app#reminder=opaque"]);
+});
