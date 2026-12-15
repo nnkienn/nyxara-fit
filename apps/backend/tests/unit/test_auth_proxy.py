@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from app.domain.errors import DomainError, EmailVerificationRequired, Forbidden, RateLimited
-from app.presentation.api.auth_dependencies import auth_client
+from app.presentation.api.auth_dependencies import auth_client, device_label
 from app.presentation.api.main import handle_domain_error
 
 
@@ -28,6 +28,18 @@ async def test_auth_client_uses_only_trusted_forwarded_ip(peer, expected, prefix
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         result = await client.get("/", headers={"X-Forwarded-For": "203.0.113.19"})
     assert result.json() == {"ip": expected, "prefix": prefix}
+
+
+# nnkienn: tên thiết bị gồm trình duyệt và hệ điều hành, không nhầm Chrome với Safari
+@pytest.mark.parametrize(("agent", "mobile", "expected"), [
+    ("", True, "Ứng dụng"),
+    ("Mozilla/5.0 (X11; Linux x86_64) Chrome/120.0.0.0 Safari/537.36", False, "Chrome trên Linux"),
+    ("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Version/17.0 Mobile/15E148 Safari/604.1", False, "Safari trên iPhone"),
+    ("Mozilla/5.0 (Linux; Android 14) Chrome/120.0.0.0 Mobile Safari/537.36", True, "Chrome trên Android"),
+    ("Mozilla/5.0 (Windows NT 10.0) Edg/120.0.0.0 Chrome/120.0.0.0 Safari/537.36", False, "Edge trên Windows"),
+])
+def test_device_label_names_browser_and_platform(agent, mobile, expected):
+    assert device_label(agent, mobile=mobile) == expected
 
 
 # nnkienn: lớp lỗi mới kế thừa mã và header của lớp gần nhất đã khai báo

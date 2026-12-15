@@ -4589,6 +4589,8 @@ export interface components {
             expires_at: string;
             /** Current */
             current: boolean;
+            /** Ip Prefix */
+            ip_prefix?: string | null;
         };
         /** SessionEntry */
         SessionEntry: {

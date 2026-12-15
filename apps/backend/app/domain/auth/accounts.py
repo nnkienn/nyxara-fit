@@ -78,6 +78,7 @@ class SessionDetails:
     last_seen_at: datetime | None
     expires_at: datetime
     current: bool
+    ip_prefix: str | None = None
 
 
 # nnkienn: lưu dấu refresh token đã xoay vòng

@@ -47,20 +47,30 @@ def auth_client(request: Request) -> AuthClient:
         device_id = UUID(marker) if marker else uuid4()
     except ValueError:
         device_id = uuid4()
-    agent = request.headers.get("user-agent", "").lower()
-    client = "Ứng dụng" if mobile else "Trình duyệt"
-    for match, platform in (
-        ("iphone", "iPhone"),
-        ("ipad", "iPad"),
-        ("android", "Android"),
-        ("windows", "Windows"),
-        ("macintosh", "Mac"),
-        ("linux", "Linux"),
-    ):
-        if match in agent:
-            client = f"{client} · {platform}"
+    return AuthClient(ip, prefix, device_label(request.headers.get("user-agent", ""), mobile=mobile), device_id)
+
+
+# nnkienn: gọi đúng trình duyệt và hệ điều hành, Android được xét trước Linux vì chuỗi UA có cả hai
+def device_label(agent: str, *, mobile: bool) -> str:
+    lowered = agent.lower()
+    browser = ""
+    for token, name in (("edg/", "Edge"), ("opr/", "Opera"), ("chrome/", "Chrome"), ("crios/", "Chrome"),
+                        ("firefox/", "Firefox"), ("fxios/", "Firefox"), ("safari/", "Safari")):
+        if token in lowered and not (name == "Safari" and any(mark in lowered for mark in ("chrome/", "crios/", "edg/", "opr/"))):
+            browser = name
             break
-    return AuthClient(ip, prefix, client, device_id)
+    platform = ""
+    for match, name in (("iphone", "iPhone"), ("ipad", "iPad"), ("android", "Android"),
+                        ("windows", "Windows"), ("macintosh", "Mac"), ("linux", "Linux")):
+        if match in lowered:
+            platform = name
+            break
+    if browser and platform:
+        return f"{browser} trên {platform}"
+    if browser:
+        return browser
+    kind = "Ứng dụng" if mobile else "Trình duyệt"
+    return f"{kind} · {platform}" if platform else kind
 
 
 # nnkienn: mọi request web ghi dữ liệu cần cookie và header CSRF giống nhau

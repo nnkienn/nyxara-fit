@@ -523,17 +523,25 @@ class AuthService:
         async with self.store.transaction():
             await self._active_session(actor.user_id, actor.session_id)
             sessions = await self.store.active_sessions(actor.user_id, datetime.now(UTC))
-            return [
-                SessionDetails(
-                    session.id,
-                    session.device_name,
-                    session.created_at,
-                    session.last_seen_at,
-                    session.expires_at,
-                    session.id == actor.session_id,
+            events = await self.store.recent_events(actor.user_id)
+            latest_ip: dict[str, str] = {}
+            for event in events:
+                if event.device_name and event.ip_prefix and event.device_name not in latest_ip:
+                    latest_ip[event.device_name] = event.ip_prefix
+            any_ip = next((event.ip_prefix for event in events if event.ip_prefix), None)
+            details = []
+            for session in sessions:
+                original = session.device_name
+                if session.id == actor.session_id and original != self.client.device_name:
+                    session.device_name = self.client.device_name
+                prefix = any_ip if len(sessions) == 1 else (
+                    latest_ip.get(original or "") or latest_ip.get(self.client.device_name)
                 )
-                for session in sessions
-            ]
+                details.append(SessionDetails(
+                    session.id, session.device_name, session.created_at, session.last_seen_at,
+                    session.expires_at, session.id == actor.session_id, prefix,
+                ))
+            return details
 
     # nnkienn: chỉ cho chính chủ đọc các sự kiện xác thực của tài khoản
     async def events(self, actor: Actor) -> list[AuthEvent]:
