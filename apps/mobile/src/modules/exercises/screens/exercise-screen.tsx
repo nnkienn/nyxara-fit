@@ -11,7 +11,7 @@ import { apiData, FitApiError, formatPlanDate, type components } from "@nyxara-f
 import { useFitAppearance } from "@/components/ui/appearance";
 import { apiUrl, nativeApi, nativeError } from "@/client/api";
 import { ExerciseQuestions } from "../components/exercise-questions";
-import { Button, ButtonSurface, Notice, Screen, useFitStyles } from "@/components/ui/primitives";
+import { Button, ButtonSurface, Icon, Notice, Screen, useFitStyles } from "@/components/ui/primitives";
 import { parseStringParam } from "@/components/navigation/route-param";
 import { RouteUnavailable } from "@/components/navigation/route-unavailable";
 
@@ -70,61 +70,224 @@ function ExerciseDetail({ exerciseId }: { exerciseId: string }) {
   }
 
   if (notFound) return <RouteUnavailable />;
+  if (simpleMode) {
+    return <Screen>
+      {error ? <Notice text={error} alert /> : null}
+      {!guide && !error && <Notice text={t.loading} />}
+      {guide && apiUrl && <View style={[styles.panel, { marginTop: top }]}>
+        <Text accessibilityRole="header" style={styles.title}>{guide.name_vi}</Text>
+        {record && <Text style={body}>{copy.personalRecord} · {resultLabel(t, number, record)} · {formatPlanDate(record.day, locale)}</Text>}
+        <Button variant="secondary" large title={open ? t.guide.steps : copy.progressTitle} onPress={() => history.setOpen(!open)} />
+        {open ? <>
+          <Text accessibilityRole="header" style={styles.title}>{copy.progressPeriod}</Text>
+          {history.error ? <Notice text={t.error} alert large /> : !data ? <Text style={body}>{t.loading}</Text>
+            : !data.points.length ? <Text style={body}>{copy.progressEmpty}</Text> : <>
+            <Text style={body}>{data.metric === "estimated_1rm" ? estimate : copy.metrics[data.metric]}</Text>
+            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <Svg viewBox="0 0 320 120" width="100%" height={140}>
+                {[10, 60, 110].map(y => <Line key={y} x1={10} y1={y} x2={310} y2={y} stroke={theme.text} opacity={0.18} />)}
+                <Polyline points={history.line} fill="none" stroke={theme.primaryStrong} strokeWidth={3} strokeLinejoin="round" />
+                {history.dots.map(({ x, y }, i) => <Circle key={i} cx={x} cy={y} r={4} fill={theme.primaryStrong} />)}
+              </Svg>
+            </View>
+            {data.metric === "estimated_1rm" && <Text style={body}>{easy.workout.estimateNote}</Text>}
+            <Text style={body}>{copy.progressDay} · {copy.progressBest}</Text>
+            {data.points.map(point => <Text key={point.day} style={body}>
+              {formatPlanDate(point.day, locale)} · {resultLabel(t, number, point)}
+              {point.estimated_1rm != null && " · " + estimate + " " + number.format(point.estimated_1rm)}
+            </Text>)}
+          </>}
+        </> : <>
+          <Image
+            accessible accessibilityLabel={`${t.guide.illustration} ${guide.name_vi}`}
+            source={{ uri: apiUrl + guide.image_url }}
+            resizeMode="contain"
+            style={{ width: "100%", height: 270, borderRadius: theme.radius, backgroundColor: theme.background }}
+          />
+          {guide.image_credit && <View style={styles.row}>
+            <ButtonSurface accessibilityRole="link" style={{ minHeight: theme.buttonLargeHeight, justifyContent: "center" }} onPress={() => { if (guide.image_credit) void openLink(guide.image_credit.source); }}>
+              <Text style={styles.simpleBody}>{guide.image_credit.author}</Text>
+            </ButtonSurface>
+            <ButtonSurface accessibilityRole="link" style={{ minHeight: theme.buttonLargeHeight, justifyContent: "center" }} onPress={() => { if (guide.image_credit) void openLink(guide.image_credit.license_url); }}>
+              <Text style={styles.simpleBody}>{t.guide.license}</Text>
+            </ButtonSurface>
+          </View>}
+          <Text accessibilityRole="header" style={styles.title}>{t.guide.steps}</Text>
+          {guide.steps.map((step, index) => <Text key={index} style={styles.simpleBody}>{index + 1}. {step}</Text>)}
+          <View style={[styles.notice, styles.row]}>
+            <Text accessibilityRole="header" style={styles.title}>{t.guide.mistake}</Text>
+            <Text style={styles.simpleBody}>{guide.common_mistake}</Text>
+          </View>
+        </>}
+        <Button title={t.back} large variant="secondary" onPress={() => {
+          if (router.canGoBack()) router.back();
+          else router.replace("/");
+        }} />
+      </View>}
+      <Text style={styles.simpleBody}>{t.medicalNote}</Text>
+    </Screen>;
+  }
+
   return <Screen>
     {error ? <Notice text={error} alert /> : null}
     {!guide && !error && <Notice text={t.loading} />}
-    {guide && apiUrl && <View style={[styles.panel, simpleMode && { marginTop: top }]}>
-      <Text accessibilityRole="header" style={styles.title}>{guide.name_vi}</Text>
-      {record && <Text style={body}>{copy.personalRecord} · {resultLabel(t, number, record)} · {formatPlanDate(record.day, locale)}</Text>}
-      <Button variant="secondary" large={simpleMode} title={open ? t.guide.steps : copy.progressTitle} onPress={() => history.setOpen(!open)} />
-      {open ? <>
-        <Text accessibilityRole="header" style={simpleMode ? styles.title : styles.header}>{copy.progressPeriod}</Text>
-        {history.error ? <Notice text={t.error} alert large={simpleMode} /> : !data ? <Text style={body}>{t.loading}</Text>
-          : !data.points.length ? <Text style={body}>{copy.progressEmpty}</Text> : <>
-          <Text style={body}>{data.metric === "estimated_1rm" ? estimate : copy.metrics[data.metric]}</Text>
-          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Svg viewBox="0 0 320 120" width="100%" height={140}>
-              {[10, 60, 110].map(y => <Line key={y} x1={10} y1={y} x2={310} y2={y} stroke={theme.text} opacity={0.18} />)}
-              <Polyline points={history.line} fill="none" stroke={theme.primaryStrong} strokeWidth={3} strokeLinejoin="round" />
-              {history.dots.map(({ x, y }, i) => <Circle key={i} cx={x} cy={y} r={4} fill={theme.primaryStrong} />)}
-            </Svg>
-          </View>
-          {data.metric === "estimated_1rm" && <Text style={body}>{simpleMode ? easy.workout.estimateNote : copy.estimateNote}</Text>}
-          <Text style={body}>{copy.progressDay} · {copy.progressBest}</Text>
-          {data.points.map(point => <Text key={point.day} style={body}>
-            {formatPlanDate(point.day, locale)} · {resultLabel(t, number, point)}
-            {point.estimated_1rm != null && " · " + estimate + " " + number.format(point.estimated_1rm)}
-          </Text>)}
-        </>}
-      </> : <>
-      <Image
-        accessible accessibilityLabel={`${t.guide.illustration} ${guide.name_vi}`}
-        source={{ uri: apiUrl + guide.image_url }}
-        resizeMode="contain"
-        style={{ width: "100%", height: 270, borderRadius: theme.radius, backgroundColor: theme.background }}
-      />
-      {guide.image_credit && <View style={styles.row}>
-        <ButtonSurface accessibilityRole="link" style={{ minHeight: simpleMode ? theme.buttonLargeHeight : theme.buttonIconSize, justifyContent: "center" }} onPress={() => { if (guide.image_credit) void openLink(guide.image_credit.source); }}>
-          <Text style={simpleMode ? styles.simpleBody : styles.link}>{guide.image_credit.author}</Text>
-        </ButtonSurface>
-        <ButtonSurface accessibilityRole="link" style={{ minHeight: simpleMode ? theme.buttonLargeHeight : theme.buttonIconSize, justifyContent: "center" }} onPress={() => { if (guide.image_credit) void openLink(guide.image_credit.license_url); }}>
-          <Text style={simpleMode ? styles.simpleBody : styles.link}>{t.guide.license}</Text>
-        </ButtonSurface>
-      </View>}
-      <Text accessibilityRole="header" style={simpleMode ? styles.title : styles.header}>{t.guide.steps}</Text>
-      {guide.steps.map((step, index) => <Text key={index} style={simpleMode ? styles.simpleBody : styles.body}>{index + 1}. {step}</Text>)}
-      <View style={[styles.notice, styles.row]}>
-        <Text accessibilityRole="header" style={simpleMode ? styles.title : styles.header}>{t.guide.mistake}</Text>
-        <Text style={simpleMode ? styles.simpleBody : styles.body}>{guide.common_mistake}</Text>
+    {guide && apiUrl && <View style={{ gap: 14 }}>
+      <View style={[styles.panel, { gap: 12 }]}>
+        <View style={{ padding: 10, borderRadius: 18, backgroundColor: theme.background, borderWidth: 1, borderColor: theme.border }}>
+          <Image
+            accessible accessibilityLabel={`${t.guide.illustration} ${guide.name_vi}`}
+            source={{ uri: apiUrl + guide.image_url }}
+            resizeMode="contain"
+            style={{ width: "100%", height: 240, borderRadius: 12 }}
+          />
+        </View>
+        {guide.image_credit && <View style={{ flexDirection: "row", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+          <ButtonSurface accessibilityRole="link" style={{ minHeight: 36, justifyContent: "center" }}
+            onPress={() => { if (guide.image_credit) void openLink(guide.image_credit.source); }}>
+            <Text style={[styles.muted, { fontSize: 12.5, textDecorationLine: "underline" }]}>{guide.image_credit.author}</Text>
+          </ButtonSurface>
+          <ButtonSurface accessibilityRole="link" style={{ minHeight: 36, justifyContent: "center" }}
+            onPress={() => { if (guide.image_credit) void openLink(guide.image_credit.license_url); }}>
+            <Text style={[styles.muted, { fontSize: 12.5, textDecorationLine: "underline" }]}>{t.guide.license}</Text>
+          </ButtonSurface>
+        </View>}
+        {guide.video_url && <Button leadingIcon="play" title={t.guide.video}
+          onPress={() => { if (guide.video_url) void openLink(guide.video_url); }} />}
       </View>
-      {!simpleMode && guide.video_url && <Button large={simpleMode} title={t.guide.video} onPress={() => { if (guide.video_url) void openLink(guide.video_url); }} />}
+
+      <View style={{ gap: 10 }}>
+        <Text accessibilityRole="header" style={styles.title}>{guide.name_vi}</Text>
+        {record && <View style={{
+          alignSelf: "flex-start", flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6,
+          paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999,
+          backgroundColor: theme.streakSurface, borderWidth: 1, borderColor: theme.accentOutline,
+        }}>
+          <Icon name="flame" size={15} color={theme.primaryStrong} />
+          <Text style={{ color: theme.streak, fontSize: 13.5, fontWeight: "700" }}>{copy.personalRecord}</Text>
+          <Text style={{ color: theme.text, fontSize: 13.5, fontWeight: "600", fontVariant: ["tabular-nums"] }}>
+            {resultLabel(t, number, record)}
+          </Text>
+          <Text style={{ color: theme.muted, fontSize: 13 }}>· {formatPlanDate(record.day, locale)}</Text>
+        </View>}
+
+        <View accessibilityRole="tablist" style={{
+          flexDirection: "row", gap: 4, padding: 4, borderRadius: 999,
+          backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border,
+        }}>
+          <ButtonSurface accessibilityRole="tab" accessibilityState={{ selected: !open }}
+            onPress={() => history.setOpen(false)}
+            style={{
+              flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6,
+              minHeight: 44, borderRadius: 999, backgroundColor: !open ? theme.accent : "transparent",
+            }}>
+            <Icon name="workout" size={16} color={!open ? theme.accentText : theme.muted} />
+            <Text style={{ color: !open ? theme.accentText : theme.muted, fontSize: 14.5, fontWeight: !open ? "700" : "600" }}>
+              {t.guide.steps}
+            </Text>
+          </ButtonSurface>
+          <ButtonSurface accessibilityRole="tab" accessibilityState={{ selected: open }}
+            onPress={() => history.setOpen(true)}
+            style={{
+              flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6,
+              minHeight: 44, borderRadius: 999, backgroundColor: open ? theme.accent : "transparent",
+            }}>
+            <Icon name="history" size={16} color={open ? theme.accentText : theme.muted} />
+            <Text style={{ color: open ? theme.accentText : theme.muted, fontSize: 14.5, fontWeight: open ? "700" : "600" }}>
+              {copy.progressTitle}
+            </Text>
+          </ButtonSurface>
+        </View>
+      </View>
+
+      {open ? <View style={[styles.panel, { gap: 12 }]}>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+          <Text accessibilityRole="header" style={styles.header}>{copy.progressPeriod}</Text>
+          {data && <View style={{
+            paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999,
+            backgroundColor: theme.background, borderWidth: 1, borderColor: theme.border,
+          }}>
+            <Text style={{ color: theme.muted, fontSize: 12.5, fontWeight: "700" }}>
+              {data.metric === "estimated_1rm" ? estimate : copy.metrics[data.metric]}
+            </Text>
+          </View>}
+        </View>
+        {history.error ? <Notice text={t.error} alert /> : !data ? <Text style={styles.muted}>{t.loading}</Text>
+          : !data.points.length ? <View style={{
+            flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 16,
+            backgroundColor: theme.background, borderWidth: 1, borderColor: theme.border,
+          }}>
+            <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: theme.surface }}>
+              <Icon name="history" size={18} color={theme.primaryStrong} />
+            </View>
+            <Text style={[styles.muted, { flex: 1 }]}>{copy.progressEmpty}</Text>
+          </View> : <>
+            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+              style={{ padding: 12, borderRadius: 16, backgroundColor: theme.background, borderWidth: 1, borderColor: theme.border }}>
+              <Svg viewBox="0 0 320 120" width="100%" height={132}>
+                {[16, 60, 104].map(y => <Line key={y} x1={10} y1={y} x2={310} y2={y} stroke={theme.border} strokeWidth={1} strokeDasharray="4 4" />)}
+                <Polyline points={history.line} fill="none" stroke={theme.primary} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+                {history.dots.map(({ x, y }, i) => <Circle key={i} cx={x} cy={y} r={4.5} fill={theme.primary} stroke={theme.surface} strokeWidth={2} />)}
+              </Svg>
+            </View>
+            {data.metric === "estimated_1rm" && <Text style={styles.muted}>{copy.estimateNote}</Text>}
+            <View style={{ gap: 0 }}>
+              {data.points.map((point, index) => <View key={point.day} style={[
+                { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, paddingVertical: 10 },
+                index > 0 && { borderTopWidth: 1, borderTopColor: theme.border },
+              ]}>
+                <Text style={styles.muted}>{formatPlanDate(point.day, locale)}</Text>
+                <Text style={[styles.body, { fontWeight: "700", fontVariant: ["tabular-nums"] }]}>
+                  {resultLabel(t, number, point)}
+                  {point.estimated_1rm != null && ` · ${number.format(point.estimated_1rm)}`}
+                </Text>
+              </View>)}
+            </View>
+          </>}
+      </View> : <>
+        <View style={[styles.panel, { gap: 4 }]}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+            <Text accessibilityRole="header" style={styles.header}>{t.guide.steps}</Text>
+            <View style={{ paddingHorizontal: 9, paddingVertical: 2, borderRadius: 999, backgroundColor: theme.background, borderWidth: 1, borderColor: theme.border }}>
+              <Text style={{ color: theme.muted, fontSize: 12.5, fontWeight: "700" }}>{number.format(guide.steps.length)}</Text>
+            </View>
+          </View>
+          {guide.steps.map((step, index) => <View key={index} style={[
+            { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingVertical: 10 },
+            index > 0 && { borderTopWidth: 1, borderTopColor: theme.border },
+          ]}>
+            <View style={{
+              width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center",
+              backgroundColor: theme.accent, marginTop: 1,
+            }}>
+              <Text style={{ color: theme.accentText, fontSize: 13.5, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
+                {number.format(index + 1)}
+              </Text>
+            </View>
+            <Text style={[styles.body, { flex: 1, lineHeight: 23 }]}>{step}</Text>
+          </View>)}
+        </View>
+
+        <View style={{
+          flexDirection: "row", alignItems: "flex-start", gap: 12, padding: 16, borderRadius: 20,
+          backgroundColor: theme.soft, borderWidth: 1, borderColor: theme.accentOutline,
+        }}>
+          <View style={{
+            width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center",
+            backgroundColor: theme.surface,
+          }}>
+            <Icon name="eye" size={19} color={theme.primaryStrong} />
+          </View>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text accessibilityRole="header" style={{ color: theme.accentText, fontSize: 15, fontWeight: "700" }}>
+              {t.guide.mistake}
+            </Text>
+            <Text style={[styles.body, { lineHeight: 22 }]}>{guide.common_mistake}</Text>
+          </View>
+        </View>
+
+        <ExerciseQuestions exerciseId={exerciseId} />
       </>}
-      {simpleMode && <Button title={t.back} large variant="secondary" onPress={() => {
-        if (router.canGoBack()) router.back();
-        else router.replace("/");
-      }} />}
     </View>}
-    {guide && !open && !simpleMode && <ExerciseQuestions exerciseId={exerciseId} />}
-    <Text style={simpleMode ? styles.simpleBody : styles.muted}>{t.medicalNote}</Text>
+    <Text style={styles.muted}>{t.medicalNote}</Text>
   </Screen>;
 }
