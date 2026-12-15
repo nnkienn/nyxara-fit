@@ -11,6 +11,22 @@
 - **Người dùng** trace, tìm lỗi và giải thích 4 hàm ở docs/product/01 §4, hiểu luồng (agent, tool calling, deploy) đủ để trả lời phỏng vấn.
 - Hạn 22/12/2026. Project chạy song song với Nyxara Care, Care vẫn là ưu tiên: không để project này ăn giờ của Care.
 
+## AI còn thiếu, sửa sau (ghi 15/12/2026, hôm đó quay lại Care)
+
+Nguồn: [rà bàn giao 14/12](docs/research/2026-12-14-ra-soat-ban-giao-fit.md) · [đo AI 14/12](docs/research/2026-12-14-do-ai.md).
+Code K–R đã lên `main`; còn thiếu là chất lượng, cấu hình và quyết định.
+
+- **Làm trước (không chờ chủ sản phẩm):**
+  1. E7 ước tính công thức: 1/10 ca hợp lệ, MdAPE 95–98% (ngưỡng ≥90% hợp lệ, ≤20%). Gần như không ra kết quả → lỗi luồng, trace trước khi sửa.
+  2. Runbook deploy lệch code: bảo để trống `LLM_LOCAL_*` nhưng ảnh món/ảnh cân cần `local_vision()` (thiếu → 503);
+     `make prod-up` chưa ghép `compose.rerank.yml`.
+- **Chưa đạt ngưỡng:** ảnh Nutrition5k chỉ 2–3/12 trả đủ gram/kcal · RAG có rerank recall 15/15 nhưng answer relevancy 2/13,
+  p50 6–8 giây · giọng coach thiếu lượt chấm (qwen3-vl 0/10).
+- **Thiếu dữ liệu/cấu hình:** E6 (ảnh món Việt tự chụp + cân) trống · chưa đo API ngoài, mới baseline Ollama · `cost_usd` chưa có
+  bảng giá model · đợt S Sentry chưa làm (chờ cho thêm thư viện).
+- **Chủ sản phẩm quyết:** cấu hình beta (model coach, vision nội bộ, bật rerank đổi lấy độ trễ) · P thêm "chỗ đau tự khai" hay giữ
+  3 mục · tự chụp/cân E6 · duyệt ≥40 món nháp cho mốc 50 · thử máy thật (Safari iOS, Chrome Android, Expo Go).
+
 ## Định hướng mới và nghiên cứu (13/12/2026)
 
 - Định hướng, quyết định đã chốt và thứ tự đợt A: [AGENTS.md §8](AGENTS.md#8-định-hướng-mới-và-nghiên-cứu-đã-làm-cập-nhật-13122026).
