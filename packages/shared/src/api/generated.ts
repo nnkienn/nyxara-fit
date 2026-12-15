@@ -567,6 +567,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/oauth/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Unlink Provider */
+        delete: operations["unlink_provider_auth_oauth__provider__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/oauth/{provider}/delete": {
         parameters: {
             query?: never;
@@ -595,6 +612,23 @@ export interface paths {
         put?: never;
         /** Start Withdrawal */
         post: operations["start_withdrawal_auth_oauth__provider__withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/oauth/deletion-status/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Deletion Status */
+        get: operations["deletion_status_auth_oauth_deletion_status__code__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2384,7 +2418,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "registered" | "login_succeeded" | "login_failed" | "password_changed" | "password_reset" | "email_changed" | "totp_enabled" | "totp_disabled" | "sessions_revoked" | "refresh_reused" | "passkey_added" | "passkey_removed";
+            kind: "registered" | "login_succeeded" | "login_failed" | "password_changed" | "password_reset" | "email_changed" | "totp_enabled" | "totp_disabled" | "sessions_revoked" | "refresh_reused" | "passkey_added" | "passkey_removed" | "provider_linked" | "provider_unlinked";
             /**
              * Created At
              * Format: date-time
@@ -2717,6 +2751,31 @@ export interface components {
             password: string;
             /** Code */
             code?: string | null;
+        };
+        /** DeletionStatus */
+        DeletionStatus: {
+            /** Confirmation Code */
+            confirmation_code: string;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "google" | "apple" | "facebook";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "completed" | "not_found";
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            /**
+             * Completed At
+             * Format: date-time
+             */
+            completed_at: string;
         };
         /** Dish */
         Dish: {
@@ -3849,6 +3908,8 @@ export interface components {
             verifier: string;
             /** Apple Code */
             apple_code?: string | null;
+            /** Apple Id Token */
+            apple_id_token?: string | null;
             /** Code */
             code?: string | null;
         };
@@ -3860,6 +3921,8 @@ export interface components {
             apple: boolean;
             /** Apple Native */
             apple_native: boolean;
+            /** Facebook */
+            facebook: boolean;
         };
         /** OAuthStart */
         OAuthStart: {
@@ -3879,6 +3942,12 @@ export interface components {
              * @default false
              */
             native_apple?: boolean;
+            /**
+             * Locale
+             * @default vi
+             * @enum {string}
+             */
+            locale?: "vi" | "en";
         };
         /** Passage */
         Passage: {
@@ -4783,7 +4852,7 @@ export interface components {
             /** Managed */
             managed: boolean;
             /** Providers */
-            providers: ("google" | "apple")[];
+            providers: ("google" | "apple" | "facebook")[];
         };
         /** StartingGoalInput */
         StartingGoalInput: {
@@ -6287,7 +6356,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                provider: "google" | "apple";
+                provider: "google" | "apple" | "facebook";
             };
             cookie?: never;
         };
@@ -6322,7 +6391,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                provider: "google" | "apple";
+                provider: "google" | "apple" | "facebook";
             };
             cookie?: never;
         };
@@ -6352,12 +6421,41 @@ export interface operations {
             };
         };
     };
+    unlink_provider_auth_oauth__provider__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "google" | "apple" | "facebook";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     start_delete_auth_oauth__provider__delete_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                provider: "google" | "apple";
+                provider: "google" | "apple" | "facebook";
             };
             cookie?: never;
         };
@@ -6392,7 +6490,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                provider: "google" | "apple";
+                provider: "google" | "apple" | "facebook";
             };
             cookie?: never;
         };
@@ -6409,6 +6507,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OAuthStart"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deletion_status_auth_oauth_deletion_status__code__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletionStatus"];
                 };
             };
             /** @description Validation Error */
