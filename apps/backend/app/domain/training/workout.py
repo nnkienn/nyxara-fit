@@ -89,6 +89,10 @@ class Workout:
             return "rest"
         return "exercise"
 
+    # nnkienn: chỉ tập lại buổi trống chưa báo đau, kể cả nhật ký cũ
+    def can_restart(self) -> bool:
+        return self.phase() == "ended" and bool(self.items) and self.pain_report_count() == 0
+
     # nnkienn: tổng các hiệp trước và sau đổi bài
     def completed_sets(self) -> int:
         return self.previous_sets + sum(item.sets_completed for item in self.items)
@@ -400,7 +404,7 @@ def workout_view(day: date, plan_id: UUID, state: Workout) -> TodayWorkout:
             primary = "finish" if state.position + 1 == len(state.items) else "next"
         else:
             primary = "resume"
-    elif status == "ready":
+    elif status == "ready" or state.can_restart():
         primary = "start"
     elif status == "effort":
         primary = "finish"
@@ -423,8 +427,9 @@ def advance_workout(
             and workout.position + 1 == len(workout.items)):
         action = "next"
     match action, phase:
-        case "start", "ready":
-            return replace(workout, started_at=now, exercise_started_at=now)
+        case "start", _ if phase == "ready" or workout.can_restart():
+            return replace(workout, position=0, started_at=now, exercise_started_at=now,
+                           rest_started_at=None, effort=None, finished_at=None, ended_early=False)
         case "record_set", "exercise":
             item = workout.items[workout.position]
             if initial_load is not None and (item.prescription or item.sets_completed):

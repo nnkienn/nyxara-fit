@@ -50,6 +50,22 @@ def test_select_next_workout():
     assert select_next_workout(plan, today + timedelta(days=3), frozenset()) is None
 
 
+# nnkienn: tập lại từ bài đầu, giữ nguyên chặn an toàn và buổi đã ghi
+def test_restart_empty_workout():
+    ended = Workout((ITEM,), position=1, revision=3, finished_at=NOW, effort=1)
+    later = NOW + timedelta(hours=1)
+    restarted = advance_workout(ended, "start", later, None)
+    assert restarted.phase() == "exercise" and restarted.position == 0
+    assert restarted.started_at == restarted.exercise_started_at == later
+    assert restarted.effort is None and not restarted.ended_early
+    for blocked in (replace(ended, stopped="pain"), replace(ended, pain_reports=1),
+                    replace(ended, pain_exercise_ids=frozenset({"pushup"})),
+                    replace(ended, items=()), replace(ended, previous_sets=1)):
+        assert workout_view(NOW.date(), uuid4(), blocked).primary_action is None
+        with pytest.raises(HealthConflict):
+            advance_workout(blocked, "start", later, None)
+
+
 # nnkienn: không mời tập dư, chuyển bài cuối sang đánh giá mức mệt
 def test_rest_actions():
     first = advance_workout(Workout((ITEM,), revision=1), "record_set", NOW, None)

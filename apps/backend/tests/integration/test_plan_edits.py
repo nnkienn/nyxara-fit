@@ -238,7 +238,11 @@ async def test_next_workout_for_terminal_or_empty_session(auth_case, monday, sta
     today = (await client.get(WORKOUT, **options)).json()
     assert today["status"] == status
     assert today["pull_forward_session_id"] is None
-    assert today["preview"] is None
+    assert today["preview"] == (ready["preview"] if status == "ended" else None)
+    if status == "ended":
+        assert result.json()["preview"] == today["preview"]
+        assert today["primary_action"] == "start"
+        assert today["completion"]["next_session"] == today["next"]
     if status == "stopped":
         tree = (await client.get("/habit-tree", headers=owner)).json()
         assert tree["goals"]["workout"] == {"done": True, "state": "stopped"}
@@ -653,7 +657,15 @@ async def test_end_early(auth_case, monday, recorded, move_on):
     assert saved == result.json()
     assert saved["status"] == ("complete" if recorded else "ended")
     assert saved["untrained_count"] == count - int(recorded)
-    assert saved["primary_action"] is None and saved["rest_started_at"] is None
+    assert saved["primary_action"] == (None if recorded else "start")
+    assert saved["preview"] is None
+    reopened = (await client.get(WORKOUT + "?preview=true", headers=owner)).json()
+    if recorded:
+        assert reopened["preview"] is None
+    else:
+        assert len(reopened["preview"]["exercises"]) == count
+        assert reopened["preview"]["exercises"][0]["exercise_id"] == view["exercise"]["exercise_id"]
+    assert saved["rest_started_at"] is None
     summary = saved["completion"]
     assert summary["completed_exercises"] == summary["completed_sets"] == int(recorded)
     assert summary["ended_early"] and summary["week_completed"] == int(recorded)
@@ -670,6 +682,16 @@ async def test_end_early(auth_case, monday, recorded, move_on):
                               params={"period": "week"})
     totals = report.json()["current"]["totals"]
     assert totals["completed_workouts"] == totals["partial_workouts"] == int(recorded)
+    retry = await step(client, owner, saved, "start")
+    if recorded:
+        assert retry.status_code == 409
+    else:
+        assert retry.status_code == 200, retry.text
+        assert retry.json()["exercise_number"] == 1
+        assert (await step(client, owner, saved, "start")).status_code == 409
+        logged = (await step(client, owner, retry.json(), "record_set", reps=8)).json()
+        final = (await step(client, owner, logged, "end_early")).json()
+        assert final["completion"]["week_completed"] == 1
 
 
 # nnkienn: chọn bài tính giây, ghi trùng sau mất phản hồi và giữ kỷ lục ngoài 12 tuần

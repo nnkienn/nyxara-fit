@@ -16,6 +16,7 @@ from app.domain.errors import HealthConflict, NotFound
 from app.domain.health.profile import HealthProfile
 from app.domain.ports.health import HealthStore
 from app.domain.tracking import ACTIVE_MINUTES
+from app.domain.training.catalog import ExerciseGuide
 from app.domain.training.progression import Prescription, SetLog
 from app.domain.training.workout import (
     Action,
@@ -114,8 +115,12 @@ class TodayWorkoutService:
     ) -> TodayWorkout:
         terminal = view.status in ("complete", "ended")
         if health and plan and (preview or terminal or view.status in ("rest_day", "skipped")):
-            view = await self._with_preview(profile_id, view, workout, health, plan,
-                                            preview or terminal)
+            today = workout if preview and (
+                view.primary_action == "start" or view.status == "rest"
+            ) else None
+            view = await self._with_preview(
+                profile_id, view, today, health, plan, preview or terminal,
+            )
         if view.exercise:
             key = view.exercise.exercise_id
             history = await self.store.training_workouts(profile_id, view.day, key)
@@ -139,30 +144,36 @@ class TodayWorkoutService:
 
     # nnkienn: dùng dữ liệu đã khóa cho bản xem trước ngày tập và ngày kế tiếp
     async def _with_preview(
-        self, profile_id: UUID, view: TodayWorkout, workout: Workout | None,
-        health: HealthProfile, plan: Plan, preview: bool,
+        self, profile_id: UUID, view: TodayWorkout, today: Workout | None,
+        health: HealthProfile, plan: Plan, preview_next: bool,
     ) -> TodayWorkout:
-        if workout is not None and view.status in ("ready", "rest"):
-            return replace(view, preview=await self._preview(health, plan, view.day, workout.items))
+        upcoming = None
         if view.status in ("rest_day", "no_exercises", "complete", "ended", "skipped"):
             upcoming = select_next_workout(
                 plan, view.day, await self.store.pain_exercise_ids(profile_id),
             )
-            if upcoming:
-                session, items = upcoming
-                if plan.can_pull_forward(session, view.day):
-                    view = replace(view, pull_forward_session_id=session.id, revision=plan.revision)
-                if preview:
-                    return replace(view, next=NextWorkout(
-                        session.day, await self._preview(health, plan, session.day, items),
-                    ))
+            if upcoming and plan.can_pull_forward(upcoming[0], view.day):
+                view = replace(view, pull_forward_session_id=upcoming[0].id, revision=plan.revision)
+            if not preview_next:
+                return view
+        if not today and not upcoming:
+            return view
+        guides = {entry.exercise.id: entry.guide for entry in await self.store.catalog()}
+        if today:
+            view = replace(view, preview=self._preview(health, plan, view.day, today.items, guides))
+        if upcoming:
+            session, items = upcoming
+            view = replace(view, next=NextWorkout(
+                session.day, self._preview(health, plan, session.day, items, guides),
+            ))
         return view
 
     # nnkienn: dùng chung minh họa, vị trí buổi và liều tập trong bản xem trước
-    async def _preview(
-        self, health: HealthProfile, plan: Plan, day: date, items: tuple[WorkoutExercise, ...],
+    @staticmethod
+    def _preview(
+        health: HealthProfile, plan: Plan, day: date, items: tuple[WorkoutExercise, ...],
+        guides: dict[str, ExerciseGuide],
     ) -> WorkoutPreview:
-        guides = {entry.exercise.id: entry.guide for entry in await self.store.catalog()}
         exercises = []
         for item in items:
             guide = guides.get(item.exercise_id)
