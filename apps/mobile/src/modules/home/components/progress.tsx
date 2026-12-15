@@ -37,12 +37,12 @@ function ProgressSection({ title, caption, icon, children }: {
 }
 
 // nnkienn: một phản hồi cho cả câu chuyện và dữ liệu của kỳ đang xem
-export function Progress({ profileId }: { profileId: string }) {
+export function Progress({ profileId, initialDay }: { profileId: string; initialDay?: string | null }) {
   const { t, locale } = useLanguage();
   const styles = useFitStyles();
   const { theme } = useFitAppearance();
   const [period, setPeriod] = useState<Report["period"]>("week");
-  const [day, setDay] = useState<string>();
+  const [day, setDay] = useState(initialDay ?? undefined);
   const [data, setData] = useState<{ report: Report; summary?: Summary }>();
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);

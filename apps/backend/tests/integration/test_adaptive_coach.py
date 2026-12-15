@@ -22,7 +22,7 @@ from app.application.tracking.logs import TrackingService
 from app.application.training import today_workout, training_plan
 from app.config import FIXTURE_DIRECTORY
 from app.domain.ports.llm import LLMUnavailable, Reranker, ToolReply, ToolRequest
-from app.domain.push import encode_push_key
+from app.domain.push import WorkoutReminder, encode_push_key
 from app.infrastructure.adapters.exercises.catalog import load_catalog, seed_catalog
 from app.infrastructure.adapters.health.store import SQLHealthStore
 from app.infrastructure.adapters.llm.fake import FakeLLM
@@ -418,12 +418,14 @@ async def test_web_push_registration_ownership_and_encryption(auth_case):
     url = "/push-subscriptions"
     assert (await client.get(url, headers=headers)).json()["public_key"] == public_push_key(signing)
     rejected = await client.put(url, headers=headers,
-                                json={"endpoint": "https://localhost/private", "keys": keys})
+                                json={"endpoint": "https://localhost/private", "keys": keys,
+                                      "revision": 0})
     assert rejected.status_code == 422
-    sub = {"endpoint": endpoint, "keys": keys}
+    sub = {"endpoint": endpoint, "keys": keys, "revision": 0}
     saved = await client.put(url, headers=headers, json=sub)
     assert saved.status_code == 200, saved.text
-    assert (await client.put(url, headers=headers, json=sub)).json() == saved.json()
+    again = await client.put(url, headers=headers, json={**sub, "revision": 1})
+    assert again.json() == saved.json()
     assert (await client.put(url, headers=other, json=sub)).status_code == 409
     item_url = f"{url}/{saved.json()['id']}"
     assert (await client.delete(item_url, headers=other)).status_code == 204
@@ -438,10 +440,12 @@ async def test_web_push_registration_ownership_and_encryption(auth_case):
         return httpx.Response(201)
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(intercept)) as push:
-        assert await send_reminder(push, endpoint, **keys, key=signing,
+        note = WorkoutReminder(uuid4(), MONDAY, MONDAY.date(), "Nyxara Fit", "Tập nhé", None)
+        assert await send_reminder(push, endpoint, **keys, key=signing, message=note, ttl=120,
                                    subject="mailto:fit@example.org") == 201
     assert (await client.delete(item_url, headers=headers)).status_code == 204
     assert not (await client.get(url, headers=headers)).json()["subscriptions"]
+    assert (await client.put(url, headers=headers, json=sub)).status_code == 409
 
 
 # nnkienn: beat chỉ đẩy khi đến giờ và lặp task không gửi lại cùng ngày
@@ -475,7 +479,7 @@ async def test_reminder_job_checks_live_schedule_and_deduplicates(
     app = client._transport.app
     app.state.vapid_key = key
     registered = await client.put("/push-subscriptions", headers=headers, json={
-        "endpoint": "https://web.push.apple.com/fit-test-subscription",
+        "endpoint": "https://web.push.apple.com/fit-test-subscription", "revision": 0,
         "keys": {"p256dh": public_push_key(key), "auth": encode_push_key(bytes(16))},
     })
     assert registered.status_code == 200, registered.text

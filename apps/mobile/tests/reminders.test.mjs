@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { runInNewContext } from "node:vm";
+import ts from "typescript";
+import { reminderActions, reminderForm, validReminder } from "../../../packages/shared/src/reminders.ts";
+
+// nnkienn: kiểm tra biểu mẫu và nút tắt khi chuyển máy
+test("reminder form preserves off, pause and optional stories", () => {
+  const state = { enabled: true, this_device: false, paused_until: "2026-12-09T17:00:00Z",
+    preferred_time: "18:30", options: { stories: false, weekdays: [1], quiet_start: "22:00", quiet_end: "07:00" } };
+  assert.deepEqual(reminderActions(state), ["enable", "resume", "disable_all"]);
+  const form = reminderForm(state, "vi");
+  assert.equal(form.stories, false);
+  assert.equal(validReminder(form), true);
+  assert.equal(validReminder({ ...form, weekdays: [] }), false);
+  assert.equal(validReminder({ ...form, quiet_end: "22:00" }), false);
+  assert.equal(validReminder({ ...form, preferred_time: "25:00" }), false);
+});
+
+// nnkienn: kiểm tra adapter Expo với lịch hệ điều hành trong bộ nhớ
+test("reminder device schedules once, replaces changes and cancels only its own alerts", async () => {
+  const items = new Map([["other", {}]]);
+  const calls = [];
+  const expo = {
+    SchedulableTriggerInputTypes: { DATE: "date" },
+    setNotificationHandler() {},
+    getAllScheduledNotificationsAsync: async () => [...items].map(([identifier, content]) => ({ identifier, content })),
+    scheduleNotificationAsync: async ({ identifier, content, trigger }) => {
+      assert.equal(trigger.type, "date");
+      calls.push("schedule");
+      items.set(identifier, content);
+    },
+    cancelScheduledNotificationAsync: async id => { calls.push("cancel"); items.delete(id); },
+    getPresentedNotificationsAsync: async () => [...items.keys()].map(identifier => ({ request: { identifier } })),
+    dismissNotificationAsync: async id => calls.push(id),
+  };
+  const device = {};
+  const path = new URL("../src/modules/notifications/services/device.ts", import.meta.url);
+  const source = ts.transpileModule(readFileSync(path, "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  });
+  runInNewContext(source.outputText, { exports: device, console, require: name => name === "expo-notifications" ? expo : {} });
+  const at = new Date(Date.now() + 600000).toISOString();
+  const note = { id: "one", title: "Fit", body: "Một", at };
+  await Promise.all([device.reconcileReminder(note), device.reconcileReminder(note)]);
+  await device.reconcileReminder({ ...note, body: "Hai" });
+  await device.reconcileReminder(null, true);
+  await device.reconcileReminder({ ...note, at: "2020-01-01T00:00:00Z" });
+  assert.deepEqual([...items.keys()], ["other"]);
+  assert.deepEqual(calls, ["schedule", "cancel", "schedule", "cancel"]);
+});

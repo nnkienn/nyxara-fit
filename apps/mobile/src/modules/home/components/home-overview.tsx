@@ -278,6 +278,8 @@ export function HomeOverview({ model }: { model: ReturnType<typeof useHome> & { 
           </> : <Text style={styles.muted}>{week.error || t.loading}</Text>}
         </ButtonSurface>
       </View>
+      {week.report?.weekly_recap_day && <Button variant="secondary"
+        title={t.settings.reminders.weeklyRecap} onPress={() => setView("recap")} />}
       {overviewErrors}
       <Text style={styles.muted}>{t.medicalNote}</Text>
     </Screen>

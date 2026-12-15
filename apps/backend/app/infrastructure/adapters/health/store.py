@@ -30,6 +30,7 @@ from app.infrastructure.adapters.health.models import (
     calorie_adjustments,
     health_consents,
     health_profiles,
+    notification_preferences,
     plan_items,
     plan_sessions,
     plans,
@@ -112,7 +113,12 @@ class SQLHealthStore:
                 dish_candidate_votes, water_logs, weigh_ins, habit_waterings, plans, activity_logs,
             )
         }
+        reminders = notification_preferences.c
         queries.update(
+            notification_preferences=select(
+                reminders.options, reminders.paused_until, reminders.last_day,
+                reminders.story_day, reminders.story_key,
+            ).where(reminders.profile_id == profile_id),
             ai_questions=select(ai_questions).where(ai_questions.c.call_id.in_(
                 select(ai_calls.c.id).where(ai_calls.c.profile_id == profile_id),
             )),
@@ -246,6 +252,12 @@ class SQLHealthStore:
             )
         ).one_or_none()
         return (health_schema.validate_python(row.details), row.revision) if row else None
+
+    # nnkienn: chỉ đổi giờ, giữ nguyên phiên bản đầu vào tính lộ trình và calo
+    async def save_reminder_time(self, profile_id: UUID, value: str | None) -> None:
+        await self.db.execute(update(health_profiles).where(
+            health_profiles.c.profile_id == profile_id,
+        ).values(details=health_profiles.c.details.op("||")({"preferred_time": value})))
 
     # nnkienn: lưu hồ sơ với revision mới để loại lộ trình đã cũ khỏi màn hiện hành
     async def save_health_profile(self, profile_id: UUID, health: HealthProfile) -> None:

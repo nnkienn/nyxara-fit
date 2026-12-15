@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Animated, Image, StyleSheet, View } from "react-native";
 import { useAnnounce, useReduceMotion } from "@/components/a11y/system";
@@ -366,6 +367,8 @@ export function PlanBuildStatus({ simple, onOpen }: { simple: boolean; onOpen?: 
       {onOpen ? t.setup.createdHint : t.setup.creatingHint}
     </Text>
     {onOpen && <Button title={t.setup.openPlan} onPress={onOpen} large={simple} />}
+    {onOpen && <Button title={t.settings.reminders.intro} onPress={() => router.push("/notifications")}
+      large={simple} variant="secondary" />}
   </CoachWizard>;
 }
 

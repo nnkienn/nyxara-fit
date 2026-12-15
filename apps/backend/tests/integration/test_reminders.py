@@ -1,0 +1,129 @@
+from datetime import timedelta
+from uuid import UUID, uuid4
+
+import pytest
+from sqlalchemy import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+from test_auth import PASSWORD, bearer, fake_email, login, sign_up, verify
+from test_meals import prepare_health
+from test_plan_edits import MONDAY, make_plan
+from test_plan_edits import monday as monday
+
+from app.application import push
+from app.infrastructure.adapters.push.push_store import SQLPushStore
+from app.infrastructure.adapters.tracking.models import habit_waterings
+
+URL = "/me/notification-preferences"
+FORM = {
+    "preferred_time": "10:15", "weekdays": [0, 2, 4], "quiet_start": "22:00",
+    "quiet_end": "07:00", "stories": True, "locale": "vi",
+}
+
+
+# nnkienn: giờ nhắc không làm mất lộ trình, mỗi chương chỉ kể trong một lần nhắc
+@pytest.mark.anyio
+async def test_reminder_story_and_open(auth_case, monday, monkeypatch):
+    monkeypatch.setattr(push, "datetime", monday)
+    client, _, headers, url, _ = await make_plan(auth_case)
+    profile = UUID(url.split("/")[-1])
+    await auth_case[2].execute(insert(habit_waterings), [
+        {"profile_id": profile, "day": MONDAY.date() - timedelta(days=i), "created_at": MONDAY}
+        for i in range(5)
+    ])
+    assert not (await client.get(URL, headers=headers)).json()["enabled"]
+    response = await client.patch(URL, headers=headers, json={
+        "action": "enable_local", "revision": 0, "form": FORM,
+    })
+    assert response.status_code == 200, response.text
+    view = response.json()
+    assert view["remaining"] == 3 and view["this_device"]
+    first = view["next_reminder"]
+    base = f"/profiles/{profile}/health"
+    health = (await client.get(base, headers=headers)).json()["health"]
+    changed = await client.put(base, headers=headers, json={**health, "preferred_time": "10:16"})
+    assert changed.status_code == 204
+    assert (await client.get(URL, headers=headers)).json()["remaining"] == 3
+    assert (await client.put(base, headers=headers, json=health)).status_code == 204
+    assert first["story"] == "0.first_butterfly" and "bướm" in first["body"]
+    sync = {"action": "sync"}
+    for _ in range(2):
+        assert (await client.patch(URL, headers=headers, json=sync)).json() == view
+    monday.instant = MONDAY + timedelta(minutes=16)
+    for key, destination in ((first["id"], "workout"), (str(uuid4()), "home")):
+        opened = await client.get(URL, headers=headers, params={"opened": key})
+        assert opened.json()["destination"] == destination
+    next_view = (await client.patch(URL, headers=headers, json=sync)).json()
+    assert next_view["next_reminder"]["day"] == "2026-12-09"
+    assert next_view["next_reminder"]["story"] is None
+    monday.instant += timedelta(hours=1)
+    late = await client.get(URL, headers=headers, params={"opened": first["id"]})
+    assert late.json()["destination"] == "home"
+    assert (await client.post("/auth/logout", headers=headers)).status_code == 204
+    async with AsyncSession(auth_case[2], join_transaction_mode="create_savepoint") as db:
+        assert (await SQLPushStore(db).preferences(profile)).session_id is None
+
+
+# nnkienn: tạm dừng theo múi giờ, không gửi bù và không cho tab cũ bật lại
+@pytest.mark.anyio
+async def test_reminder_pause_quiet_and_disable(auth_case, monday, monkeypatch):
+    monkeypatch.setattr(push, "datetime", monday)
+    client, _, headers, _, _ = await make_plan(auth_case)
+
+    # nnkienn: gửi cùng hợp đồng như ứng dụng
+    async def change(action, revision, form=None, status=200):
+        result = await client.patch(URL, headers=headers, json={
+            "action": action, "revision": revision, "form": form,
+        })
+        assert result.status_code == status, result.text
+        return result.json()
+
+    await change("enable_local", 0, {**FORM, "weekdays": [1, 1]}, 422)
+    await change("enable_local", 0, {**FORM, "quiet_end": None}, 422)
+    quiet = await change("enable_local", 0, {**FORM, "quiet_end": "11:00"})
+    assert quiet["reason"] == "quiet" and not quiet["next_reminder"]
+    assert (await change("tomorrow", 1))["paused_until"] == "2026-12-07T17:00:00Z"
+    saved = await change("save", 2, {**FORM, "weekdays": [0, 4], "stories": False})
+    assert saved["next_reminder"]["day"] == "2026-12-11"
+    assert (await change("week", 3))["next_reminder"] is None
+    assert (await change("resume", 4))["remaining"] == 2
+    off = await change("disable_all", 5)
+    assert not off["enabled"] and off["next_reminder"] is None
+    await change("enable_local", 4, FORM, 409)
+    assert not (await client.patch(URL, headers=headers, json={"action": "sync"})).json()["enabled"]
+
+
+# nnkienn: hai phiên cùng hồ sơ, tắt từ máy khác và xoá tùy chọn khi rút đồng ý
+@pytest.mark.anyio
+async def test_reminder_transfer_and_withdraw(auth_case):
+    client, mail, _ = auth_case
+    email = fake_email()
+    registration = await sign_up(client, email)
+    assert (await verify(client, registration, mail.code())).status_code == 204
+    first = (await login(client, email)).json()
+    profile = first["profile_id"]
+    owner = bearer(first)
+    other = bearer((await login(client, email)).json())
+    await prepare_health(client, profile, owner)
+    enabled = await client.patch(URL, headers=owner, json={
+        "action": "enable_local", "revision": 0, "form": FORM,
+    })
+    assert enabled.json()["this_device"]
+    assert not (await client.get(URL, headers=other)).json()["this_device"]
+    assert (await client.patch(URL, headers=other, json={
+        "action": "disable_device", "revision": 1,
+    })).status_code == 409
+    transferred = await client.patch(URL, headers=other, json={
+        "action": "enable_local", "revision": 1, "form": FORM,
+    })
+    assert transferred.json()["this_device"]
+    assert not (await client.get(URL, headers=owner)).json()["this_device"]
+    base = f"/profiles/{profile}"
+    data = (await client.get(base + "/data", headers=owner)).json()
+    item, = data["notification_preferences"]
+    assert item["options"]["weekdays"] == FORM["weekdays"]
+    assert "session_id" not in item and "subscription_id" not in item
+    withdrawn = await client.post(base + "/withdraw-consent", headers=owner,
+                                  json={"password": PASSWORD})
+    assert withdrawn.status_code == 204
+    assert not (await client.get(URL, headers=other)).json()["enabled"]
+    assert not (await client.get(base + "/data", headers=owner)).json()["notification_preferences"]

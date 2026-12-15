@@ -185,6 +185,8 @@ async def test_report_periods_and_totals(auth_case):
     )
     assert logged.status_code == 201
     weekly = (await client.get(url, headers=headers)).json()
+    assert report["weekly_recap_day"] is None
+    assert weekly["weekly_recap_day"] == "2026-03-01"
     assert weekly["goal_minutes"] == 10
     assert weekly["current"]["totals"]["average_calories"] == 320
     assert weekly["current"]["totals"]["active_days"] == 1

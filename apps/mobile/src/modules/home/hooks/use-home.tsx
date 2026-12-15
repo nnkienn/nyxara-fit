@@ -46,7 +46,7 @@ export function useHome(training: boolean) {
   const settingsShortcut = parseStringParam(useLocalSearchParams().view, ["settings"]);
   const [mode, setMode] = useState<Mode>("standard");
   const [askConfirmation, dialog] = useConfirmDialog();
-  const [view, setView] = useState<"home" | "settings" | "account" | "device" | "report" | "data" | "withdraw" | "memory" | "goal">("home");
+  const [view, setView] = useState<"home" | "settings" | "account" | "device" | "report" | "recap" | "data" | "withdraw" | "memory" | "goal">("home");
   const [id, setId] = useState<string>();
   const [status, setStatus] = useState<Status>();
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -269,7 +269,7 @@ export function useHome(training: boolean) {
     const parent = view === "withdraw" ? "data" : view === "data" || view === "memory" || view === "goal" ? "settings"
       : view === "device" && mode === "simple" ? "account" : view === "account" || view === "device" ? "settings" : "home";
     navigation.setOptions({
-      title: training ? t.workout.title : view === "report" ? t.journal.progress : view === "home" ? t.brand : easy.settings,
+      title: training ? t.workout.title : view === "report" || view === "recap" ? t.journal.progress : view === "home" ? t.brand : easy.settings,
       headerShown: !dashboard,
       headerStyle: { backgroundColor: theme.surface },
       headerTintColor: theme.text,

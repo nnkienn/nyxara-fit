@@ -37,8 +37,9 @@ export default function Home({ workout }: { workout?: ReactNode }) {
   }
 
   const simple = mode === "simple";
-  if (view === "report") {
-    if (!simple) return <Screen><Progress key={id} profileId={id} /></Screen>;
+  if (view === "report" || view === "recap") {
+    if (!simple) return <Screen><Progress key={id} profileId={id}
+      initialDay={view === "recap" ? week.report?.weekly_recap_day : undefined} /></Screen>;
     const goal = status.health?.sessions_per_week;
     const n = new Intl.NumberFormat(model.locale);
     return <Screen>

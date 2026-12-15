@@ -46,8 +46,13 @@ async function transport(request: Request): Promise<Response> {
     path === "/api/auth/sessions" || path.startsWith("/api/auth/sessions/");
   const outgoing = new Request(request, { headers, cache: "no-store" });
   const retry = secured ? outgoing.clone() : undefined;
-  const response = await fetch(outgoing);
-  if (response.status === 401 && retry && await renewSession()) return fetch(retry);
+  let response = await fetch(outgoing);
+  if (response.status === 401 && retry && await renewSession()) response = await fetch(retry);
+  if (response.ok && (path === "/api/auth/logout" || path === "/api/auth/delete-account" ||
+    path.endsWith("/complete-delete") || path.endsWith("/withdraw-consent"))) {
+    await import("@/modules/notifications/services/browser-push")
+      .then(module => module.clearBrowserPush()).catch(() => console.warn("Browser reminder cleanup failed"));
+  }
   return response;
 }
 

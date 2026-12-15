@@ -8,7 +8,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from pywebpush import WebPusher
 
-from app.domain.push import encode_push_key, validate_push_endpoint
+from app.domain.push import WorkoutReminder, encode_push_key, validate_push_endpoint
 
 
 # nnkienn: dùng khóa công khai đúng định dạng applicationServerKey của PushManager
@@ -20,19 +20,20 @@ def public_push_key(key: ec.EllipticCurvePrivateKey) -> str:
 # nnkienn: mã hóa payload theo Web Push, ký VAPID và không theo chuyển hướng
 async def send_reminder(
     client: httpx.AsyncClient, endpoint: str, p256dh: str, auth: str,
-    key: ec.EllipticCurvePrivateKey, subject: str,
+    key: ec.EllipticCurvePrivateKey, subject: str, message: WorkoutReminder, ttl: int,
 ) -> int:
     endpoint = validate_push_endpoint(endpoint)
     url = urlsplit(endpoint)
     claims = {"aud": f"{url.scheme}://{url.netloc}", "sub": subject,
               "exp": int((datetime.now(UTC) + timedelta(hours=1)).timestamp())}
     token = jwt.encode(claims, key, algorithm="ES256")
-    payload = json.dumps({"title": "Nyxara Fit", "body": "Đến giờ tập của bạn."},
+    payload = json.dumps({"title": message.title, "body": message.body,
+                          "id": str(message.id)},
                          ensure_ascii=False).encode()
     encrypted = WebPusher({"endpoint": endpoint, "keys": {"auth": auth, "p256dh": p256dh}})
     response = await client.post(
         endpoint, content=encrypted.encode(payload)["body"], follow_redirects=False,
         headers={"Authorization": f"vapid t={token}, k={public_push_key(key)}",
-                 "TTL": "120", "Content-Encoding": "aes128gcm", "Topic": "fit-workout"},
+                 "TTL": str(ttl), "Content-Encoding": "aes128gcm", "Topic": "fit-workout"},
     )
     return response.status_code

@@ -9,6 +9,7 @@ export function settingsSections(status: Health, simple: boolean) {
     profile: ready && !simple,
     screening: ready && !simple && status.plan_status !== "needs_screening",
     goal: ready && !status.choose_starting_goal,
+    notifications: ready,
     memory: ready,
     data: true,
     withdraw: true,

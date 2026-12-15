@@ -1,3 +1,4 @@
+import { useReminders } from "@/modules/notifications/hooks/use-reminders";
 import { Stack } from "expo-router";
 import { useFonts } from "expo-font";
 import { View } from "react-native";
@@ -22,7 +23,7 @@ function Navigation({ fontFamily }: { fontFamily?: string }) {
   const { theme, dark } = useFitAppearance();
   const { bottom } = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
-  return <LocalLock><NutritionQueueProvider><View style={{ flex: 1, backgroundColor: theme.background }}><Stack screenOptions={{
+  return <LocalLock><NutritionQueueProvider><ReminderLifecycle /><View style={{ flex: 1, backgroundColor: theme.background }}><Stack screenOptions={{
     headerStyle: { backgroundColor: theme.surface },
     headerTintColor: theme.text,
     headerTitleStyle: { fontFamily },
@@ -37,6 +38,7 @@ function Navigation({ fontFamily }: { fontFamily?: string }) {
     <Stack.Screen name="workout" options={{ title: t.workout.title, animation: "none", headerBackVisible: false, gestureEnabled: false }} />
     <Stack.Screen name="journal" options={{ title: t.journal.title, animation: "none", headerBackVisible: false, gestureEnabled: false }} />
     <Stack.Screen name="exercise/[exerciseId]" options={{ title: t.exercise }} />
+    <Stack.Screen name="notifications" options={{ title: t.settings.reminders.title }} />
     <Stack.Screen name="delete-account" options={{ title: t.security.deleteAccount }} />
     <Stack.Screen name="managed-login" options={{ title: t.security.managedLogin }} />
     <Stack.Screen name="oauth-return" options={{ title: t.login }} />
@@ -46,4 +48,10 @@ function Navigation({ fontFamily }: { fontFamily?: string }) {
       <Notice text={t.error} alert large />
     </View>}
   </View></NutritionQueueProvider></LocalLock>;
+}
+
+// nnkienn: chỉ nhận thao tác mở sau khi khóa ứng dụng đã sẵn sàng
+function ReminderLifecycle() {
+  useReminders();
+  return null;
 }

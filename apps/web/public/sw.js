@@ -1,18 +1,41 @@
 const CACHE_NAME = "nyxara-fit-static-v4";
 
-// nnkienn: hiển thị nhắc do worker gửi và mở thẳng buổi hôm nay
+// nnkienn: một thông báo hiển thị cho mỗi lượt, không để tên hồ sơ trên màn hình khóa
 self.addEventListener("push", (event) => {
   if (!event.data) return;
-  const { title, body } = event.data.json();
+  const { title, body, id } = event.data.json();
   event.waitUntil(self.registration.showNotification(title, {
-    body, icon: "/icon-192.png", tag: "fit-workout",
+    body, icon: "/icon-192.png", tag: "fit-workout", data: { id }, renotify: false,
   }));
 });
 
-// nnkienn: chỉ mở đường dẫn buổi tập cùng origin từ nhắc tập
+// nnkienn: dùng lại tab cùng nguồn như Newway, chỉ mở đích do API xác nhận
+async function openReminder(id) {
+  let path = "/app";
+  if (typeof id === "string") {
+    try {
+      const result = await fetch("/api/me/notification-preferences?opened=" + encodeURIComponent(id),
+        { credentials: "same-origin", cache: "no-store" });
+      // Trình duyệt có thể làm mới phiên qua khóa chung giữa các tab của Fit.
+      if (result.status === 401) path = "/app#reminder=" + encodeURIComponent(id);
+      if (result.ok && (await result.json()).destination === "workout") path = "/app/workout";
+    } catch {
+      // Máy đang ngoại tuyến vẫn mở được trang hướng dẫn kết nối.
+      path = "/offline";
+    }
+  }
+  const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  const tab = clients.find(item => {
+    const url = new URL(item.url);
+    return url.origin === self.location.origin && url.pathname.replace(/^\/en\//, "/") === path;
+  });
+  return tab ? tab.focus() : self.clients.openWindow(path);
+}
+
+// nnkienn: giữ worker sống đến khi hoàn tất xác minh và điều hướng
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  event.waitUntil(self.clients.openWindow("/app/workout"));
+  event.waitUntil(openReminder(event.notification.data?.id));
 });
 
 // nnkienn: chỉ cache trang offline công khai và tài nguyên của bản build

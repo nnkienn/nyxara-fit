@@ -1,5 +1,6 @@
 "use client";
 
+import { flushPendingDisable } from "@/modules/notifications/services/browser-push";
 import { useEffect } from "react";
 
 // nnkienn: tải lại tab đang giữ tài nguyên cũ sau khi worker dev dọn xong cache
@@ -8,8 +9,12 @@ export function RegisterWorker() {
     if (!("serviceWorker" in navigator)) return;
     const { serviceWorker } = navigator;
     if (process.env.NODE_ENV === "production") {
-      void serviceWorker.register("/sw.js").catch(() => undefined);
-      return;
+      void serviceWorker.register("/sw.js").catch(() => console.warn("PWA registration failed"));
+      // nnkienn: gửi lại yêu cầu tắt sau khi có mạng, cả khi đã đóng trang cài đặt
+      const retry = () => void flushPendingDisable().catch(() => console.warn("Reminder sync pending"));
+      retry();
+      window.addEventListener("online", retry);
+      return () => window.removeEventListener("online", retry);
     }
     const workerUrl = new URL("/sw.js", window.location.origin).href;
     if (serviceWorker.controller?.scriptURL !== workerUrl) return;

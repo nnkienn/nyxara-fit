@@ -9,7 +9,6 @@ import { NavIcon,Notice } from "@/components/layout/shell";
 import { LanguageSwitch } from "@/components/layout/language-switch";
 import { SignOutButton } from "@/modules/account/components/settings-layout";
 import { AIPreferences } from "@/modules/account/components/ai-preferences";
-import { WorkoutReminders } from "@/modules/account/components/workout-reminders";
 import { AppearanceControl } from "@/components/layout/appearance-control";
 import "@/modules/journal/nutrition.css";
 
@@ -36,6 +35,7 @@ export function SettingsOverview({ model, available }: {
       <legend>{t.choose}</legend>
       {[
         ["billing", easy.billing.title], ["mode", t.entry.changeMode], ["data", t.myData.title],
+        ...(available.notifications ? [["notifications", t.settings.reminders.title]] : []),
         ...(available.memory ? [["memory", easy.memory.title]] : []),
         ...(available.goal ? [["goal", easy.startingGoal.title]] : []),
         ["privacy", t.legal.privacy.title], ["terms", t.legal.terms.title],
@@ -105,6 +105,13 @@ export function SettingsOverview({ model, available }: {
           </span>
           <span className="fit-setting-chevron" aria-hidden="true"><NavIcon name="forward" /></span>
         </Link>}
+        {available.notifications && <Link className="fit-setting-row" href="/account?edit=notifications">
+          <span className="fit-setting-lead">
+            <span className="fit-setting-icon" data-tone="water" aria-hidden="true"><NavIcon name="history" /></span>
+            <span className="fit-setting-copy"><strong>{t.settings.reminders.title}</strong><small>{t.settings.reminders.workout}</small></span>
+          </span>
+          <span className="fit-setting-chevron" aria-hidden="true"><NavIcon name="forward" /></span>
+        </Link>}
         {available.memory && <Link className="fit-setting-row" href="/account?edit=memory">
           <span className="fit-setting-lead">
             <span className="fit-setting-icon" data-tone="water" aria-hidden="true"><NavIcon name="coach" /></span>
@@ -143,7 +150,7 @@ export function SettingsOverview({ model, available }: {
       {familyError && <><Notice status="alert">{familyError}</Notice>
         <button className="secondary" onClick={() => setFamilyAttempt(current => current + 1)}>{t.retry}</button></>}
     </section>
-    {stage !== "verify_email" && <><WorkoutReminders key={profile.id} profileId={profile.id} /><AIPreferences /></>}
+    {stage !== "verify_email" && <AIPreferences />}
     <section className="fit-setting-group" aria-labelledby="fit-settings-help">
       <h2 id="fit-settings-help">{t.settings.help}</h2>
       <div className="fit-setting-list">

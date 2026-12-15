@@ -84,6 +84,24 @@ push_subscriptions = Table(
     Column("auth", String(24), nullable=False),
     Column("last_sent_day", Date),
 )
+# nnkienn: một máy nhận cho mỗi hồ sơ và dấu giữ chỗ khi máy đặt lịch cục bộ
+notification_preferences = Table(
+    "notification_preferences", metadata,
+    Column("profile_id", ForeignKey(profiles.c.id, ondelete="CASCADE"), primary_key=True),
+    Column("session_id", ForeignKey("auth_sessions.id", ondelete="SET NULL")),
+    Column("subscription_id", ForeignKey(push_subscriptions.c.id, ondelete="SET NULL"),
+           unique=True),
+    Column("mobile", Boolean, nullable=False, server_default="false"),
+    Column("revision", Integer, nullable=False, server_default="0"),
+    Column("options", JSONB, nullable=False, server_default="{}"),
+    Column("paused_until", DateTime(timezone=True)),
+    Column("last_day", Date),
+    Column("story_day", Date),
+    Column("story_key", String(48)),
+    Column("local_at", DateTime(timezone=True)),
+    Column("local_day", Date),
+    Column("local_story", String(48)),
+)
 screenings = Table(
     "screenings",
     metadata,

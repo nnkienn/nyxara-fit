@@ -354,15 +354,42 @@ Xem `faithfulness_model` để biết có bao nhiêu nhận định diễn giả
   `GET /profiles/{profile_id}/data` có trường `user_memory`. Khoá ngoại tới lần đồng ý xử lý dữ liệu xoá sở thích
   khi chính chủ rút đồng ý hoặc xoá tài khoản. Quyền gửi AI bên thứ ba và chia sẻ dữ liệu cải thiện AI được quản lý riêng.
 
-## API đăng ký nhắc tập trên web
+## Nhắc tập trên web và ứng dụng
 
-| Endpoint | Kết quả |
+Người dùng vào **Cài đặt → Thông báo** để bật trên một máy. Mặc định tắt. Quyền hệ điều hành chỉ được hỏi khi bấm bật.
+Migration `0033_reminders` giữ ngày gửi gần nhất của các đăng ký cũ. Những đăng ký chưa gắn được với phiên phải được người dùng xác nhận lại.
+Cập nhật API, worker và web cùng đợt vì thao tác đăng ký cần phiên bản cài đặt.
+
+| API | Hành vi |
 |---|---|
-| `GET /push-subscriptions` | Khóa VAPID công khai và mã đăng ký của phiên. `public_key: null` khi chưa bật. |
-| `PUT /push-subscriptions` | Nhận `{endpoint, keys: {p256dh, auth}}` từ trình duyệt. Trả mã đăng ký dùng lại khi gửi lại cùng endpoint. |
-| `DELETE /push-subscriptions/{subscription_id}` | Hủy đăng ký trong phạm vi phiên. |
+| `GET /me/notification-preferences` | Trả trạng thái, máy nhận, múi giờ, lịch còn lại trong tuần, `next_reminder`, lý do, khóa công khai và `revision`. Thêm `?opened=<uuid>` khi bấm thông báo. |
+| `PATCH /me/notification-preferences` | Gửi `action` và `revision`. Các lệnh gồm `enable_local`, `save`, `tomorrow`, `week`, `resume`, `disable_device` và `disable_all`. Lệnh `sync` không cần phiên bản, chỉ giữ chỗ cho lịch gần nhất của đúng máy app đang nhận. |
+| `GET /push-subscriptions` | Khóa VAPID công khai và mã đăng ký còn hiệu lực của hồ sơ. `public_key` trống khi chưa cấu hình. |
+| `PUT /push-subscriptions` | Web gửi `endpoint`, `keys` gồm `p256dh` và `auth`, `revision` và `form` để chọn trình duyệt này. |
+| `DELETE /push-subscriptions/{subscription_id}` | Hủy mã đăng ký thuộc hồ sơ. |
 
-Đặt `PUSH_VAPID_PRIVATE_KEY` là khóa riêng P-256 dạng base64url 32 byte và `PUSH_VAPID_SUBJECT` là địa chỉ liên hệ `mailto:` hoặc HTTPS. Worker kiểm lịch, giờ nhắc địa phương và trạng thái buổi mỗi phút. Chỉ gửi nếu buổi hôm nay còn chưa bắt đầu. Đăng ký hết hạn được gỡ khi dịch vụ trả `404` hoặc `410`. Service worker mở `/app/workout` khi bấm thông báo. [PyWebPush](https://pypi.org/project/pywebpush/) · [RFC 8292](https://www.rfc-editor.org/rfc/rfc8292)
+`enable_local` và `save` yêu cầu `form`. Thứ Hai là 0, Chủ nhật là 6. Giờ theo múi giờ hồ sơ. Đặt cả hai giờ yên tĩnh về `null` để bỏ khoảng này.
+Nếu nhận HTTP 409, tải lại lựa chọn hiện tại trước khi sửa. Khi mất mạng, máy lưu yêu cầu tắt kèm hồ sơ và phiên bản để đồng bộ lại.
+Bản xuất dữ liệu có `notification_preferences`, loại trừ khóa, địa chỉ nhận và mã phiên. Rút đồng ý hoặc xóa hồ sơ sẽ xóa cả lịch và đăng ký.
+
+```json
+{
+  "action": "enable_local",
+  "revision": 0,
+  "form": {
+    "preferred_time": "18:30", "weekdays": [0, 2, 4],
+    "quiet_start": "22:00", "quiet_end": "07:00", "stories": true, "locale": "vi"
+  }
+}
+```
+
+### Giới hạn và cách thử
+
+- Chỉ chọn buổi hợp lệ chưa bắt đầu trong lộ trình hiện hành. Giới hạn một lượt mỗi ngày địa phương. Không gửi bù. Tạm dừng tới ngày mai kết thúc lúc 00 giờ địa phương. Đổi giờ nhắc giữ nguyên lộ trình.
+- Vườn nhỏ chỉ thay lời nhắc, tối đa một lượt kể trong 7 ngày. Tắt lời kể không thay lịch. Thứ Hai, `weekly_recap_day` trên báo cáo tuần cá nhân trỏ về Chủ nhật vừa qua nếu có dữ liệu. Màn Hôm nay ở chế độ Tiêu chuẩn dùng trường này mở tổng kết bên trong Fit.
+- Web dùng bản production trên HTTPS, Redis, Celery worker và Beat. Đặt `PUSH_VAPID_PRIVATE_KEY` là khóa riêng P-256 dạng base64url 32 byte và `PUSH_VAPID_SUBJECT` là địa chỉ liên hệ `mailto:` hoặc HTTPS. Worker kiểm mỗi phút trong cửa sổ 5 phút. TTL tối đa 120 giây. Gỡ đăng ký trả 404 hoặc 410. Trên iPhone và iPad, thêm web vào Màn hình chính và mở từ biểu tượng.
+- App đặt đúng một lịch cục bộ qua `expo-notifications`. Mở lại Fit để cập nhật lần kế tiếp. Máy đã đặt lịch nhưng chưa đồng bộ có thể hiện một lần sau khi đổi máy, tạm dừng hay tắt từ xa. Không đặt báo thức chính xác. Khi bấm, backend chỉ trả `workout` nếu buổi còn hợp lệ trong 30 phút và đúng phiên. Các trường hợp còn lại về Hôm nay.
+- Trước phát hành, thử Safari iOS dạng PWA, Chrome Android, app trên iPhone và Android. Chọn giờ gần hiện tại, thử từ chối rồi bật lại, chuyển máy, tắt khi mất mạng, bấm lúc app đã đóng, bắt đầu buổi trước giờ nhắc và đăng xuất. Đối chiếu quyền và dữ liệu lưu với khai báo của cửa hàng trên bản phát hành.
 
 ## Ước tính món ngoài kho và duyệt công thức
 

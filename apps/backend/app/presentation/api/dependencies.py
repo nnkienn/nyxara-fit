@@ -168,7 +168,8 @@ async def push_service(request: Request) -> AsyncIterator[PushService]:
     state = request.app.state
     async with state.session_factory() as session:
         key = state.vapid_key
-        yield PushService(SQLPushStore(session), public_push_key(key) if key else None)
+        yield PushService(SQLPushStore(session), public_push_key(key) if key else None,
+                          SQLHealthStore(session))
 
 
 Push = Annotated[PushService, Depends(push_service)]
