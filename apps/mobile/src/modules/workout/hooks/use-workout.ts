@@ -1,3 +1,4 @@
+import { refreshReminders } from "@/modules/notifications/services/sync";
 import { randomUUID } from "expo-crypto";
 import { mobileSets, usePendingSets } from "./use-pending-sets";
 import { queuedKeys, sendSet } from "../../../../../web/src/modules/workout/set-queue";
@@ -172,6 +173,7 @@ export function useWorkout() {
           params: { query: { preview: !simple } }, body,
         }));
       if (!next) { setPending("waiting"); return; }
+      if (body.action === "start") refreshReminders(true);
       setWorkout(next);
       setAlternatives(undefined);
       setEffort(undefined);

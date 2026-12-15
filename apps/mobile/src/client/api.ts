@@ -1,3 +1,4 @@
+import { forgetReminders } from "@/modules/notifications/services/device";
 import { fetch as expoFetch } from "expo/fetch";
 import * as SecureStore from "expo-secure-store";
 import { apiData, createFitApi, FitApiError, standard as t, type components, type InterfaceCopy } from "@nyxara-fit/shared";
@@ -45,7 +46,9 @@ export async function saveSession(value: Session | null) {
   } else {
     await SecureStore.deleteItemAsync(key);
   }
+  const clear = !value || (current && current.profile_id !== value.profile_id);
   current = value;
+  if (clear) await forgetReminders().catch(() => console.warn("reminder_cleanup_failed"));
 }
 
 // nnkienn: tải token đã mã hóa từ SecureStore khi khởi động
@@ -90,13 +93,24 @@ async function transport(request: Request, profileId?: string): Promise<Response
   headers.set("X-Client", "mobile");
   if (session) headers.set("Authorization", `Bearer ${session.access_token}`);
   const retry = session ? request.clone() : undefined;
-  const response = await fetchAuthenticated(new Request(request, { headers }));
-  if (!retry || !session || response.status !== 401) return response;
-  const latest = await storedSession();
-  const renewed = latest?.access_token !== session.access_token ? latest : await rotate(session);
-  if (!renewed || (profileId && renewed.profile_id !== profileId)) return response;
-  headers.set("Authorization", `Bearer ${renewed.access_token}`);
-  return fetchAuthenticated(new Request(retry, { headers }));
+  let response = await fetchAuthenticated(new Request(request, { headers }));
+  if (retry && session && response.status === 401) {
+    const latest = await storedSession();
+    const renewed = latest?.access_token !== session.access_token ? latest : await rotate(session);
+    if (!renewed || (profileId && renewed.profile_id !== profileId)) return response;
+    headers.set("Authorization", `Bearer ${renewed.access_token}`);
+    response = await fetchAuthenticated(new Request(retry, { headers }));
+  }
+  if (response.ok && request.method !== "GET") {
+    const path = new URL(request.url).pathname;
+    if (path.endsWith("/withdraw-consent")) {
+      await forgetReminders().catch(() => console.warn("reminder_cleanup_failed"));
+    } else if (path.includes("/plans/") || path.endsWith("/screening") || path.endsWith("/health") ||
+      path.endsWith("/habit-tree/water")) {
+      void import("@/modules/notifications/services/sync").then(module => module.refreshReminders());
+    }
+  }
+  return response;
 }
 
 // nnkienn: Expo Go dùng fetch có ReadableStream cho chat, giữ cùng đường xác thực

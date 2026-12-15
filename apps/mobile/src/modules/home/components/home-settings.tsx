@@ -101,6 +101,8 @@ export function HomeSettings({ model }: { model: ReturnType<typeof useHome> & { 
             </View>
             <AppearanceSettings />
             {status.stage === "ready" && <>
+              <SettingRow title={t.settings.reminders.title} detail={t.settings.reminders.workout}
+                onPress={() => router.push("/notifications")} />
               <RescuePreference />
               {canChangeGoal && <SettingRow title={goalLabels.title} onPress={() => setView("goal")}
                 detail={status.starting_goal ? goalLabels[status.starting_goal] : t.startingGoal.unset} />}
@@ -135,7 +137,8 @@ export function HomeSettings({ model }: { model: ReturnType<typeof useHome> & { 
     ] : [
       { title: easy.billing.title, open: () => setBilling(true) },
       { title: t.myData.title, open: () => setView("data") },
-      ...(status.stage === "ready" ? [{ title: easy.memory.title, open: () => setView("memory") }] : []),
+      ...(status.stage === "ready" ? [{ title: t.settings.reminders.title, open: () => router.push("/notifications") },
+        { title: easy.memory.title, open: () => setView("memory") }] : []),
       ...(canChangeGoal ? [{ title: goalLabels.title, open: () => setView("goal") }] : []),
       { title: t.entry.changeMode, open: () => changeMode(id) },
       { title: t.security.title, open: () => setView("account") },
