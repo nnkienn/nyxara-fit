@@ -15,6 +15,8 @@ const { loadFields, readLoad, doseText, loadChangeText } = await import("../../.
 const { recordSetInput, restOptions, advancePrompt, finishQuestion, workoutSummary, setList } =
   await import("../../../packages/shared/src/workout-clock.ts");
 const { activityChart, activityHistory, workoutCalendar, workoutWeekStats } = await import("../../../packages/shared/src/copy/workout.ts");
+const { weeklyGardenView } = await import("../../../packages/shared/src/habit-tree-view.ts");
+const { progressView } = await import("../../../packages/shared/src/nutrition.ts");
 hooks.deregister();
 
 const { t } = interfaceCopy("vi");
@@ -184,4 +186,26 @@ test("activity history and charts preserve logged days, units, zero and future d
   assert.equal(activityChart({ ...report, current }, t, "vi").hasActivity, false);
   current.totals.activity_minutes = 5;
   assert.equal(activityChart({ ...report, current }, t, "vi").defaultIndex, 2);
+});
+
+// nnkienn: chương truyện do máy chủ chọn, số lượt tưới chỉ tính trong tuần
+test("progress uses the selected week's garden, calories, and measured weights", () => {
+  const totals = { completed_workouts: 2, completed_sets: 6, activity_minutes: 0, weigh_ins: 2,
+    nutrition: { confirmed_meals: 3 }, average_calories: 1451, last_weight_kg: 61, weight_change_kg: -1 };
+  const report = { period: "week", current: { totals }, previous: { totals: {} }, days: [
+    { day: "2026-12-14", weight_kg: 62 }, { day: "2026-12-15", weight_kg: null },
+    { day: "2026-12-16", weight_kg: 61 },
+  ] };
+  const summary = { report, garden: { story_key: "first_flower", speaker: "tree" }, watered_days: 3 };
+  const story = weeklyGardenView(t, "vi", summary);
+  assert.equal(story.story.title, t.habitTree.stories.first_flower.title);
+  assert.equal(story.speaker, t.habitTree.speakers.tree);
+  assert.match(story.message, /2 buổi.*3 ngày/);
+  assert.equal(weeklyGardenView(t, "vi", { report, garden: null }), undefined);
+  const view = progressView(report, t, "vi", summary);
+  assert.deepEqual(view.weights.map(point => point.kg), [62, 61]);
+  assert.equal(view.food[0][1], number.format(1451) + " kcal");
+  const empty = { ...report, current: { totals: {} }, days: [] };
+  assert.equal(progressView(empty, t, "vi").empty, true);
+  assert.equal(progressView(empty, t, "vi", summary).empty, false);
 });

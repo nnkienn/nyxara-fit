@@ -345,7 +345,7 @@ const english: InterfaceCopy = {
     weekTitle: "This week", weekTotal: "{done} / {planned}", weekCompletedLabel: "workouts completed",
     waterGoal: "Goal {amount} ml", waterQuickAmount: "{amount} ml",
     weekProgress: "This week {done}/{planned} sessions", weekDays: "This week’s schedule",
-    weekDone: "done", weekPlanned: "planned", weekRest: "rest",
+    weekPlanned: "Planned",
   },
   journal: {
     progress: "Progress", yourProgress: "Your progress",
@@ -400,7 +400,7 @@ const english: InterfaceCopy = {
     sinceStart: "{amount} since the start of the period", painDays: "Days with pain", hadPain: "Pain reported",
     caloriesByDay: "Daily calories", intake: "Intake", status: "Status", showTable: "View data table",
     emptyReport: "No data for this period yet. Log a meal or complete a workout to see your report.",
-    day: "Day", week: "Week", month: "Month", period: "Period", viewReport: "View report",
+    day: "Day", week: "Week", month: "Month", period: "Period", viewReport: "View progress",
     currentPeriod: "Current period", comparison: "Previous period", workouts: "Planned workouts completed",
     sets: "Sets completed", painReports: "Pain reports", data: "Daily breakdown",
   },

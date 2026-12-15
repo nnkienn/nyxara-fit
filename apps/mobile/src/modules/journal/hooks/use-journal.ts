@@ -50,7 +50,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
   const accepted = useRef(new Set<string>());
   const [camera, setCamera] = useState<"meal" | "weight" | "barcode">();
   const [section, setSection] = useState<"meal" | "water">("meal");
-  const [composer, setComposer] = useState<Section | "report">();
+  const [composer, setComposer] = useState<Section>();
   const [openMeal, setOpenMeal] = useState<string>();
   const [weightHistory, setWeightHistory] = useState(false);
   const [editingMeal, setEditingMeal] = useState<{ id: string; amounts: string[] }>();

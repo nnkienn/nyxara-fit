@@ -1,17 +1,17 @@
 import { notificationAsync, NotificationFeedbackType } from "expo-haptics";
 import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, Animated, Easing, StyleSheet, View, useWindowDimensions } from "react-native";
+import { AccessibilityInfo, Animated, Easing, Image, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
-import { apiData, habitTreeStripLine, habitTreeView, treeApple, treeArt, treeCan, treeDone, treeDrops, treeViewBox,
+import { apiData, habitTreeStripLine, habitTreeView, weeklyGardenView, treeApple, treeArt, treeCan, treeDone, treeDrops, treeViewBox,
   type components, type FitTheme, type TreeShape } from "@nyxara-fit/shared";
 import { nativeApi, nativeError } from "@/client/api";
 import { useReduceMotion } from "@/components/a11y/system";
 import { useLanguage } from "@/components/localization/language";
 import { openFitCoach } from "@/components/navigation/fit-tab-bar";
 import { useFitAppearance, useThemeStyle } from "@/components/ui/appearance";
-import { Button, ButtonSurface, energyGradient, Icon, Notice, useFitStyles } from "@/components/ui/primitives";
+import { Button, ButtonSurface, dawnGradient, energyGradient, Icon, Notice, useFitStyles } from "@/components/ui/primitives";
 import { Text } from "@/components/ui/typography";
 import { fitMascot } from "@/modules/health/components/fit-mascot-activity";
 
@@ -52,20 +52,21 @@ export function useHabitTree(version: unknown) {
 
 // nnkienn: hậu cảnh đứng yên khi cây tiền cảnh lớn lên
 function TreeArt({ tree, label, watering = false, height, quiet }: {
-  tree: HabitTree; label?: string; watering?: boolean; height: number; quiet: boolean;
+  tree: HabitTree | components["schemas"]["GardenProgress"]; label?: string; watering?: boolean; height: number; quiet: boolean;
 }) {
   const reduce = useReduceMotion() || quiet;
   const [grow] = useState(() => new Animated.Value(1));
   const [pour] = useState(() => new Animated.Value(0));
-  const shown = useRef(tree.stage);
-  const { background, plant, pot } = treeArt(tree.stage_index, tree.mood, tree.mature_tree_count, tree.story_key, quiet ? { scene: tree.scene } : tree);
+  const shown = useRef(tree.stage_index);
+  const { background, plant, pot } = treeArt(tree.stage_index, "mood" in tree ? tree.mood : "happy",
+    tree.mature_tree_count, tree.story_key, quiet ? { scene: tree.scene } : tree);
   useEffect(() => {
-    if (shown.current === tree.stage) return;
-    shown.current = tree.stage;
+    if (shown.current === tree.stage_index) return;
+    shown.current = tree.stage_index;
     if (reduce) return;
     grow.setValue(.82);
     Animated.timing(grow, { toValue: 1, duration: 600, easing: Easing.bezier(.2, 0, 0, 1), useNativeDriver: true }).start();
-  }, [tree.stage, reduce, grow]);
+  }, [tree.stage_index, reduce, grow]);
   useEffect(() => {
     if (reduce || !watering) return;
     pour.setValue(0);
@@ -374,3 +375,26 @@ const createStyles = (theme: FitTheme) => StyleSheet.create({
   stripLink: { minHeight: 40, paddingHorizontal: 14 },
   stripLine: { color: theme.text, fontSize: 15, lineHeight: 21, fontWeight: "600" },
 });
+
+// nnkienn: kể lại chương truyện và kết quả chăm cây của đúng tuần
+export function WeeklyGarden({ summary }: { summary: components["schemas"]["WeeklySummary"] }) {
+  const { t, locale } = useLanguage();
+  const { theme } = useFitAppearance();
+  const styles = useFitStyles();
+  const view = weeklyGardenView(t, locale, summary);
+  if (!view) return null;
+  return <View style={[styles.panel, dawnGradient(theme)]}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <View style={{ flex: 1, gap: 6 }}>
+        <Text style={styles.muted}>{t.habitTree.title}</Text>
+        <Text accessibilityRole="header" style={styles.header}>{view.story.title}</Text>
+        <Text style={styles.body}>{view.speaker} · {view.story.line}</Text>
+      </View>
+      <TreeArt tree={view.garden} height={100} quiet />
+    </View>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 18, backgroundColor: theme.surface }}>
+      <Image source={fitMascot} accessibilityLabel={t.habitTree.speakers.fit} style={{ width: 44, height: 44 }} />
+      <Text style={[styles.body, { flex: 1 }]}>{view.message}</Text>
+    </View>
+  </View>;
+}

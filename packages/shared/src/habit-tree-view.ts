@@ -57,3 +57,20 @@ export function habitTreeStripLine(t: InterfaceCopy, locale: string, tree: Habit
   const finished = before && view.items.find(item => item.done && !before.goals[item.key].done);
   return finished ? fill(copy.taskDone, { task: finished.label.toLocaleLowerCase(locale) }) : view.nextTask;
 }
+
+// nnkienn: lời của Fit dùng đúng số buổi, lượt tưới và chương truyện của tuần được chọn
+export function weeklyGardenView(t: InterfaceCopy, locale: string, summary: components["schemas"]["WeeklySummary"]) {
+  const { garden, watered_days, report } = summary;
+  if (!garden || watered_days == null) return;
+  const { completed_workouts, activity_minutes, nutrition } = report.current.totals;
+  const n = new Intl.NumberFormat(locale);
+  const copy = t.journal;
+  const message = completed_workouts ? (watered_days ? copy.weekTogether : copy.weekTrained)
+    : watered_days ? copy.weekWatered : activity_minutes ? copy.weekMoved
+    : nutrition?.confirmed_meals ? copy.weekMeals : copy.weekStart;
+  return {
+    garden, story: t.habitTree.stories[garden.story_key], speaker: t.habitTree.speakers[garden.speaker],
+    message: fill(message, { sessions: n.format(completed_workouts), days: n.format(watered_days),
+      minutes: n.format(activity_minutes), meals: n.format(nutrition?.confirmed_meals ?? 0) }),
+  };
+}

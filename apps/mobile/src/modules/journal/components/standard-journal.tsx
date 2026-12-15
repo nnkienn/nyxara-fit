@@ -15,7 +15,6 @@ import { JournalSheet } from "./journal-sheet";
 import { SaveMealRecipe } from "./recipes";
 import { MealEntrySheet } from "./meal-entry-sheet";
 import { OfflineMeals } from "./offline-meals";
-import { WeeklyNutrition } from "./weekly-nutrition";
 import { HabitTreeStrip } from "@/modules/home/components/habit-tree";
 
 // nnkienn: hiển thị nhật ký theo ngày và mở biểu mẫu theo mục
@@ -143,9 +142,6 @@ export function StandardJournal({ model }: { model: ReturnType<typeof useJournal
         </ButtonSurface>;
       })}
     </ScrollView>}
-    {composer === "report" && model.profileId && <JournalSheet title={t.nutrition.weekly} close={closeComposer} locked={false}>
-      <WeeklyNutrition key={model.profileId} profileId={model.profileId} />
-    </JournalSheet>}
     {/* nnkienn: vườn nhỏ — chỉ ngày hôm nay mới chăm cây; tải lại khi số bữa, calo đã ăn hoặc nước thay đổi */}
     {day === today && meals && water && <HabitTreeStrip version={`${meals.total}:${meals.consumed_calories}:${water.total_ml}`} />}
     {draft && <Notice text={copy.discardMeal} />}
@@ -154,8 +150,6 @@ export function StandardJournal({ model }: { model: ReturnType<typeof useJournal
     {meals && <NutritionSummary meals={meals} />}
     {model.underlogged && <Notice text={t.nutrition.possibly_underlogged} />}
     <OfflineMeals model={model} />
-    {section === "meal" && model.profileId && !offline && <Button title={t.nutrition.weekly} variant="secondary"
-      onPress={() => model.setComposer("report")} />}
     {suggested && rescue?.window && <View style={[styles.panel, ui.card]}>
       <Text accessibilityRole="header" style={styles.header}>{t.nutrition.rescue}</Text>
       <Text style={styles.body}>{suggested.name_vi}</Text>

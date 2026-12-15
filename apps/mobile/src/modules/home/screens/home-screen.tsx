@@ -7,8 +7,7 @@ import { SignInForm } from "@/modules/auth/components/sign-in-form";
 import { CoachConsent,CoachHeader,CoachProfile,CoachScreening,PlanBuildStatus,PlanReview } from "@/modules/health/components/coach-setup";
 import { Button,Notice,Screen } from "@/components/ui/primitives";
 
-import { WeekReport } from "@/modules/workout/components/week-progress";
-import { WeeklyNutrition } from "@/modules/journal/components/weekly-nutrition";
+import { Progress } from "../components/progress";
 
 import { useHome } from "../hooks/use-home";
 import { HomeSettings } from "../components/home-settings";
@@ -38,11 +37,17 @@ export default function Home({ workout }: { workout?: ReactNode }) {
   }
 
   const simple = mode === "simple";
-  if (view === "report") return <Screen>
-    <Text accessibilityRole="header" style={styles.title}>{t.journal.reports}</Text>
-    <WeekReport week={week} plan={plan ?? undefined} />
-    {!simple && <WeeklyNutrition key={id} profileId={id} />}
-  </Screen>;
+  if (view === "report") {
+    if (!simple) return <Screen><Progress key={id} profileId={id} /></Screen>;
+    const goal = status.health?.sessions_per_week;
+    const n = new Intl.NumberFormat(model.locale);
+    return <Screen>
+      {week.error ? <><Notice text={week.error} alert large /><Button title={t.retry} large onPress={week.retry} /></>
+        : !week.report ? <Notice text={t.loading} large />
+        : <Text style={styles.simpleBody}>{goal == null ? easy.weekUnavailable : easy.weekProgress
+          .replace("{done}", n.format(week.report.current.totals.completed_workouts)).replace("{planned}", n.format(goal))}</Text>}
+    </Screen>;
+  }
 
   if (view !== "home" && !edit) return <HomeSettings model={{ ...model, id, status }} />;
 

@@ -71,21 +71,53 @@ export function servingText(part: DishServing, t: InterfaceCopy, locale: string)
     ...macroLabels(item, t, n)].join(" · ");
 }
 
-// nnkienn: dịch nhãn tổng kết và giữ nguyên quyết định từ backend
-export function weeklyNutrition(summary: components["schemas"]["WeeklySummary"], t: InterfaceCopy, locale: string) {
+// nnkienn: web và Expo cùng trình bày các nhóm tiến độ và các lần cân có thật
+export function progressView(report: components["schemas"]["ActivityReport"], t: InterfaceCopy, locale: Locale,
+  summary?: components["schemas"]["WeeklySummary"]) {
   const n = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
-  const { nutrition, trend_kg, calorie_review, report } = summary;
-  const copy = t.nutrition;
+  const copy = t.journal;
+  const { totals } = report.current;
+  const prior = report.previous.totals;
+  const { completed_workouts, completed_sets, activity_minutes, nutrition, weight_change_kg } = totals;
+  const weekly = summary?.nutrition;
+  const decision = summary?.calorie_review?.decision;
+  // nnkienn: phân biệt số liệu chưa ghi và giá trị bằng không
   const value = (amount: number | null | undefined, unit: string) =>
-    amount == null ? t.journal.noValue : `${n.format(amount)} ${unit}`;
-  const decision = calorie_review?.decision;
-  return [
-    [t.journal.workouts, n.format(report.current.totals.completed_workouts)],
-    [copy.inTarget, nutrition ? n.format(nutrition.days_in_target) : t.journal.noValue],
-    [copy.netEnergy, value(nutrition?.net_calories, t.plan.calorieUnit)],
-    [copy.trend, value(trend_kg, t.journal.kg)],
-    [copy.adjustment, decision ? `${copy.decisions[decision.action]} · ${value(decision.new_calories, t.plan.calorieUnit)}` : t.journal.noValue],
-  ] as const;
+    amount == null ? copy.noValue : n.format(amount) + " " + unit;
+  const movement = [
+    completed_workouts && t.freeActivity.sessionLog.replace("{count}", n.format(completed_workouts)),
+    completed_sets && t.freeActivity.setsLog.replace("{count}", n.format(completed_sets)),
+    activity_minutes && t.freeActivity.minutes.replace("{count}", n.format(activity_minutes)) + " " + copy.otherActivity,
+  ].filter(Boolean).join(" · ");
+  const water = nutrition?.water_entries ? value(nutrition.water_ml, t.dashboard.milliliter) : undefined;
+  const meals = nutrition?.confirmed_meals ? copy.loggedMeals.replace("{count}", n.format(nutrition.confirmed_meals)) : undefined;
+  const food = [
+    [report.period === "day" ? copy.intake : copy.averageCalories, value(totals.average_calories, t.plan.calorieUnit)],
+    [t.dashboard.water, water ?? copy.noValue],
+  ];
+  if (prior.nutrition?.water_entries) food.push([t.dashboard.water + " · " + copy.comparison, value(prior.nutrition.water_ml, t.dashboard.milliliter)]);
+  if (weekly?.days_logged) food.push([t.nutrition.inTarget, n.format(weekly.days_in_target) + "/" + n.format(weekly.days_logged)]);
+  if (weekly?.net_calories != null) food.push([t.nutrition.netEnergy, value(weekly.net_calories, t.plan.calorieUnit)]);
+  if (decision) food.push([t.nutrition.adjustment, t.nutrition.decisions[decision.action] + " · " + value(decision.new_calories, t.plan.calorieUnit)]);
+  const readings = report.days.flatMap((point, index) => point.weight_kg == null ? [] : [{
+    day: point.day, index, kg: point.weight_kg, label: formatPlanDate(point.day, locale), value: value(point.weight_kg, copy.kg),
+  }]);
+  const min = Math.min(...readings.map(item => item.kg));
+  const max = Math.max(...readings.map(item => item.kg));
+  const weights = readings.map(item => ({ ...item,
+    x: 6 + 288 * item.index / Math.max(1, report.days.length - 1),
+    y: max === min ? 40 : 72 - 64 * (item.kg - min) / (max - min),
+  }));
+  const change = weight_change_kg == null ? undefined : copy.sinceStart.replace("{amount}",
+    new Intl.NumberFormat(locale, { signDisplay: "exceptZero" }).format(weight_change_kg) + " " + copy.kg);
+  const weight = [[copy.latestWeight, value(totals.last_weight_kg, copy.kg)], [copy.comparison, value(prior.last_weight_kg, copy.kg)]];
+  if (summary?.trend_kg != null) weight.push([t.nutrition.trend, value(summary.trend_kg, copy.kg)]);
+  return {
+    movement: movement || t.workout.noActivity, food, weight, weights, change,
+    intake: [meals, water].filter(Boolean).join(" · ") || copy.noMeals,
+    latest: totals.last_weight_kg == null ? copy.noWeight : [value(totals.last_weight_kg, copy.kg), change].filter(Boolean).join(" · "),
+    empty: !movement && !meals && !water && !totals.weigh_ins && !totals.days_with_pain && !totals.pain_reports && !summary?.watered_days,
+  };
 }
 
 // nnkienn: hiển thị ngày chưa ghi và trạng thái mục tiêu theo phân loại từ API
