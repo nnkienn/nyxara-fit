@@ -146,6 +146,7 @@ class ActivityReport:
     new_records: tuple[PersonalRecord, ...]
     goal_minutes: int
     today: date
+    weekly_recap_day: date | None
 
 
 # nnkienn: tuần bắt đầu thứ Hai, tháng bám theo lịch địa phương

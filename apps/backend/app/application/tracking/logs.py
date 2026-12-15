@@ -356,12 +356,23 @@ class TrackingService:
         current = tuple(point for point in points if point.day >= start)
         previous = tuple(point for point in points if point.day <= previous_through)
         records = personal_records(history) if period == "week" else {}
+        # nnkienn: dùng đủ tuần trước cho thẻ thứ Hai, giữ nguyên kỳ đối chiếu từng ngày
+        recap = period == "week" and include_nutrition and today == start and any(
+            point.day < start and (
+                point.completed_sets or point.completed_workouts or point.activity_minutes
+                or point.weight_kg is not None
+                or (point.nutrition and (
+                    point.nutrition.water_entries or point.nutrition.confirmed_meals
+                ))
+            ) for point in points
+        )
         return ActivityReport(
             profile_id, timezone, period,
             ReportWindow(start, end, through, summarize(current)),
             ReportWindow(previous_start, previous_end, previous_through, summarize(previous)),
             current, tuple(record for record in records.values() if record.day >= start),
             goal_minutes=ACTIVE_MINUTES, today=today,
+            weekly_recap_day=previous_end if recap else None,
         ), history
 
     # nnkienn: không đưa mục tiêu riêng của người tập vào báo cáo của người quản lý

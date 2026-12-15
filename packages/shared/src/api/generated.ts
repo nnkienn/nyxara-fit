@@ -2346,6 +2346,8 @@ export interface components {
              * Format: date
              */
             today: string;
+            /** Weekly Recap Day */
+            weekly_recap_day: string | null;
         };
         /** AssertionCredential */
         AssertionCredential: {
