@@ -22,18 +22,8 @@
   content: ""; position: absolute; inset: 0; z-index: -1;
   background: linear-gradient(180deg, transparent 20%, color-mix(in srgb, var(--fit-ink) 82%, transparent) 60%, var(--fit-ink));
 }
-/* nnkienn: lối vào báo cáo có vùng chạm riêng ngoài tiêu đề */
-.fit-workout-history {
-  display: grid; place-items: center; width: 44px; height: 44px; grid-column: 2; grid-row: 1;
-  align-self: start; justify-self: end;
-  border-radius: 50%; color: var(--fit-text); background: var(--fit-surface); border: 1px solid var(--fit-border);
-}
-/* nnkienn: nút báo cáo nằm góc trên khi dùng ảnh */
-.fit-workout-hero[data-photo] .fit-workout-history {
-  position: absolute; inset: 1rem 1rem auto auto; grid-area: auto;
-}
 /* nnkienn: đặt chữ và Fit cùng hàng trên hero sáng */
-.fit-workout-hero-copy { display: grid; gap: .4rem; grid-column: 1; grid-row: 1 / span 2; overflow-wrap: anywhere; }
+.fit-workout-hero-copy { display: grid; gap: .4rem; grid-column: 1; grid-row: 1; overflow-wrap: anywhere; }
 .fit-workout-hero-copy > p { font-size: .875rem; font-weight: 500; }
 /* nnkienn: tiêu đề dài tự xuống dòng ở màn nhỏ */
 .fit-workout-hero-copy h1 { font-size: clamp(1.7rem, 4vw, 2.125rem); line-height: 1.12; }
@@ -51,6 +41,8 @@
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
 }
 .fit-workout-switch .segment-button { width: 100%; background-color: var(--button-fill, var(--fit-surface)); }
+/* nnkienn: giới thiệu hướng dẫn và tiến bộ ngay trước danh sách */
+.fit-workout-guide-hint { font-size: .94rem; color: var(--fit-muted); }
 .fit-workout-exercises {
   display: grid; background: var(--fit-surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card);
 }
@@ -85,43 +77,52 @@
 .fit-workout-credit { color: var(--fit-muted); font-size: .72rem; }
 .fit-workout-credit a { color: inherit; text-decoration: underline; }
 
-/* nnkienn: nút bắt đầu giữ vị trí trên thanh tab khi cuộn */
-.fit-workout-dock {
-  position: fixed; z-index: 9; margin-inline: auto; max-width: 28rem;
-  inset: auto max(1rem, env(safe-area-inset-right)) var(--fit-tab-clearance, max(1rem, env(safe-area-inset-bottom))) max(1rem, env(safe-area-inset-left));
+/* nnkienn: trên điện thoại ghim nút bắt đầu phía trên thanh tab */
+@media (width < 1000px) {
+  .fit-workout-dock {
+    position: fixed; z-index: 9; margin-inline: auto; max-width: 28rem;
+    inset: auto max(1rem, env(safe-area-inset-right)) var(--fit-tab-clearance, max(1rem, env(safe-area-inset-bottom))) max(1rem, env(safe-area-inset-left));
+  }
+  .app-shell[data-screen="workout"]:has(.fit-workout-dock) .fit-app-body {
+    padding-block-end: calc(var(--fit-tab-clearance, env(safe-area-inset-bottom)) + 5.5rem);
+  }
+  html:has(.fit-workout-dock) { scroll-padding-block-end: calc(94px + env(safe-area-inset-bottom) + 5.5rem); }
 }
-/* nnkienn: chừa chỗ cuộn cho nội dung và tiêu điểm phía trên thanh cố định */
-.app-shell[data-screen="workout"]:has(.fit-workout-dock) .fit-app-body {
-  padding-block-end: calc(var(--fit-tab-clearance, env(safe-area-inset-bottom)) + 5.5rem);
-}
-/* nnkienn: bù khoảng che khi trình duyệt cuộn tới một hướng dẫn bài */
-html:has(.fit-workout-dock) { scroll-padding-block-end: calc(94px + env(safe-area-inset-bottom) + 5.5rem); }
 /* nnkienn: bắt đầu và số bài cùng nằm trong một nút */
 .fit-workout-dock .button { width: 100%; min-height: 56px; flex-wrap: wrap; gap: .3rem .8rem; box-shadow: var(--shadow-floating); }
 /* nnkienn: biểu tượng và nhãn bắt đầu canh giữa */
 .fit-workout-dock .button > span:first-child { display: inline-flex; align-items: center; gap: .45rem; }
 /* nnkienn: số bài đi cùng nút bắt đầu */
 .fit-workout-start-count { font-size: .875rem; font-weight: 500; }
-/* nnkienn: thẻ kế tiếp và tiến độ dùng bề rộng theo nội dung */
-.fit-workout :is(.fit-workout-next, .fit-workout-week-progress) { min-width: 0; overflow-wrap: anywhere; }
-/* nnkienn: tên thẻ gọn, nút nằm sau dữ liệu */
-.fit-workout :is(.fit-workout-next, .fit-workout-week-progress) h2 { font-size: 1.25rem; }
-/* nnkienn: ngày và số bài tự xuống hàng */
-.fit-workout-next-meta { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem .75rem; }
-/* nnkienn: danh sách xem trước phân cách từng bài */
-.fit-workout-next-list { display: grid; gap: .65rem; }
-/* nnkienn: giữ thứ tự bài đọc từ trên xuống */
-.fit-workout-next-list li { padding-block-start: .65rem; border-block-start: 1px solid var(--fit-border); }
-/* nnkienn: dùng nền xanh nhạt của tiến độ tuần */
-.fit-workout-week-progress { background: var(--fit-waterSurface); }
+/* nnkienn: chỉ ngày của buổi kế tiếp dẫn sang lịch tuần */
+.fit-workout-next {
+  display: flex; gap: .5rem; align-items: center; color: var(--fit-text);
+  min-height: 56px; font-weight: 650;
+}
+.fit-workout-next span { flex: 1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem; }
+.fit-workout-next time, .fit-workout-next svg { color: var(--fit-primaryStrong); }
+.fit-workout-next svg:last-child { width: 18px; }
+
+/* nnkienn: vòng ngày vận động dùng chung màu và chuyển động với thẻ dinh dưỡng */
+.fit-activity-journal { display: grid; gap: 1rem; min-width: 0; }
+.fit-activity-journal > .secondary { width: 100%; }
+.fit-activity-stats { display: flex; flex-wrap: wrap; align-items: center; gap: clamp(.875rem, 4vw, 2rem); }
+.fit-activity-ring {
+  position: relative; width: clamp(6.25rem, 32vw, 8.25rem); aspect-ratio: 1; display: grid;
+  place-content: center; text-align: center; font-size: .875rem; font-weight: 600; color: var(--fit-muted);
+}
+.fit-activity-stats > div + div { flex: 1 1 8rem; }
+.fit-activity-stats strong { font: 700 1.8rem/1.25 var(--font-display); color: var(--fit-text); font-variant-numeric: tabular-nums; }
+.fit-activity-energy { display: flex; align-items: center; gap: .3rem; font-weight: 650; color: var(--fit-primaryStrong); font-size: .9rem; }
+.fit-activity-energy svg { flex: none; }
+.fit-activity-journal .muted { font-size: .875rem; }
+.fit-activity-stats + p { margin-top: .6rem; }
 /* Trạng thái nghỉ, chưa có lộ trình và đã xong */
 .fit-workout-state { text-align: center; justify-items: center; }
 .fit-workout-done { display: grid; justify-items: center; gap: 16px; padding-block: 8px; width: 100%; }
 .fit-workout-done img { width: 128px; height: auto; }
 .fit-workout-done p { display: grid; gap: 4px; color: var(--fit-muted); }
 .fit-workout-done p strong { color: var(--fit-text); font-size: 3rem; }
-.fit-workout-done-progress { width: min(100%, 16rem); }
-.fit-workout-done .workout-actions { width: 100%; gap: 8px; }
 
 /* Thẻ buổi đang tập: tiến độ chuỗi bài, mục tiêu, chấm hiệp và nút chính lớn */
 .fit-session { width: min(100%, 36rem); margin-inline: auto; display: grid; gap: 1rem; padding: 20px; border-radius: var(--radius-card); }
@@ -151,6 +152,8 @@ html:has(.fit-workout-dock) { scroll-padding-block-end: calc(94px + env(safe-are
 .fit-session .fit-session-main {
   width: 100%; min-height: 60px; border-radius: 999px; font-size: 1.12rem;
 }
+/* nnkienn: hai cách ghi hiệp ngang nhau, các thao tác chuyển bài nằm cùng hàng */
+.fit-session > .secondary { width: 100%; }
 .fit-session-more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
 .fit-session-more > button { width: 100%; border-radius: 999px; }
 .fit-session-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
@@ -213,19 +216,6 @@ html:has(.fit-workout-dock) { scroll-padding-block-end: calc(94px + env(safe-are
 }
 /* nnkienn: trên desktop đặt ảnh buổi tập bên trái khi có ảnh */
 @media (min-width: 1000px) {
-  /* nnkienn: chia buổi kế tiếp và tiến độ thành hai cột cùng hàng */
-  .fit-workout:has(.fit-workout-week-progress) {
-    width: min(100%, 1020px); grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start;
-  }
-  /* nnkienn: hero và phân đoạn dùng bề rộng chung của hai thẻ */
-  .fit-workout:has(.fit-workout-week-progress) > :not(.panel) { grid-column: 1 / -1; }
-  /* nnkienn: Fit và lối vào báo cáo ngồi cạnh nhau trên hero rộng */
-  .fit-workout-hero:not([data-photo]) { grid-template-columns: minmax(0, 1fr) 5.25rem 44px; }
-  /* nnkienn: giữ title trên cùng hàng với Fit */
-  .fit-workout-hero:not([data-photo]) .fit-workout-hero-copy { grid-row: 1; }
-  /* nnkienn: nút báo cáo tách khỏi khung ảnh Fit */
-  .fit-workout-hero:not([data-photo]) .fit-workout-history { grid-column: 3; }
-  /* nnkienn: linh vật nằm trong cột của mình ở desktop */
   .fit-workout-mascot { grid-area: 1 / 2; }
   /* nnkienn: danh sách bài dùng cột bên phải khi hero có ảnh */
   .fit-workout:has(> .fit-workout-hero[data-photo]) { width: min(100%, 1080px); grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: start; column-gap: 1.75rem; }
@@ -233,10 +223,6 @@ html:has(.fit-workout-dock) { scroll-padding-block-end: calc(94px + env(safe-are
   .fit-workout:has(> .fit-workout-hero[data-photo]) > * { grid-column: 2; }
   /* nnkienn: chỉ ảnh buổi tập có chiều cao tối thiểu lớn */
   .fit-workout > .fit-workout-hero[data-photo] { grid-column: 1; grid-row: 1 / span 4; min-height: 24rem; }
-  /* nnkienn: nút bắt đầu căn theo cột có các bài tập */
-  .fit-workout:has(> .fit-workout-hero[data-photo]) .fit-workout-dock {
-    inset-inline-start: calc(50% - 1rem); inset-inline-end: max(4.5rem, calc((100% - 1080px) / 2)); margin-inline: auto;
-  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -248,13 +234,76 @@ html:has(.fit-workout-dock) { scroll-padding-block-end: calc(94px + env(safe-are
 @keyframes fit-fill { from { scale: 0 1; } }
 @keyframes fit-workout-celebrate { 50% { transform: translateY(-10px); } }
 
-/* nnkienn: tiến độ và chuỗi tuần ngay dưới thanh chọn lịch */
-.fit-week-progress {
-  display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; justify-content: space-between; overflow-wrap: anywhere;
-  background: linear-gradient(120deg, var(--fit-surface), var(--fit-waterSurface));
-  font: 600 1.15rem/1.4 var(--font-display); font-variant-numeric: tabular-nums;
+/* nnkienn: vòng ngoài theo lịch, vòng trong theo ngày vận động */
+.fit-week-layout, .fit-week-overview, .fit-week-history { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+.fit-week-heading, .fit-week-summary header, .fit-week-summary details dl div {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem;
 }
-.fit-week-progress .fit-loading { flex: 1; }
-.fit-week-progress .fit-workout-done-progress { flex: 1 1 16rem; }
-.fit-week-progress .fit-workout-week-dots span:not([data-done]) { background: var(--fit-waterSoft); }
-.fit-workout .fit-week-report { justify-self: center; }
+.fit-week-heading h1 { font-size: clamp(1.55rem, 5vw, 2rem); line-height: 1.15; }
+.fit-week-heading a, .fit-week-history a {
+  display: flex; align-items: center; gap: .25rem; min-height: 44px; color: var(--fit-primaryStrong); font-weight: 650;
+}
+.fit-week-heading svg, .fit-week-history svg { width: 17px; flex: none; }
+.fit-week-summary {
+  display: grid; gap: 1rem; color: var(--fit-text); border-radius: var(--radius-hero);
+  padding: 1.25rem 1.25rem .45rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.fit-week-summary header { font-size: 1.05rem; font-weight: 700; }
+.fit-week-summary header .fit-tag { background: var(--fit-streakSurface); color: var(--fit-streak); }
+.fit-week-summary > p { color: var(--fit-muted); font-size: .9rem; line-height: 1.45; }
+.fit-week-main { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem;
+  background: var(--gradient-dawn); padding: 1rem; margin-inline: -.5rem; border-radius: var(--radius-card);
+}
+.fit-week-rings { position: relative; display: grid; place-items: center; width: 45%; max-width: 12rem; aspect-ratio: 1; margin-inline: auto; }
+.fit-week-rings > div { position: absolute; inset: 0; }
+.fit-week-rings > div + div { inset: 16%; }
+.fit-week-rings .fit-energy-ring { stroke-width: 17; }
+.fit-week-rings > div + div .fit-energy-ring { stroke-width: 23; overflow: visible; }
+.fit-week-rings .fit-energy-track { stroke: currentColor; opacity: .14; }
+.fit-week-rings .fit-energy-from { stop-color: var(--fit-primaryBright); }
+.fit-week-rings .fit-energy-to { stop-color: var(--fit-pink); }
+.fit-week-rings > div:last-of-type .fit-energy-from { stop-color: var(--fit-water); }
+.fit-week-rings > div:last-of-type .fit-energy-to { stop-color: var(--fit-protein); }
+.fit-week-rings .fit-energy-fill[stroke-dashoffset="1"] { visibility: hidden; }
+.fit-week-rings > svg { width: 23%; height: auto; color: var(--fit-primaryStrong); }
+.fit-week-main dl { display: grid; gap: .7rem; flex: 1 0 7rem; }
+.fit-week-summary dt { font-size: .94rem; line-height: 1.25; font-weight: 550; }
+.fit-week-summary dd { margin: 0; font: 750 1.6rem/1.2 var(--font-display); }
+.fit-week-main dd { font-size: clamp(1.8rem, 7vw, 2.4rem); }
+.fit-week-main small { font-size: .78em; }
+.fit-week-extra { display: grid; grid-template-columns: 1fr 1.2fr; gap: .8rem; padding-block-start: 1rem; border-top: 1px solid var(--fit-border); }
+.fit-week-extra div { display: grid; gap: .35rem; align-content: space-between; }
+.fit-week-summary details { border-top: 1px solid var(--fit-border); }
+.fit-week-summary summary { padding: .85rem 0; font-size: .94rem; font-weight: 600; cursor: pointer; }
+.fit-week-summary details p { font-size: .875rem; color: var(--fit-muted); margin-bottom: .75rem; }
+.fit-week-summary details dl { display: grid; gap: .65rem; padding-block-end: .9rem; }
+.fit-week-summary details dd { font: inherit; color: var(--fit-muted); }
+@media (max-width: 440px) {
+  .fit-week-summary { gap: .75rem; padding: 1rem 1rem .25rem; }
+  .fit-week-main { gap: .65rem; padding: .75rem; }
+  .fit-week-summary header { font-size: .94rem; }
+  .fit-week-extra { padding-block-start: .75rem; }
+  .fit-week-overview { gap: .5rem; }
+}
+@media (min-width: 1000px) {
+  .fit-workout:has(.fit-week-layout) { width: min(100%, 1080px); }
+  .fit-week-layout { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: start; grid-template-rows: auto 1fr; gap: 1.25rem; }
+  .fit-week-layout > :nth-child(2) { grid-column: 2; grid-row: 1 / span 2; }
+  .fit-week-history { grid-column: 1; }
+}
+
+/* nnkienn: lịch sử theo ngày, tách hiệp theo lịch và phút tự ghi */
+.fit-activity-history { display: grid; gap: 1rem; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.fit-activity-history h2, .fit-history-entry { display: flex; gap: .65rem; align-items: center; }
+.fit-activity-history h2 { font-size: 1.3rem; }
+.fit-activity-history h2 svg { color: var(--fit-primary); flex: none; }
+.fit-activity-history section { display: grid; gap: .6rem; border-top: 1px solid var(--fit-border); padding-top: 1rem; }
+.fit-activity-history h3, .fit-history-entry small { font-size: .875rem; color: var(--fit-muted); }
+.fit-history-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .6rem; }
+.fit-history-row svg { padding: .45rem; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--fit-accent); color: var(--fit-primary); }
+.fit-history-row b { color: var(--fit-primaryStrong); }
+.fit-history-row[data-extra] svg { color: var(--fit-water); background: var(--fit-waterSurface); }
+.fit-history-row[data-extra] b { color: var(--fit-waterStrong); }
+.fit-history-entry { margin-left: 1.1rem; padding-left: 1.6rem; border-left: 2px solid var(--fit-waterSoft); justify-content: space-between; font-size: .94rem; }
+.fit-history-entry button { flex: none; --button-text: var(--fit-muted); }
+.fit-history-entry button:hover { --button-text: var(--fit-danger); }

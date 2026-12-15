@@ -4,6 +4,19 @@ import { useFitCopy } from "@/i18n/copy";
 
 type MealDay = components["schemas"]["DailyMeals" | "MealHistoryDay"];
 
+// nnkienn: cùng vòng tiến độ cho dinh dưỡng và vận động
+export function ProgressRing({ fraction }: { fraction: number }) {
+  const id = useId();
+  return <svg className="fit-energy-ring" viewBox="0 0 132 132" aria-hidden="true">
+    <defs><linearGradient id={id + "-energy"} x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop className="fit-energy-from" offset="0%" /><stop className="fit-energy-to" offset="100%" />
+    </linearGradient></defs>
+    <circle className="fit-energy-track" cx="66" cy="66" r="56" />
+    <circle className="fit-energy-fill" cx="66" cy="66" r="56" pathLength="1" stroke={`url(#${id}-energy)`}
+      strokeDasharray="1" strokeDashoffset={1 - Math.min(1, fraction)} />
+  </svg>;
+}
+
 // nnkienn: dùng chung vòng calo, macro và khung tải giữa Hôm nay và Dinh dưỡng
 export function NutritionSummary({ title, meals, loading, children, compact }: {
   title: string; meals?: MealDay; loading?: boolean; children?: ReactNode; compact?: boolean;
@@ -28,14 +41,7 @@ export function NutritionSummary({ title, meals, loading, children, compact }: {
             : compact ? t.journal.remainingSmall : t.journal.remaining
             : compact ? t.journal.consumedSmall : t.journal.consumed}</dt>
           <dd>
-            {daily && daily.calorie_target > 0 && <svg className="fit-energy-ring" viewBox="0 0 132 132" aria-hidden="true">
-              <defs><linearGradient id={id + "-energy"} x1="0%" y1="100%" x2="100%" y2="0%">
-                <stop className="fit-energy-from" offset="0%" /><stop className="fit-energy-to" offset="100%" />
-              </linearGradient></defs>
-              <circle className="fit-energy-track" cx="66" cy="66" r="56" />
-              <circle className="fit-energy-fill" cx="66" cy="66" r="56" pathLength="1" stroke={`url(#${id}-energy)`}
-                strokeDasharray="1" strokeDashoffset={1 - Math.min(1, meals.consumed_calories / daily.calorie_target)} />
-            </svg>}
+            {daily && daily.calorie_target > 0 && <ProgressRing fraction={meals.consumed_calories / daily.calorie_target} />}
             {number.format(daily ? Math.abs(daily.remaining_calories) : meals.consumed_calories)}
             {!compact && <> <small>{t.plan.calorieUnit}</small></>}
           </dd>

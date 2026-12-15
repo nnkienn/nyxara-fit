@@ -1,0 +1,46 @@
+/* nnkienn: bảng ghi vận động dùng chung ở trang chính và Tập luyện */
+html:has(.fit-activity-sheet[open]) { overflow: hidden; }
+.fit-activity-sheet {
+  position: fixed; inset: auto 0 0; margin: 0 auto; width: min(100%, 34rem); max-width: 100%;
+  max-height: 92dvh; overflow: hidden; padding: 0; border: 0; border-radius: 26px 26px 0 0;
+  color: var(--fit-text); background: var(--fit-surface); box-shadow: var(--shadow-floating);
+}
+.fit-activity-sheet::backdrop { background: color-mix(in srgb, var(--fit-ink) 42%, transparent); }
+.fit-activity-sheet[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.fit-activity-sheet > header {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  padding: .85rem 1.2rem .5rem;
+}
+.fit-activity-sheet .icon-button { background: var(--fit-raised); }
+.fit-activity-form { min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.fit-activity-fields {
+  display: grid; gap: 1.15rem; padding: .5rem 1.2rem .25rem; overflow-y: auto;
+  overscroll-behavior: contain; scroll-padding-block: 1rem;
+}
+.fit-activity-fields fieldset { padding: 0; border: 0; gap: .5rem; }
+.fit-activity-fields legend { padding: 0 0 .5rem; }
+.fit-activity-duration { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; }
+.fit-activity-duration label { min-width: 0; flex: 1 1 8rem; }
+.fit-activity-duration .secondary { min-height: 44px; padding-inline: .85rem; }
+.fit-activity-help, .fit-activity-fields .muted { font-size: .875rem; color: var(--fit-muted); }
+.fit-activity-help { margin-block-start: -.75rem; }
+.fit-activity-help summary { min-height: 44px; align-content: center; cursor: pointer; }
+.fit-activity-options { display: flex; flex-wrap: wrap; gap: .45rem; }
+.fit-activity-options .check {
+  position: relative; flex: 1 0 21%; justify-content: center; white-space: nowrap; cursor: pointer; padding: .4rem .45rem;
+  font-size: .94rem; font-weight: 600; border-radius: 14px; background: var(--fit-raised);
+}
+.fit-activity-levels .check { flex: 1 1 4rem; }
+.fit-activity-options .check input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.fit-activity-options .check:has(:checked) { background: var(--fit-accent); color: var(--fit-accentText); box-shadow: inset 0 0 0 2px var(--fit-primary); }
+.fit-activity-options .check:has(:focus-visible) { outline: 3px solid var(--fit-primaryStrong); outline-offset: 2px; }
+.fit-activity-footer { display: grid; gap: .5rem; padding: .75rem 1.2rem calc(1rem + env(safe-area-inset-bottom)); }
+.fit-activity-footer .button { width: 100%; min-height: 52px; }
+@media (prefers-reduced-motion: no-preference) {
+  .fit-activity-sheet {
+    transform: translateY(100%);
+    transition: transform var(--dur-dismiss) var(--ease-out), display var(--dur-dismiss) allow-discrete, overlay var(--dur-dismiss) allow-discrete;
+  }
+  .fit-activity-sheet[open] { transform: translateY(0); transition-duration: var(--dur-dialog); }
+  @starting-style { .fit-activity-sheet[open] { transform: translateY(100%); } }
+}

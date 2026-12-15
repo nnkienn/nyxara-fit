@@ -1,12 +1,12 @@
-import { changeLabel, doseLabel } from "../../../../../../packages/shared/src/copy/workout";
+import { changeLabel, doseLabel, workoutCalendar } from "../../../../../../packages/shared/src/copy/workout";
 import { loadFields, readLoad, type LoadFields } from "../../../../../../packages/shared/src/plan-edits";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { apiData, FitApiError, formatPlanDate, previewPlanChange, savePlanChange, shiftCalendarDay,
+import { apiData, FitApiError, formatPlanDate, previewPlanChange, savePlanChange,
   type components, type PlanChange } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { NavIcon, Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
-import { Link } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import "../week-plan.css";
 
 type Plan = components["schemas"]["Plan"];
@@ -14,15 +14,6 @@ type Session = components["schemas"]["PlanSession"];
 type Item = components["schemas"]["PlanItem"];
 // nnkienn: bảng đang mở trong buổi đang xem: dời ngày, thêm bài, hoặc đổi/sửa/bỏ một bài
 type Panel = { kind: "move" | "add" | "replace" | "load" | "remove"; position?: number };
-
-const statusIcons = { skipped: "moon", ended: "history", done: "check", missed: "history", today: "calendar", upcoming: "forward", rest: "moon" } as const;
-
-// nnkienn: hiển thị cùng trạng thái bằng chữ và biểu tượng ở lịch và đầu buổi
-function DayStatus({ status = "rest" }: { status?: Session["status"] | "rest" }) {
-  const { t: { planEdit: copy } } = useFitCopy();
-  const label = status === "rest" ? copy.restLabel : status === "missed" ? copy.missedDay : copy.sessionStatus[status];
-  return <small className="fit-plan-status" data-status={status}><NavIcon name={statusIcons[status]} />{label}</small>;
-}
 
 // nnkienn: dùng cùng ô nhập khi chỉnh lịch và trước hiệp đầu
 export function LoadInputs({ rx }: { rx?: Item["prescription"] }) {
@@ -52,14 +43,14 @@ export function formLoad(form: HTMLFormElement) {
 }
 
 // nnkienn: dải 7 ngày, xem gọn buổi của ngày đang chọn, bấm «Sửa buổi» mới hiện thao tác chỉnh
-export function WeekPlan({ plan, profileId, today, initialDay, onChange, fromWorkout = false }: {
+export function WeekPlan({ plan, profileId, today, initialDay, report, pullForwardId, onChange, fromWorkout = false }: {
   plan: Plan; profileId: string; today?: string; fromWorkout?: boolean; onChange: (plan: Plan | null) => void;
-  initialDay?: string;
+  initialDay?: string; report?: components["schemas"]["ActivityReport"]; pullForwardId?: string | null;
 }) {
   const { t, locale } = useFitCopy();
   const copy = t.planEdit;
+  const router = useRouter();
   const [picked, setSelected] = useState<string>();
-  const [editing, setEditing] = useState(false);
   const [panel, setPanel] = useState<Panel>();
   const [change, setChange] = useState<PlanChange>();
   const [busy, setBusy] = useState(false);
@@ -69,18 +60,13 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange, fromWor
   const trigger = useRef<HTMLButtonElement>(null);
   const section = useRef<HTMLElement>(null);
   const number = new Intl.NumberFormat(locale);
-  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
-  const days = Array.from({ length: 7 }, (_, offset) => shiftCalendarDay(plan.week_start, offset));
+  const { days, legend } = workoutCalendar(plan, today, t, locale, report);
   const defaultDay = initialDay ?? (plan.sessions.find(item => item.editable) ?? plan.sessions[0])?.day;
-  const selected = picked && days.includes(picked) ? picked : defaultDay && days.includes(defaultDay) ? defaultDay : plan.week_start;
-  const session = plan.sessions.find(item => item.day === selected);
-  // nnkienn: giữ ô được chọn trong khung cuộn kể cả khi mở lịch cuối tuần
-  useEffect(() => {
-    const active = section.current?.querySelector<HTMLButtonElement>(".fit-plan-day[aria-pressed=true]");
-    const strip = active?.parentElement;
-    if (active && strip) strip.scrollLeft = active.offsetLeft - (strip.clientWidth - active.offsetWidth) / 2;
-  }, [selected]);
-
+  const current = days.find(item => item.day === picked) ?? days.find(item => item.day === defaultDay) ?? days[0];
+  const { day: selected, session } = current;
+  const [editingId, setEditingId] = useState<string>();
+  const editing = session?.editable && editingId === session.id;
+  // nnkienn: chỉ hiển thị số bài được giao
   const count = (item: Session) => item.items.filter(entry => entry.exercise_id).length;
 
   // nnkienn: trả tiêu điểm về nút đã bấm, nút bên cạnh nếu nó vừa bị khoá, hoặc đầu mục khi bài đã đổi
@@ -217,7 +203,8 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange, fromWor
   function pick(day: string) {
     trigger.current = null;
     setSelected(day);
-    setEditing(false);
+    setError("");
+    setEditingId(undefined);
     setPanel(undefined);
     setNotice("");
   }
@@ -227,37 +214,28 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange, fromWor
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     event.preventDefault();
     const next = (index + (event.key === "ArrowLeft" ? -1 : 1) + days.length) % days.length;
-    pick(days[next]);
+    pick(days[next].day);
     event.currentTarget.parentElement?.querySelectorAll("button")[next].focus();
   }
 
   return <section ref={section} className="panel dashboard-week fit-plan" id="fit-week" tabIndex={-1}
     aria-labelledby="fit-week-title" aria-busy={busy}>
-    <header className={fromWorkout ? "sr-only" : "fit-plan-header"}>
+    <header className="fit-plan-header">
       <h2 id="fit-week-title">{t.plan.title}</h2>
-      <p>{t.plan.from} <time dateTime={plan.week_start}>{formatPlanDate(plan.week_start, locale)}</time></p>
+      {fromWorkout ? <p>{t.workout.dayPicker}</p>
+        : <p>{t.plan.from} <time dateTime={plan.week_start}>{formatPlanDate(plan.week_start, locale)}</time></p>}
     </header>
-    {!!plan.load_changes?.length && <section className="flow">
-      <h3>{t.workout.changes}</h3>
-      {plan.load_changes.map(change => <div key={change.exercise_id}>
-        <strong>{change.name_vi}</strong>
-        <p>{changeLabel(t, number, change)}</p>
-        <p className="fit-plan-hint">{change.decision.reason}</p>
-      </div>)}
-    </section>}
     <div className="fit-plan-days" role="group" aria-label={t.dashboard.weekDays}>
-      {days.map((day, index) => {
-        const item = plan.sessions.find(entry => entry.day === day);
-        return <button key={day} type="button" className="fit-plan-day" aria-pressed={day === selected}
+      {days.map(({ day, weekday, number, icon, label, heading, status }, index) =>
+        <button key={day} type="button" className="fit-plan-day" disabled={busy} aria-pressed={day === selected}
+          aria-label={`${heading}, ${label}`} data-status={status}
           tabIndex={day === selected ? 0 : -1} aria-current={day === today ? "date" : undefined}
           onKeyDown={event => navigateDay(event, index)} onClick={() => pick(day)}>
-          <span className="sr-only">{formatPlanDate(day, locale)}</span>
-          <span aria-hidden="true">{weekday.format(new Date(`${day}T00:00:00Z`))}</span>
-          <strong aria-hidden="true">{number.format(Number(day.slice(8)))}</strong>
-          <DayStatus status={item?.status} />
-          {day === today && item?.status !== "today" && <span>{t.dashboard.today}</span>}
-        </button>;
-      })}
+          <span>{weekday}</span><strong>{number}</strong><NavIcon name={icon} />
+        </button>)}
+    </div>
+    <div className="fit-plan-legend" aria-hidden="true">
+      {Array.from(legend, ([icon, label]) => <span key={icon}><NavIcon name={icon} />{label}</span>)}
     </div>
     {error && <Notice status="alert">{error}</Notice>}
     {notice && <Notice>{notice}</Notice>}
@@ -265,27 +243,33 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange, fromWor
     <div className="fit-plan-day-view" key={selected}>
       <div className="fit-plan-day-head">
         <div>
-          <h3><time dateTime={selected}>{formatPlanDate(selected, locale)}</time></h3>
-          <p><DayStatus status={session?.status} />
+          <h3><time dateTime={selected}>{current.heading}</time></h3>
+          <p><small className="fit-plan-status" data-status={current.status}>
+            <NavIcon name={current.icon} />{current.label}</small>
             {session && t.dashboard.exerciseCount.replace("{count}", number.format(count(session)))}</p>
         </div>
         {session?.editable && <button type="button" className={editing ? "button" : "secondary"} disabled={busy}
-          aria-pressed={editing} onClick={() => { setEditing(!editing); setPanel(undefined); }}>
+          aria-pressed={editing} onClick={() => { setEditingId(editing ? undefined : session.id); setPanel(undefined); }}>
           {editing ? copy.finish : copy.editSession}</button>}
       </div>
+      {current.result && <p className="fit-plan-result" aria-live="polite">
+        <strong>{t.workout.dayResult}</strong>{current.result}</p>}
       {!session ? <p className="fit-plan-empty"><NavIcon name="moon" />{copy.restHint}</p> : <>
+        {session.editable && !editing && <p className="fit-plan-hint">{copy.editHint}</p>}
         {fromWorkout && selected === today && session.status === "today" && !editing &&
-          <Link className="button fit-plan-start" href="/app/workout"><NavIcon name="play" />{t.workout.startTraining}</Link>}
-        {!editing && (session.editable || session.can_undo_skip) &&
-          <button type="button" className="secondary" disabled={busy} onClick={() => changeRest(session)}>
-            {session.can_undo_skip ? copy.undoSkip : session.status === "today" ? copy.skipToday : copy.skipSession}
-          </button>}
+          <Link className="button fit-plan-start" href="/app/workout"><NavIcon name="play" />{t.workout.open}</Link>}
+        {today && session.id === pullForwardId && !editing && <button type="button" className="secondary" disabled={busy}
+          onClick={() => void run(async () => {
+            onChange(await savePlanChange(browserApi, { path: path(session), revision }, today));
+            router.replace("/app/workout");
+          })}>{t.workout.pullForward}</button>}
         {session.status === "ended" ? <p className="fit-plan-hint">{t.workout.overviewTitles.ended}</p>
         : session.status === "missed" && session.can_reschedule ? <>
           <p className="fit-plan-hint">{copy.missedHint}</p>
           {panel?.kind !== "move" && <button type="button" className="secondary" disabled={busy}
             onClick={event => open(event.currentTarget, session, "move")}>{copy.moveDay}</button>}
         </> : session.status !== "skipped" && !session.editable && <p className="fit-plan-hint">{copy.locked}</p>}
+        {current.result && <h4>{t.workout.scheduled}</h4>}
         <ol className="fit-plan-items" data-editing={editing || undefined}>{session.items.map((item, index) => {
           const mine = panel?.position === item.position ? panel : undefined;
           const text = <span className="fit-plan-text">
@@ -317,7 +301,7 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange, fromWor
                 </div>
                 <div className="fit-plan-actions" role="group" aria-label={copy.actionsFor.replace("{name}", name(item))}>
                   {item.exercise_id && !item.prescription?.hold_seconds && <button type="button" className="secondary" disabled={busy}
-                    onClick={event => open(event.currentTarget, session, "load", item.position)}>{copy.editLoad}</button>}
+                    onClick={event => open(event.currentTarget, session, "load", item.position)}>{item.prescription ? copy.editLoad : t.workout.setReps}</button>}
                   <button type="button" className="secondary" disabled={busy}
                     onClick={event => open(event.currentTarget, session, "replace", item.position)}>{copy.replace}</button>
                   <button type="button" className="icon-button fit-plan-remove" disabled={busy}
@@ -348,6 +332,10 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange, fromWor
             </div>}
           </li>;
         })}</ol>
+        {!editing && (session.editable || session.can_undo_skip) &&
+          <button type="button" className="secondary" disabled={busy} onClick={() => changeRest(session)}>
+            {session.can_undo_skip ? copy.undoSkip : session.status === "today" ? copy.skipToday : copy.skipSession}
+          </button>}
         {panel?.kind === "move" && choices(copy.chooseDay, copy.noDays)}
         {editing && <>
           {panel?.kind === "add" && choices(copy.chooseAddition, copy.noAdditions)}
@@ -360,5 +348,13 @@ export function WeekPlan({ plan, profileId, today, initialDay, onChange, fromWor
         </>}
       </>}
     </div>
+    {!!plan.load_changes?.length && <section className="flow">
+      <h3>{t.workout.changes}</h3>
+      {plan.load_changes.map(change => <div key={change.exercise_id}>
+        <strong>{change.name_vi}</strong>
+        <p>{changeLabel(t, number, change)}</p>
+        <p className="fit-plan-hint">{change.decision.reason}</p>
+      </div>)}
+    </section>}
   </section>;
 }
