@@ -1,5 +1,6 @@
 import type { components } from "./api/generated";
 import type { InterfaceCopy } from "./copy/english";
+import type { FitIconName } from "./icons";
 
 // nnkienn: định dạng liều và mức tạ từ cùng bản xem trước cho web và Expo
 export function workoutDose(t: InterfaceCopy, number: Intl.NumberFormat, rx: components["schemas"]["Prescription"]) {
@@ -55,4 +56,23 @@ export function simpleActivity(t: InterfaceCopy, kind: Activity["kind"], minutes
     levels: optional ? [...levels, null] : levels,
     body: valid ? { kind, minutes: Number(minutes), intensity, name: kind === "other" ? name.trim() : null } : undefined,
   };
+}
+
+// nnkienn: biểu tượng, mốc phút nhanh và mô tả ngắn cho biểu mẫu Ghi vận động trên web và mobile
+export const activityKindIcons: Record<Activity["kind"], FitIconName> = {
+  walking: "activityWalking",
+  running: "activityRunning",
+  cycling: "activityCycling",
+  dancing: "activityDancing",
+  swimming: "activitySwimming",
+  pickleball: "activityPickleball",
+  other: "activityOther",
+};
+
+export const activityMinutePresets = [10, 20, 30, 45, 60] as const;
+
+export const activityIntensityOrder = ["light", "moderate", "vigorous"] as const satisfies readonly NonNullable<Activity["intensity"]>[];
+
+export function activityLevelHint(t: InterfaceCopy, level: NonNullable<Activity["intensity"]>, kind: Activity["kind"] = "other"): string {
+  return t.freeActivity.levelHints[kind][level];
 }

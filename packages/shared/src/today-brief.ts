@@ -11,6 +11,6 @@ export function todayBriefText(t: InterfaceCopy, brief: TodayBrief, locale: Loca
     greeting: t.dashboard.greetings[brief.part_of_day],
     streak: brief.streak_weeks > 0
       ? t.dashboard.streak.replace("{count}", number.format(brief.streak_weeks)) : undefined,
-    next: brief.next_day ? t.dashboard.nextSession.replace("{day}", formatPlanDate(brief.next_day, locale)) : undefined,
+    next: brief.next_day ? formatPlanDate(brief.next_day, locale) : undefined,
   };
 }

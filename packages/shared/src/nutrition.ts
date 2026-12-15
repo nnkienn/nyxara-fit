@@ -1,14 +1,22 @@
-import type { components } from "./api/generated";
+import type { components, paths } from "./api/generated";
 import type { InterfaceCopy, Locale } from "./copy/english";
 import type { MealItemDisplay } from "./meal-confirmation";
 import { formatPlanDate } from "./plan-edits";
 
+export type TodayMeals = paths["/meals/today"]["get"]["responses"][200]["content"]["application/json"];
+export type MealDay = TodayMeals | components["schemas"]["MealHistoryDay"];
 export type Dish = components["schemas"]["Dish"];
 export type DishServing = components["schemas"]["DishServing"];
 export type DishItem = components["schemas"]["DishItemInput"];
 export type DraftItem = components["schemas"]["DraftInput"]["items"][number];
 export type MealSuggestion = components["schemas"]["MealSuggestion"];
 export type PhotoReference = Pick<components["schemas"]["PhotoQuoteInput"], "photo_item_id" | "photo_review_id">;
+
+// nnkienn: nhận dấu phẩy hoặc chấm và giữ nguyên độ chính xác khi gửi số cân
+export function weightInput(value: string) {
+  const kg = value.trim().replace(",", ".");
+  if (/^\d{2,3}(?:\.\d{1,2})?$/.test(kg) && Number(kg) >= 30 && Number(kg) <= 250) return kg;
+}
 
 // nnkienn: giữ khẩu phần người dùng chọn theo đúng đơn vị của kho
 export function dishItem(dish_id: string, part: DishServing, quantity: number, options?: string[]): DishItem {

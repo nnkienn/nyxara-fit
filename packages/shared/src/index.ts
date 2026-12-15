@@ -8,11 +8,16 @@ export { appearanceKey, appearanceModes, appearanceTheme, defaultAppearance, par
 export { interfaceCopy, languageNames, type InterfaceCopy, type Locale } from "./copy/english";
 export { formatRestTime } from "./workout-clock";
 export { managedQrToken, readManagedQr } from "./managed-qr";
-export { simpleActivity, simpleTodayChoices, todayAction, workoutDose } from "./today-action";
+export {
+  activityIntensityOrder, activityKindIcons, activityLevelHint, activityMinutePresets,
+  simpleActivity, simpleTodayChoices, todayAction, workoutDose,
+} from "./today-action";
 export { todayBriefText } from "./today-brief";
+export { restDayArt } from "./rest-day-art";
+export { mealArt, mealTools } from "./meal-art";
 export { mealWarnings, mealWarningText, writeMeal, type MealWarning, type MealItemDisplay } from "./meal-confirmation";
-export { dishItem, recognizedItem, servingText, mealItemNutrition, quotedMealItem, progressView, nutritionDayLabel, photoRange,
-  type Dish, type DishItem, type DishServing, type DraftItem, type MealSuggestion, type PhotoReference } from "./nutrition";
+export { dishItem, recognizedItem, servingText, mealItemNutrition, quotedMealItem, progressView, weightInput, nutritionDayLabel, photoRange,
+  type TodayMeals, type MealDay, type Dish, type DishItem, type DishServing, type DraftItem, type MealSuggestion, type PhotoReference } from "./nutrition";
 export { formatPlanDate, shiftCalendarDay, previewPlanChange, savePlanChange, previewWorkoutSwap,
   type ChangeOption, type PlanChange } from "./plan-edits";
 export { fitRepMs, startFitRoutine, type FitMove } from "./fit-routine";

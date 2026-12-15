@@ -25,7 +25,7 @@ test("builds greeting, streak and next session", () => {
   const text = todayBriefText(standard, brief, "vi");
   assert.equal(text.greeting, "Chào buổi tối");
   assert.equal(text.streak, "4 tuần liên tiếp");
-  assert.match(text.next, /^Buổi kế tiếp: .*14\/12$/);
+  assert.equal(text.next, "Thứ Hai, 14/12");
 
   const empty = todayBriefText(standard, { ...brief, streak_weeks: 0, next_day: null }, "vi");
   assert.deepEqual([empty.streak, empty.next], [undefined, undefined]);

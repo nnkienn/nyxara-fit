@@ -1475,6 +1475,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/foods/labels/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Food Label Photo */
+        post: operations["readFoodLabelPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/foods/barcodes/{barcode}": {
         parameters: {
             query?: never;
@@ -3277,6 +3294,24 @@ export interface components {
             /** Weight Step Kg */
             weight_step_kg?: number | null;
         };
+        /** LabelPhotoReading */
+        LabelPhotoReading: {
+            /** Name */
+            name: string | null;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "g" | "ml" | "serving";
+            /** Reference Kcal */
+            reference_kcal: number;
+            /** Protein G */
+            protein_g: number | null;
+            /** Fat G */
+            fat_g: number | null;
+            /** Carb G */
+            carb_g: number | null;
+        };
         /** LabelRef */
         LabelRef: {
             /**
@@ -3624,6 +3659,28 @@ export interface components {
             /** Meal Type */
             meal_type?: ("breakfast" | "lunch" | "dinner" | "snack") | null;
         };
+        /** MealsWithoutTarget */
+        MealsWithoutTarget: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Consumed Calories */
+            consumed_calories: number;
+            /** Total */
+            total: number;
+            /** Meals */
+            meals: components["schemas"]["Meal"][];
+            consumed_macros: components["schemas"]["MealMacros"];
+            /** Groups */
+            groups: components["schemas"]["MealGroup"][];
+            /**
+             * Target Status
+             * @constant
+             */
+            target_status: "unsafe_goal";
+        };
         /** MemoryField */
         MemoryField: {
             /**
@@ -3707,7 +3764,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "unlogged" | "within_target" | "outside_target" | "possibly_underlogged";
+            status: "unlogged" | "within_target" | "outside_target" | "possibly_underlogged" | "unsafe_goal";
             /** Calorie Target */
             calorie_target?: number | null;
             /** Consumed Calories */
@@ -8045,6 +8102,32 @@ export interface operations {
             };
         };
     };
+    readFoodLabelPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": string;
+                "image/png": string;
+                "image/webp": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelPhotoReading"];
+                };
+            };
+        };
+    };
     getFoodByBarcode: {
         parameters: {
             query?: {
@@ -8162,7 +8245,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DailyMeals"];
+                    "application/json": components["schemas"]["DailyMeals"] | components["schemas"]["MealsWithoutTarget"];
                 };
             };
             /** @description Validation Error */
