@@ -280,6 +280,7 @@ async def measure_ai(request: Request, actor: CurrentActor) -> AsyncIterator[Non
             flows: dict[str, Flow] = {
                 "sendCoachMessage": "coach", "estimateMeal": "estimate",
                 "recognizeWeightPhoto": "weight_photo", "logMealPhoto": "photo",
+                "readFoodLabelPhoto": "photo",
             }
             local_result(flows[operation], "quota", "quota")
             raise

@@ -564,6 +564,32 @@ async def rewrite_queries(model: LLMClient, names: list[str]) -> list[str] | Non
     return None
 
 
+# nnkienn: model hay lặp cùng một câu cho một đĩa; chỉ giữ một dòng
+def unique_observations(items: Sequence[PhotoObservation]) -> list[PhotoObservation]:
+    seen = set()
+    kept = []
+    for item in items:
+        key = (tuple(terms(item.name)), tuple(terms(item.description)))
+        if key in seen:
+            continue
+        seen.add(key)
+        kept.append(item)
+    return kept
+
+
+# nnkienn: ứng viên ảnh là món Việt có tên khớp, không phải nguyên liệu gần nghĩa
+def lexical_dish_keys(
+    search: FoodSearch, dishes: dict[str, Dish], queries: Sequence[str],
+) -> tuple[str, ...]:
+    found = []
+    for query in queries:
+        exact, partial = search.lexical(query)
+        for key in exact + partial:
+            if key in dishes and key not in found:
+                found.append(key)
+    return tuple(found[:5])
+
+
 # nnkienn: gram mỗi đơn vị của các món ghi theo chén/quả… để lần sau dùng khẩu phần riêng
 def spoken_portions(meal: Meal) -> dict[MealPortion, float]:
     last = {(item.portion.food_id, item.portion.unit): item
@@ -928,14 +954,8 @@ class MealService:
         if observations.scene != "food":
             return PhotoRecognition(observations.scene)
 
-        queries = [query for part in observations.items for query in
-                   (part.name, f"{part.name} {part.description}")]
-        matches = await asyncio.gather(*(self.search.search(query, len(self.foods))
-                                         for query in queries))
-        candidates = [
-            tuple(key for key in dict.fromkeys(first + second) if key in self.dishes)[:5]
-            for first, second in zip(matches[::2], matches[1::2], strict=True)
-        ]
+        observed = unique_observations(observations.items)
+        candidates = [await self._photo_candidates(part) for part in observed]
         prompt = json.dumps([
             {"observation": item.model_dump(), "candidates": [
                 {"dish_id": key, "name": dish.name_vi, "aliases": dish.aliases,
@@ -944,7 +964,7 @@ class MealService:
                  "options": {option.id: option.name_vi for option in dish.options}}
                 for key in keys for dish in (self.dishes[key],)
             ]}
-            for item, keys in zip(observations.items, candidates, strict=True)
+            for item, keys in zip(observed, candidates, strict=True)
         ], ensure_ascii=False)
         for _ in range(2):
             try:
@@ -953,32 +973,63 @@ class MealService:
                         MEAL_PHOTO_SELECT_V3, prompt, image=image,
                         schema=PhotoDecisions.model_json_schema(),
                     ))
-                    items = tuple(zip(observations.items, decisions.items, candidates, strict=True))
-                    for _, decision, keys in items:
-                        self._validate_photo_choice(decision, keys)
-                return PhotoRecognition("food", tuple(
-                    PhotoDish(uuid4(), part, decision, keys) for part, decision, keys in items
-                ))
-            except ValueError:
+                break
+            except ValidationError:
                 continue
-        raise LLMUnavailable
+        else:
+            raise LLMUnavailable
+        chosen = [
+            self._accept_photo_choice(decision, keys)
+            for decision, keys in zip(decisions.items, candidates)
+        ]
+        chosen.extend(self._unknown_photo_choice() for _ in candidates[len(chosen):])
+        return PhotoRecognition("food", tuple(
+            PhotoDish(uuid4(), part, decision, keys)
+            for part, decision, keys in zip(observed, chosen, candidates, strict=True)
+        ))
 
-    # nnkienn: ngăn chọn nhầm mã của món khác hoặc tùy chọn xung đột
-    def _validate_photo_choice(self, choice: PhotoDecision, candidates: tuple[str, ...]) -> None:
+    # nnkienn: chỉ lấy món Việt khớp tên; không kéo phở hay bún vào ảnh bánh mì
+    async def _photo_candidates(self, part: PhotoObservation) -> tuple[str, ...]:
+        found = lexical_dish_keys(
+            self.search, self.dishes, (part.name, f"{part.name} {part.description}"),
+        )
+        if found:
+            return found
+        keys, _ = await self.search.ranked(part.name, 5, within=set(self.dishes))
+        return tuple(key for key in keys if key in self.dishes)[:5]
+
+    # nnkienn: món chọn sai thành món ngoài kho, phần còn lại của bữa vẫn giữ
+    def _accept_photo_choice(
+        self, choice: PhotoDecision, candidates: tuple[str, ...],
+    ) -> PhotoDecision:
         if choice.dish_id == "other":
             if choice.options or choice.factor is not None:
-                raise ValueError("Món ngoài kho không có tùy chọn kho.")
-            return
+                return choice.model_copy(update={"options": [], "factor": None})
+            return choice
         if choice.dish_id not in candidates:
-            raise ValueError("Mã món ngoài ứng viên.")
+            return self._unknown_photo_choice(choice)
         dish = self.dishes[choice.dish_id]
         options = {option.id: option for option in dish.options}
         chosen = set(choice.options)
         if len(chosen) != len(choice.options) or not chosen <= options.keys():
-            raise ValueError("Tùy chọn không có trong món.")
-        parts = apply_dish_options(dish.ingredients, tuple(options[key] for key in choice.options))
+            return self._unknown_photo_choice(choice)
+        try:
+            parts = apply_dish_options(
+                dish.ingredients, tuple(options[key] for key in choice.options),
+            )
+        except ValueError:
+            return self._unknown_photo_choice(choice)
         if not parts:
-            raise ValueError("Tuỳ chọn bỏ toàn bộ nguyên liệu.")
+            return self._unknown_photo_choice(choice)
+        return choice
+
+    # nnkienn: thiếu quyết định hoặc mã không dùng được thì hỏi lại đúng món
+    def _unknown_photo_choice(self, choice: PhotoDecision | None = None) -> PhotoDecision:
+        return PhotoDecision(
+            dish_id="other", options=[], factor=None, identity_confidence="low",
+            portion_confidence=choice.portion_confidence if choice else "low",
+            uncertainty="identity",
+        )
 
     # nnkienn: áp khẩu phần cá nhân khi xem, cache chỉ lưu quan sát
     async def preview_photo(
@@ -1031,7 +1082,15 @@ class MealService:
         photo = PhotoPreview(
             part.id, question, choice.identity_confidence, choice.portion_confidence,
         )
-        active = selection.dish_id if selection is not None else choice.dish_id
+        # Chưa chắc món thì chưa tính kcal; nút món khớp tên để người dùng xác nhận.
+        withhold = (
+            not revised and choice.identity_confidence == "low" and choice.dish_id in self.dishes
+        )
+        if withhold:
+            selection = None
+        active = None if withhold else (
+            selection.dish_id if selection is not None else choice.dish_id
+        )
         alternates = tuple(self.dishes[key] for key in part.candidates if key != active)[:2]
         if selection is None:
             return MealSuggestion(part.observation.name, alternatives=alternates,

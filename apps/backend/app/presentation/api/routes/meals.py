@@ -18,6 +18,7 @@ from pydantic import (
 from app.application.billing import reserve_ai
 from app.application.health.profile import photo_write
 from app.application.nutrition.estimates import NutritionQuote
+from app.application.nutrition.food_tracking_photos import LabelPhotoReading, read_label_photo
 from app.application.nutrition.meals import (
     BarcodePortion,
     CatalogFood,
@@ -332,7 +333,7 @@ async def log_meal_photo(
         return await service.recognize_photo(actor, image, vision)
 
     settings = state.settings
-    kind = ":".join(("meal-v3", service.dish_catalog.version, settings.llm_vision_model,
+    kind = ":".join(("meal-v4", service.dish_catalog.version, settings.llm_vision_model,
                      settings.food_embedding_model))
     result = await state.photo_cache.recognize(
         actor.profile_id, kind, image, PhotoRecognition, recognize,
@@ -416,6 +417,27 @@ async def repeat_meal(
     return await service.repeat(
         actor, meal_id, payload.day, payload.meal_type, payload.client_id,
         confirm_unusual=payload.confirm_unusual,
+    )
+
+
+# nnkienn: đọc nhãn để người dùng sửa trước khi gửi bản nháp
+@router.post("/foods/labels/photo", operation_id="readFoodLabelPhoto", openapi_extra=PHOTO_REQUEST)
+async def food_label_photo(
+    auth: Auth, request: Request, actor: CurrentActor, service: Meals, response: Response,
+) -> LabelPhotoReading:
+    await service.require_recognition(actor)
+    vision = local_vision(request)
+    image = await read_photo_upload(request, actor, auth, reserve=False)
+    response.headers["Cache-Control"] = "no-store"
+
+    # nnkienn: chỉ tính lượt ngày khi chưa có kết quả cho ảnh của hồ sơ này
+    async def read_label() -> LabelPhotoReading:
+        await reserve_ai(auth.store, auth.limiter, actor, "photos", daily_only=True)
+        return await read_label_photo(vision, image)
+
+    return await request.app.state.photo_cache.recognize(
+        actor.profile_id, "label-v1", image, LabelPhotoReading, read_label,
+        photo_write(service.health, actor.profile_id),
     )
 
 

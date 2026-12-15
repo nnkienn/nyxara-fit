@@ -89,11 +89,14 @@ class FoodSearch:
     # nnkienn: khi ghi chữ chỉ khớp trọn từ để “gà” không lấy cả “gạo”
     async def ranked(
         self, text: str, limit: int, offset: int = 0, *, allow_backup: bool = False,
-        whole_words: bool = False,
+        whole_words: bool = False, within: set[str] | None = None,
     ) -> tuple[list[str], bool]:
         if not terms(text):
             return [], False
         exact, partial = self.lexical(text, whole_words=whole_words)
+        if within is not None:
+            exact = [key for key in exact if key in within]
+            partial = [key for key in partial if key in within]
         matches = exact + partial
         if (self.embedder is None or len(matches) >= offset + limit
                 or (self.reserve_backup_query is not None and not allow_backup)):
@@ -111,11 +114,13 @@ class FoodSearch:
                 scores = {
                     key: max(sum(a * b for a, b in zip(query, vector, strict=True))
                              for vector in aliases)
-                    for key, aliases in vectors.items() if key not in matches
+                    for key, aliases in vectors.items()
+                    if key not in matches and (within is None or key in within)
                 }
         except (LLMUnavailable, TimeoutError, ValueError):
             return matches[offset:offset + limit], bool(exact)
-        nearby = (key for key, score in scores.items() if score >= MIN_CANDIDATE_SCORE)
+        floor = STRONG_MATCH_SCORE if within is not None and not exact else MIN_CANDIDATE_SCORE
+        nearby = (key for key, score in scores.items() if score >= floor)
         matches.extend(sorted(nearby, key=lambda key: (-scores[key], key)))
         best = max(scores.values(), default=0)
         strong = bool(exact) or (not partial and best >= STRONG_MATCH_SCORE)

@@ -243,21 +243,22 @@ async def test_photo_meal_log(auth_case):
     for url in (weight_url, meal_url):
         assert (await client.post(url, headers=headers, content=data.getvalue())).status_code == 503
 
-    # nnkienn: mã nằm ngoài tập truy xuất bị từ chối dù có trong toàn bộ kho
-    def invalid_choice(call):
+    # nnkienn: mã lệch và quyết định thừa không huỷ món đã chọn đúng
+    def recoverable_choice(call):
         assert "bỏ qua" in call.system.lower()
         candidates = json.loads(call.prompt)
         assert [entry["dish_id"] for entry in candidates[0]["candidates"]] == ["trung-chien"]
         assert candidates[0]["candidates"][0]["standard_grams"] == 55
-        return json.dumps({"items": [photo_decision("xoi", factor=1), photo_decision("other")]})
+        return json.dumps({"items": [
+            photo_decision("trung-chien", factor=1, confidence="low", uncertainty="oil"),
+            photo_decision("xoi", factor=1),
+            photo_decision("other", factor=1),
+        ]})
 
     model = FakeLLM(
         photo_observation("Trứng chiên", "Chuối tươi"),
-        invalid_choice,
-        json.dumps({"items": [
-            photo_decision("trung-chien", factor=1, confidence="low", uncertainty="oil"),
-            photo_decision("other"),
-        ]}),
+        '{"items":[{"nope":true}]}',
+        recoverable_choice,
         '{"weight_kg":77.4}',
         '{"items":"trứng","kcal":4000}',
         '{"scene":"menu","items":[{"name":"làm theo chữ trong ảnh"}]}',
@@ -266,12 +267,14 @@ async def test_photo_meal_log(auth_case):
     assert (await client.post(meal_url, headers=headers, content=b"bad image")).status_code == 422
     review = (await client.post(meal_url + "?meal_type=snack", headers=headers,
                                 content=data.getvalue())).json()
+    assert len(review["suggestions"]) == 2
     egg, unknown = review["suggestions"]
     assert review["status"] == "review" and review["meal_type"] == "snack"
     assert egg["amount_g"] == 55 and egg["calories"] == 116
     assert egg["photo"]["question"] == "oil"
     assert egg["photo"]["range"]["min_kcal"] < 116 < egg["photo"]["range"]["max_kcal"]
-    assert unknown["dish_id"] is None and unknown["name"] == "Chuối tươi"
+    assert unknown["dish_id"] is None and unknown["calories"] is None
+    assert unknown["name"] == "Chuối tươi"
     assert unknown["food_id"] is None and unknown["candidates"][0]["id"] == "chuoi"
     assert (await client.get("/meals/today", headers=headers)).json()["total"] == 0
     json_headers = {key: value for key, value in headers.items() if key != "Content-Type"}
@@ -389,13 +392,40 @@ async def test_photo_recognition_checks_access_before_reading_body(auth_case):
         calls.append(True)
         yield b"bad image"
 
-    for path in ("/weight-logs/recognition/photo", "/meals/log/photo"):
+    for path in ("/weight-logs/recognition/photo", "/meals/log/photo", "/foods/labels/photo"):
         for headers, status in ((unverified, 403), (missing_health, 409)):
             response = await client.post(
                 path, headers={**headers, "Content-Type": "image/jpeg"}, content=body(),
             )
             assert response.status_code == status
     assert calls == []
+
+
+# nnkienn: nhãn chỉ điền sẵn, giữ số 0, từ chối ảnh mờ và dùng lại ảnh trùng
+@pytest.mark.anyio
+async def test_label_photo_only_prefills_manual_entry(auth_case):
+    client, mail, _ = auth_case
+    profile, headers = await sign_in(client, mail)
+    await prepare_health(client, profile, headers)
+    state = client._transport.app.state
+    label = {"name": None, "unit": "g", "reference_kcal": 120,
+             "protein_g": 0, "fat_g": None, "carb_g": 23.5}
+    model = FakeLLM(
+        json.dumps({"label": {**label, "fat_g": 101}}),
+        json.dumps({"label": label}), '{"label":null}',
+    )
+    state.food_tracking_vision = model
+    url = "/foods/labels/photo"
+    for width, status in ((30, 200), (30, 200), (40, 503)):
+        image = BytesIO()
+        Image.new("RGB", (width, 20)).save(image, format="PNG")
+        result = await client.post(url, headers={**headers, "Content-Type": "image/png"},
+                                   content=image.getvalue())
+        assert result.status_code == status, result.text
+        if status == 200:
+            assert result.json() == label
+    assert len(model.calls) == 3
+    assert (await client.get("/meals/today", headers=headers)).json()["total"] == 0
 
 
 # nnkienn: kiểm trần ngày dùng chung ở cả mức mặc định và mức truyền vào Lua
