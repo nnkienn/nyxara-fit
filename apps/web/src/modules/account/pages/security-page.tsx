@@ -182,7 +182,8 @@ export default function SecurityPage() {
       </Link>}
       {showsTopic("providers") && <>
         {simple && methods.providers.length > 0 && <p>{methods.providers.map(provider => t.security[provider]).join(", ")}</p>}
-        <OAuthButtons purpose="link" linked={methods.providers} locale={locale} asRows={!simple} />
+        <OAuthButtons purpose="link" linked={methods.providers} locale={locale} asRows={!simple}
+          canUnlink={Boolean(methods.password || methods.providers.length > 1)} onChanged={load} />
       </>}
     </>}
   </>;

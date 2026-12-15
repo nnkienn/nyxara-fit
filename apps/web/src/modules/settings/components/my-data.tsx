@@ -74,7 +74,7 @@ export function MyData({ id, simple, withdraw, onWithdraw }: {
     setBusy(true);
     try {
       if (provider) {
-        window.location.assign(await startOAuth(provider, "withdraw", "/app", id));
+        window.location.assign(await startOAuth(provider, "withdraw", "/app", locale, id));
       } else if (await requestConfirmation(copy.confirm, copy.withdraw, !simple)) {
         const code = String(fields.get("code") ?? "").trim();
         await withdrawConsent(id, locale, methods.managed ? { code } :

@@ -6,7 +6,7 @@ import { browserApi, errorText } from "@/client/api";
 type Credentials = components["schemas"]["Credentials"];
 type LoginResult = components["schemas"]["SessionResponse"] | components["schemas"]["MfaLogin"];
 type Pending = { id: string; email: string };
-type Field = keyof Credentials | "code";
+type Field = keyof Credentials | "code" | "legal";
 type FieldErrors = Partial<Record<Field, string>>;
 export const appRegistrationKey = "fit-registration-app";
 
@@ -92,6 +92,7 @@ export function useAuthPanel({ signedIn, initialMode, allowRegistration, standal
       const errors: FieldErrors = {};
       if (form.querySelector<HTMLInputElement>('input[name="email"]')?.validity.valid === false) errors.email = registerErrors.email;
       if (form.querySelector<HTMLInputElement>('input[name="password"]')?.validity.valid === false) errors.password = registerErrors.password;
+      if (form.querySelector<HTMLInputElement>('input[name="legal"]')?.validity.valid === false) errors.legal = t.entry.legalAccept;
       if (Object.keys(errors).length) { setFieldErrors(errors); return; }
     }
     let checkingCode = !!(pending || challenge);

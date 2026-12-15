@@ -86,6 +86,13 @@ export function AuthPanel({ signedIn, initialMode = "login", allowRegistration =
           </div>
           {fieldError("password")}
           {mode === "register" && <small id="entry-password-hint">{t.passwordHint}</small>}
+          {mode === "register" && <>
+            <label className="check auth-legal-check">
+              <input type="checkbox" name="legal" required {...feedback("legal")} />
+              <span>{t.entry.legalAccept}</span>
+            </label>
+            {fieldError("legal")}
+          </>}
         </>}
         {fieldError("code")}
         {error && <Notice status="alert">{error}</Notice>}
@@ -101,6 +108,12 @@ export function AuthPanel({ signedIn, initialMode = "login", allowRegistration =
       {challenge && <button className="text-button" disabled={busy} onClick={switchMode}>{t.security.cancel}</button>}
       {ordinary && (mode === "login" || standalone) && <OAuthButtons purpose="login" locale={locale}
         next={allowRegistration ? "/app" : "/delete-account"} />}
+      {ordinary && <p className="muted auth-legal">
+        {t.entry.legalNotice}{" "}
+        <Link className="underline" href={localizedPaths.privacy[locale]}>{t.legal.privacy.title}</Link>
+        {" · "}
+        <Link className="underline" href={localizedPaths.terms[locale]}>{t.legal.terms.title}</Link>
+      </p>}
       {ordinary && mode === "login" && allowRegistration &&
         <Link className="auth-family" href={localizedPaths.managed[locale]}>
           <NavIcon name="qr" />{t.security.managedLogin}<NavIcon name="forward" />

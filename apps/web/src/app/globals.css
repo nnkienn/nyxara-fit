@@ -276,8 +276,18 @@ small { font-size: .875rem; }
 .oauth-buttons { display: grid; gap: .55rem; }
 .oauth-buttons .oauth-button { width: 100%; }
 .oauth-button { gap: .65rem; color: var(--fit-text); }
-.oauth-icon { position: relative; flex: none; width: 24px; height: 24px; overflow: hidden; background: var(--fit-onBrand); border-radius: 5px; }
+.oauth-button-apple { background: #000; color: #fff; border-color: #000; }
+.oauth-button-apple .oauth-icon { background: #fff; }
+:root[data-fit-mode="dark"] .oauth-button-apple { background: #fff; color: #000; border-color: #fff; }
+@media (prefers-color-scheme: dark) {
+  :root:is([data-fit-mode="system"], :not([data-fit-mode])) .oauth-button-apple { background: #fff; color: #000; border-color: #fff; }
+}
+.oauth-button-facebook { background: #1877F2; color: #fff; border-color: #1877F2; }
+.oauth-icon { position: relative; flex: none; width: 24px; height: 24px; overflow: hidden; background: var(--fit-onBrand); border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; }
+.oauth-icon-facebook { background: #fff; color: #1877F2; }
 .oauth-icon img { position: absolute; top: 50%; left: 50%; max-width: none; translate: -50% -50%; }
+.auth-legal { font-size: .875rem; line-height: 1.5; margin: 0; }
+.auth-legal-check { font-size: .9rem; align-items: flex-start; }
 .password-field { display: grid; gap: .4rem; }
 .password-label { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: .75rem; }
 .password-label .text-button { display: inline-flex; align-items: center; font-size: .9rem; }

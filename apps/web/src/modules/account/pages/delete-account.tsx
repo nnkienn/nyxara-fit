@@ -15,7 +15,7 @@ import { OAuthButtons } from "@/modules/auth/components/oauth-buttons";
 // nnkienn: người dùng có thể tự xóa tài khoản trên web kể cả khi đã gỡ ứng dụng
 export default function DeleteAccount() {
   const { requestConfirmation, confirmation } = useConfirmation();
-  const { t } = useFitCopy();
+  const { t, locale } = useFitCopy();
   const [stage, setStage] = useState<"checking" | "login" | "confirm" | "done">("checking");
   const [busy, setBusy] = useState(false);
   const [requiresCode, setRequiresCode] = useState(false);
@@ -87,7 +87,7 @@ export default function DeleteAccount() {
           </form>}
           {stage === "confirm" && methods && methods.providers.length > 0 && <>
             <p>{t.security.providerReauth}</p>
-            <OAuthButtons purpose="delete" linked={methods.providers} />
+            <OAuthButtons purpose="delete" linked={methods.providers} locale={locale} />
           </>}
         </>}
         <Link href="/">{t.back}</Link>
