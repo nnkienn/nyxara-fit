@@ -1,10 +1,11 @@
 import { QuotaNotice } from "@/modules/home/components/home-settings";
 import { CameraView, type BarcodeScanningResult } from "expo-camera";
 import { useEffect, useRef, useState } from "react";
-import { View } from "react-native";
-import { apiData, mealItemNutrition, photoRange, servingText, type MealSuggestion, type components } from "@nyxara-fit/shared";
+import { StyleSheet, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
+import { apiData, formatPlanDate, mealArt, mealItemNutrition, mealTools, photoRange, servingText, type MealSuggestion, type components } from "@nyxara-fit/shared";
 import { nativeApiForProfile, nativeError } from "@/client/api";
-import { Button, ButtonSurface, Notice } from "@/components/ui/primitives";
+import { Button, ButtonSurface, Icon, Notice } from "@/components/ui/primitives";
 import { Text, TextInput } from "@/components/ui/typography";
 import { mealTypes, type Meal, type useJournal } from "../hooks/use-journal";
 import { RecipeBook } from "./recipes";
@@ -22,40 +23,71 @@ export function MealEntrySheet({ model }: { model: ReturnType<typeof useJournal>
   } = model;
   const [sharedReview, setSharedReview] = useState<string>();
   const [manualName, setManualName] = useState<string>();
+  const [tool, setTool] = useState<keyof typeof copy.mealTools>();
   const local = pending?.data;
-  const localCalories = local?.kind === "meal" ? local.calories : local?.meal.calories;
-  const confirmedDay = review?.data.kind === "review" ? review.data.result.day : day;
-  return <JournalSheet title={mealType ? copy.logMealType.replace("{meal}", copy.mealTypes[mealType].toLowerCase()) : copy.logMeal}
+  const calories = draft?.calories ?? (local?.kind === "meal" ? local.calories : local?.meal.calories);
+  const date = draft?.day ?? local?.body.day ?? (review?.data.kind === "review" ? review.data.result.day : undefined) ?? day;
+  const previewType = draft ? draft.meal_type : local?.body.meal_type;
+  const active = !offline && tool;
+  const choosing = !!foods?.length;
+
+  // nnkienn: quay lại ô nhập từ kho, nhãn hoặc danh sách nhận dạng
+  function back() {
+    if (active) {
+      setTool(undefined);
+      setManualName(undefined);
+    } else model.setFoods(undefined);
+  }
+
+  const title = active === "barcode" ? copy.mealLabel : active ? copy.mealTools[active] : copy.logMeal;
+  const picker = <DishPicker key={dishSeed?.id ?? "search"} seed={dishSeed} busy={busy} offline={offline}
+    onPick={previewDish} onEstimate={preview} onManual={name => { setManualName(name); setTool("barcode"); }} />;
+  return <JournalSheet title={draft || pending ? copy.preview : title} date={date && formatPlanDate(date, locale)}
+    back={(active || choosing) && !review && !camera && !draft && !pending ? back : undefined}
     locked={busy || !!draft} close={closeComposer}>
     {dialog}
-    <View style={draft || pending ? { display: "none" } : ui.form}>
-      <View accessibilityRole="radiogroup" accessibilityLabel={copy.mealType} style={ui.row}>
-        {mealTypes.map(type => <ButtonSurface key={type} accessibilityRole="radio" accessibilityState={{ checked: mealType === type }}
-          disabled={busy} onPress={() => setMealType(type)} style={[ui.rowAction, mealType === type && styles.controlSelected]}>
-          <Text style={ui.sectionText}>{copy.mealTypes[type]}</Text>
+    <View style={draft || pending ? { display: "none" } : entry.body}>
+      {!camera && <View accessibilityRole="radiogroup" accessibilityLabel={copy.mealType} style={entry.types}>
+        {mealTypes.map(type => <ButtonSurface key={type} accessibilityRole="radio" accessibilityLabel={copy.mealTypes[type]}
+          accessibilityState={{ checked: mealType === type }} disabled={busy} onPress={() => setMealType(type)}
+          style={[entry.type, { backgroundColor: theme.surface }, mealType === type && styles.controlSelected]}>
+          {active !== "barcode" && <Svg width={40} height={36} viewBox="0 0 64 58" accessible={false}>
+            {mealArt[type].map(([fill, d]) => <Path key={d} fill={fill} d={d} />)}
+          </Svg>}
+          <Text style={[entry.typeLabel, mealType === type && ui.activeSectionText]}>{copy.mealTypes[type]}</Text>
+          {active !== "barcode" && mealType === type && <View style={[entry.check, { backgroundColor: theme.primary }]}>
+            <Icon name="check" size={13} color={theme.primaryText} />
+          </View>}
         </ButtonSurface>)}
-      </View>
+      </View>}
       {model.photoQuota && <QuotaNotice />}
-      {!dishSeed && camera !== "barcode" && (camera === "meal" ? <JournalCamera onCapture={photo => recognizePhoto("meal", photo)}
-        onClose={() => setCamera(undefined)} disabled={busy || model.syncing} />
-        : <><Text style={styles.muted}>{copy.mealPhotoHint}</Text>
-          <Button title={copy.mealPhoto} onPress={() => openCamera("meal")} disabled={busy} variant="secondary" /></>)}
-      {!offline && !dishSeed && !camera && <>
-        <Text style={styles.body}>{copy.mealInput}</Text>
-        <TextInput accessibilityLabel={copy.mealInput} placeholder={copy.mealExample} placeholderTextColor={theme.muted} multiline maxLength={800}
-          value={mealText} onChangeText={setMealText} editable={!busy} style={[styles.input, ui.mealText]} />
-        <Button title={copy.analyze} disabled={busy || !mealText.trim()} onPress={analyze} />
-      </>}
-      {!offline && !camera && !dishSeed && !review && !foods?.length && model.profileId &&
-        <RecipeBook key={model.profileId} busy={busy} profile={model.profileId} preview={preview} />}
-      {!offline && !camera && !dishSeed && !busy && !draft && !pending && !review && !foods?.length && model.profileId &&
-        <View key={model.profileId} style={ui.form}>
-          <QuickMeals profile={model.profileId} model={model} favorites />
-          <QuickMeals profile={model.profileId} model={model} />
+      {camera === "meal" && <JournalCamera onCapture={photo => recognizePhoto("meal", photo)}
+        onClose={() => setCamera(undefined)} disabled={busy || model.syncing} />}
+      {!dishSeed && !camera && !active && !choosing && <>
+        {!offline && <>
+          <Text style={styles.header}>{copy.mealInput}</Text>
+          <TextInput accessibilityLabel={copy.mealInput} placeholder={copy.mealExample} multiline maxLength={800}
+            value={mealText} onChangeText={setMealText} editable={!busy} style={[styles.input, ui.mealText]} />
+        </>}
+        <View style={ui.row}>
+          <Button title={copy.takePhoto} accessibilityLabel={copy.mealPhoto} leadingIcon="camera" onPress={() => openCamera("meal")}
+            disabled={busy} variant="secondary" style={[entry.action, { borderColor: theme.accentOutline }]} />
+          {!offline && <Button title={copy.analyze} disabled={busy || !mealText.trim()} onPress={analyze} style={entry.action} />}
+        </View>
+        <Text style={[entry.hint, { color: theme.muted }]}>{copy.photoNote}</Text>
+        {!offline && <View style={[entry.tools, { borderColor: theme.border }]}>
+          {mealTools.map(icon => {
+            const warm = icon === "bowl" || icon === "history";
+            return <ButtonSurface key={icon} disabled={busy || (!model.profileId && icon !== "search")}
+              onPress={() => setTool(icon)} style={entry.tool}>
+              <View style={[entry.badge, { backgroundColor: warm ? theme.accent : theme.waterSurface }]}>
+                <Icon name={icon} size={20} color={warm ? theme.accentText : theme.waterStrong} />
+              </View>
+              <Text style={entry.typeLabel}>{copy.mealTools[icon]}</Text>
+            </ButtonSurface>;
+          })}
         </View>}
-      {!camera && <DishPicker key={dishSeed?.id ?? "search"} seed={dishSeed} busy={busy} offline={offline} onPick={previewDish} onEstimate={preview} onManual={setManualName} />}
-      {!offline && !dishSeed && camera !== "meal" && model.profileId &&
-        <BarcodeEntry key={`barcode-${model.profileId}-${manualName ?? ""}`} model={model} profile={model.profileId} suggestedName={manualName} />}
+      </>}
       {foods?.map(({ suggestion, id, amount, dish, portion, picked, skipped }, index) => {
         if (skipped) return null;
         const usesDish = !!suggestion.dish_id || !!dish;
@@ -115,7 +147,7 @@ export function MealEntrySheet({ model }: { model: ReturnType<typeof useJournal>
             onPress={() => changeFood(index, { skipped: true })} />}
         </View>;
       })}
-      {selectedFoods?.length === 0 && <Text style={styles.muted}>{foods?.length ? t.nutrition.allSkipped : copy.noSuggestions}</Text>}
+      {!active && selectedFoods?.length === 0 && <Text style={styles.muted}>{foods?.length ? t.nutrition.allSkipped : copy.noSuggestions}</Text>}
       {!!selectedFoods?.length && model.photoReviewId && <ButtonSurface accessibilityRole="checkbox"
         disabled={busy || offline} accessibilityState={{ checked: model.photoReviewId === sharedReview }}
         style={{ minHeight: 44, justifyContent: "center" }}
@@ -124,33 +156,43 @@ export function MealEntrySheet({ model }: { model: ReturnType<typeof useJournal>
       </ButtonSurface>}
       {!!selectedFoods?.length && <Button title={copy.preview} disabled={busy || offline || selectedFoods.includes(undefined)}
         onPress={() => preview(undefined, undefined, undefined, sharedReview)} variant="secondary" />}
+      {!camera && (dishSeed || offline || active === "search") && picker}
+      {active === "bowl" && model.profileId && <RecipeBook key={model.profileId} busy={busy} profile={model.profileId} preview={preview} />}
+      {active === "barcode" && model.profileId && <BarcodeEntry key={model.profileId} model={model} profile={model.profileId} suggestedName={manualName} />}
+      {active === "history" && model.profileId && <>
+        <QuickMeals key={`favorites-${model.profileId}`} profile={model.profileId} model={model} favorites />
+        <QuickMeals key={model.profileId} profile={model.profileId} model={model} />
+      </>}
     </View>
-    {draft && <View style={ui.form}>
-      <Text accessibilityRole="header" style={styles.header}>{copy.preview}</Text>
-      <Text style={styles.muted}>{draft.day}</Text>
-      {draft.items.map((item, index) => {
+    {(draft || local) && <>
+      <View style={[ui.row, entry.total, { backgroundColor: theme.accent }]}>
+        <Icon name="meal" color={theme.accentText} />
+        <Text style={[entry.toolTitle, { color: theme.accentText }]}>{previewType ? copy.mealTypes[previewType] : copy.meals}</Text>
+        {calories != null &&
+          <Text style={[ui.mealKcal, ui.activeSectionText]}>{number.format(calories)} {t.plan.calorieUnit}</Text>}
+      </View>
+      {draft?.items.map((item, index) => {
         const nutrition = mealItemNutrition(item, t, locale);
-        return <View key={index} style={ui.row}>
-          <Text style={styles.body}>{item.food.name}</Text>
-          <Text style={ui.label}>{item.food.recipe_id ? t.recipes.title : nutrition.source}</Text>
-          <Text style={ui.label}>{number.format(item.amount)} {copy.units[item.food.unit]}</Text>
-          <Text style={ui.calories}>{nutrition.energy}</Text>
+        return <View key={index} style={ui.record}>
+          <View style={ui.row}>
+            <Text style={[ui.mealName, { flexShrink: 1 }]}>{item.food.name}</Text>
+            <Text style={ui.calories}>{nutrition.energy}</Text>
+          </View>
+          <Text style={ui.label}>{number.format(item.amount)} {copy.units[item.food.unit]} · {item.food.recipe_id ? t.recipes.title : nutrition.source}</Text>
           {!!nutrition.macros && <Text style={ui.label}>{nutrition.macros}</Text>}
         </View>;
       })}
-      <Text style={ui.calories}>{number.format(draft.calories)} {t.plan.calorieUnit}</Text>
-      <Button title={copy.confirmMeal} disabled={busy} onPress={() => finishMeal(draft, true)} />
-      <Button title={copy.cancel} disabled={busy} onPress={() => finishMeal(draft, false)} variant="secondary" />
-    </View>}
-    {local && <View style={ui.form}>
-      <Text accessibilityRole="header" style={styles.header}>{copy.preview}</Text>
-      <Text style={styles.muted}>{local.body.day ?? confirmedDay}</Text>
-      <Text style={styles.body}>{local.kind === "meal" ? local.name : local.meal.items.map(item => item.food.name).join(", ")}</Text>
-      {localCalories != null && <Text style={ui.calories}>{number.format(localCalories)} {t.plan.calorieUnit}</Text>}
-      <Notice text={t.nutrition.temporary} />
-      <Button title={copy.confirmMeal} disabled={busy} onPress={savePending} />
-      <Button title={copy.cancel} disabled={busy} variant="secondary" onPress={() => setPending(undefined)} />
-    </View>}
+      {local && <>
+        <Text style={styles.body}>{local.kind === "meal" ? local.name : local.meal.items.map(item => item.food.name).join(", ")}</Text>
+        <Notice text={t.nutrition.temporary} />
+      </>}
+      <View style={ui.row}>
+        <Button title={copy.cancel} disabled={busy} variant="secondary" style={ui.weightCancel}
+          onPress={() => draft ? finishMeal(draft, false) : setPending(undefined)} />
+        <Button title={copy.confirmMeal} leadingIcon="check" disabled={busy} style={ui.weightSave}
+          onPress={() => draft ? finishMeal(draft, true) : savePending()} />
+      </View>
+    </>}
     {!!model.error && <Notice text={model.error} alert />}
     {busy && <Notice text={copy.working} />}
   </JournalSheet>;
@@ -199,8 +241,8 @@ function PhotoPortionControls({ item, model, index, quantity }: {
 
 // nnkienn: tải bữa đã xác nhận của đúng hồ sơ và chuyển cho luồng ăn lại hiện có
 function QuickMeals({ profile, model, favorites }: { favorites?: boolean; profile: string; model: ReturnType<typeof useJournal> }) {
-  const { t, styles, ui, today, number, repeat } = model;
-  const [meals, setMeals] = useState<Meal[]>([]);
+  const { t, styles, ui, today, number, repeat, busy } = model;
+  const [meals, setMeals] = useState<Meal[]>();
   const [error, setError] = useState("");
   useEffect(() => {
     const controller = new AbortController();
@@ -217,10 +259,11 @@ function QuickMeals({ profile, model, favorites }: { favorites?: boolean; profil
   }, [favorites, profile, t]);
 
   if (error) return <Notice text={error} alert />;
-  if (!meals.length) return null;
+  if (!meals) return favorites ? null : <Text style={styles.muted}>{t.loading}</Text>;
+  if (!meals.length) return favorites ? null : <Text style={styles.muted}>{t.journal.noRecentMeals}</Text>;
   return <View style={ui.record}>
     <Text accessibilityRole="header" style={styles.header}>{favorites ? t.nutrition.favoriteMeals : t.nutrition.recentMeals}</Text>
-    {meals.map(meal => <ButtonSurface key={meal.id} onPress={() => repeat(meal, today)} style={ui.mealRow}>
+    {meals.map(meal => <ButtonSurface key={meal.id} disabled={busy} onPress={() => repeat(meal, today)} style={ui.mealRow}>
       <Text style={[styles.body, { flex: 1 }]}>{meal.items.map(item => item.food.name).join(", ")}</Text>
       <Text style={ui.calories}>{number.format(meal.calories)} {t.plan.calorieUnit}</Text>
       <Text style={ui.sectionText}>{t.nutrition.repeat}</Text>
@@ -238,6 +281,7 @@ function BarcodeEntry({ model, profile, suggestedName }: {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [missing, setMissing] = useState<Pick<BarcodeScanningResult, "data" | "type">>();
+  const [reading, setReading] = useState<components["schemas"]["LabelPhotoReading"]>();
   const [product, setProduct] = useState<components["schemas"]["FoodLabel"]>();
   const [quantity, setQuantity] = useState("");
   const amount = Number(quantity.replace(",", "."));
@@ -252,6 +296,8 @@ function BarcodeEntry({ model, profile, suggestedName }: {
       const result = await nativeApiForProfile(profile).GET("/foods/barcodes/{barcode}", {
         params: { path: { barcode: scan.data }, query: { upc_e: scan.type === "upc_e" } },
       });
+      setProduct(undefined);
+      setMissing(undefined);
       if (result.response.status === 404) {
         setMissing({ data: scan.data, type: scan.type });
         return;
@@ -267,23 +313,34 @@ function BarcodeEntry({ model, profile, suggestedName }: {
     }
   }
 
-  return <View style={ui.form}>
-    <Text style={styles.muted}>{copy.barcodeHint}</Text>
-    {camera === "barcode" ? <>
+  return <View style={entry.body}>
+    {camera === "label" ? <>
+      <Text style={styles.muted}>{copy.aimLabel}</Text>
+      <JournalCamera disabled={busy} onClose={() => setCamera(undefined)} onCapture={async file => {
+        const label = await model.readLabel(file);
+        if (label) { setProduct(undefined); setReading(label); }
+      }} />
+    </> : camera === "barcode" ? <>
+      <Text style={styles.muted}>{copy.aimBarcode}</Text>
       <CameraView facing="back" style={{ height: 230, borderRadius: 12, overflow: "hidden" }}
         barcodeScannerSettings={{ barcodeTypes: ["ean13", "ean8", "upc_a", "upc_e"] }}
         onBarcodeScanned={lookup} onMountError={() => { setCamera(undefined); setError(copy.barcodeError); }} />
       <Button title={t.journal.cancel} variant="secondary" onPress={() => { scanned.current = true; setCamera(undefined); }} />
-    </> : <Button title={loading ? t.loading : copy.scanBarcode} disabled={busy || loading} variant="secondary"
-      onPress={() => {
-        scanned.current = false;
-        setMissing(undefined);
-        setProduct(undefined);
-        setError("");
-        void openCamera("barcode");
-      }} />}
+    </> : !reading && <>
+      {!missing && !product && <Text style={styles.muted}>{copy.barcodeHint}</Text>}
+      <View style={ui.row}>
+        <Button title={loading ? t.loading : copy.scanBarcode} leadingIcon="barcode" style={entry.action}
+          disabled={busy || loading} variant="secondary" onPress={() => {
+            scanned.current = false;
+            setError("");
+            void openCamera("barcode");
+          }} />
+        <Button title={copy.captureLabel} leadingIcon="camera" style={entry.action} disabled={busy || loading}
+          onPress={() => { setError(""); void openCamera("label"); }} />
+      </View>
+    </>}
     {!!error && <Notice text={error} alert />}
-    {product && <>
+    {!camera && product && <>
       <Text style={styles.header}>{product.name}</Text>
       <Text style={styles.body}>{product.kcal} {t.plan.calorieUnit} / {product.reference_amount} {t.journal.units[product.unit]}
         {product.unit === "serving" && product.serving_description && ` (${product.serving_description})`}</Text>
@@ -295,10 +352,27 @@ function BarcodeEntry({ model, profile, suggestedName }: {
           [{ name: product.name, amount, unit: t.journal.units[product.unit] }]);
       }} />
     </>}
-    {missing && <Notice text={copy.barcodeMissing} />}
-    <View style={camera ? { display: "none" } : undefined}>
-      <ManualMeal key={missing?.data} busy={busy || loading} onPreview={preview} suggestedName={missing ? undefined : suggestedName}
-        barcode={missing?.data} upc_e={missing?.type === "upc_e"} />
+    <View style={camera ? { display: "none" } : entry.body}>
+      {reading ? <Notice text={copy.checkLabel} /> : missing && <Notice text={copy.barcodeMissing} />}
+      <ManualMeal key={reading ? "photo" : missing?.data} reading={reading} busy={busy || loading} onPreview={preview} suggestedName={missing ? undefined : suggestedName}
+        barcode={missing?.data} upc_e={missing?.type === "upc_e"} onBack={() => setReading(undefined)} />
     </View>
   </View>;
 }
+
+// nnkienn: cho các ô chọn bữa và nút nhập xuống dòng trên màn hình hẹp
+const entry = StyleSheet.create({
+  body: { gap: 8 },
+  types: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  type: { minHeight: 44, flexBasis: 64, flexGrow: 1, alignItems: "center", justifyContent: "center", gap: 5,
+    borderRadius: 16, borderWidth: 1.5, borderColor: "transparent", paddingVertical: 7 },
+  typeLabel: { fontSize: 13, fontWeight: "600", textAlign: "center" },
+  check: { position: "absolute", right: 3, top: 3, borderRadius: 9, padding: 2 },
+  action: { flexGrow: 1, paddingHorizontal: 8 },
+  hint: { fontSize: 13, lineHeight: 20 },
+  tools: { flexDirection: "row", flexWrap: "wrap", gap: 4, borderTopWidth: 1, paddingTop: 10 },
+  tool: { flexBasis: 64, flexGrow: 1, alignItems: "center", gap: 5, borderRadius: 14 },
+  badge: { padding: 7, borderRadius: 11 },
+  toolTitle: { flex: 1, fontSize: 15, fontWeight: "600" },
+  total: { padding: 14, borderRadius: 16 },
+});

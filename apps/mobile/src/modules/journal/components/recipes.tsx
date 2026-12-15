@@ -150,7 +150,6 @@ export function RecipeBook({ profile, preview, busy }: { profile: string; previe
   const styles = useFitStyles();
   const { recipes, setRecipes, error } = useRecipes(profile);
   const [confirm, dialog] = useConfirmDialog();
-  const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Recipe | "new">();
   const [removing, setRemoving] = useState(false);
   const [message, setMessage] = useState("");
@@ -173,24 +172,21 @@ export function RecipeBook({ profile, preview, busy }: { profile: string; previe
 
   return <View style={styles.row}>
     {dialog}
-    <Button title={t.recipes.title} variant="secondary" disabled={busy || removing} onPress={() => setOpen(!open)} />
-    {open && <>
-      {!!(error || failure) && <Notice text={error || failure} alert />}
-      {editing ? <RecipeForm profile={profile} recipe={editing === "new" ? undefined : editing}
-        cancel={() => setEditing(undefined)} onSave={row => {
-          setRecipes([row, ...(recipes ?? []).filter(item => item.id !== row.id)]);
-          setEditing(undefined);
-          setMessage(t.recipes.saved);
-        }} /> : <>
-        {!!message && <Notice text={message} />}
-        {recipes?.length === 0 && <Text style={styles.body}>{t.recipes.empty}</Text>}
-        <Button title={t.recipes.create} disabled={busy || removing || !recipes} onPress={() => setEditing("new")} />
-        {recipes?.map(row => <View key={row.id} style={styles.panel}>
-          <RecipePicker recipe={row} busy={busy || removing} preview={preview} />
-          <Button title={t.journal.edit} variant="secondary" disabled={busy || removing} onPress={() => setEditing(row)} />
-          <Button title={t.journal.remove} variant="destructive" disabled={busy || removing} onPress={() => remove(row)} />
-        </View>)}
-      </>}
+    {!!(error || failure) && <Notice text={error || failure} alert />}
+    {editing ? <RecipeForm profile={profile} recipe={editing === "new" ? undefined : editing}
+      cancel={() => setEditing(undefined)} onSave={row => {
+        setRecipes([row, ...(recipes ?? []).filter(item => item.id !== row.id)]);
+        setEditing(undefined);
+        setMessage(t.recipes.saved);
+      }} /> : <>
+      {!!message && <Notice text={message} />}
+      {recipes?.length === 0 && <Text style={styles.body}>{t.recipes.empty}</Text>}
+      <Button title={t.recipes.create} disabled={busy || removing || !recipes} onPress={() => setEditing("new")} />
+      {recipes?.map(row => <View key={row.id} style={styles.panel}>
+        <RecipePicker recipe={row} busy={busy || removing} preview={preview} />
+        <Button title={t.journal.edit} variant="secondary" disabled={busy || removing} onPress={() => setEditing(row)} />
+        <Button title={t.journal.remove} variant="destructive" disabled={busy || removing} onPress={() => remove(row)} />
+      </View>)}
     </>}
   </View>;
 }

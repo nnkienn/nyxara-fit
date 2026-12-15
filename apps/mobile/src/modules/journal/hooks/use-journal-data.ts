@@ -1,12 +1,11 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { apiData, FitApiError, shiftCalendarDay, waterProgressData, type components } from "@nyxara-fit/shared";
+import { apiData, FitApiError, shiftCalendarDay, waterProgressData, type MealDay, type components } from "@nyxara-fit/shared";
 import { nativeApi, nativeError, storedSession } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
 import { offlineDay, readOfflineDay, readOfflineProfile, saveCatalog, saveOfflineDay, saveOfflineProfile } from "../services/offline-store";
 import { useNutritionQueue } from "./use-nutrition-queue";
 
-type MealDay = components["schemas"]["DailyMeals" | "MealHistoryDay"];
 type WeighIn = components["schemas"]["WeighIn"];
 
 // nnkienn: đọc theo ngày và hồ sơ của máy chủ, dùng bản chụp cùng hồ sơ khi mất mạng

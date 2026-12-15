@@ -20,6 +20,7 @@ import { useJournalData } from "./use-journal-data";
 import { useNutritionQueue } from "./use-nutrition-queue";
 
 export type Meal = components["schemas"]["Meal"];
+type CameraKind = "meal" | "weight" | "barcode" | "label";
 type MealLog = components["schemas"]["MealLog"];
 type WeighIn = components["schemas"]["WeighIn"];
 type FoodChoice = Parameters<typeof recognizedItem>[0];
@@ -48,7 +49,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
   const [draft, setDraft] = useState<Meal>();
   const [photoReviewId, setPhotoReviewId] = useState<string>();
   const accepted = useRef(new Set<string>());
-  const [camera, setCamera] = useState<"meal" | "weight" | "barcode">();
+  const [camera, setCamera] = useState<CameraKind>();
   const [section, setSection] = useState<"meal" | "water">("meal");
   const [composer, setComposer] = useState<Section>();
   const [openMeal, setOpenMeal] = useState<string>();
@@ -60,6 +61,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
   const [permission, requestPermission] = useCameraPermissions();
   const [waterAmount, setWaterAmount] = useState("");
   const [weightAmount, setWeightAmount] = useState("");
+  const [weightFromPhoto, setWeightFromPhoto] = useState(false);
   const [weightConfirmation, setWeightConfirmation] = useState<WeighIn>();
   const [photoQuota, setPhotoQuota] = useState(false);
   const [error, setError] = useState("");
@@ -108,6 +110,14 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
     try { await load(); } finally { setRefreshing(false); }
   }
 
+  // nnkienn: chỉnh số cân thì bỏ xác nhận và nguồn ảnh của giá trị cũ
+  function editWeight(value: string, fromPhoto = false) {
+    setWeightAmount(value);
+    setWeightFromPhoto(fromPhoto);
+    setWeightConfirmation(undefined);
+    setError("");
+  }
+
   // nnkienn: đóng biểu mẫu bên ngoài, bằng nút đóng hoặc nút Back Android
   function closeComposer() {
     if (busy || draft) return;
@@ -119,10 +129,9 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
     setPhotoReviewId(undefined);
     setDishSeed(undefined);
     setCamera(undefined);
-    setError("");
+    editWeight("");
     setComposer(undefined);
     setEditingWater(undefined);
-    setWeightConfirmation(undefined);
   }
 
   // nnkienn: đổi ngày lịch mà không để dữ liệu hoặc bản nháp nhảy sang ngày khác
@@ -143,13 +152,11 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
     setPhotoReviewId(undefined);
     setMealType(undefined);
     setMealText("");
-    setWeightAmount("");
-    setWeightConfirmation(undefined);
+    editWeight("");
     setWeightHistory(false);
     setWaterAmount("");
     setEditingMeal(undefined);
     setEditingWater(undefined);
-    setError("");
     setMessage("");
   }
 
@@ -232,7 +239,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
   }
 
   // nnkienn: xin quyền sau khi chọn chụp ảnh hoặc quét mã
-  async function openCamera(kind: "meal" | "weight" | "barcode") {
+  async function openCamera(kind: CameraKind) {
     setError("");
     try {
       const access = permission?.granted ? permission : await requestPermission();
@@ -279,6 +286,24 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
     router.setParams({ entry: undefined });
   }, [shortcut, simple]);
 
+  // nnkienn: đọc nhãn trực tuyến, xóa ảnh sau khi điền form hoặc gặp lỗi
+  async function readLabel(file: File) {
+    let reading: components["schemas"]["LabelPhotoReading"] | undefined;
+    try {
+      await run(async () => {
+        if (!profileId) return;
+        const bytes = await file.bytes();
+        reading = apiData(await nativeApiForProfile(profileId).POST("/foods/labels/photo", {
+          headers: { "Content-Type": "image/webp" }, body: "", bodySerializer: () => bytes,
+        }));
+      });
+      return reading;
+    } finally {
+      setCamera(undefined);
+      deletePhoto(file);
+    }
+  }
+
   // nnkienn: gửi ảnh đã nén, chuyển sang hàng đợi nếu mất mạng và xóa tệp ngay khi đã xử lý
   async function recognizePhoto(kind: "meal" | "weight", file: File) {
     let queued = false;
@@ -309,15 +334,13 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
           setComposer(undefined);
           setMessage(t.nutrition.queued);
         } else {
+          if (weightFromPhoto) editWeight("");
           const bytes = await file.bytes();
           const result = apiData(await nativeApi.POST("/weight-logs/recognition/photo", {
             headers: { "Content-Type": "image/webp" }, body: "", bodySerializer: () => bytes,
           }));
-          if (result.weight_kg == null) setError(copy.photoInvalid);
-          else {
-            setWeightAmount(String(result.weight_kg));
-            setWeightConfirmation(undefined);
-          }
+          if (result.weight_kg == null) setError(t.weightPhoto.invalid);
+          else editWeight(result.weight_kg.toLocaleString(locale, { maximumFractionDigits: 20 }), true);
         }
       });
     } finally {
@@ -624,8 +647,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
         return;
       }
       apiData(result);
-      setWeightAmount("");
-      setWeightConfirmation(undefined);
+      editWeight("");
       setComposer(undefined);
       setMessage(copy.weightSaved);
       await load();
@@ -673,9 +695,9 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
     photoReviewId, revisePhoto, quotePhoto,
     meals, setCamera, setComposer, openMeal, number, setOpenMeal, theme, time, grams, editingMeal, setEditingMeal,
     savePortions, confirmRemove, refreshing, refreshDay, today, selectDay, days, locale, weekday, entry, setSection,
-    water, closeComposer, camera, recognizePhoto, openCamera, mealLimit, setMealLimit, saveWater, setEditingWater,
-    setWaterAmount, waterAmount, editingWater, waterLimit, setWaterLimit, setWeightConfirmation, weightAmount,
-    setWeightAmount, weightConfirmation, saveWeight, weightHistory, setWeightHistory,
+    water, closeComposer, camera, recognizePhoto, readLabel, openCamera, mealLimit, setMealLimit, saveWater, setEditingWater,
+    setWaterAmount, waterAmount, editingWater, waterLimit, setWaterLimit, weightFromPhoto, weightAmount,
+    editWeight, weightConfirmation, saveWeight, weightHistory, setWeightHistory,
     underlogged: day === data.classified?.day && data.classified?.status === "possibly_underlogged",
     profileId, offline, catalogError: data.catalogError, entries, syncing, queueError, reviewPhoto, discard,
     pending, setPending, savePending: () => pending && run(() => savePending(pending)), repeat, toggleFavorite, previewDish,

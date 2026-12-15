@@ -1,14 +1,12 @@
 import { useEffect, useState } from "react";
 import { Animated, Easing, StyleSheet, View, useWindowDimensions } from "react-native";
-import type { components, FitTheme } from "@nyxara-fit/shared";
+import type { MealDay, FitTheme } from "@nyxara-fit/shared";
 import type { ReactNode } from "react";
 import { useLanguage } from "@/components/localization/language";
 import { Text } from "@/components/ui/typography";
 import { useFitAppearance, useThemeStyle } from "@/components/ui/appearance";
-import { energyGradient, useFitStyles } from "@/components/ui/primitives";
+import { energyGradient, Icon, useFitStyles } from "@/components/ui/primitives";
 import { useReduceMotion } from "@/components/a11y/system";
-
-type MealDay = components["schemas"]["DailyMeals" | "MealHistoryDay"];
 
 // nnkienn: diễn tả độ đầy từ số máy chủ bằng biến đổi scale, không thay đổi bố cục
 export function NutritionMeter({ value, goal, color }: { value: number; goal: number; color: string }) {
@@ -32,33 +30,63 @@ export function NutritionMeter({ value, goal, color }: { value: number; goal: nu
 export function NutritionSummary({ meals, title }: { meals: MealDay; title?: string }) {
   const ui = useNutritionStyles();
   const styles = useFitStyles();
+  const { theme } = useFitAppearance();
   const { t, locale } = useLanguage();
   const { fontScale } = useWindowDimensions();
   const copy = t.journal;
   const n = new Intl.NumberFormat(locale);
   const daily = "calorie_target" in meals ? meals : undefined;
-  const ring = daily && daily.calorie_target > 0 && fontScale <= 1.2;
+  const hasGoal = !!daily && daily.calorie_target > 0;
+  const ring = hasGoal && fontScale <= 1.2;
   const energy = <>
     <Text style={ui.energyValue}>{n.format(daily ? Math.abs(daily.remaining_calories) : meals.consumed_calories)}</Text>
     <Text style={ui.energyUnit}>{t.plan.calorieUnit} {daily
       ? daily.remaining_calories < 0 ? copy.overCaloriesSmall : copy.remainingSmall : copy.consumedSmall}</Text>
   </>;
   return <View style={[styles.panel, ui.card]}>
-    <Text accessibilityRole="header" style={styles.header}>{title ?? copy.summary}</Text>
-    <View style={ring ? ui.energy : ui.energyStack}>
+    {!!title && <Text accessibilityRole="header" style={styles.header}>{title}</Text>}
+    {hasGoal ? <View style={ring ? ui.energy : ui.energyStack}>
       {ring ? <ProgressRing fraction={daily.consumed_calories / daily.calorie_target}>{energy}</ProgressRing>
         : <View style={ui.energyStack}>{energy}</View>}
-      {daily && <View style={[ui.energyDetail, ring && { flex: 1 }]}>
+      <View style={[ui.energyDetail, ring && { flex: 1 }]}>
+        <View style={ui.energyStat}>
+          <View style={ui.macroHead}>
+            <View style={[ui.dot, { backgroundColor: theme.primary }]} />
+            <Text style={ui.label}>{copy.consumed}</Text>
+          </View>
+          <Text style={ui.energyDetailNumber}>{n.format(daily.consumed_calories)} <Text style={ui.label}>{t.plan.calorieUnit}</Text></Text>
+        </View>
+        <View style={ui.energyStat}>
+          <View style={ui.macroHead}>
+            <View style={[ui.dot, { backgroundColor: theme.water }]} />
+            <Text style={ui.label}>{t.nutrition.expended}</Text>
+          </View>
+          <Text style={ui.energyDetailNumber}>{n.format(daily.expended_calories)} <Text style={ui.label}>{t.plan.calorieUnit}</Text></Text>
+        </View>
+      </View>
+    </View> : <View style={ui.consumedHero}>
+      <View style={ui.consumedBadge}>
+        <Icon name="flame" size={22} color={theme.primaryStrong} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
         <Text style={ui.label}>{copy.consumed}</Text>
-        <Text style={ui.energyDetailNumber}>{n.format(daily.consumed_calories)} <Text style={ui.label}>{t.plan.calorieUnit}</Text></Text>
-        <Text style={ui.label}>{t.nutrition.expended}</Text>
-        <Text style={ui.energyDetailNumber}>{n.format(daily.expended_calories)} <Text style={ui.label}>{t.plan.calorieUnit}</Text></Text>
-      </View>}
-    </View>
-    {daily?.has_workout && daily.protein_shortfall_g != null && <Text style={styles.muted}>
-      {t.nutrition.proteinShortfall.replace("{amount}", n.format(daily.protein_shortfall_g))}
-    </Text>}
+        <View style={{ flexDirection: "row", alignItems: "baseline", flexWrap: "wrap", gap: 6 }}>
+          <Text style={ui.consumedNumber}>{n.format(meals.consumed_calories)}</Text>
+          <Text style={[ui.label, { fontSize: 15 }]}>{t.plan.calorieUnit}</Text>
+        </View>
+      </View>
+    </View>}
     <MacroRow meals={meals} />
+    {"target_status" in meals && <View style={ui.energyNotice}>
+      <View style={{ marginTop: 2 }}><Icon name="weight" size={17} color={theme.primaryStrong} /></View>
+      <Text style={ui.energyNoticeText}>{t.nutrition.goalPaused}</Text>
+    </View>}
+    {daily?.has_workout && daily.protein_shortfall_g != null && <View style={ui.energyNotice}>
+      <View style={{ marginTop: 2 }}><Icon name="flame" size={17} color={theme.primaryStrong} /></View>
+      <Text style={ui.energyNoticeText}>
+        {t.nutrition.proteinShortfall.replace("{amount}", n.format(daily.protein_shortfall_g))}
+      </Text>
+    </View>}
   </View>;
 }
 
@@ -94,7 +122,7 @@ export function ProgressRing({ fraction, children }: { fraction: number; childre
   </View>;
 }
 
-// nnkienn: ba macro với thanh màu riêng, dùng chung cho thẻ tóm tắt và khối calo Hôm nay
+// nnkienn: ba macro với thẻ nền dịu và thanh màu riêng, dùng chung cho thẻ tóm tắt và khối calo Hôm nay
 function MacroRow({ meals }: { meals: MealDay }) {
   const ui = useNutritionStyles();
   const { theme: palette } = useFitAppearance();
@@ -106,17 +134,22 @@ function MacroRow({ meals }: { meals: MealDay }) {
     { key: "carb_g", label: t.plan.carbs, color: palette.carbs },
     { key: "fat_g", label: t.plan.fat, color: palette.fat },
   ] as const;
+  const totalGrams = macros.reduce((sum, { key }) => sum + Math.max(0, meals.consumed_macros[key] ?? 0), 0);
   return <View style={ui.macroRow}>
     {macros.map(({ key, label, color }) => {
       const value = meals.consumed_macros[key];
       const goal = daily?.macro_targets[key];
+      const barGoal = goal != null && goal > 0 ? goal : totalGrams;
       return <View style={ui.macro} key={key}>
-        <Text style={ui.label}>{label}</Text>
+        <View style={ui.macroHead}>
+          <View style={[ui.dot, { backgroundColor: color }]} />
+          <Text style={ui.label}>{label}</Text>
+        </View>
         <Text style={ui.macroValue} accessibilityLabel={value == null ? t.journal.noValue : undefined}>
           {value == null ? "—" : n.format(value)}{goal != null && <Text style={ui.label}> / {n.format(goal)}</Text>}
           {(value != null || goal != null) && <Text style={ui.label}> {t.plan.gram}</Text>}
         </Text>
-        {value != null && goal != null && <NutritionMeter value={value} goal={goal} color={color} />}
+        {value != null && barGoal > 0 && <NutritionMeter value={value} goal={barGoal} color={color} />}
       </View>;
     })}
   </View>;
@@ -153,18 +186,41 @@ const createNutritionStyles = (palette: FitTheme) => StyleSheet.create({
   energyValue: { color: palette.text, fontSize: 23, fontWeight: "700", letterSpacing: -.46,
     textAlign: "center", fontVariant: ["tabular-nums"] },
   energyUnit: { color: palette.muted, fontSize: 12, fontWeight: "600", textAlign: "center" },
-  energyDetail: { minWidth: 0, gap: 2 },
-  energyDetailNumber: { color: palette.text, fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"], marginBottom: 3 },
-  meter: { backgroundColor: palette.track, height: 5, borderRadius: 99, overflow: "hidden" },
+  energyDetail: { minWidth: 0, gap: 8 },
+  energyStat: {
+    flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: 4,
+    paddingHorizontal: 11, paddingVertical: 8, borderRadius: 13,
+    backgroundColor: palette.background, borderWidth: 1, borderColor: palette.border,
+  },
+  energyDetailNumber: { color: palette.text, fontSize: 15.5, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  consumedHero: { flexDirection: "row", alignItems: "center", gap: 14 },
+  consumedBadge: {
+    width: 48, height: 48, borderRadius: 16, alignItems: "center", justifyContent: "center",
+    backgroundColor: palette.accent,
+  },
+  consumedNumber: { color: palette.text, fontSize: 34, fontWeight: "800", letterSpacing: -.9, fontVariant: ["tabular-nums"] },
+  energyNotice: {
+    flexDirection: "row", alignItems: "flex-start", gap: 9,
+    paddingHorizontal: 12, paddingVertical: 10, borderRadius: 14,
+    backgroundColor: palette.soft, borderWidth: 1, borderColor: palette.accentOutline,
+  },
+  energyNoticeText: { flex: 1, color: palette.text, fontSize: 13.5, lineHeight: 19.5 },
+  meter: { backgroundColor: palette.track, height: 6, borderRadius: 99, overflow: "hidden" },
   macroRow: { gap: 8, flexDirection: "row", flexWrap: "wrap" },
-  macro: { flexGrow: 1, flexBasis: 72, gap: 4 },
+  macro: {
+    flexGrow: 1, flexBasis: 90, gap: 6, paddingHorizontal: 11, paddingVertical: 10, borderRadius: 15,
+    backgroundColor: palette.background, borderWidth: 1, borderColor: palette.border,
+  },
+  macroHead: { flexDirection: "row", alignItems: "center", gap: 6 },
+  dot: { width: 7, height: 7, borderRadius: 4 },
   macroValue: { color: palette.text, fontSize: 18, fontWeight: "700", fontVariant: ["tabular-nums"] },
   label: { color: palette.muted, fontSize: 13, fontWeight: "600" },
-  dayStrip: { gap: 4, paddingVertical: 4, flexGrow: 1, justifyContent: "space-between" },
-  dayItem: { minWidth: 44, minHeight: 56, alignItems: "center", justifyContent: "center", gap: 2,
-    paddingHorizontal: 4, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.surfaceBorder },
-  dayItemActive: { backgroundColor: palette.primary, borderColor: palette.primary },
-  dayWeek: { color: palette.muted, fontSize: 11, fontWeight: "600" },
+  dayStrip: { gap: 4, flexGrow: 1, justifyContent: "space-between" },
+  dayItem: { flexGrow: 1, minWidth: 42, minHeight: 58, alignItems: "center", justifyContent: "center", gap: 3,
+    paddingHorizontal: 4, borderRadius: 16, backgroundColor: "transparent" },
+  dayItemToday: { backgroundColor: palette.accent },
+  dayItemActive: { backgroundColor: palette.primary },
+  dayWeek: { color: palette.muted, fontSize: 12, fontWeight: "700" },
   dayNumber: { color: palette.text, fontSize: 17, fontWeight: "700", fontVariant: ["tabular-nums"] },
   dayTextActive: { color: palette.primaryText },
   sections: { flexDirection: "row", gap: 8 },
@@ -191,6 +247,19 @@ const createNutritionStyles = (palette: FitTheme) => StyleSheet.create({
   waterText: { color: palette.waterStrong, fontSize: 14, fontWeight: "600" },
   waterNumber: { color: palette.waterStrong, fontSize: 27, fontWeight: "700", fontVariant: ["tabular-nums"] },
   weightActions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
+  weightField: { justifyContent: "center" },
+  weightNumber: { paddingHorizontal: 48, paddingVertical: 10, minHeight: 76, textAlign: "center", fontSize: 36,
+    fontWeight: "700", fontVariant: ["tabular-nums"], borderColor: palette.accentOutline },
+  weightUnits: { position: "absolute", left: 14, right: 14, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  weightUnit: { color: palette.primaryStrong, fontSize: 18, fontWeight: "700" },
+  weightLast: { flexDirection: "row", justifyContent: "center", alignItems: "center", flexWrap: "wrap", gap: 5 },
+  weightPhoto: { flexDirection: "row", alignItems: "center", gap: 10, padding: 14, borderRadius: 16, backgroundColor: palette.waterSurface },
+  weightPhotoTitle: { color: palette.text, fontSize: 15, fontWeight: "700" },
+  weightPhotoHint: { color: palette.text, fontSize: 14 },
+  weightRetake: { maxWidth: "32%", color: palette.waterStrong, fontWeight: "700", textDecorationLine: "underline" },
+  weightBasis: { fontSize: 14, color: palette.muted, textAlign: "center" },
+  weightCancel: { flexGrow: 1, borderColor: palette.border },
+  weightSave: { flexGrow: 3, flexShrink: 1 },
   weightSummary: { flexGrow: 1, gap: 2 },
   historyToggle: { borderTopWidth: 1, borderTopColor: palette.border, flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: palette.buttonHeight, paddingHorizontal: 8, gap: 8 },
   stat: { color: palette.text, fontSize: 27, fontWeight: "800", letterSpacing: -.8, fontVariant: ["tabular-nums"] },

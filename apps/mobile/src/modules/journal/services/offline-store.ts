@@ -2,12 +2,11 @@ import { mobileSets } from "@/modules/workout/hooks/use-pending-sets";
 import { clearLocalWorkout } from "../../../../../web/src/modules/workout/set-queue";
 import { Directory, File, Paths } from "expo-file-system";
 import { openDatabaseAsync, type SQLiteDatabase } from "expo-sqlite";
-import { shiftCalendarDay, type Dish, type DraftItem, type MealWarning, type components } from "@nyxara-fit/shared";
+import { shiftCalendarDay, type Dish, type DraftItem, type MealWarning, type MealDay, type components } from "@nyxara-fit/shared";
 
 import { photosToRemove } from "./photo-retention";
 
 type Catalog = components["schemas"]["DishCatalogExport"];
-type MealDay = components["schemas"]["DailyMeals" | "MealHistoryDay"];
 type MealQuery = Pick<components["schemas"]["MealSelectionInput"], "day" | "meal_type">;
 type Profile = Pick<components["schemas"]["ProfileResponse"], "ui_mode"> & { timezone: string };
 
