@@ -5,6 +5,7 @@ from uuid import uuid4
 from app.domain.nutrition.energy import (
     ACTIVITY_MET,
     NutritionDay,
+    activity_day,
     activity_kcal,
     energy_expenditure,
     nutrition_day,
@@ -12,7 +13,7 @@ from app.domain.nutrition.energy import (
     workout_energy,
 )
 from app.domain.nutrition.targets import BodyProfile
-from app.domain.tracking import FreeActivity
+from app.domain.tracking import ActivityEntry, FreeActivity
 from app.domain.training.workout import Workout, WorkoutExercise, advance_workout
 
 
@@ -98,3 +99,26 @@ def test_free_activity_energy():
     assert workout_energy(body, [stopped], {"chair": 3}, [run, run]) == (
         energy_expenditure(body, []) + 472, False,
     )
+
+
+# nnkienn: tổng vận động loại nền, buổi trống và dừng an toàn, giữ phút thiếu MET
+def test_activity_day():
+    now = datetime(2026, 12, 10, tzinfo=UTC)
+    body = BodyProfile("male", 40, 172, 70, "active", "maintain")
+    item = WorkoutExercise("squat", "chair", "Ghế", "", sets_completed=1, elapsed_seconds=600)
+    workout = Workout((item,), finished_at=now)
+    run = ActivityEntry(uuid4(), now.date(), "running", 30, "moderate", None, now, 276)
+    met = {"chair": 3.0}
+    empty = activity_day(now.date(), body, [replace(workout, stopped="pain"),
+                                            Workout((), finished_at=now)], met, [])
+    assert (empty.minutes, empty.estimated_kcal, empty.partial) == (0, None, False)
+    assert empty.progress == 0
+    short = replace(run, minutes=4, estimated_kcal=37)
+    assert activity_day(now.date(), body, [], met, [short]).progress == 0.4
+    brief = replace(workout, items=(replace(item, elapsed_seconds=60),))
+    assert activity_day(now.date(), body, [brief], met, []).progress == 1
+    total = activity_day(now.date(), body, [workout], met, [run])
+    assert total.progress == 1
+    assert (total.minutes, total.estimated_kcal, total.partial) == (40, 301, False)
+    partial = activity_day(now.date(), body, [workout], {}, [run])
+    assert (partial.minutes, partial.estimated_kcal, partial.partial) == (40, 276, True)

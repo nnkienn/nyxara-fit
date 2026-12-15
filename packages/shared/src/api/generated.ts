@@ -1769,6 +1769,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/activity-logs/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Today Activity */
+        get: operations["todayActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/activity-logs/{entry_id}": {
         parameters: {
             query?: never;
@@ -2199,6 +2216,26 @@ export interface components {
             notice: string;
             /** Allowed */
             allowed: boolean;
+        };
+        /** ActivityDay */
+        ActivityDay: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Minutes */
+            minutes: number;
+            /** Estimated Kcal */
+            estimated_kcal: number | null;
+            /** Partial */
+            partial: boolean;
+            /** Progress */
+            progress: number;
+            /** Goal Minutes */
+            goal_minutes: number;
+            /** Entries */
+            entries: components["schemas"]["ActivityEntry"][];
         };
         /** ActivityEntry */
         ActivityEntry: {
@@ -8622,6 +8659,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    todayActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityDay"];
                 };
             };
         };

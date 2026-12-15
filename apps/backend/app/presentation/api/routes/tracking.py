@@ -14,6 +14,7 @@ from app.application.tracking.weekly_card import WeeklyCard, weekly_card
 from app.application.tracking.weekly_summary import WeeklySummary
 from app.domain.habit_tree import HabitTree
 from app.domain.nutrition.calories import CalorieReview, WeighIn, WeightTrend
+from app.domain.nutrition.energy import ActivityDay
 from app.domain.tracking import (
     MAX_ACTIVITY_MINUTES,
     MAX_WATER_ENTRY_ML,
@@ -71,6 +72,15 @@ async def list_activities(
 ) -> list[ActivityEntry]:
     response.headers["Cache-Control"] = "no-store"
     return await service.activities(actor, day, through)
+
+
+# nnkienn: thẻ vận động trong ngày của hồ sơ đăng nhập
+@router.get("/activity-logs/today", tags=["Vận động"], operation_id="todayActivity")
+async def today_activity(
+    actor: CurrentActor, service: Tracking, response: Response,
+) -> ActivityDay:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.today_activity(actor)
 
 
 # nnkienn: bỏ lần ghi vận động nhập nhầm

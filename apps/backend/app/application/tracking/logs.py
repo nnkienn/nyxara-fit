@@ -35,13 +35,20 @@ from app.domain.nutrition.calories import (
     weight_trend,
 )
 from app.domain.nutrition.energy import (
+    ActivityDay,
     NutritionDay,
+    activity_day,
     activity_kcal,
     nutrition_day,
     summarize_nutrition,
     workout_energy,
 )
-from app.domain.nutrition.targets import basal_metabolic_rate, calc_targets, calorie_floor
+from app.domain.nutrition.targets import (
+    BodyProfile,
+    basal_metabolic_rate,
+    calc_targets,
+    calorie_floor,
+)
 from app.domain.ports.health import HealthStore
 from app.domain.ports.llm import LLMClient, VisionClient
 from app.domain.ports.tracking import TrackingStore
@@ -108,20 +115,30 @@ class TrackingService:
             return await self.store.product_metrics(datetime.now(UTC))
 
     # nnkienn: dùng tuổi và số cân hiệu lực vào đúng ngày hoạt động
-    async def _activity_entries(
-        self, profile_id: UUID, profile: HealthProfile, days: dict[date, list[FreeActivity]],
-    ) -> list[ActivityEntry]:
-        entries = []
-        for day, activities in days.items():
-            age = body_profile(profile, day).age
-            weight = await self.health.latest_weight(profile_id, day)
-            if weight is None:
-                weight = profile.weight_kg
-            for activity in activities:
-                entries.append(ActivityEntry(
-                    **asdict(activity), estimated_kcal=activity_kcal(activity, age, weight),
-                ))
-        return entries
+    async def _activity_body(
+        self, profile_id: UUID, profile: HealthProfile, day: date,
+    ) -> BodyProfile:
+        body = body_profile(profile, day)
+        weight = await self.health.latest_weight(profile_id, day)
+        return replace(body, weight_kg=weight) if weight is not None else body
+
+    # nnkienn: một nguồn ước tính cho lần ghi, lịch sử và tổng hôm nay
+    @staticmethod
+    def _activity_entry(activity: FreeActivity, body: BodyProfile) -> ActivityEntry:
+        return ActivityEntry(
+            **asdict(activity), estimated_kcal=activity_kcal(activity, body.age, body.weight_kg),
+        )
+
+    # nnkienn: tổng và các lần ghi trong cùng ngày địa phương của chính chủ
+    async def today_activity(self, actor: Actor) -> ActivityDay:
+        profile_id = actor.profile_id
+        async with self._profile(actor, "read", profile_id) as (profile, now):
+            day = now.astimezone(ZoneInfo(profile.timezone)).date()
+            body = await self._activity_body(profile_id, profile, day)
+            logs = await self.store.activities_between(profile_id, day, day)
+            workouts = await self.store.workouts_between(profile_id, day, day)
+            entries = [self._activity_entry(item, body) for item in logs.get(day, ())]
+            return activity_day(day, body, workouts.get(day, ()), self.exercise_met, entries)
 
     # nnkienn: kiểm giới hạn cả ngày và thêm trong cùng khóa hồ sơ
     async def add_activity(
@@ -135,15 +152,16 @@ class TrackingService:
             if entry_id is not None:
                 existing = next((item for item in logs.get(day, ()) if item.id == entry_id), None)
                 if existing:
-                    return (await self._activity_entries(profile_id, profile, {day: [existing]}))[0]
+                    body = await self._activity_body(profile_id, profile, day)
+                    return self._activity_entry(existing, body)
             if sum(item.minutes for item in logs.get(day, ())) + minutes > MAX_ACTIVITY_MINUTES:
                 raise HealthConflict(
                     f"Tổng thời gian vận động tự do tối đa {MAX_ACTIVITY_MINUTES} phút mỗi ngày."
                 )
             activity = FreeActivity(entry_id or uuid4(), day, kind, minutes, intensity, name, now)
             await self.store.add_activity(profile_id, activity)
-            entries = await self._activity_entries(profile_id, profile, {day: [activity]})
-            return entries[0]
+            body = await self._activity_body(profile_id, profile, day)
+            return self._activity_entry(activity, body)
 
     # nnkienn: mặc định hôm nay, hỗ trợ xem từ ngày đã chọn tới hết ngày cuối
     async def activities(
@@ -157,7 +175,11 @@ class TrackingService:
             if end < start:
                 raise InvalidTrackingDate("Ngày kết thúc phải từ ngày bắt đầu trở đi.")
             days = await self.store.activities_between(profile_id, start, end)
-            return await self._activity_entries(profile_id, profile, days)
+            entries = []
+            for log_day, activities in days.items():
+                body = await self._activity_body(profile_id, profile, log_day)
+                entries.extend(self._activity_entry(item, body) for item in activities)
+            return entries
 
     # nnkienn: chỉ cho chính chủ xóa hoạt động của mình
     async def delete_activity(self, actor: Actor, entry_id: UUID) -> None:

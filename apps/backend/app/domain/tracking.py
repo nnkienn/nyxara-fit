@@ -83,6 +83,11 @@ class NutritionTotals:
     consumed_macros: MealMacros = MealMacros(0, 0, 0)
 
 
+# nnkienn: vòng vận động và số ngày hoạt động dùng cùng một mốc
+def active_day_progress(completed_workouts: int, minutes: int) -> float:
+    return 1.0 if completed_workouts else min(1.0, minutes / ACTIVE_MINUTES)
+
+
 # nnkienn: dữ liệu biểu đồ theo ngày, để trống cân nặng khi chưa cân
 @dataclass(frozen=True)
 class ReportDay:
@@ -99,7 +104,7 @@ class ReportDay:
     # nnkienn: một ngày được tính một lần kể cả khi có cả hai loại vận động
     @property
     def active(self) -> bool:
-        return self.completed_workouts > 0 or self.activity_minutes >= ACTIVE_MINUTES
+        return active_day_progress(self.completed_workouts, self.activity_minutes) == 1
 
 
 # nnkienn: tính biến động cân từ lần ghi đầu và cuối trong kỳ

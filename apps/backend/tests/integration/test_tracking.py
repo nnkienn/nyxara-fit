@@ -396,6 +396,8 @@ async def test_activity_logs(auth_case):
     entry = created.json()
     assert entry["day"] == str(TODAY) and entry["estimated_kcal"] == 315
     path = f"{url}/{entry['id']}"
+    assert (await client.get(url + "/today")).status_code == 401
+    assert (await client.get(url + "/today", headers=other)).json()["entries"] == []
     assert (await client.get(url, headers=other)).json() == []
     assert (await client.delete(path, headers=other)).status_code == 404
     assert (await client.get(url, headers=owner)).json() == [entry]
@@ -409,6 +411,13 @@ async def test_activity_logs(auth_case):
     pickle = {"kind": "pickleball", "minutes": 570, "intensity": "light"}
     saved = (await client.post(url, headers=owner, json=pickle)).json()
     assert saved["intensity"] == "light" and saved["estimated_kcal"] is None
+    today = await client.get(url + "/today", headers=owner)
+    assert today.headers["cache-control"] == "no-store"
+    assert today.json() == {
+        "day": str(TODAY), "minutes": 600, "estimated_kcal": 315, "partial": True,
+        "progress": 1, "goal_minutes": 10,
+        "entries": (await client.get(url, headers=owner)).json(),
+    }
     excess = await client.post(url, headers=owner, json={"kind": "pickleball", "minutes": 1})
     assert excess.status_code == 409 and "600" in excess.json()["detail"]
     daily = (await client.get("/meals/today", headers=owner)).json()
@@ -424,3 +433,5 @@ async def test_activity_logs(auth_case):
     assert (await client.delete(path, headers=owner)).status_code == 204
     assert (await client.get("/meals/today", headers=owner)).json() == before
     assert (await client.get(url, headers=owner)).json() == [saved]
+    after = (await client.get(url + "/today", headers=owner)).json()
+    assert after["estimated_kcal"] is None and after["minutes"] == 570

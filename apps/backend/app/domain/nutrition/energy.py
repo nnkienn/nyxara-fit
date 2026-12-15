@@ -6,7 +6,14 @@ from typing import Literal
 
 from app.domain.numbers import round_half_up
 from app.domain.nutrition.targets import BodyProfile, basal_metabolic_rate
-from app.domain.tracking import ActivityKind, FreeActivity, Intensity
+from app.domain.tracking import (
+    ACTIVE_MINUTES,
+    ActivityEntry,
+    ActivityKind,
+    FreeActivity,
+    Intensity,
+    active_day_progress,
+)
 from app.domain.training.workout import Workout
 
 MAX_EXERCISE_SECONDS = Decimal(20 * 60)
@@ -57,12 +64,10 @@ def activity_kcal(activity: FreeActivity, age: int, weight_kg: float | None) -> 
     return int(round_half_up(_net_energy(weight_kg, [(met, seconds)])))
 
 
-# nnkienn: giới hạn thời lượng tính MET cho cả dữ liệu tập cũ và mới
-def workout_energy(
-    body: BodyProfile, workouts: Iterable[Workout], met: Mapping[str, float],
-    activities: Iterable[FreeActivity] = (),
-) -> tuple[int, bool]:
-    finished = [workout for workout in workouts if workout.phase() == "complete"]
+# nnkienn: dùng cùng thời lượng và trần MET cho thẻ vận động và tổng tiêu hao
+def _workout_effort(
+    finished: list[Workout], met: Mapping[str, float],
+) -> list[tuple[float, Decimal]]:
     effort: list[tuple[float, Decimal]] = []
     for workout in finished:
         intervals = [
@@ -74,6 +79,49 @@ def workout_energy(
         # Co thời lượng theo tỷ lệ khi vượt trần buổi, giữ phân bố giữa các mức MET.
         scale = MAX_WORKOUT_SECONDS / total if total > MAX_WORKOUT_SECONDS else Decimal(1)
         effort.extend((level, seconds * scale) for level, seconds in intervals)
+    return effort
+
+
+# nnkienn: chỉ tính phần vận động có dữ liệu, tách khỏi năng lượng nền
+@dataclass(frozen=True)
+class ActivityDay:
+    day: date
+    minutes: int
+    estimated_kcal: int | None
+    partial: bool
+    progress: float
+    goal_minutes: int
+    entries: list[ActivityEntry]
+
+
+# nnkienn: phút ngoài lịch và thời gian tập thực tế không gồm khoảng nghỉ
+def activity_day(
+    day: date, body: BodyProfile, workouts: Iterable[Workout], met: Mapping[str, float],
+    entries: list[ActivityEntry],
+) -> ActivityDay:
+    finished = [workout for workout in workouts if workout.phase() == "complete"]
+    effort = _workout_effort(finished, met)
+    items = [item for workout in finished for item in (*workout.items, *workout.past_exercises)
+             if item.sets_completed]
+    seconds = sum(item.elapsed_seconds or 0 for item in items)
+    extra_minutes = sum(item.minutes for item in entries)
+    minutes = extra_minutes + int(round_half_up(seconds / 60))
+    known = [item.estimated_kcal for item in entries if item.estimated_kcal is not None]
+    partial = len(known) < len(entries) or len(effort) < len(items)
+    kcal = sum(known) + int(round_half_up(_net_energy(body.weight_kg, effort)))
+    return ActivityDay(
+        day, minutes, kcal if known or effort else None, partial,
+        active_day_progress(len(finished), extra_minutes), ACTIVE_MINUTES, entries,
+    )
+
+
+# nnkienn: giới hạn thời lượng tính MET cho cả dữ liệu tập cũ và mới
+def workout_energy(
+    body: BodyProfile, workouts: Iterable[Workout], met: Mapping[str, float],
+    activities: Iterable[FreeActivity] = (),
+) -> tuple[int, bool]:
+    finished = [workout for workout in workouts if workout.phase() == "complete"]
+    effort = _workout_effort(finished, met)
     extra = sum(activity_kcal(item, body.age, body.weight_kg) or 0 for item in activities)
     return energy_expenditure(body, effort) + extra, bool(finished)
 
