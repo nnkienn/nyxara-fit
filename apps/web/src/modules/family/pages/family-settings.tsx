@@ -8,7 +8,7 @@ import { apiData, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { Loading, Notice, Shell } from "@/components/layout/shell";
 import { WeekPlan } from "@/modules/workout/components/week-plan";
-import { SettingsLayout } from "@/modules/account/components/settings-layout";
+import { SettingAction, SettingsLayout } from "@/modules/account/components/settings-layout";
 import { ActivityReport } from "@/modules/journal/components/activity-report";
 
 type Member = components["schemas"]["ManagedProfile"];
@@ -58,8 +58,9 @@ export default function FamilySettings() {
     const [profiles, factor] = await Promise.all([
       browserApi.GET("/auth/managed-profiles"), browserApi.GET("/auth/2fa"),
     ]);
-    setMembers(apiData(profiles));
+    const members = apiData(profiles);
     setRequiresCode(apiData(factor).enabled);
+    setMembers(members);
   }
 
   useEffect(() => {
@@ -138,41 +139,50 @@ export default function FamilySettings() {
     {error && <Notice status="alert">{error}</Notice>}
     {!members && (error ? <button className="secondary" disabled={busy} onClick={() => run(load)}>{t.retry}</button> : <Loading />)}
     {members && <>
-      <form method="post" className="panel flow" onSubmit={addMember}>
+      <form method="post" className="fit-setting-card fit-family-add" onSubmit={addMember}>
         <label>{t.security.managedName}<input name="name" maxLength={80} required /></label>
         <button className="button" disabled={busy}>{t.security.addManaged}</button>
       </form>
-      {members.length === 0 && <p className="panel muted">{t.settings.familyEmpty}</p>}
-      {members.map((profile) => <section className="panel flow" key={profile.id}>
+      {members.length === 0 && <p className="fit-setting-card muted">{t.settings.familyEmpty}</p>}
+      {members.map(profile => <section className="fit-setting-group fit-family-member" key={profile.id}>
         <h2>{profile.display_name ?? t.profile}</h2>
         {profile.awaiting_consent && <Notice>{t.consent.waiting.replace("{name}", profile.display_name ?? t.profile)}</Notice>}
-        <div className="actions">
-          {!profile.awaiting_consent && <><button className="secondary" disabled={busy} aria-expanded={!profile.awaiting_consent && planProfile === profile.id}
-            onClick={() => setPlanProfile(current => current === profile.id ? undefined : profile.id)}>
-            {t.planEdit.manage}
-          </button>
-          <button className="secondary" disabled={busy} aria-expanded={!profile.awaiting_consent && reportProfile === profile.id}
-            onClick={() => setReportProfile(current => current === profile.id ? undefined : profile.id)}>{t.journal.reports}</button></>}
-          <button className="secondary" disabled={busy} onClick={() => createInvite(profile)}>{t.security.managedInvite}</button>
-          <button className="secondary" disabled={busy} onClick={() => revoke(profile)}>{t.security.revokeAll}</button>
-          <button className="danger-button" disabled={busy} onClick={() => setRemove(profile)}>{t.security.deleteManaged}</button>
-        </div>
-        {planProfile === profile.id && <ManagedWeekPlan profileId={profile.id} />}
-        {reportProfile === profile.id && <ActivityReport profileId={profile.id} />}
-        {invite?.profile === profile.id && <div className="flow">
-          <p>{t.security.managedInviteHelp}</p>
-          <img src={invite.qr} alt={t.security.managedQr} width={200} height={200} />
-          <strong className="fit-number">{invite.code}</strong>
-          <time dateTime={invite.expires}>{new Date(invite.expires).toLocaleTimeString(locale)}</time>
-        </div>}
-        {remove?.id === profile.id && <form method="post" className="flow" onSubmit={deleteMember}>
-          <label>{t.security.oldPassword}<input name="password" type="password" autoComplete="current-password" required /></label>
-          {requiresCode && <label>{t.security.twoFactorCode}<input name="code" autoComplete="one-time-code" minLength={6} maxLength={16} required /></label>}
-          <div className="actions">
-            <button className="danger-button" disabled={busy}>{t.security.deleteManaged}</button>
-            <button className="secondary" type="button" onClick={() => setRemove(undefined)}>{t.security.cancel}</button>
+        <div className="fit-setting-list">
+          {!profile.awaiting_consent && <>
+            <div>
+              <SettingAction icon="workout" label={t.planEdit.manage} disabled={busy} aria-expanded={planProfile === profile.id}
+                onClick={() => setPlanProfile(current => current === profile.id ? undefined : profile.id)} />
+              {planProfile === profile.id && <div className="fit-setting-block"><ManagedWeekPlan profileId={profile.id} /></div>}
+            </div>
+            <div>
+              <SettingAction icon="journal" label={t.journal.reports} disabled={busy} aria-expanded={reportProfile === profile.id}
+                onClick={() => setReportProfile(current => current === profile.id ? undefined : profile.id)} />
+              {reportProfile === profile.id && <div className="fit-setting-block"><ActivityReport profileId={profile.id} /></div>}
+            </div>
+          </>}
+          <div>
+            <SettingAction icon="qr" label={t.security.managedInvite} disabled={busy} onClick={() => createInvite(profile)} />
+            {invite?.profile === profile.id && <div className="fit-setting-block fit-family-invite" role="status">
+              <p>{t.security.managedInviteHelp}</p>
+              <img src={invite.qr} alt={t.security.managedQr} width={200} height={200} />
+              <strong className="fit-number">{invite.code}</strong>
+              <time dateTime={invite.expires}>{new Date(invite.expires).toLocaleTimeString(locale)}</time>
+            </div>}
           </div>
-        </form>}
+          <SettingAction icon="close" label={t.security.revokeAll} disabled={busy} aria-haspopup="dialog" onClick={() => revoke(profile)} />
+          <div>
+            <SettingAction icon="trash" label={t.security.deleteManaged} danger disabled={busy} aria-expanded={remove?.id === profile.id}
+              onClick={() => setRemove(remove?.id === profile.id ? undefined : profile)} />
+            {remove?.id === profile.id && <form method="post" className="fit-setting-block" onSubmit={deleteMember}>
+              <label>{t.security.oldPassword}<input name="password" type="password" autoComplete="current-password" required /></label>
+              {requiresCode && <label>{t.security.twoFactorCode}<input name="code" autoComplete="one-time-code" minLength={6} maxLength={16} required /></label>}
+              <div className="actions">
+                <button className="danger-button" disabled={busy}>{t.security.deleteManaged}</button>
+                <button className="secondary" type="button" onClick={() => setRemove(undefined)}>{t.security.cancel}</button>
+              </div>
+            </form>}
+          </div>
+        </div>
       </section>)}
     </>}
     </SettingsLayout>

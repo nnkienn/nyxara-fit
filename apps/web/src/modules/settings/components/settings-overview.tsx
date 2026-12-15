@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import { BillingPlan } from "./billing-plan";
-import { MyData } from "./my-data";
+import type { settingsSections } from "../settings-section";
 import { localizedPaths } from "@/app/localized-paths";
 import { Link } from "@/i18n/navigation";
 import { NavIcon,Notice } from "@/components/layout/shell";
 import { LanguageSwitch } from "@/components/layout/language-switch";
-import { SettingsLayout,SignOutButton } from "@/modules/account/components/settings-layout";
+import { SignOutButton } from "@/modules/account/components/settings-layout";
 import { AIPreferences } from "@/modules/account/components/ai-preferences";
 import { WorkoutReminders } from "@/modules/account/components/workout-reminders";
 import { AppearanceControl } from "@/components/layout/appearance-control";
@@ -15,24 +15,20 @@ import "@/modules/journal/nutrition.css";
 
 import type { useFitPage } from "@/modules/today/hooks/use-fit-page";
 import { RescuePreference } from "./rescue-preference";
-import { UserMemorySettings } from "./user-memory";
-import { StartingGoal } from "@/modules/onboarding/components/starting-goal";
 
 // nnkienn: hiển thị tổng quan cài đặt theo chế độ
-export function SettingsOverview({ model }: { model: ReturnType<typeof useFitPage> & { status: NonNullable<ReturnType<typeof useFitPage>["status"]>; profile: NonNullable<ReturnType<typeof useFitPage>["profile"]> } }) {
+export function SettingsOverview({ model, available }: {
+  available: ReturnType<typeof settingsSections>;
+  model: ReturnType<typeof useFitPage> & {
+    status: NonNullable<ReturnType<typeof useFitPage>["status"]>;
+    profile: NonNullable<ReturnType<typeof useFitPage>["profile"]>;
+  };
+}) {
   const {
-    simple, dataPage, t, easy, error, busy, modeDialog, setDataPage, family, stage, setProfileEdit,
-    setEdit, status, familyError, setFamilyAttempt, profile, locale, saveStartingGoal,
+    simple, t, easy, error, busy, modeDialog, family, stage,
+    status, familyError, setFamilyAttempt, profile, locale,
   } = model;
   const [choice, setChoice] = useState("");
-  const [billing, setBilling] = useState(false);
-  const canChangeGoal = stage === "ready" && !status.choose_starting_goal;
-  if (simple && billing) return <BillingPlan simple />;
-  if (dataPage === "goal") return <StartingGoal key={profile.id} simple={simple} editing
-    current={status.starting_goal} busy={busy} error={error} onSave={saveStartingGoal} />;
-  if (dataPage === "memory") return <UserMemorySettings key={profile.id} simple={simple} />;
-  if (dataPage) return <MyData key={dataPage} id={profile.id} simple={simple} withdraw={dataPage === "withdraw"}
-    onWithdraw={() => setDataPage("withdraw")} />;
   return simple ? <section className="panel setup-card flow">
     <h1 tabIndex={-1}>{easy.settings}</h1>
     {error && <Notice status="alert">{error}</Notice>}
@@ -40,8 +36,8 @@ export function SettingsOverview({ model }: { model: ReturnType<typeof useFitPag
       <legend>{t.choose}</legend>
       {[
         ["billing", easy.billing.title], ["mode", t.entry.changeMode], ["data", t.myData.title],
-        ...(stage === "ready" ? [["memory", easy.memory.title]] : []),
-        ...(canChangeGoal ? [["goal", easy.startingGoal.title]] : []),
+        ...(available.memory ? [["memory", easy.memory.title]] : []),
+        ...(available.goal ? [["goal", easy.startingGoal.title]] : []),
         ["privacy", t.legal.privacy.title], ["terms", t.legal.terms.title],
         ["security", t.security.title], ["logout", t.logout],
       ].map(([value, label]) => <label key={value} className="check">
@@ -50,31 +46,30 @@ export function SettingsOverview({ model }: { model: ReturnType<typeof useFitPag
     </fieldset>
     {choice === "privacy" || choice === "terms"
       ? <a className="button" href={localizedPaths[choice][locale]}>{t.coach.continue}</a>
-      : choice === "logout" ? <SignOutButton /> : choice === "security"
-      ? <Link className="button" href="/account/security">{t.coach.continue}</Link>
-      : <button className="button" disabled={busy || !choice}
-          onClick={() => choice === "billing" ? setBilling(true) : choice === "data" || choice === "memory" || choice === "goal"
-            ? setDataPage(choice) : modeDialog.current?.showModal()}>{t.coach.continue}</button>}
-  </section> : <SettingsLayout section="overview" title={easy.settings} description={t.settings.description} family={family}>
+      : choice === "logout" ? <SignOutButton />
+      : !choice || choice === "mode"
+      ? <button className="button" disabled={busy || !choice} onClick={() => modeDialog.current?.showModal()}>{t.coach.continue}</button>
+      : <Link className="button" href={choice === "security" ? "/account/security" : `/account?edit=${choice}`}>{t.coach.continue}</Link>}
+  </section> : <>
     {error && <Notice status="alert">{error}</Notice>}
     <BillingPlan key={profile.id} />
-    {stage === "ready" && <section className="fit-setting-group" aria-labelledby="fit-settings-health">
+    {available.profile && <section className="fit-setting-group" aria-labelledby="fit-settings-health">
       <h2 id="fit-settings-health">{t.profile}</h2>
       <div className="fit-setting-list">
-        <button className="fit-setting-row" type="button" onClick={() => setProfileEdit(true)}>
+        <Link className="fit-setting-row" href="/account?edit=profile">
           <span className="fit-setting-lead">
             <span className="fit-setting-icon" aria-hidden="true"><NavIcon name="account" /></span>
             <span className="fit-setting-copy"><strong>{t.profileForm.edit}</strong><small>{t.settings.profileHint}</small></span>
           </span>
           <span className="fit-setting-chevron" aria-hidden="true"><NavIcon name="forward" /></span>
-        </button>
-        {status.plan_status !== "needs_screening" && <button className="fit-setting-row" type="button" onClick={() => setEdit("screening")}>
+        </Link>
+        {available.screening && <Link className="fit-setting-row" href="/account?edit=screening">
           <span className="fit-setting-lead">
             <span className="fit-setting-icon" data-tone="water" aria-hidden="true"><NavIcon name="heart" /></span>
             <span className="fit-setting-copy"><strong>{t.settings.screening}</strong><small>{t.settings.screeningHint}</small></span>
           </span>
           <span className="fit-setting-chevron" aria-hidden="true"><NavIcon name="forward" /></span>
-        </button>}
+        </Link>}
       </div>
     </section>}
     <section className="fit-setting-group" aria-labelledby="fit-settings-display">
@@ -99,38 +94,36 @@ export function SettingsOverview({ model }: { model: ReturnType<typeof useFitPag
           <LanguageSwitch full />
         </div>
         <AppearanceControl />
-        {stage === "ready" && <>
-          <RescuePreference />
-          {canChangeGoal && <button className="fit-setting-row" type="button" onClick={() => setDataPage("goal")}>
-            <span className="fit-setting-lead">
-              <span className="fit-setting-icon" aria-hidden="true"><NavIcon name="workout" /></span>
-              <span className="fit-setting-copy">
-                <strong>{t.startingGoal.title}</strong>
-                <small>{status.starting_goal ? t.startingGoal[status.starting_goal] : t.startingGoal.unset}</small>
-              </span>
+        {stage === "ready" && <RescuePreference />}
+        {available.goal && <Link className="fit-setting-row" href="/account?edit=goal">
+          <span className="fit-setting-lead">
+            <span className="fit-setting-icon" aria-hidden="true"><NavIcon name="workout" /></span>
+            <span className="fit-setting-copy">
+              <strong>{t.startingGoal.title}</strong>
+              <small>{status.starting_goal ? t.startingGoal[status.starting_goal] : t.startingGoal.unset}</small>
             </span>
-            <span className="fit-setting-chevron" aria-hidden="true"><NavIcon name="forward" /></span>
-          </button>}
-          <button className="fit-setting-row" type="button" onClick={() => setDataPage("memory")}>
-            <span className="fit-setting-lead">
-              <span className="fit-setting-icon" data-tone="water" aria-hidden="true"><NavIcon name="coach" /></span>
-              <span className="fit-setting-copy"><strong>{t.memory.title}</strong></span>
-            </span>
-            <span className="fit-setting-chevron" aria-hidden="true"><NavIcon name="forward" /></span>
-          </button>
-        </>}
+          </span>
+          <span className="fit-setting-chevron" aria-hidden="true"><NavIcon name="forward" /></span>
+        </Link>}
+        {available.memory && <Link className="fit-setting-row" href="/account?edit=memory">
+          <span className="fit-setting-lead">
+            <span className="fit-setting-icon" data-tone="water" aria-hidden="true"><NavIcon name="coach" /></span>
+            <span className="fit-setting-copy"><strong>{t.memory.title}</strong></span>
+          </span>
+          <span className="fit-setting-chevron" aria-hidden="true"><NavIcon name="forward" /></span>
+        </Link>}
       </div>
     </section>
     <section className="fit-setting-group" aria-labelledby="fit-settings-account">
       <h2 id="fit-settings-account">{t.settings.account}</h2>
       <div className="fit-setting-list">
-        <button className="fit-setting-row" type="button" onClick={() => setDataPage("data")}>
+        <Link className="fit-setting-row" href="/account?edit=data">
           <span className="fit-setting-lead">
             <span className="fit-setting-icon" data-tone="water" aria-hidden="true"><NavIcon name="journal" /></span>
             <span className="fit-setting-copy"><strong>{t.myData.title}</strong></span>
           </span>
           <span className="fit-setting-chevron" aria-hidden="true"><NavIcon name="forward" /></span>
-        </button>
+        </Link>
         <Link className="fit-setting-row" href="/account/security">
           <span className="fit-setting-lead">
             <span className="fit-setting-icon" aria-hidden="true"><NavIcon name="eye" /></span>
@@ -177,5 +170,5 @@ export function SettingsOverview({ model }: { model: ReturnType<typeof useFitPag
         </a>
       </div>
     </section>
-  </SettingsLayout>;
+  </>;
 }

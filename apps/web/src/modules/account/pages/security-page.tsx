@@ -6,14 +6,15 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { apiData, FitApiError, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
-import { Loading, Notice, Shell } from "@/components/layout/shell";
+import { Loading, NavIcon, Notice, Shell } from "@/components/layout/shell";
 import { TwoFactorSettings } from "../components/two-factor-settings";
-import { AccountActivity } from "../components/account-activity";
+import { AccountActivity, ChangeEmail } from "../components/account-activity";
 import { OAuthButtons } from "@/modules/auth/components/oauth-buttons";
-import { SettingsLayout, SignOutButton } from "../components/settings-layout";
+import { SecurityDetail, SettingsLayout, SignOutButton } from "../components/settings-layout";
 
 type Session = components["schemas"]["SessionDetails"];
-type SecurityTopic = "sessions" | "password" | "twoFactor" | "activity" | "providers" | "setPassword" | "delete" | "logout";
+type Activity = components["schemas"]["AuthEvent"];
+type SecurityTopic = "sessions" | "password" | "email" | "twoFactor" | "activity" | "providers" | "setPassword" | "delete" | "logout";
 
 // nnkienn: cho người dùng đổi mật khẩu và thu hồi phiên từ cùng màn bảo mật
 export default function SecurityPage() {
@@ -22,7 +23,9 @@ export default function SecurityPage() {
   const router = useRouter();
   const dateTime = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
   const [sessions, setSessions] = useState<Session[]>();
+  const [activity, setActivity] = useState<Activity[]>([]);
   const [methods, setMethods] = useState<components["schemas"]["SignInMethods"]>();
+  const [factor, setFactor] = useState<components["schemas"]["TotpStatus"]>();
   const [entry, setEntry] = useState<components["schemas"]["SessionEntry"]>();
   const [simple, setSimple] = useState(false);
   const [topic, setTopic] = useState<SecurityTopic>();
@@ -34,16 +37,20 @@ export default function SecurityPage() {
 
   // nnkienn: tải danh sách phiên chính chủ từ máy chủ
   async function loadSessions() {
-    setSessions(apiData(await browserApi.GET("/auth/sessions")));
+    const [devices, events] = await Promise.all([
+      browserApi.GET("/auth/sessions"), browserApi.GET("/auth/events"),
+    ]);
+    setSessions(apiData(devices));
+    setActivity(apiData(events));
   }
 
   // nnkienn: giữ lối thiết lập 2FA riêng cho quản trị viên khi máy chủ yêu cầu
   const load = useCallback(async (signal?: AbortSignal) => {
     setError("");
     try {
-      const [session, signIn, devices] = await Promise.all([
+      const [session, signIn, devices, events] = await Promise.all([
         browserApi.GET("/auth/session", { signal }), browserApi.GET("/auth/methods", { signal }),
-        browserApi.GET("/auth/sessions", { signal }),
+        browserApi.GET("/auth/sessions", { signal }), browserApi.GET("/auth/events", { signal }),
       ]);
       if (signal?.aborted) return;
       const current = apiData(session);
@@ -53,8 +60,14 @@ export default function SecurityPage() {
         setSimple(profile.ui_mode === "simple");
       }
       setEntry(current);
-      setMethods(apiData(signIn));
+      const methods = apiData(signIn);
+      setMethods(methods);
       setSessions(apiData(devices));
+      setActivity(apiData(events));
+      if (methods.password) {
+        const response = await browserApi.GET("/auth/2fa", { signal });
+        if (!signal?.aborted) setFactor(apiData(response));
+      }
     } catch (failure) {
       if (signal?.aborted) return;
       if (failure instanceof FitApiError && failure.status === 401) router.replace("/login");
@@ -126,6 +139,7 @@ export default function SecurityPage() {
     ["sessions", t.security.sessions],
     ["password", t.security.changePassword],
     ["twoFactor", t.security.twoFactor],
+    ["email", t.security.changeEmail],
     ["activity", t.security.events],
     ["providers", t.security.linkedProviders],
     ["setPassword", t.security.setPasswordThroughEmail],
@@ -133,10 +147,45 @@ export default function SecurityPage() {
     ["logout", t.logout],
   ] as const;
   const topics = choices.filter(([value]) =>
-    value === "password" || value === "twoFactor" ? methods?.password
+    value === "password" || value === "email" || value === "twoFactor" ? methods?.password
       : value === "setPassword" ? methods && !methods.managed && !methods.password
       : value === "providers" || value === "delete" ? methods && !methods.managed
       : true);
+
+  const signInOptions = <>
+    {methods?.password && <>
+      {showsTopic("password") && <SecurityDetail simple={simple} icon="eye" title={t.security.changePassword}>
+        <form method="post" onSubmit={changePassword} className="flow">
+          <label>{t.security.oldPassword}<input name="oldPassword" type="password"
+            autoComplete="current-password" maxLength={128} required /></label>
+          <label>{t.security.newPassword}<input name="newPassword" type="password" aria-describedby="security-password-hint"
+            autoComplete="new-password" minLength={8} maxLength={128} required /></label>
+          <small className="muted" id="security-password-hint">{t.passwordHint}</small>
+          <button className="button" disabled={busy} aria-busy={busy || undefined}>{t.security.changePassword}</button>
+        </form>
+      </SecurityDetail>}
+      {factor ? <>
+        {showsTopic("twoFactor") && <TwoFactorSettings simple={simple} status={factor} onChanged={load} />}
+        {showsTopic("email") && <ChangeEmail simple={simple} requiresCode={factor.enabled} onChanged={loadSessions} />}
+      </> : (showsTopic("twoFactor") || showsTopic("email")) && (error
+        ? <button className="secondary" type="button" onClick={() => load()}>{t.retry}</button> : <Loading />)}
+    </>}
+    {methods && !methods.managed && <>
+      {!methods.password && showsTopic("setPassword") && <Link className={simple ? "button" : "fit-setting-row"} href="/forgot-password">
+        {simple ? t.security.setPasswordThroughEmail : <>
+          <span className="fit-setting-lead">
+            <span className="fit-setting-icon" aria-hidden="true"><NavIcon name="eye" /></span>
+            <span className="fit-setting-copy"><strong>{t.security.setPasswordThroughEmail}</strong></span>
+          </span>
+          <span className="fit-setting-chevron" aria-hidden="true"><NavIcon name="forward" /></span>
+        </>}
+      </Link>}
+      {showsTopic("providers") && <>
+        {simple && methods.providers.length > 0 && <p>{methods.providers.map(provider => t.security[provider]).join(", ")}</p>}
+        <OAuthButtons purpose="link" linked={methods.providers} locale={locale} asRows={!simple} />
+      </>}
+    </>}
+  </>;
 
   const panels = <>
     {error && <Notice status="alert">{error}</Notice>}
@@ -158,57 +207,76 @@ export default function SecurityPage() {
         </fieldset>
         <button className="button">{t.coach.continue}</button>
       </form> : <>
-        {showsTopic("sessions") && <section className="panel flow">
-          <h2>{t.security.sessions}</h2>
-          <ul className="fit-device-list">
+        {simple ? signInOptions : (methods.password || !methods.managed) &&
+          <section className="fit-setting-group" aria-labelledby="security-sign-in">
+            <h2 id="security-sign-in">{t.login}</h2>
+            <div className="fit-setting-list">{signInOptions}</div>
+          </section>}
+        {showsTopic("sessions") && <section className={simple ? "panel flow" : "fit-setting-group"} aria-labelledby={simple ? undefined : "security-devices"}>
+          <h2 id={simple ? undefined : "security-devices"}>{t.security.sessions}</h2>
+          {simple ? <ul className="fit-device-list">
             {sessions.map((session) => <li key={session.id}>
-              <div><strong id={simple ? `security-device-${session.id}` : undefined}>{session.device_name ?? t.security.unknownDevice}</strong>
+              <div><strong id={`security-device-${session.id}`}>{session.device_name ?? t.security.unknownDevice}</strong>
                 <p className="muted">{session.last_seen_at
                   ? <>{t.security.lastSeen} <time dateTime={session.last_seen_at}>
                     {dateTime.format(new Date(session.last_seen_at))}
                   </time></> : t.security.noActivity}</p>
               </div>
               {session.current ? <span className="fit-device-current">{t.security.currentDevice}</span>
-                : simple ? <label className="check">
+                : <label className="check">
                   <input type="radio" name="security-device" checked={device === session.id} disabled={busy}
                     aria-labelledby={`security-device-${session.id}`} onChange={() => setDevice(session.id)} />
                   {t.choose}
-                </label> : <button className="secondary" disabled={busy} aria-haspopup="dialog" onClick={() => revoke(session)}>
-                  {t.security.revoke}
-                </button>}
+                </label>}
             </li>)}
-          </ul>
-          <div className="actions">
-            {simple && sessions.some(session => !session.current) &&
+          </ul> : <div className="fit-setting-list">
+            {sessions.map(session => <div className="fit-setting-row fit-device-row" key={session.id}>
+              <span className="fit-setting-lead">
+                <span className="fit-setting-icon" aria-hidden="true"><NavIcon name="system" /></span>
+                <span className="fit-setting-copy">
+                  <strong id={`security-device-${session.id}`}>{session.device_name ?? t.security.unknownDevice}</strong>
+                  <small>{session.last_seen_at
+                    ? <>{t.security.lastSeen} · <time dateTime={session.last_seen_at}>{dateTime.format(new Date(session.last_seen_at))}</time></>
+                    : t.security.noActivity}</small>
+                  {session.ip_prefix && <small>{t.security.network.replace("{prefix}", session.ip_prefix)}</small>}
+                </span>
+              </span>
+              {session.current ? <span className="fit-setting-status-pill" data-on>{t.security.currentDevice}</span>
+                : <button type="button" className="secondary" disabled={busy} aria-haspopup="dialog"
+                  aria-describedby={`security-device-${session.id}`} onClick={() => revoke(session)}>{t.security.revoke}</button>}
+            </div>)}
+            {activity.length > 0 && <AccountActivity simple={false} events={activity} />}
+            {sessions.some(session => !session.current) && <button className="fit-setting-row fit-setting-danger" type="button" disabled={busy} aria-haspopup="dialog" onClick={() => revoke()}>
+              <span className="fit-setting-lead">
+                <span className="fit-setting-icon" data-tone="danger" aria-hidden="true"><NavIcon name="close" /></span>
+                <span className="fit-setting-copy"><strong>{t.security.revokeAll}</strong></span>
+              </span>
+            </button>}
+          </div>}
+          {simple && <div className="actions">
+            {sessions.some(session => !session.current) &&
               <button className="button" disabled={busy || !selectedDevice} aria-haspopup="dialog"
                 onClick={() => { if (selectedDevice) void revoke(selectedDevice); }}>{t.security.revoke}</button>}
             <button className="secondary" disabled={busy} aria-haspopup="dialog" onClick={() => revoke()}>{t.security.revokeAll}</button>
+          </div>}
+        </section>}
+        {simple ? <>
+          {topic === "activity" && <AccountActivity simple events={activity} />}
+          {!methods.managed && topic === "delete" && <Link className="text-button" href="/delete-account">{t.security.deleteAccount}</Link>}
+          {topic === "logout" && <SignOutButton />}
+        </> : <section className="fit-setting-group" aria-labelledby="security-account">
+          <h2 id="security-account">{t.settings.account}</h2>
+          <div className="fit-setting-list">
+            <SignOutButton asRow />
+            {!methods.managed && <Link className="fit-setting-row fit-setting-danger" href="/delete-account">
+              <span className="fit-setting-lead">
+                <span className="fit-setting-icon" data-tone="danger" aria-hidden="true"><NavIcon name="trash" /></span>
+                <span className="fit-setting-copy"><strong>{t.security.deleteAccount}</strong></span>
+              </span>
+              <span className="fit-setting-chevron" aria-hidden="true"><NavIcon name="forward" /></span>
+            </Link>}
           </div>
         </section>}
-        {methods.password && showsTopic("password") && <section className="panel flow">
-          <h2>{t.security.changePassword}</h2>
-          <form method="post" onSubmit={changePassword} className="flow">
-            <label>{t.security.oldPassword}<input name="oldPassword" type="password"
-              autoComplete="current-password" maxLength={128} required /></label>
-            <label>{t.security.newPassword}<input name="newPassword" type="password"
-              autoComplete="new-password" minLength={8} maxLength={128} required /></label>
-            <small>{t.passwordHint}</small>
-            <button className="button" disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined}>{t.security.changePassword}</button>
-          </form>
-        </section>}
-        {methods.password && showsTopic("twoFactor") && <TwoFactorSettings onChanged={() => load()} />}
-        {showsTopic("activity") && <AccountActivity onChanged={loadSessions} canChangeEmail={methods.password} />}
-        {!methods.managed && <>
-          {showsTopic("providers") && <section className="panel flow">
-            <h2>{t.security.linkedProviders}</h2>
-            {methods.providers.length > 0 && <p>{methods.providers.map((provider) => t.security[provider]).join(", ")}</p>}
-            <OAuthButtons purpose="link" linked={methods.providers} />
-            {!simple && !methods.password && <Link href="/forgot-password">{t.security.setPasswordThroughEmail}</Link>}
-          </section>}
-          {simple && topic === "setPassword" && <Link className="button" href="/forgot-password">{t.security.setPasswordThroughEmail}</Link>}
-          {showsTopic("delete") && <section className="panel flow"><Link className="text-button" href="/delete-account">{t.security.deleteAccount}</Link></section>}
-        </>}
-        {showsTopic("logout") && <SignOutButton />}
       </>}
   </>;
 
@@ -222,9 +290,9 @@ export default function SecurityPage() {
     </div>
   </Shell>;
 
-  return <Shell appChrome navigation={entry?.destination === "/app" ? "settings" : undefined}>
+  return <Shell appChrome navigation={!entry || entry.destination === "/app" ? "settings" : undefined}>
     <SettingsLayout section="security" title={t.security.title} description={t.settings.securityHint}
-      destination={entry?.destination ?? "/account/security"}>
+      destination={entry?.destination}>
       {panels}
     </SettingsLayout>
     {confirmation}

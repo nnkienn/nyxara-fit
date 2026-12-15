@@ -881,13 +881,9 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
   align-items: start; background: var(--fit-surface);
 }
 .app-shell:not(.simple-mode) .wizard-goal-art {
-  position: relative; display: block; grid-column: 1 / -1; margin-inline: -.75rem; height: clamp(54px, 9vw, 106px);
+  position: relative; display: block; grid-column: 1 / -1; margin-inline: -.75rem; height: clamp(88px, 12vw, 128px);
 }
-.wizard-goal-art img { object-fit: cover; object-position: center 26%; }
-.wizard-card[data-option="lose_fat"] .wizard-goal-art img { object-position: center 35%; }
-.wizard-card[data-option="gain_muscle"] .wizard-goal-art img { object-position: center 38%; }
-.wizard-card[data-option="stay_healthy"] .wizard-goal-art { background: var(--fit-accent); }
-.wizard-card[data-option="stay_healthy"] .wizard-goal-art img { object-fit: contain; padding: .2rem; }
+.wizard-goal-art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .coach-choice[data-custom] { min-height: 62px; background: var(--fit-surface); }
 .coach-choice:has(:checked) { border-color: var(--fit-primary); background: var(--fit-accent); box-shadow: inset 0 0 0 1px var(--fit-primary); }
 .coach-choices:has([name="goal"]) .coach-choice[data-custom] { grid-column: 1 / -1; }

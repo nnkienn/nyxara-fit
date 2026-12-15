@@ -56,7 +56,7 @@
   font-weight: 650;
 }
 .fit-settings-sidebar nav a svg { width: 18px; height: 18px; flex: none; }
-.fit-settings-sidebar nav a[aria-current="page"] {
+.fit-settings-sidebar nav a[aria-current] {
   background: var(--fit-accent);
   color: var(--fit-accentText);
   font-weight: 730;
@@ -194,6 +194,106 @@
   font-size: .88rem;
   --button-border: var(--fit-border);
 }
+/* nnkienn: các thao tác bảo mật dùng cùng hàng cài đặt, chỉ mở phần đang chỉnh */
+.fit-security-detail > summary {
+  flex-wrap: nowrap;
+  gap: .65rem;
+  list-style: none;
+}
+.fit-security-detail > summary::-webkit-details-marker { display: none; }
+.fit-security-detail > summary:focus-visible { outline-offset: -3px; border-radius: 10px; }
+.fit-setting-row[aria-expanded="true"] .fit-setting-chevron,
+.fit-security-detail[open] > summary .fit-setting-chevron { rotate: 180deg; }
+.fit-setting-chevron svg { width: 100%; height: 100%; }
+.fit-setting-block {
+  display: grid;
+  gap: .85rem;
+  padding: .25rem 1.15rem 1.15rem;
+  overflow-wrap: anywhere;
+}
+.fit-setting-block .flow { gap: .85rem; }
+.fit-setting-block form { max-width: 30rem; }
+.fit-setting-block label { font-size: .9rem; }
+.fit-setting-block input { font-size: 1rem; }
+.fit-setting-block :is(.button, .secondary, .danger-button) {
+  min-height: 44px;
+  font-size: .9rem;
+}
+.fit-setting-block .secondary { --button-border: var(--fit-border); }
+.fit-device-log {
+  display: grid;
+  gap: .65rem;
+  font-size: .85rem;
+}
+.fit-device-log li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .15rem .75rem;
+  padding-block-start: .65rem;
+  border-block-start: 1px solid var(--fit-border);
+}
+.fit-device-log time { color: var(--fit-muted); font-variant-numeric: tabular-nums; }
+
+/* nnkienn: thẻ chi tiết giữ nhãn và điều khiển trong cột nội dung */
+.fit-settings-main,
+.fit-setting-block,
+.fit-setting-card { grid-template-columns: minmax(0, 1fr); }
+.fit-setting-block > label { min-width: 0; }
+.fit-setting-row[aria-expanded="true"]:not(.fit-setting-danger) .fit-setting-icon {
+  background: var(--fit-accent);
+  color: var(--fit-accentText);
+}
+.fit-settings-main .fit-goal-options { padding: 0; margin: 0; }
+.fit-goal-options .fit-setting-row {
+  flex-wrap: nowrap;
+  cursor: pointer;
+  gap: .75rem;
+}
+.fit-goal-options .fit-setting-row:has(:checked) { background: var(--fit-accent); }
+.fit-goal-options input { flex: none; width: 1.2rem; height: 1.2rem; accent-color: var(--fit-primary); }
+.fit-setting-card.fit-family-add {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+}
+.fit-family-add label { flex: 1 1 14rem; min-width: 0; }
+.fit-family-add .button { min-height: 44px; }
+.fit-family-member { overflow-wrap: anywhere; }
+.fit-family-member > h2 { text-transform: none; letter-spacing: normal; color: var(--fit-text); font-size: 1rem; }
+.fit-family-invite { justify-items: center; text-align: center; }
+.fit-family-invite .fit-number { font-size: 1.5rem; letter-spacing: .2em; }
+.fit-family-invite time { color: var(--fit-muted); font-size: .9rem; }
+
+/* nnkienn: lựa chọn sở thích cuộn riêng, giữ hành động trong khung nhìn */
+.fit-memory-dialog form { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+.fit-memory-dialog h2 { display: flex; gap: .65rem; align-items: center; }
+.fit-memory-dialog h2 svg { color: var(--fit-primaryStrong); flex: none; }
+.fit-memory-dialog .fit-memory-options {
+  display: grid;
+  max-height: 45dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--fit-border);
+  border-radius: 16px;
+  padding: 0;
+}
+.fit-memory-options .check {
+  gap: .75rem;
+  min-height: 52px;
+  padding: .8rem .95rem;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.fit-memory-options .check + .check { border-block-start: 1px solid var(--fit-border); }
+.fit-memory-options .check:has(:checked) { background: var(--fit-accent); color: var(--fit-accentText); }
+.fit-memory-options .fit-memory-remove { color: var(--fit-danger); }
+.fit-memory-options p { padding: .9rem; }
+.fit-memory-dialog .actions { justify-content: flex-end; }
+.fit-memory-dialog .actions button { flex: 1 1 auto; }
+.fit-memory-dialog input[type="search"] { font-size: max(1em, 16px); min-width: 0; }
+.fit-settings .setup-wizard .setup-actions { inset-block-end: var(--fit-tab-clearance, 0px); }
 
 /* nnkienn: công tắc gạt thật cho các tuỳ chọn bật/tắt (vẫn dùng input checkbox role="switch") */
 .fit-switch-row {
@@ -542,8 +642,8 @@
   .fit-settings { grid-template-columns: minmax(0, 1fr); gap: .85rem; }
   .fit-settings-sidebar { position: static; min-width: 0; }
   .fit-settings-sidebar nav {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
   }
   .fit-settings-sidebar nav a {
     justify-content: center;
@@ -554,6 +654,14 @@
   }
 }
 @media (max-width: 560px) {
+  .fit-settings .fit-settings-sidebar nav a {
+    flex-direction: column;
+    gap: .25rem;
+    padding-inline: .25rem;
+    font-size: .82rem;
+  }
+  .fit-device-row > :last-child { margin-inline-start: 3.175rem; }
+  .fit-device-row .fit-setting-lead { flex-basis: 100%; }
   .fit-billing-quotas { grid-template-columns: minmax(0, 1fr); }
   .fit-ai-choices { grid-template-columns: minmax(0, 1fr); }
   .fit-appearance-segment { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -561,9 +669,9 @@
 }
 
 @media (hover: hover) {
-  .fit-setting-row:is(a, button):hover { background: var(--fit-raised); }
+  .fit-setting-row:is(a, button, summary):hover { background: var(--fit-raised); }
   .fit-setting-danger:hover { background: var(--fit-dangerSurface); }
-  .fit-settings-sidebar nav a:not([aria-current="page"]):hover { background: var(--fit-raised); color: var(--fit-text); }
+  .fit-settings-sidebar nav a:not([aria-current]):hover { background: var(--fit-raised); color: var(--fit-text); }
   .fit-settings-sidebar .fit-settings-back:hover { background: var(--fit-accent); }
   .fit-appearance-opt:not(:has(:checked)):hover { color: var(--fit-text); }
   .fit-ai-choice:not([aria-pressed="true"]):not(:disabled):hover { background: var(--fit-raised); border-color: var(--fit-accentOutline); }

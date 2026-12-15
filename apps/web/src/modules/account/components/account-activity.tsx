@@ -1,36 +1,23 @@
 "use client";
 
 import { useFitCopy } from "@/i18n/copy";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { apiData, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { Notice } from "@/components/layout/shell";
+import { SecurityDetail } from "./settings-layout";
 
-type Event = components["schemas"]["AuthEvent"];
-
-// nnkienn: cho chính chủ xác minh email mới và xem lịch sử đăng nhập đã rút gọn
-export function AccountActivity({ onChanged, canChangeEmail }: {
+// nnkienn: dùng trạng thái xác thực hai bước của trang để yêu cầu mã khi đổi email
+export function ChangeEmail({ onChanged, requiresCode, simple }: {
   onChanged: () => Promise<void>;
-  canChangeEmail: boolean;
+  requiresCode: boolean;
+  simple: boolean;
 }) {
-  const { t, locale } = useFitCopy();
-  const [events, setEvents] = useState<Event[]>([]);
-  const [requiresCode, setRequiresCode] = useState<boolean>();
+  const { t } = useFitCopy();
   const [challenge, setChallenge] = useState<string>();
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-
-  // nnkienn: dùng trạng thái 2FA và lịch sử từ máy chủ
-  async function load() {
-    const [activity, factor] = await Promise.all([
-      browserApi.GET("/auth/events"), browserApi.GET("/auth/2fa"),
-    ]);
-    setEvents(apiData(activity));
-    setRequiresCode(apiData(factor).enabled);
-  }
-
-  useEffect(() => { void load().catch((failure: unknown) => setError(errorText(failure, t.error))); }, []);
 
   // nnkienn: hiển thị phản hồi trung tính rồi xác nhận mã một lần
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -46,7 +33,7 @@ export function AccountActivity({ onChanged, canChangeEmail }: {
         } }));
         setChallenge(undefined);
         setMessage(t.security.changedEmail);
-        await Promise.all([load(), onChanged()]);
+        await onChanged();
       } else {
         const result = apiData(await browserApi.POST("/auth/change-email", { body: {
           email: String(fields.get("email")), password: String(fields.get("password")),
@@ -63,12 +50,10 @@ export function AccountActivity({ onChanged, canChangeEmail }: {
     }
   }
 
-  return <>
-    {canChangeEmail && <section className="panel flow">
-      <h2>{t.security.changeEmail}</h2>
+  return <SecurityDetail simple={simple} icon="edit" title={t.security.changeEmail}>
       {message && <Notice>{message}</Notice>}
       {error && <Notice status="alert">{error}</Notice>}
-      {requiresCode !== undefined && <form method="post" className="flow" onSubmit={submit}>
+      <form method="post" className="flow" onSubmit={submit}>
         {challenge ? <label>{t.verificationCode}<input name="verification" inputMode="numeric"
           autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required /></label> : <>
           <label>{t.security.newEmail}<input type="email" name="email" autoComplete="email" required /></label>
@@ -77,19 +62,32 @@ export function AccountActivity({ onChanged, canChangeEmail }: {
           {requiresCode && <label>{t.security.twoFactorCode}<input name="code" autoComplete="one-time-code"
             minLength={6} maxLength={16} required /></label>}
         </>}
-        <button className="button" disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined}>{challenge ? t.confirmCode : t.security.sendEmailCode}</button>
-        {challenge && <button className="secondary" type="button" disabled={busy} onClick={() => {
-          setChallenge(undefined); setMessage(""); setError("");
-        }}>{t.security.cancel}</button>}
-      </form>}
-    </section>}
-    <section className="panel flow">
-      <h2>{t.security.events}</h2>
-      <ul className="flow">{events.map((item) => <li key={item.id}>
+        <div className="actions">
+          <button className="button" disabled={busy} aria-busy={busy || undefined}>
+            {challenge ? t.confirmCode : t.security.sendEmailCode}
+          </button>
+          {challenge && <button className="secondary" type="button" disabled={busy} onClick={() => {
+            setChallenge(undefined); setMessage(""); setError("");
+          }}>{t.security.cancel}</button>}
+        </div>
+      </form>
+  </SecurityDetail>;
+}
+
+// nnkienn: hiện nhật ký theo đúng thứ tự và thiết bị ghi trên từng sự kiện
+export function AccountActivity({ events, simple }: {
+  events: components["schemas"]["AuthEvent"][];
+  simple: boolean;
+}) {
+  const { t, locale } = useFitCopy();
+  const dateTime = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
+  return <SecurityDetail simple={simple} icon="history" title={t.security.events}>
+    <ul className={simple ? "flow" : "fit-device-log"}>{events.map(item => <li key={item.id}>
+      <div>
         <strong>{t.security.eventNames[item.kind]}</strong>
-        <p className="muted">{[new Date(item.created_at).toLocaleString(locale), item.device_name, item.ip_prefix]
-          .filter(Boolean).join(", ")}</p>
-      </li>)}</ul>
-    </section>
-  </>;
+        <p className="muted">{[item.device_name, item.ip_prefix].filter(Boolean).join(" · ")}</p>
+      </div>
+      <time dateTime={item.created_at}>{dateTime.format(new Date(item.created_at))}</time>
+    </li>)}</ul>
+  </SecurityDetail>;
 }

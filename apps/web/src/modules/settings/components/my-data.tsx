@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { apiData, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { useConfirmation } from "@/components/layout/confirm-dialog";
+import { SettingAction } from "@/modules/account/components/settings-layout";
 import { Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 import { startOAuth, type Provider } from "@/modules/auth/services/oauth";
@@ -16,6 +17,7 @@ export function MyData({ id, simple, withdraw, onWithdraw }: {
   const { requestConfirmation, confirmation } = useConfirmation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const [choice, setChoice] = useState("");
   const [methods, setMethods] = useState<components["schemas"]["SignInMethods"]>();
   const [factor, setFactor] = useState(false);
@@ -32,13 +34,16 @@ export function MyData({ id, simple, withdraw, onWithdraw }: {
       const stored = apiData(credentials);
       const options = apiData(available);
       const providers = stored.providers.filter(value => options[value]);
-      if (!stored.password && !stored.managed && !providers.length) setError(t.security.providerRetry);
+      if (!stored.password && !stored.managed && !providers.length) {
+        setError(t.security.providerRetry);
+        return;
+      }
       setFactor(apiData(mfa).enabled);
       setMethods({ ...stored, providers });
       setProvider(stored.password ? undefined : providers[0]);
     }).catch(failure => { if (!signal.aborted) setError(errorText(failure, t.error)); });
     return () => controller.abort();
-  }, [withdraw, t.error, t.security.providerRetry]);
+  }, [attempt, withdraw, t.error, t.security.providerRetry]);
 
   // nnkienn: dùng phiên web hiện tại, chuyển nguyên tệp trả về cho trình duyệt
   async function download() {
@@ -82,8 +87,8 @@ export function MyData({ id, simple, withdraw, onWithdraw }: {
     }
   }
 
-  return <section className="panel narrow flow">
-    <h1 tabIndex={-1}>{withdraw ? copy.withdraw : copy.title}</h1>
+  return <section className={simple ? "panel narrow flow" : "fit-setting-group"}>
+    {simple && <h1 tabIndex={-1}>{withdraw ? copy.withdraw : copy.title}</h1>}
     {error && <Notice status="alert">{error}</Notice>}
     {!withdraw ? simple ? <>
       <fieldset className="flow"><legend>{t.choose}</legend>
@@ -92,12 +97,13 @@ export function MyData({ id, simple, withdraw, onWithdraw }: {
         </label>)}
       </fieldset>
       <button className="button" disabled={!choice || busy} onClick={choice === "download" ? download : onWithdraw}>{t.coach.continue}</button>
-    </> : <>
-      <button className="button" disabled={busy} onClick={download}>{copy.download}</button>
-      <button className="secondary" disabled={busy} onClick={onWithdraw}>{copy.withdraw}</button>
-    </> : <>
-      <p>{copy.details}</p><p>{copy.before}</p>
-      {!methods ? !error && <Notice>{t.loading}</Notice> : <form method="post" className="flow" onSubmit={submit}>
+    </> : <div className="fit-setting-list">
+      <SettingAction icon="down" label={copy.download} disabled={busy} aria-busy={busy} onClick={download} />
+      <SettingAction icon="trash" label={copy.withdraw} danger disabled={busy} onClick={onWithdraw} />
+    </div> : <div className={simple ? "flow" : "fit-setting-card"}>
+      <p>{copy.details}</p><p className={simple ? undefined : "muted"}>{copy.before}</p>
+      {!methods ? error ? <button className="secondary" onClick={() => setAttempt(n => n + 1)}>{t.retry}</button>
+        : <Notice>{t.loading}</Notice> : <form method="post" className="flow" onSubmit={submit}>
         {methods.providers.length > 0 && <fieldset className="flow"><legend>{t.security.providerReauth}</legend>
           {methods.password && <label className="check"><input type="radio" name="method" checked={!provider}
             onChange={() => setProvider(undefined)} />{t.security.oldPassword}</label>}
@@ -110,9 +116,9 @@ export function MyData({ id, simple, withdraw, onWithdraw }: {
           <input name="password" type="password" autoComplete="current-password" maxLength={128} required /></label>}
         {!provider && factor && <label>{t.security.twoFactorCode}
           <input name="code" autoComplete="one-time-code" minLength={6} maxLength={16} required /></label>}
-        <button className="button" disabled={busy || !(provider || methods.managed || methods.password)}>{t.coach.continue}</button>
+        <button className={simple || provider ? "button" : "danger-button"} disabled={busy}>{t.coach.continue}</button>
       </form>}
-    </>}
+    </div>}
     {confirmation}
   </section>;
 }

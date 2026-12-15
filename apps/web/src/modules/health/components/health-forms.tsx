@@ -11,18 +11,12 @@ import {
 import { browserApi, errorText } from "@/client/api";
 import { useConfirmation } from "@/components/layout/confirm-dialog";
 import { NavIcon, Notice } from "@/components/layout/shell";
+import { GoalArt, isGoalArt } from "@/modules/health/components/goal-art";
 import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
 
 type HealthStatus = components["schemas"]["HealthStatus"];
 type ScreeningInput = components["schemas"]["ScreeningInput"];
 type Update = () => Promise<void>;
-
-const goalArt: Partial<Record<string, string | typeof fitMascot>> = {
-  lose_fat: "/images/dashboard-run.webp",
-  gain_muscle: "/images/dashboard-training.webp",
-  maintain: "/images/dashboard-stretch.webp",
-  stay_healthy: fitMascot,
-};
 
 const equipmentGroups = {
   home: ["backpack", "band", "chair", "counter", "dumbbell", "mat", "wall"],
@@ -215,8 +209,8 @@ function ProfileControl({ field, draft, invalid, onChange }: {
             onChange={({ target }) => onChange(multiple
               ? target.checked ? [...value, key] : value.filter(item => item !== key)
               : key)} />
-          {field === "goal" && goalArt[key] && <span className="wizard-goal-art" aria-hidden="true">
-            <Image src={goalArt[key]} alt="" fill sizes="(max-width: 480px) 45vw, 280px" />
+          {field === "goal" && isGoalArt(key) && <span className="wizard-goal-art" aria-hidden="true">
+            <GoalArt kind={key} />
           </span>}
           <span className="wizard-option-copy"><span className="wizard-option-label">{text}</span>{hints && <small>{hints[key]}</small>}</span>
           <span className="wizard-choice-indicator" aria-hidden="true"><NavIcon name={key === "other" ? "plus" : "check"} /></span>

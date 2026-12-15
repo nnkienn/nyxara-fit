@@ -84,7 +84,7 @@ export function BillingPlan({ simple = false }: { simple?: boolean }) {
   if (simple) {
     return <section id="billing" className="panel setup-card flow">
       {confirmation}
-      <h2>{labels.title}{data && <> · {copy[data.plan]}</>}</h2>
+      <h1 tabIndex={-1}>{labels.title}{data && <> · {copy[data.plan]}</>}</h1>
       {data ? <div className="flow">
         {data.plan === "pro" && data.pro_until && <p>{copy.until} <time dateTime={data.pro_until}>
           {new Date(data.pro_until).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })}

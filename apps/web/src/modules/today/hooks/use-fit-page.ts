@@ -28,8 +28,7 @@ export function useFitPage({ settings = false, today = false }: { settings?: boo
   const [family, setFamily] = useState(false);
   const [familyError, setFamilyError] = useState("");
   const [familyAttempt, setFamilyAttempt] = useState(0);
-  const [dataPage, setDataPage] = useState<"data" | "withdraw" | "memory" | "goal">();
-  const [edit, setEdit] = useState<"profile" | "screening">();
+  const [edit, setEdit] = useState<"screening">();
   const [verify, setVerify] = useState(false);
   const modeDialog = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
@@ -43,7 +42,7 @@ export function useFitPage({ settings = false, today = false }: { settings?: boo
   const plan = snapshot?.plan;
   const simple = profile?.ui_mode === "simple";
   const stage = status?.stage;
-  const screen = `${settings}:${simple}:${dataPage}:${edit ?? stage}:${status?.choose_starting_goal}:${verify}:${creating}:${planReady}:${Boolean(plan)}`;
+  const screen = `${settings}:${simple}:${edit ?? stage}:${status?.choose_starting_goal}:${verify}:${creating}:${planReady}:${Boolean(plan)}`;
 
   // nnkienn: chỉ hiển thị bước mới sau khi đọc đủ dữ liệu cho bước đó
   const load = useCallback(async () => {
@@ -68,9 +67,7 @@ export function useFitPage({ settings = false, today = false }: { settings?: boo
         }
       }
       setSnapshot(next);
-      const editingProfile = health.stage === "ready" &&
-        new URLSearchParams(window.location.search).get("edit") === "profile";
-      setEdit(editingProfile ? "profile" : undefined);
+      setEdit(undefined);
       setVerify(health.stage === "verify_email" && !!sessionStorage.getItem(appRegistrationKey));
     } catch (failure) {
       if (failure instanceof FitApiError && failure.status === 401) {
@@ -104,21 +101,6 @@ export function useFitPage({ settings = false, today = false }: { settings?: boo
     return () => controller.abort();
   }, [familyAttempt, settingsProfileId, t.error]);
 
-  // nnkienn: giữ lối vào biểu mẫu chỉnh hồ sơ khi tải lại, xóa khi lưu hoặc hủy
-  function setProfileEdit(open: boolean) {
-    const url = new URL(window.location.href);
-    if (open) url.searchParams.set("edit", "profile");
-    else url.searchParams.delete("edit");
-    window.history.replaceState(null, "", url);
-    setEdit(open ? "profile" : undefined);
-  }
-
-  // nnkienn: về màn trước chỉ sau khi biểu mẫu đã lưu thành công
-  async function profileSaved() {
-    if (edit === "profile") setProfileEdit(false);
-    await load();
-  }
-
   // nnkienn: chỉ chuyển màn hoặc cập nhật Cài đặt khi backend đã lưu lựa chọn
   async function saveStartingGoal(goal: components["schemas"]["StartingGoalInput"]["goal"]) {
     if (!profile || busy || writing.current) return;
@@ -133,7 +115,7 @@ export function useFitPage({ settings = false, today = false }: { settings?: boo
       setSnapshot(current => current && { ...current, health: {
         ...current.health, starting_goal: saved.goal, choose_starting_goal: false,
       } });
-      if (settings) setDataPage(undefined);
+      if (settings) router.replace("/account");
       else router.replace(saved.destination === "meal_entry" ? "/app/journal#meal-entry" : "/app/workout");
     } catch (failure) {
       if (failure instanceof FitApiError && failure.status === 401) router.replace("/login");
@@ -183,9 +165,9 @@ export function useFitPage({ settings = false, today = false }: { settings?: boo
   }
 
   return {
-    simple, dataPage, t, easy, error, busy, modeDialog, setDataPage, family, stage, setProfileEdit,
-    setEdit, status, familyError, setFamilyAttempt, profile, locale, settings, load, edit, verify, setVerify,
-    profileSaved, snapshot, creating, plan, planReady, setPlanReady, generate, setSnapshot, setError, content,
+    simple, t, easy, error, busy, modeDialog, family, stage,
+    setEdit, status, familyError, setFamilyAttempt, profile, locale, load, edit, verify, setVerify,
+    snapshot, creating, plan, planReady, setPlanReady, generate, setError, content,
     changeMode, saveStartingGoal,
   };
 }
