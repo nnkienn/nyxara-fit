@@ -1,12 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
-import { mealArt, mealItemNutrition, servingText } from "@nyxara-fit/shared";
+import { mealArt, mealItemNutrition } from "@nyxara-fit/shared";
 import { NavIcon, Notice } from "@/components/layout/shell";
 import { mealTypes, type MealType } from "../use-meal-actions";
 import { NutritionSummary } from "../components/nutrition-summary";
-import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
 
 import { useMealJournal, pageSize } from "../hooks/use-meal-journal";
 import { SaveMealRecipe } from "./recipes";
@@ -70,26 +68,59 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
         {undoable && <button type="button" className="secondary" disabled={busy} onClick={() => undo(undoable)}>{copy.undo}</button>}
       </div>}
 
-      {log?.total === 0 && <div className="fit-meal-empty">
-        <Image src={fitMascot} alt="" sizes="52px" />
-        <p>{copy.mealsEmpty}</p>
-      </div>}
+      {log?.total === 0 && <p className="fit-meal-empty-note">{copy.mealsEmpty}</p>}
 
-      {/* nnkienn: gợi ý món vừa phần còn lại, bấm để đi qua bước xem trước như ghi bữa thường */}
-      {suggested && rescue?.window && <section className="fit-meal-rescue" aria-labelledby="rescue-title">
-        <div className="fit-meal-rescue-head">
-          <span className="fit-meal-rescue-tag" id="rescue-title">{t.nutrition.rescue}</span>
-          <strong>{suggested.name_vi}</strong>
-          <p>{servingText(suggested.serving, t, locale)}</p>
-        </div>
-        <div className="actions">
-          <button className="button" type="button" disabled={busy || !!draft}
-            onClick={() => openComposer(rescue.window?.meal_type, { id: suggested.dish_id, serving: suggested.serving })}>{t.nutrition.dishDetails}</button>
-          {choices.length > 1 && <button className="secondary" type="button" disabled={busy || !!draft}
-            onClick={() => setRescueIndex(index => (index + 1) % choices.length)}>{t.nutrition.otherDish}</button>}
-          <button className="secondary" type="button" disabled={busy || !!draft} onClick={dismissRescue}>{t.nutrition.hideToday}</button>
-        </div>
-      </section>}
+      {/* nnkienn: gợi ý món vừa phần còn lại, gom gọn kcal + macro và 1 hàng nút rõ vai trò */}
+      {suggested && rescue?.window && (() => {
+        const { serving } = suggested;
+        const unitLabel = serving.unit ? serving.unit.charAt(0).toUpperCase() + serving.unit.slice(1) : "";
+        const portionLine = `${unitLabel ? `${unitLabel} ` : ""}${t.nutrition.sizes[serving.size]} · ${number.format(serving.item.amount)} ${gram}`;
+        const rescueMacros = ([
+          ["protein_g", "protein", t.plan.protein, t.plan.protein],
+          ["carb_g", "carbs", t.plan.carbs, copy.carbsShort],
+          ["fat_g", "fat", t.plan.fat, copy.fatShort],
+        ] as const).filter(([key]) => serving.item.macros?.[key] != null);
+
+        return <section className="fit-meal-rescue" aria-labelledby="rescue-title">
+          <div className="fit-meal-rescue-top">
+            <span className="fit-meal-rescue-tag" id="rescue-title">
+              {t.nutrition.rescue} · {copy.mealTypes[rescue.window.meal_type]}
+            </span>
+            <button type="button" className="fit-meal-rescue-dismiss" disabled={busy || !!draft}
+              aria-label={t.nutrition.hideToday} title={t.nutrition.hideToday} onClick={dismissRescue}>
+              <NavIcon name="close" />
+            </button>
+          </div>
+          <div className="fit-meal-rescue-main">
+            <div className="fit-meal-rescue-info">
+              <strong>{suggested.name_vi}</strong>
+              <small>{portionLine}</small>
+            </div>
+            <span className="fit-meal-rescue-kcal">
+              <strong>{number.format(serving.item.calories)}</strong>
+              <small>{t.plan.calorieUnit}</small>
+            </span>
+          </div>
+          {rescueMacros.length > 0 && <div className="fit-meal-macros">
+            {rescueMacros.map(([key, metric, label, shortLabel]) => {
+              const amount = serving.item.macros?.[key];
+              return amount == null ? null : <span key={key} data-metric={metric}>
+                <i aria-hidden="true" /><span aria-hidden="true">{shortLabel}</span><span className="sr-only">{label}</span> {macroGrams.format(amount)}&nbsp;{gram}
+              </span>;
+            })}
+          </div>}
+          <div className="fit-meal-rescue-actions">
+            <button className="button" type="button" disabled={busy || !!draft}
+              onClick={() => openComposer(rescue.window?.meal_type, { id: suggested.dish_id, serving })}>
+              {t.nutrition.dishDetails}
+            </button>
+            {choices.length > 1 && <button className="fit-meal-rescue-next" type="button" disabled={busy || !!draft}
+              onClick={() => setRescueIndex(index => (index + 1) % choices.length)}>
+              {t.nutrition.otherDish}
+            </button>}
+          </div>
+        </section>;
+      })()}
       {rescueError && <Notice status="alert">{rescueError}</Notice>}
 
       {/* nnkienn: bốn nhóm bữa minh họa theo tranh dùng chung, chạm thẳng vào thẻ trống để ghi nhanh */}

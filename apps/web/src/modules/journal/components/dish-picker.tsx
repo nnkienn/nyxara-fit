@@ -1,16 +1,26 @@
 "use client";
 
 import { useEffect, useId, useState, type FormEvent } from "react";
-import { apiData, dishItem, servingText, type components, type Dish, type DraftItem, type MealItemDisplay, type PhotoReference, type DishServing } from "@nyxara-fit/shared";
+import { apiData, dishItem, type components, type Dish, type DraftItem, type MealItemDisplay, type PhotoReference, type DishServing } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
-import { Notice } from "@/components/layout/shell";
+import { NavIcon, Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 
 import { RecipePicker } from "./recipes";
 import { DishEstimate } from "./dish-estimate";
 import { ManualMeal } from "./manual-meal";
+import { QuantityStepper, ServingOptions, ServingSummary } from "./dish-serving-ui";
 
 export type DishSeed = { id: string; serving?: DishServing };
+
+// nnkienn: chọn cỡ Vừa làm mặc định khi mở món từ tìm kiếm để xem ngay dinh dưỡng 1 khẩu phần
+function defaultPortion(portions: DishServing[], current?: DishServing) {
+  if (current) {
+    const matched = portions.find(part => part.unit === current.unit && part.size === current.size);
+    if (matched) return matched;
+  }
+  return portions.find(part => part.size === "medium") ?? portions[0];
+}
 
 // nnkienn: tìm món trong kho và đọc lại khẩu phần khi đổi cách chế biến
 export function DishPicker({ seed, busy, onPick, onManual, initialQuery, catalogOnly, onDish }: {
@@ -20,6 +30,7 @@ export function DishPicker({ seed, busy, onPick, onManual, initialQuery, catalog
   const { t, locale } = useFitCopy();
   const copy = t.nutrition;
   const servingGroup = useId();
+  const searchInputId = useId();
   const [search, setSearch] = useState<{ q: string }>();
   const [matches, setMatches] = useState<(Dish | components["schemas"]["PersonalRecipe"])[]>();
   const [selected, setSelected] = useState(seed?.id);
@@ -29,6 +40,7 @@ export function DishPicker({ seed, busy, onPick, onManual, initialQuery, catalog
   const [quantity, setQuantity] = useState("1");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const n = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
 
   useEffect(() => {
     const q = initialQuery?.trim();
@@ -61,7 +73,7 @@ export function DishPicker({ seed, busy, onPick, onManual, initialQuery, catalog
     }).then(apiData).then(result => {
       if (signal.aborted) return;
       setDish(result);
-      setPortion(current => result.portions.find(part => part.unit === current?.unit && part.size === current.size));
+      setPortion(current => defaultPortion(result.portions, current));
     }).catch(failure => {
       if (!signal.aborted) setError(errorText(failure, t.error, t.offline));
     }).finally(() => { if (!signal.aborted) setLoading(false); });
@@ -79,50 +91,114 @@ export function DishPicker({ seed, busy, onPick, onManual, initialQuery, catalog
     setSearch({ q });
   }
 
-  return <section className={catalogOnly ? "flow fit-photo-find" : "fit-meal-suggestion flow"} aria-busy={loading || busy}>
-    {!seed && <form className="flow" onSubmit={find}>
-      <label>{copy.query}<input name="dish-query" type="search" maxLength={120} required disabled={busy}
-        defaultValue={initialQuery} /></label>
-      <button className="secondary" disabled={busy || loading}>{copy.search}</button>
+  const parsedQty = Number(quantity.replace(",", "."));
+  const validQty = parsedQty > 0 && parsedQty <= 100;
+
+  return <section className={catalogOnly ? "flow fit-photo-find" : "fit-dish-picker flow"} aria-busy={loading || busy}>
+    {!seed && (!dish || onDish) && <form className="fit-dish-search-form flow" onSubmit={find}>
+      <label className="fit-photo-section-label" htmlFor={searchInputId}>{copy.query}</label>
+      <div className="fit-dish-search-row">
+        <span className="fit-dish-search-icon" aria-hidden="true"><NavIcon name="search" /></span>
+        <input id={searchInputId} name="dish-query" type="search" maxLength={120} required disabled={busy}
+          placeholder={copy.searchPlaceholder} defaultValue={initialQuery} />
+        <button className="button fit-dish-search-submit" disabled={busy || loading}>{t.journal.mealTools.search}</button>
+      </div>
     </form>}
-    {loading && <p role="status">{t.loading}</p>}
+    {!seed && !search && !selected && !loading && <p className="muted fit-dish-hint">{copy.dishSearchHint}</p>}
+    {loading && <p className="fit-inline-status" role="status">{t.loading}</p>}
     {error && <Notice status="alert">{error}</Notice>}
-    {!loading && !selected && matches?.length === 0 && search && (catalogOnly ? <>
+    {!loading && !selected && matches?.length === 0 && search && (catalogOnly ? <div className="fit-empty-card">
       <p>{copy.noDishes}</p>
-      <button type="button" className="text-button" disabled={busy} onClick={() => onManual(search.q)}>{copy.manual}</button>
-    </> : <>
+      <button type="button" className="secondary" disabled={busy} onClick={() => onManual(search.q)}>{copy.manual}</button>
+    </div> : <div className="fit-empty-card flow">
       <p>{copy.noDishes}</p>
       <DishEstimate key={search.q} name={search.q} busy={busy} onPick={onPick} onManual={onManual} onCatalog={setSelected} />
-    </>)}
-    {!selected && matches?.map(item => "serving" in item
-      ? <RecipePicker key={item.id} recipe={item} busy={busy || loading} onPick={onPick} />
-      : <button key={item.id} className="secondary" type="button" disabled={busy || loading}
-      onClick={() => onDish ? onDish(item.id) : (setPortion(undefined), setOptions([]), setSelected(item.id))}>{item.name_vi}</button>)}
-    {dish && !onDish && <div className="flow">
-      <h3>{dish.name_vi}</h3>
-      {dish.options.length > 0 && <fieldset className="flow">
-        <legend>{copy.options}</legend>
-        {dish.options.map(option => <label key={option.id} className="check">
-          <input type="checkbox" checked={options.includes(option.id)} disabled={busy || loading}
-            onChange={event => setOptions(current => event.target.checked ? [...current, option.id] : current.filter(id => id !== option.id))} />
-          {option.name_vi}
-        </label>)}
-      </fieldset>}
-      <fieldset className="flow" disabled={busy || loading}>
-        <legend>{copy.size}</legend>
-        <p className="muted">{copy.estimate}</p>
-        {dish.portions.map(part => <label key={part.unit + part.size} className="check">
-          <input type="radio" name={servingGroup} checked={portion === part} onChange={() => setPortion(part)} />
-          {servingText(part, t, locale)}
-        </label>)}
-      </fieldset>
-      <label>{t.journal.amount}<input type="number" min=".01" max="100" step="any" value={quantity}
-        onChange={event => setQuantity(event.target.value)} disabled={busy} /></label>
-      {!!dish.steps.length && <><h4>{copy.steps}</h4><ol>{dish.steps.map((step, index) => <li key={index}>{step}</li>)}</ol></>}
-      <p className="muted">{copy.source} · {dish.source}</p>
-      <button className="button" type="button" disabled={!portion || !(Number(quantity) > 0 && Number(quantity) <= 100) || busy || loading || !!error}
-        onClick={() => { if (portion) onPick(dishItem(dish.id, portion, Number(quantity), options), { name: dish.name_vi, amount: Number(quantity), unit: portion.unit }); }}>{copy.logDish}</button>
+    </div>)}
+    {!selected && !!matches?.length && <div className="fit-dish-results">
+      {matches.map(item => {
+        if ("serving" in item) {
+          return <RecipePicker key={item.id} recipe={item} busy={busy || loading} onPick={onPick} />;
+        }
+        const previewPart = defaultPortion(item.portions);
+        return <button key={item.id} className="fit-dish-result" type="button" disabled={busy || loading}
+          onClick={() => onDish ? onDish(item.id) : (setPortion(undefined), setOptions([]), setQuantity("1"), setSelected(item.id))}>
+          <span className="fit-dish-result-info">
+            <strong>{item.name_vi}</strong>
+            {previewPart && <small>
+              {previewPart.unit} {copy.sizes[previewPart.size]} · {n.format(previewPart.item.amount)} {t.plan.gram}
+            </small>}
+          </span>
+          {previewPart && <span className="fit-dish-result-kcal">
+            <strong>{n.format(previewPart.item.calories)}</strong>
+            <small>{t.plan.calorieUnit}</small>
+          </span>}
+          <span className="fit-dish-result-arrow" aria-hidden="true"><NavIcon name="forward" /></span>
+        </button>;
+      })}
     </div>}
+    {dish && !onDish && <>
+      <div className="fit-dish-detail flow">
+        <div className="fit-dish-detail-head">
+          <h3>{dish.name_vi}</h3>
+          {!seed && <button type="button" className="fit-inline-action" disabled={busy || loading}
+            onClick={() => { setSelected(undefined); setDish(undefined); setOptions([]); setPortion(undefined); }}>
+            <NavIcon name="search" /><span>{copy.pickAnother}</span>
+          </button>}
+        </div>
+
+        {portion && <ServingSummary serving={portion} />}
+
+        {dish.options.length > 0 && <fieldset className="fit-dish-section">
+          <legend>{copy.options}</legend>
+          <div className="fit-option-chips">
+            {dish.options.map(option => {
+              const active = options.includes(option.id);
+              return <label key={option.id} className="fit-option-chip" data-selected={active || undefined}>
+                <input className="sr-only" type="checkbox" checked={active} disabled={busy || loading}
+                  onChange={event => setOptions(current => event.target.checked
+                    ? [...current, option.id]
+                    : current.filter(id => id !== option.id))} />
+                <span className="fit-option-check" aria-hidden="true">{active && <NavIcon name="check" />}</span>
+                <span>{option.name_vi}</span>
+              </label>;
+            })}
+          </div>
+        </fieldset>}
+
+        <fieldset className="fit-dish-section" disabled={busy || loading}>
+          <legend>{copy.size}</legend>
+          <ServingOptions portions={dish.portions} selected={portion} onSelect={setPortion}
+            disabled={busy || loading} name={servingGroup} />
+        </fieldset>
+
+        <div className="fit-dish-section">
+          <QuantityStepper label={copy.servingCount} value={quantity} onChange={setQuantity} disabled={busy || loading} />
+        </div>
+
+        {(!!dish.steps.length || dish.source) && <details className="fit-dish-disclosure">
+          <summary>
+            <span>{copy.recipeDetails}</span>
+            <NavIcon name="chevronDown" />
+          </summary>
+          <div className="fit-dish-disclosure-body flow">
+            {!!dish.steps.length && <>
+              <h4>{copy.steps}</h4>
+              <ol className="fit-dish-steps">{dish.steps.map((step, index) => <li key={index}>{step}</li>)}</ol>
+            </>}
+            {dish.source && <p className="muted fit-dish-source">{copy.source} · {dish.source}</p>}
+          </div>
+        </details>}
+      </div>
+
+      <div className="fit-meal-sticky-actions">
+        <button className="button" type="button" disabled={!portion || !validQty || busy || loading || !!error}
+          onClick={() => {
+            if (portion) onPick(dishItem(dish.id, portion, parsedQty, options), {
+              name: dish.name_vi, amount: parsedQty, unit: portion.unit,
+            });
+          }}><NavIcon name="check" />{copy.logDish}</button>
+      </div>
+    </>}
   </section>;
 }
 
@@ -133,15 +209,15 @@ export function OtherDish({ name, photo, busy, onStart, onPick, onDish }: {
 }) {
   const [manual, setManual] = useState<string>();
   const [catalog, setCatalog] = useState<string>();
-  if (photo) return <>
+  if (photo) return <div className="flow">
     {!manual && <DishPicker initialQuery={name || undefined} catalogOnly onDish={onDish} busy={busy} onPick={onPick} onManual={setManual} />}
     {manual && <ManualMeal inMeal busy={busy} suggestedName={manual}
       onPreview={([item], [display]) => onPick(item, display)} />}
-  </>;
-  return <>
+  </div>;
+  return <div className="flow">
     {catalog ? <DishPicker seed={{ id: catalog }} busy={busy} onPick={onPick} onManual={setManual} />
       : <DishEstimate onStart={onStart} name={name} photo={photo} busy={busy} onPick={onPick} onManual={setManual} onCatalog={setCatalog} />}
     {manual && <ManualMeal inMeal busy={busy} suggestedName={manual}
       onPreview={([item], [display]) => onPick(item, display)} />}
-  </>;
+  </div>;
 }

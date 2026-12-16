@@ -456,33 +456,109 @@ html:has(:is(.fit-weigh-in, .fit-meal-dialog, .fit-water-dialog)[open]) { overfl
   border-radius: 50%; font-weight: 600; flex: none;
   --button-fill: var(--fit-accent); --button-text: var(--fit-accentText); --button-hover: var(--fit-accentOutline);
 }
-/* nnkienn: chọn bữa bằng tranh, ưu tiên ghi nhanh, cuộn riêng dưới tiêu đề */
-.fit-meal-dialog[open] { display: flex; flex-direction: column; width: min(33rem, 100%); max-height: 90dvh; overflow: hidden; }
-.fit-meal-dialog .fit-weight-dialog-heading { padding: 1.25rem; }
-.fit-meal-dialog h2 { font-size: 1.5rem; }
+/* nnkienn: hộp thoại ghi bữa: tiêu đề cố định không bị co, thân cuộn riêng, thanh hành động bám đáy */
+.fit-meal-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(34rem, calc(100% - 1.5rem));
+  max-height: min(90dvh, 48rem);
+  overflow: hidden;
+}
+.fit-meal-dialog .fit-weight-dialog-heading,
+.fit-meal-dialog-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: 1rem 1.25rem;
+  border-block-end: 1px solid var(--fit-border);
+  background: var(--fit-surface);
+}
+.fit-meal-dialog-title { flex: 1; min-width: 0; display: grid; gap: .18rem; }
+.fit-meal-dialog h2 { margin: 0; font-size: 1.32rem; line-height: 1.2; }
+.fit-meal-dialog-head time { font-size: .84rem; color: var(--fit-muted); }
 .fit-meal-body {
-  grid-template-columns: minmax(0, 1fr); padding: 0 1.25rem 1.25rem; gap: 1.125rem;
-  overflow: auto; scrollbar-width: thin; overscroll-behavior: contain; overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 1rem 1.25rem 1.25rem;
+  gap: 1rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
-.fit-meal-dialog .fit-weight-dialog-heading > div { flex: 1; min-width: 0; }
-.fit-meal-body .flow { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+.fit-meal-body .flow { grid-template-columns: minmax(0, 1fr); gap: .8rem; }
 .fit-meal-body :is(input, select, textarea, fieldset, form) { min-width: 0; max-width: 100%; font-size: 1rem; }
-.fit-meal-types { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 4rem), 1fr)); gap: .5rem; min-width: 0; }
-.fit-meal-types label {
-  position: relative; display: grid; align-content: start; justify-items: center; gap: .3rem; padding: .6rem 0;
-  background: color-mix(in srgb, var(--meal) 7%, var(--fit-surface)); border: 1.5px solid transparent;
-  border-radius: 16px; font-size: .875rem; line-height: 1.4; font-weight: 600; cursor: pointer; text-align: center;
+
+/* nnkienn: chọn loại bữa dạng thẻ tranh ở màn chính, thu gọn thành dải 1 hàng khi vào chi tiết/AI */
+.fit-meal-types {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .5rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
-.fit-meal-types label > svg:first-of-type { width: 3rem; max-width: 80%; }
+.fit-meal-types label {
+  position: relative;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: .3rem;
+  min-height: 44px;
+  padding: .6rem .25rem;
+  background: color-mix(in srgb, var(--meal) 8%, var(--fit-surface));
+  border: 1.5px solid transparent;
+  border-radius: 16px;
+  font-size: .84rem;
+  line-height: 1.3;
+  font-weight: 650;
+  cursor: pointer;
+  text-align: center;
+}
+.fit-meal-types label > svg:first-of-type { width: 2.85rem; max-width: 80%; }
 .fit-meal-types .fit-icon {
-  position: absolute; top: 4px; right: 4px; width: 17px; height: 17px; padding: 2px; border-radius: 50%;
+  position: absolute; top: 5px; right: 5px; width: 17px; height: 17px; padding: 2px; border-radius: 50%;
   background: var(--fit-primary); color: var(--fit-primaryText); stroke-width: 3;
 }
 .fit-meal-types input { position: absolute; opacity: 0; pointer-events: none; }
 .fit-meal-types label:has(:checked) { border-color: var(--fit-primary); color: var(--fit-accentText); background: var(--fit-accent); }
 .fit-meal-types label:has(:focus-visible) { outline: 3px solid var(--focus-ring); outline-offset: 1px; }
-.fit-meal-compose:not([hidden]) { display: grid; gap: .65rem; grid-template-columns: minmax(0, 1fr); }
-.fit-meal-compose form label { gap: .55rem; font: 600 1.125rem/1.3 var(--font-display); }
+
+.fit-meal-types[data-compact] { gap: .35rem; }
+.fit-meal-types[data-compact] label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .28rem;
+  min-height: 44px;
+  padding: .35rem .4rem;
+  border-radius: 12px;
+  border-color: var(--fit-border);
+  background: var(--fit-background);
+  font-size: .8rem;
+}
+.fit-meal-types[data-compact] label:has(:checked) {
+  border-color: var(--fit-primary);
+  background: var(--fit-accent);
+  color: var(--fit-accentText);
+}
+.fit-meal-types[data-compact] .fit-icon {
+  position: static;
+  width: 14px;
+  height: 14px;
+  padding: 1.5px;
+  flex: none;
+}
+
+.fit-meal-compose:not([hidden]) { display: grid; gap: .7rem; grid-template-columns: minmax(0, 1fr); }
+.fit-meal-compose form label { gap: .5rem; font: 650 1.05rem/1.3 var(--font-display); }
 .fit-meal-compose textarea {
   font: 400 1rem/1.5 var(--font-body); padding: .85rem 1rem; border-radius: 16px;
   border-color: color-mix(in srgb, var(--fit-inputBorder) 72%, var(--fit-surface)); caret-color: var(--fit-primary);
@@ -496,24 +572,580 @@ html:has(:is(.fit-weigh-in, .fit-meal-dialog, .fit-water-dialog)[open]) { overfl
 }
 .fit-meal-compose p { font-size: .8125rem; line-height: 1.5; }
 .fit-meal-tools {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 4rem), 1fr)); gap: 4px; padding-top: .625rem;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding-top: .75rem;
   border-top: 1px solid var(--fit-border); margin-top: .25rem;
 }
 .fit-meal-tools button {
-  display: grid; align-content: start; justify-items: center; gap: .35rem; padding: .25rem 0; border-radius: 14px;
+  display: grid; align-content: start; justify-items: center; gap: .35rem; min-height: 44px; padding: .35rem .15rem; border-radius: 14px;
   font-size: .8125rem; font-weight: 600; line-height: 1.35;
 }
-.fit-meal-tools svg { width: 36px; height: 36px; padding: 8px; border-radius: 12px; color: var(--fit-waterStrong); background: var(--fit-waterSurface); }
+.fit-meal-tools svg { width: 38px; height: 38px; padding: 8px; border-radius: 12px; color: var(--fit-waterStrong); background: var(--fit-waterSurface); }
 .fit-meal-tools [data-tool="bowl"] svg, .fit-meal-tools [data-tool="history"] svg { color: var(--fit-accentText); background: var(--fit-accent); }
+
+/* nnkienn: thanh hành động chính bám đáy vùng cuộn để không phải cuộn tìm nút xác nhận */
+.fit-meal-sticky-actions {
+  position: sticky;
+  inset-block-end: -1.25rem;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .55rem;
+  margin-inline: -1.25rem;
+  margin-block-end: -1.25rem;
+  margin-block-start: .25rem;
+  padding: .85rem 1.25rem 1rem;
+  background: var(--fit-surface);
+  border-block-start: 1px solid var(--fit-border);
+}
+.fit-meal-sticky-actions > button { flex: 1 1 8rem; min-height: 48px; }
+.fit-meal-sticky-actions > .button { flex: 2 1 11rem; }
+.fit-meal-sticky-actions.fit-rec-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .5rem;
+}
+.fit-meal-sticky-actions.fit-rec-footer > button,
+.fit-meal-sticky-actions.fit-rec-footer > .button {
+  flex: none;
+  width: 100%;
+  min-height: 48px;
+  height: auto;
+}
+.fit-rec-footer-hint { margin: 0; font-size: .84rem; text-align: center; }
+
+/* nnkienn: nút hành động phụ gọn đặt ở góc thẻ (Đổi món, Chọn món khác, Khôi phục) */
+.fit-inline-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .32rem;
+  min-height: 44px;
+  padding: .35rem .75rem;
+  border: 1px solid var(--fit-accentOutline);
+  border-radius: var(--radius-pill);
+  background: var(--fit-surface);
+  color: var(--fit-accentText);
+  font-size: .84rem;
+  font-weight: 680;
+  cursor: pointer;
+  flex: none;
+}
+.fit-inline-action svg { width: 15px; height: 15px; flex: none; }
+.fit-inline-action:disabled { opacity: .5; cursor: not-allowed; }
+.fit-inline-status { margin: 0; font-size: .88rem; font-weight: 600; color: var(--fit-muted); }
+
+/* nnkienn: thẻ tóm tắt 1 khẩu phần (kcal + 3 chất) ở đầu chi tiết món */
+.fit-serving-hero {
+  display: grid;
+  gap: .65rem;
+  padding: .9rem 1rem;
+  border-radius: 16px;
+  background: var(--fit-accent);
+  border: 1px solid var(--fit-accentOutline);
+}
+.fit-serving-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+}
+.fit-serving-hero-label { display: grid; gap: .15rem; min-width: 0; }
+.fit-serving-hero-label strong { font-size: .95rem; font-weight: 740; color: var(--fit-accentText); }
+.fit-serving-hero-label small { font-size: .78rem; font-weight: 560; color: var(--fit-muted); }
+.fit-serving-hero-kcal {
+  display: flex;
+  align-items: baseline;
+  gap: .22rem;
+  flex: none;
+  color: var(--fit-accentText);
+}
+.fit-serving-hero-kcal strong { font: 700 1.55rem/1.1 var(--font-display); }
+.fit-serving-hero-kcal small { font-size: .84rem; font-weight: 650; }
+.fit-serving-hero-macros { margin-block-start: 0; padding-block-start: .55rem; border-block-start: 1px solid color-mix(in srgb, var(--fit-accentOutline) 70%, transparent); }
+.fit-serving-hero-macros > span { color: var(--fit-text); font-size: .8rem; font-weight: 640; }
+
+/* nnkienn: thẻ chọn cỡ khẩu phần (Nhỏ / Vừa / Lớn) thay thế radio trần */
+.fit-dish-section {
+  display: grid;
+  gap: .5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.fit-dish-section > legend,
+.fit-photo-section-label {
+  display: block;
+  padding: 0;
+  margin: 0;
+  font-size: .86rem;
+  font-weight: 720;
+  color: var(--fit-text);
+}
+.fit-serving-list { display: grid; gap: .45rem; }
+.fit-serving-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .7rem;
+  min-height: 58px;
+  padding: .65rem .85rem;
+  border: 1.5px solid var(--fit-border);
+  border-radius: 14px;
+  background: var(--fit-surface);
+  color: var(--fit-text);
+  cursor: pointer;
+}
+.fit-serving-card[data-selected] {
+  border-color: var(--fit-primary);
+  background: var(--fit-accent);
+}
+.fit-serving-card:has(:focus-visible) { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.fit-serving-radio {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--fit-inputBorder);
+  background: var(--fit-surface);
+  color: var(--fit-primaryText);
+  flex: none;
+}
+.fit-serving-radio svg { width: 13px; height: 13px; stroke-width: 3; }
+[data-selected] > .fit-serving-radio {
+  border-color: var(--fit-primary);
+  background: var(--fit-primary);
+}
+.fit-serving-info { display: grid; gap: .18rem; min-width: 0; }
+.fit-serving-name { display: flex; align-items: baseline; flex-wrap: wrap; gap: .2rem .45rem; }
+.fit-serving-name strong { font-size: .94rem; font-weight: 720; color: var(--fit-text); }
+.fit-serving-name small { font-size: .8rem; font-weight: 600; color: var(--fit-muted); }
+.fit-serving-macros { font-size: .78rem; color: var(--fit-muted); line-height: 1.35; }
+.fit-serving-kcal { display: grid; justify-items: end; flex: none; }
+.fit-serving-kcal strong { font: 700 1.05rem/1.15 var(--font-display); color: var(--fit-text); }
+.fit-serving-card[data-selected] .fit-serving-kcal strong { color: var(--fit-accentText); }
+.fit-serving-kcal small { font-size: .74rem; color: var(--fit-muted); }
+
+/* nnkienn: chip chọn tùy chọn (Ăn kèm dưa leo, Thêm trứng chiên…) có ô tích rõ trạng thái */
+.fit-option-chips { display: flex; flex-wrap: wrap; gap: .45rem; }
+.fit-option-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  min-height: 44px;
+  padding: .45rem .8rem;
+  border: 1.5px solid var(--fit-border);
+  border-radius: 12px;
+  background: var(--fit-surface);
+  color: var(--fit-text);
+  font-size: .88rem;
+  font-weight: 640;
+  text-align: start;
+  cursor: pointer;
+}
+.fit-option-chip[data-selected] {
+  border-color: var(--fit-primary);
+  background: var(--fit-accent);
+  color: var(--fit-accentText);
+}
+.fit-option-chip:has(:focus-visible) { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.fit-option-chip:disabled { opacity: .5; cursor: not-allowed; }
+.fit-option-check {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  border: 1.8px solid var(--fit-inputBorder);
+  background: var(--fit-surface);
+  color: var(--fit-primaryText);
+  flex: none;
+}
+.fit-option-check svg { width: 13px; height: 13px; stroke-width: 3; }
+.fit-option-chip[data-selected] .fit-option-check {
+  border-color: var(--fit-primary);
+  background: var(--fit-primary);
+}
+.fit-share-check { width: 100%; font-size: .84rem; font-weight: 560; line-height: 1.4; }
+
+/* nnkienn: bộ chọn số lượng khẩu phần kèm nút - / + và chip chọn nhanh */
+.fit-qty-field { display: grid; gap: .5rem; }
+.fit-qty-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem .75rem;
+}
+.fit-qty-label { font-size: .88rem; font-weight: 700; color: var(--fit-text); }
+.fit-qty-stepper {
+  display: inline-grid;
+  grid-template-columns: 44px 4.5rem 44px;
+  align-items: stretch;
+  border: 1.5px solid var(--fit-inputBorder);
+  border-radius: 12px;
+  background: var(--fit-surface);
+  overflow: hidden;
+}
+.fit-qty-stepper:focus-within { border-color: var(--fit-primary); outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.fit-qty-btn {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: var(--fit-background);
+  color: var(--fit-text);
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+.fit-qty-btn:disabled { opacity: .4; cursor: not-allowed; }
+.fit-qty-stepper input {
+  width: 100%;
+  min-height: 44px;
+  padding: .25rem .35rem;
+  border: 0;
+  border-inline: 1px solid var(--fit-border);
+  border-radius: 0;
+  background: var(--fit-surface);
+  color: var(--fit-text);
+  text-align: center;
+  font-weight: 720;
+  font-variant-numeric: tabular-nums;
+}
+.fit-qty-stepper input:focus { outline: none; }
+.fit-qty-presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; }
+
+/* nnkienn: chip chọn nhanh dùng chung (số lượng, mức phần chuẩn AI, món thay thế) */
+.fit-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .28rem;
+  min-height: 44px;
+  padding: .4rem .6rem;
+  border: 1.5px solid var(--fit-border);
+  border-radius: 12px;
+  background: var(--fit-surface);
+  color: var(--fit-text);
+  font-size: .84rem;
+  font-weight: 660;
+  cursor: pointer;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.fit-chip-btn svg { width: 14px; height: 14px; flex: none; stroke-width: 2.8; }
+.fit-chip-btn[aria-pressed="true"] {
+  border-color: var(--fit-primary);
+  background: var(--fit-accent);
+  color: var(--fit-accentText);
+  font-weight: 740;
+}
+.fit-chip-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+/* nnkienn: thanh tìm món trong kho và kết quả có sẵn calo mẫu */
+.fit-dish-picker { display: grid; gap: .85rem; }
+.fit-dish-search-form { margin: 0; gap: .4rem; }
+.fit-dish-search-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .45rem;
+  align-items: center;
+  position: relative;
+}
+.fit-dish-search-icon {
+  position: absolute;
+  inset-inline-start: .8rem;
+  display: grid;
+  place-items: center;
+  color: var(--fit-muted);
+  pointer-events: none;
+}
+.fit-dish-search-icon svg { width: 18px; height: 18px; }
+.fit-dish-search-row input {
+  width: 100%;
+  min-height: 46px;
+  padding: .55rem .75rem .55rem 2.4rem;
+  border: 1.5px solid var(--fit-inputBorder);
+  border-radius: 14px;
+  background: var(--fit-surface);
+  color: var(--fit-text);
+}
+.fit-dish-search-row input:focus-visible { border-color: var(--fit-primary); outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.fit-dish-search-submit { min-height: 46px; padding-inline: 1rem; border-radius: 14px; flex: none; --button-shadow: none; }
+.fit-dish-hint { margin: 0; font-size: .88rem; }
+
+.fit-dish-results { display: grid; gap: .45rem; }
+.fit-dish-result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: .65rem;
+  width: 100%;
+  min-height: 56px;
+  padding: .65rem .85rem;
+  border: 1px solid var(--fit-border);
+  border-radius: 14px;
+  background: var(--fit-background);
+  color: var(--fit-text);
+  text-align: start;
+  cursor: pointer;
+}
+.fit-dish-result-info { display: grid; gap: .12rem; min-width: 0; }
+.fit-dish-result-info strong { font-size: .95rem; font-weight: 720; color: var(--fit-text); }
+.fit-dish-result-info small { font-size: .8rem; color: var(--fit-muted); }
+.fit-dish-result-kcal { display: grid; justify-items: end; flex: none; }
+.fit-dish-result-kcal strong { font: 700 1rem/1.15 var(--font-display); color: var(--fit-primaryStrong); }
+.fit-dish-result-kcal small { font-size: .74rem; color: var(--fit-muted); }
+.fit-dish-result-arrow { display: grid; place-items: center; color: var(--fit-muted); }
+.fit-dish-result-arrow svg { width: 16px; height: 16px; }
+.fit-dish-result:disabled { opacity: .5; cursor: not-allowed; }
+
+.fit-dish-detail {
+  display: grid;
+  gap: .9rem;
+  padding: 1rem;
+  border-radius: 18px;
+  background: var(--fit-background);
+  border: 1px solid var(--fit-border);
+}
+.fit-dish-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+}
+.fit-dish-detail-head h3 { margin: 0; font-size: 1.18rem; line-height: 1.25; }
+
+/* nnkienn: mục thu gọn cách làm, nguồn số liệu và mở rộng đổi món */
+.fit-dish-disclosure {
+  border: 1px solid var(--fit-border);
+  border-radius: 14px;
+  background: var(--fit-surface);
+  overflow: hidden;
+}
+.fit-dish-disclosure > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  min-height: 46px;
+  padding: .55rem .85rem;
+  font-size: .88rem;
+  font-weight: 680;
+  color: var(--fit-text);
+  list-style: none;
+  cursor: pointer;
+}
+.fit-dish-disclosure > summary::-webkit-details-marker { display: none; }
+.fit-dish-disclosure > summary svg { width: 17px; height: 17px; color: var(--fit-muted); flex: none; }
+.fit-dish-disclosure[open] > summary svg { rotate: 180deg; }
+.fit-dish-disclosure-body {
+  padding: .1rem .85rem .85rem;
+  border-block-start: 1px solid var(--fit-border);
+}
+.fit-dish-disclosure-body h4 { margin: .55rem 0 0; font-size: .86rem; font-weight: 720; color: var(--fit-text); }
+.fit-dish-steps {
+  display: grid;
+  gap: .35rem;
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  list-style: decimal;
+  font-size: .88rem;
+  line-height: 1.5;
+  color: var(--fit-text);
+}
+.fit-dish-steps li::marker { color: var(--fit-primaryStrong); font-weight: 700; }
+.fit-dish-source { margin: 0; font-size: .8rem; line-height: 1.45; }
+.fit-empty-card {
+  padding: .9rem 1rem;
+  border-radius: 16px;
+  background: var(--fit-background);
+  border: 1px solid var(--fit-border);
+}
+.fit-empty-card > p { margin: 0; font-size: .9rem; }
+
+/* nnkienn: thẻ nhận diện món từ AI: đầu thẻ có nút Đổi món & Bỏ món, dưới là lưới khẩu phần gọn */
+.fit-rec-stack { display: grid; gap: .9rem; }
+.fit-rec-card {
+  display: grid;
+  gap: .85rem;
+  padding: 1rem;
+  border-radius: 18px;
+  background: var(--fit-background);
+  border: 1px solid var(--fit-border);
+}
+.fit-rec-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .6rem;
+}
+.fit-rec-title { display: grid; gap: .18rem; min-width: 0; }
+.fit-rec-title h3 { margin: 0; font-size: 1.15rem; line-height: 1.25; color: var(--fit-text); }
+.fit-rec-status { font-size: .8rem; font-weight: 560; color: var(--fit-muted); }
+.fit-rec-head-actions { display: flex; align-items: center; gap: .3rem; flex: none; }
+.fit-rec-skip-btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--fit-muted);
+  cursor: pointer;
+}
+.fit-rec-skip-btn svg { width: 18px; height: 18px; }
+.fit-rec-skip-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+.fit-rec-switcher {
+  padding: .85rem;
+  border-radius: 14px;
+  background: var(--fit-surface);
+  border: 1.5px solid var(--fit-accentOutline);
+}
+.fit-rec-switcher .fit-meal-sticky-actions {
+  position: static;
+  margin: 0;
+  padding: .4rem 0 0;
+  border-block-start: 0;
+  background: transparent;
+}
+.fit-rec-switcher-hint { margin: 0; font-size: .84rem; line-height: 1.45; }
+
+.fit-rec-range {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .4rem .75rem;
+  padding: .75rem .9rem;
+  border-radius: 14px;
+  background: var(--fit-accent);
+  border: 1px solid var(--fit-accentOutline);
+}
+.fit-rec-range-text {
+  font: 700 1.05rem/1.25 var(--font-display);
+  color: var(--fit-accentText);
+}
+.fit-rec-updating {
+  font-size: .78rem;
+  font-weight: 680;
+  color: var(--fit-accentText);
+}
+.fit-rec-question { margin: 0; font-size: .92rem; font-weight: 680; color: var(--fit-text); }
+.fit-rec-note { margin: 0; font-size: .84rem; }
+
+.fit-rec-alt-cards { display: grid; gap: .45rem; }
+.fit-rec-alt-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  width: 100%;
+  min-height: 48px;
+  padding: .65rem .95rem;
+  border: 1.5px solid var(--fit-primary);
+  border-radius: 14px;
+  background: var(--fit-primary);
+  color: var(--fit-primaryText);
+  font-size: .94rem;
+  font-weight: 700;
+  text-align: start;
+  cursor: pointer;
+}
+.fit-rec-alt-card svg { width: 16px; height: 16px; flex: none; }
+.fit-rec-alt-card:disabled { opacity: .55; cursor: not-allowed; }
+
+.fit-rec-alt-group { display: flex; flex-wrap: wrap; gap: .4rem; }
+.fit-rec-picked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  padding: .7rem .85rem;
+  border-radius: 14px;
+  background: var(--fit-surface);
+  border: 1px solid var(--fit-border);
+}
+.fit-rec-picked > div { display: grid; gap: .12rem; min-width: 0; }
+.fit-rec-picked strong { font-size: .94rem; font-weight: 720; }
+.fit-rec-picked small { font-size: .82rem; color: var(--fit-muted); }
+
+.fit-candidate-list { display: grid; gap: .4rem; }
+.fit-candidate-option {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  min-height: 46px;
+  padding: .5rem .8rem;
+  border: 1.5px solid var(--fit-border);
+  border-radius: 12px;
+  background: var(--fit-surface);
+  font-size: .92rem;
+  font-weight: 620;
+  cursor: pointer;
+}
+.fit-candidate-option[data-selected] { border-color: var(--fit-primary); background: var(--fit-accent); color: var(--fit-accentText); }
+.fit-candidate-option:has(:focus-visible) { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+
+.fit-rec-skipped-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  padding: .5rem .85rem;
+  border-radius: 14px;
+  background: var(--fit-background);
+  border: 1px solid var(--fit-border);
+  font-size: .84rem;
+}
+
+/* nnkienn: điều khiển khẩu phần ảnh AI: lưới 3 cột gọn thay vì chồng 7 thanh dài */
+.fit-photo-controls { display: grid; gap: .85rem; }
+.fit-photo-section { display: grid; gap: .45rem; }
+.fit-factor-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .4rem;
+}
+.fit-photo-qty-wrap { display: grid; gap: .45rem; }
+.fit-apply-inline { justify-self: end; min-height: 44px; padding-inline: .95rem; border-radius: 12px; }
+.fit-grams-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .45rem;
+  align-items: center;
+}
+.fit-grams-row input {
+  width: 100%;
+  min-height: 44px;
+  padding: .5rem .75rem;
+  border: 1.5px solid var(--fit-inputBorder);
+  border-radius: 12px;
+  background: var(--fit-surface);
+  color: var(--fit-text);
+  font-variant-numeric: tabular-nums;
+}
+.fit-grams-row[data-active] input { border-color: var(--fit-primary); background: var(--fit-accent); }
+.fit-grams-row input:focus-visible { border-color: var(--fit-primary); outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.fit-grams-apply { min-height: 44px; padding-inline: .95rem; border-radius: 12px; flex: none; }
+
 /* nnkienn: dành chỗ cho khẩu phần và gộp các số trên nhãn */
 .fit-meal-body .fit-meal-suggestion { border: 0; margin: 0; }
 .fit-meal-body .fit-meal-suggestion > legend { padding: 0 0 .15rem; font-weight: 700; font-size: 1.05rem; line-height: 1.35; }
 .fit-meal-body .fit-meal-suggestion label:not(.check) { display: grid; gap: .35rem; font-size: .9rem; font-weight: 600; }
 .fit-meal-body .fit-meal-suggestion :is(input:not([type="checkbox"], [type="radio"]), select) {
-  width: 100%; min-height: 44px; padding: .5rem .65rem; border-radius: 12px; border: 1px solid var(--fit-inputBorder);
+  width: 100%; min-height: 44px; padding: .5rem .65rem; border-radius: 12px; border: 1.5px solid var(--fit-inputBorder);
   background: var(--fit-surface); font-variant-numeric: tabular-nums;
 }
-.fit-meal-body .check { display: inline-flex; gap: .4rem; align-items: center; min-height: 44px; }
+.fit-meal-body .check { display: inline-flex; gap: .45rem; align-items: center; min-height: 44px; cursor: pointer; }
 /* nnkienn: ưu tiên camera và giữ ô tra mã cùng hàng với nút tra */
 .fit-meal-body:has(.fit-package-camera) .fit-meal-types,
 .fit-package-fields:has(> .fit-manual-panel[data-open]) > :is(form, p.muted) { display: none; }
@@ -546,18 +1178,12 @@ html:has(:is(.fit-weigh-in, .fit-meal-dialog, .fit-water-dialog)[open]) { overfl
 .fit-manual-toggle svg { width: 18px; height: 18px; flex: none; }
 .fit-photo-picks { display: grid; gap: .4rem; padding: 0; border: 0; }
 .fit-photo-picks > legend { padding: 0; font-size: .9rem; font-weight: 650; }
-.fit-photo-picks > button,
-.fit-photo-more button.secondary {
-  width: 100%; justify-content: flex-start; border-radius: 12px; text-align: start;
-}
+.fit-photo-picks > button { width: 100%; justify-content: flex-start; border-radius: 12px; text-align: start; }
 .fit-photo-picks .check {
   display: flex; width: 100%; min-height: 44px; padding: .45rem .7rem;
   border: 1px solid var(--fit-border); border-radius: 12px; background: var(--fit-surface);
 }
 .fit-photo-picks .check:has(:checked) { border-color: var(--fit-primary); background: var(--fit-accent); }
-.fit-photo-more { padding-top: .35rem; border-top: 1px solid var(--fit-border); }
-.fit-photo-more[open] { display: grid; gap: .4rem; }
-.fit-photo-more > summary { display: flex; align-items: center; min-height: 44px; font-weight: 650; cursor: pointer; }
 .fit-meal-wait { display: grid; justify-items: center; gap: .8rem; padding: 1.25rem 0 1.75rem; }
 .fit-meal-hunt { width: 148px; height: auto; }
 .fit-meal-hunt-glass { color: var(--fit-primary); }
@@ -566,7 +1192,7 @@ html:has(:is(.fit-weigh-in, .fit-meal-dialog, .fit-water-dialog)[open]) { overfl
 .fit-meal-hunt-steps { list-style: none; display: grid; gap: .35rem; width: min(100%, 24rem); margin: 0; padding: 0; }
 .fit-meal-hunt-steps li { padding: .55rem .75rem; border-radius: 12px; color: var(--fit-muted); }
 .fit-meal-hunt-steps li[aria-current="step"] { color: var(--fit-text); background: var(--fit-accent); font-weight: 650; }
-.fit-photo-next { margin: 0; font-weight: 650; }
+.fit-photo-next { margin: 0; font-size: .9rem; font-weight: 660; color: var(--fit-text); }
 @media (prefers-reduced-motion: no-preference) {
   .fit-meal-hunt-glass { animation: fit-hunt 2.4s ease-in-out infinite; }
 }
@@ -574,9 +1200,7 @@ html:has(:is(.fit-weigh-in, .fit-meal-dialog, .fit-water-dialog)[open]) { overfl
   0%, 100% { transform: translate(0, 0); }
   50% { transform: translate(18px, 8px); }
 }
-.fit-photo-find form { display: grid; gap: .4rem; }
-.fit-photo-find button.secondary { width: 100%; justify-content: flex-start; border-radius: 12px; text-align: start; }
-.fit-photo-find .text-button { justify-self: start; }
+.fit-photo-find { display: grid; gap: .65rem; }
 .fit-recipe-card {
   display: grid; gap: .65rem; padding: .75rem .9rem; border-radius: 16px;
   background: var(--fit-background); border: 1px solid var(--fit-border);
@@ -598,23 +1222,81 @@ html:has(:is(.fit-weigh-in, .fit-meal-dialog, .fit-water-dialog)[open]) { overfl
 }
 .fit-meal-quick button { width: 100%; padding: .75rem .25rem; min-height: 48px; text-align: start; font-weight: 600; }
 .fit-meal-quick span { flex: 1 1 7rem; }
-.fit-meal-total { align-items: center; padding: 1rem; border-radius: 16px; background: var(--fit-accent); font-weight: 600; }
-.fit-meal-total strong { margin-inline-start: auto; font: 700 1.35rem/1.25 var(--font-display); }
+
+/* nnkienn: bước xem trước bữa ăn: tổng calo + 3 chất rõ ràng và danh sách món gọn */
+.fit-meal-total-card {
+  display: grid;
+  gap: .55rem;
+  padding: 1rem;
+  border-radius: 16px;
+  background: var(--fit-accent);
+  border: 1px solid var(--fit-accentOutline);
+}
+.fit-meal-total { align-items: center; font-weight: 650; }
+.fit-meal-total-label { display: inline-flex; align-items: center; gap: .45rem; }
+.fit-meal-total strong { margin-inline-start: auto; font: 700 1.45rem/1.15 var(--font-display); }
+.fit-meal-total strong small { font-size: .88rem; font-weight: 650; }
 .fit-meal-total, .fit-meal-quick strong { color: var(--fit-accentText); }
-.fit-meal-items li { display: grid; gap: .25rem; padding-block: .75rem; }
+.fit-meal-total-macros { padding-block-start: .5rem; border-block-start: 1px solid color-mix(in srgb, var(--fit-accentOutline) 70%, transparent); }
+.fit-meal-total-macros > span { color: var(--fit-text); font-size: .8rem; font-weight: 640; }
+.fit-meal-items { list-style: none; margin: 0; padding: 0; }
+.fit-meal-items li { display: grid; gap: .22rem; padding-block: .75rem; }
 .fit-meal-items li + li, .fit-meal-quick button + button { border-block-start: 1px solid var(--fit-border); }
 .fit-meal-items small, .fit-meal-quick small { color: var(--fit-muted); }
+
+@media (hover: hover) {
+  .fit-serving-card:not([data-selected]):hover,
+  .fit-option-chip:not([data-selected], :disabled):hover,
+  .fit-chip-btn:not([aria-pressed="true"], :disabled):hover,
+  .fit-candidate-option:not([data-selected]):hover,
+  .fit-dish-result:not(:disabled):hover {
+    border-color: var(--fit-accentOutline);
+    background: var(--fit-raised);
+  }
+  .fit-inline-action:not(:disabled):hover { background: var(--fit-accent); border-color: var(--fit-primary); }
+  .fit-rec-skip-btn:not(:disabled):hover { background: var(--fit-dangerSurface); color: var(--fit-danger); }
+  .fit-qty-btn:not(:disabled):hover { background: var(--fit-accent); color: var(--fit-accentText); }
+  .fit-rec-alt-card:not(:disabled):hover { background: var(--fit-primaryPressed); border-color: var(--fit-primaryPressed); }
+  .fit-dish-disclosure > summary:hover { background: var(--fit-raised); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fit-serving-card, .fit-option-chip, .fit-chip-btn, .fit-dish-result, .fit-inline-action, .fit-rec-skip-btn, .fit-dish-disclosure > summary svg {
+    transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), rotate var(--dur-micro) var(--ease-out);
+  }
+}
+
 @media (max-width: 759px) {
-  .fit-meal-dialog[open] { width: 100%; }
-  .fit-meal-dialog .fit-weight-dialog-heading { padding: 16px; }
-  .fit-meal-body { padding: 0 16px 16px; gap: 1rem; }
+  .fit-meal-dialog[open] { width: 100%; max-height: 92dvh; }
+  .fit-meal-dialog .fit-weight-dialog-heading,
+  .fit-meal-dialog-head { padding: 14px 16px; }
+  .fit-meal-body { padding: 14px 16px 16px; gap: .9rem; }
+  .fit-meal-sticky-actions {
+    inset-block-end: -16px;
+    margin-inline: -16px;
+    margin-block-end: -16px;
+    padding: .8rem 16px max(.9rem, env(safe-area-inset-bottom));
+  }
   .fit-meal-types { gap: .375rem; }
-  .fit-meal-types label { font-size: .8125rem; }
-  .fit-meal-types label > svg:first-of-type { width: 2.5rem; }
+  .fit-meal-types label { font-size: .8rem; }
+  .fit-meal-types label > svg:first-of-type { width: 2.4rem; }
+  .fit-dish-detail, .fit-rec-card { padding: .85rem; }
+}
+@media (max-width: 420px) {
+  .fit-factor-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fit-meal-types[data-compact] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fit-rec-head { flex-wrap: wrap; }
 }
 @media (max-height: 42rem), (max-width: 359px) {
-  .fit-meal-dialog .fit-weight-dialog-heading { padding: 12px 14px; }
-  .fit-meal-body { gap: .7rem; padding: 0 14px 12px; }
+  .fit-meal-dialog .fit-weight-dialog-heading,
+  .fit-meal-dialog-head { padding: 12px 14px; }
+  .fit-meal-body { gap: .75rem; padding: 12px 14px 14px; }
+  .fit-meal-sticky-actions {
+    inset-block-end: -14px;
+    margin-inline: -14px;
+    margin-block-end: -14px;
+    padding: .75rem 14px max(.85rem, env(safe-area-inset-bottom));
+  }
   .fit-meal-compose:not([hidden]) { gap: .5rem; }
   .fit-meal-compose textarea { min-height: 4.5rem; padding: .6rem .75rem; }
   .fit-meal-types label { padding-block: .4rem; font-size: .75rem; }
@@ -626,29 +1308,106 @@ html:has(:is(.fit-weigh-in, .fit-meal-dialog, .fit-water-dialog)[open]) { overfl
 @media (max-height: 30rem), (max-width: 21rem) {
   .fit-meal-dialog[open] { display: block; overflow-y: auto; }
   .fit-meal-body { overflow: visible; }
+  .fit-meal-sticky-actions { position: static; margin-inline: 0; margin-block-end: 0; padding-inline: 0; }
 }
 @media (max-width: 309px) {
   .fit-meal-types, .fit-meal-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-/* nnkienn: lời nhắc gọn khi ngày chưa có bữa ăn để bốn thẻ bữa bên dưới nổi bật */
-.fit-meal-empty {
-  display: flex; align-items: center; gap: .8rem; padding: .75rem 1rem; border-radius: 18px;
-  border: 1px solid var(--fit-accentOutline);
-  background: var(--fit-soft);
+/* nnkienn: dòng ghi chú trống gọn, không đóng khung lặp lại phía trên 4 thẻ bữa */
+.fit-meal-empty-note {
+  margin: -.35rem 0 0;
+  font-size: .86rem;
+  color: var(--fit-muted);
+  line-height: 1.45;
 }
-.fit-meal-empty img { width: 46px; height: auto; flex: none; }
-.fit-meal-empty p { font-size: .92rem; font-weight: 620; color: var(--fit-text); line-height: 1.4; }
+/* nnkienn: thẻ gợi ý gần bữa bố cục gọn: nhãn + nút ẩn ở góc, tên món & kcal rõ, tối đa 2 nút cùng 1 hàng */
 .fit-meal-rescue {
-  display: grid; gap: .75rem; padding: 14px 16px; border-radius: var(--radius-card);
-  background: var(--fit-surface); border: 1.5px solid var(--fit-accentOutline); box-shadow: var(--panel-shadow);
+  display: grid;
+  gap: .65rem;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--fit-background);
+  border: 1px solid var(--fit-accentOutline);
 }
-.fit-meal-rescue-head { display: grid; gap: .25rem; }
+.fit-meal-rescue-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-block: -.3rem;
+}
 .fit-meal-rescue-tag {
-  justify-self: start; padding: .15rem .55rem; border-radius: var(--radius-pill);
-  background: var(--fit-accent); color: var(--fit-accentText); font-size: .78rem; font-weight: 720;
+  font-size: .78rem;
+  font-weight: 720;
+  color: var(--fit-accentText);
 }
-.fit-meal-rescue-head strong { font-size: 1.05rem; font-weight: 760; color: var(--fit-text); }
-.fit-meal-rescue-head p { font-size: .88rem; color: var(--fit-muted); }
+.fit-meal-rescue-dismiss {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-inline-end: -.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--fit-muted);
+  cursor: pointer;
+  flex: none;
+}
+.fit-meal-rescue-dismiss svg { width: 17px; height: 17px; }
+.fit-meal-rescue-dismiss:disabled { opacity: .45; cursor: not-allowed; }
+.fit-meal-rescue-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .75rem;
+}
+.fit-meal-rescue-info { display: grid; gap: .12rem; min-width: 0; }
+.fit-meal-rescue-info strong { font-size: 1.06rem; font-weight: 760; line-height: 1.25; color: var(--fit-text); }
+.fit-meal-rescue-info small { font-size: .82rem; font-weight: 560; color: var(--fit-muted); }
+.fit-meal-rescue-kcal {
+  display: inline-flex;
+  align-items: baseline;
+  gap: .22rem;
+  flex: none;
+  color: var(--fit-primaryStrong);
+}
+.fit-meal-rescue-kcal strong { font: 700 1.25rem/1.15 var(--font-display); }
+.fit-meal-rescue-kcal small { font-size: .8rem; font-weight: 640; color: var(--fit-muted); }
+.fit-meal-rescue-actions {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding-block-start: .2rem;
+}
+.fit-meal-rescue-actions .button {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: .45rem .95rem;
+  font-size: .9rem;
+  --button-shadow: none;
+}
+.fit-meal-rescue-next {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: .45rem .95rem;
+  border: 1px solid var(--fit-border);
+  border-radius: var(--radius-pill);
+  background: var(--fit-surface);
+  color: var(--fit-text);
+  font-size: .88rem;
+  font-weight: 660;
+  cursor: pointer;
+  flex: none;
+}
+.fit-meal-rescue-next:disabled { opacity: .5; cursor: not-allowed; }
+@media (hover: hover) {
+  .fit-meal-rescue-dismiss:not(:disabled):hover { background: var(--fit-accent); color: var(--fit-accentText); }
+  .fit-meal-rescue-next:not(:disabled):hover { border-color: var(--fit-accentOutline); background: var(--fit-raised); }
+}
 .fit-water-goal {
   display: inline-flex; align-items: center; gap: 4px; color: var(--fit-waterStrong);
   margin-block-start: 4px; font-size: .8125rem; font-weight: 600;

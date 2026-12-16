@@ -117,7 +117,7 @@ export function ManualMeal({ busy, onPreview, suggestedName, inMeal, barcode, up
             step="any" disabled={busy} /></label>)}
       </div>
       <div className="fit-label-actions">
-        {reading && <button type="button" className="secondary" disabled={busy} onClick={onBack}>{t.back}</button>}
+        {(reading || onBack) && <button type="button" className="secondary" disabled={busy} onClick={onBack}>{t.back}</button>}
         <button className={reading ? "button" : "secondary"} disabled={busy}>{inMeal ? t.nutrition.addToMeal : t.journal.preview}</button>
       </div>
     </form>}

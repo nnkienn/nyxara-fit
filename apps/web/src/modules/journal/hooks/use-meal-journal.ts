@@ -133,6 +133,11 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
     setPhotoReviewId(undefined);
   }
 
+  // nnkienn: cho phép thoát chi tiết món gợi ý về màn ghi bữa chính
+  function clearDishSeed() {
+    setDishSeed(undefined);
+  }
+
   // nnkienn: bữa backend đã tự lưu thì đóng ô ghi, báo calo còn lại và cho hoàn tác; còn lại hiện món để chọn
   async function applyLog(result: MealLog) {
     if (result.photo_scene && result.photo_scene !== "food") {
@@ -318,7 +323,7 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
   }
 
   return {
-    day, clearRecognition, photoQuota, photoWait, composer, busy, draft, copy, mealType, setMealType, analyzePhoto, analyze, suggestions, preview, t, photo,
+    day, clearRecognition, clearDishSeed, photoQuota, photoWait, composer, busy, draft, copy, mealType, setMealType, analyzePhoto, analyze, suggestions, preview, t, photo,
     number, confirm, remove, error, daily, history, loadError, load, openComposer, message, undoable, undo, rescue,
     macroGrams, rescueError, time, editing, savePortions, setEditing, offset, setOffset, repeat, toggleFavorite,
     dishSeed, composerVersion, rescueIndex, setRescueIndex, dismissRescue, locale, recognitionVersion,

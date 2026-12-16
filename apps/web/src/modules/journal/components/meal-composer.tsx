@@ -17,23 +17,40 @@ import type { useMealJournal } from "../hooks/use-meal-journal";
 export function MealComposer({ model }: { model: ReturnType<typeof useMealJournal> }) {
   const {
     composer, busy, draft, copy, mealType, setMealType, analyzePhoto, analyze, suggestions, preview, t, photo, photoWait,
-    number, confirm, remove, error,
+    number, macroGrams, confirm, remove, error,
   } = model;
   const { day, dishSeed, composerVersion, photoReviewId, locale } = model;
   const heading = useRef<HTMLHeadingElement>(null);
   const [tool, setTool] = useState<keyof typeof copy.mealTools>();
   const [manualName, setManualName] = useState<string>();
   const date = draft?.day ?? day;
-  const title = tool === "barcode" ? copy.mealLabel : tool ? copy.mealTools[tool] : copy.logMeal;
-  const locked = busy || !!draft;
   const choosing = !!suggestions?.length;
+  const inSubView = Boolean(tool || choosing || dishSeed);
+  const title = draft
+    ? copy.preview
+    : tool === "barcode"
+      ? copy.mealLabel
+      : tool
+        ? copy.mealTools[tool]
+        : dishSeed
+          ? t.nutrition.dishDetails
+          : copy.logMeal;
+  const locked = busy || !!draft;
 
-  // nnkienn: giữ nội dung ô nhập khi quay lại từ công cụ hoặc kết quả nhận dạng
+  // nnkienn: giữ nội dung ô nhập khi quay lại từ công cụ, món gợi ý hoặc kết quả nhận dạng
   function back() {
+    if (draft) {
+      void remove(draft);
+      return;
+    }
     if (tool) {
       setManualName(undefined);
       setTool(undefined);
-    } else model.clearRecognition();
+    } else if (dishSeed) {
+      model.clearDishSeed();
+    } else {
+      model.clearRecognition();
+    }
   }
 
   // nnkienn: đọc lại tiêu đề khi chuyển bước và mở từ đầu khi ghi bữa khác
@@ -43,30 +60,39 @@ export function MealComposer({ model }: { model: ReturnType<typeof useMealJourna
     heading.current?.focus();
     composer.current.scrollTop = 0;
     composer.current.querySelector(".fit-meal-body")?.scrollTo(0, 0);
-  }, [composer, composerVersion, draft, tool, manualName, choosing]);
+  }, [composer, composerVersion, draft, tool, manualName, choosing, dishSeed]);
+
+  const showBack = Boolean(draft || tool || choosing || dishSeed);
+  const draftMacros = draft ? ([
+    ["protein_g", "protein", t.plan.protein, t.plan.protein],
+    ["carb_g", "carbs", t.plan.carbs, copy.carbsShort],
+    ["fat_g", "fat", t.plan.fat, copy.fatShort],
+  ] as const).filter(([key]) => draft.macros?.[key] != null) : [];
 
   return <dialog className="fit-weight-dialog fit-meal-dialog" ref={composer} aria-labelledby="meal-dialog-title"
     closedby={locked ? "none" : "closerequest"} onCancel={event => { if (locked) event.preventDefault(); }}
     onClose={() => { setTool(undefined); setManualName(undefined); }}>
-    <header className="fit-weight-dialog-heading">
-      {(tool || choosing) && !draft && <button type="button" className="icon-button" disabled={busy} aria-label={t.back}
-        onClick={back}><NavIcon name="back" /></button>}
-      <div>
-        <h2 id="meal-dialog-title" ref={heading} tabIndex={-1}>{draft ? copy.preview : title}</h2>
+    <header className="fit-weight-dialog-heading fit-meal-dialog-head">
+      {showBack && <button type="button" className="icon-button" disabled={busy}
+        aria-label={draft ? t.nutrition.backToEdit : t.back} onClick={back}>
+        <NavIcon name="back" />
+      </button>}
+      <div className="fit-meal-dialog-title">
+        <h2 id="meal-dialog-title" ref={heading} tabIndex={-1}>{title}</h2>
         <time dateTime={date}><NavIcon name="calendar" />{formatPlanDate(date, locale)}</time>
       </div>
       {!draft && <button type="button" className="icon-button" disabled={busy} aria-label={copy.cancel}
         onClick={() => composer.current?.close()}><NavIcon name="close" /></button>}
     </header>
     <div className="flow fit-meal-body">
-      {!draft && !busy && <fieldset className="fit-meal-types" disabled={busy}>
+      {!draft && !busy && <fieldset className="fit-meal-types" data-compact={inSubView || undefined} disabled={busy}>
         <legend className="sr-only">{copy.mealType}</legend>
         {mealTypes.map(type => <label key={type} data-type={type}>
           <input type="radio" name="meal-type" value={type} checked={mealType === type} onChange={() => setMealType(type)} />
-          <svg viewBox="0 0 64 58" aria-hidden="true">
+          {!inSubView && <svg viewBox="0 0 64 58" aria-hidden="true">
             {mealArt[type].map(([fill, d]) => <path key={d} fill={fill} d={d} />)}
-          </svg>
-          {copy.mealTypes[type]}
+          </svg>}
+          <span>{copy.mealTypes[type]}</span>
           {mealType === type && <NavIcon name="check" />}
         </label>)}
       </fieldset>}
@@ -116,12 +142,24 @@ export function MealComposer({ model }: { model: ReturnType<typeof useMealJourna
           <QuickMeals model={model} />
         </div>}
       </div>}
-      {draft && <>
+      {draft && <div className="fit-meal-preview flow">
         {photo && <Notice>{copy.pendingMealPhoto}</Notice>}
-        <div className="fit-meal-total">
-          <NavIcon name="meal" />
-          {draft.meal_type ? copy.mealTypes[draft.meal_type] : copy.meals}
-          <strong>{number.format(draft.calories)} {t.plan.calorieUnit}</strong>
+        <div className="fit-meal-total-card">
+          <div className="fit-meal-total">
+            <span className="fit-meal-total-label">
+              <NavIcon name="meal" />
+              {draft.meal_type ? copy.mealTypes[draft.meal_type] : copy.meals}
+            </span>
+            <strong>{number.format(draft.calories)} <small>{t.plan.calorieUnit}</small></strong>
+          </div>
+          {draftMacros.length > 0 && <div className="fit-meal-macros fit-meal-total-macros">
+            {draftMacros.map(([key, metric, label, shortLabel]) => {
+              const amount = draft.macros?.[key];
+              return amount == null ? null : <span key={key} data-metric={metric}>
+                <i aria-hidden="true" /><span aria-hidden="true">{shortLabel}</span><span className="sr-only">{label}</span> {macroGrams.format(amount)}&nbsp;{t.plan.gram}
+              </span>;
+            })}
+          </div>}
         </div>
         <ul className="fit-meal-items">{draft.items.map((item, index) => {
           const nutrition = mealItemNutrition(item, t, locale);
@@ -131,11 +169,11 @@ export function MealComposer({ model }: { model: ReturnType<typeof useMealJourna
             {nutrition.macros && <small>{nutrition.macros}</small>}
           </li>;
         })}</ul>
-        <div className="actions">
-          <button className="secondary" onClick={() => remove(draft)} disabled={busy}>{copy.cancel}</button>
-          <button className="button" onClick={() => confirm(draft)} disabled={busy}><NavIcon name="check" />{copy.confirmMeal}</button>
+        <div className="fit-meal-sticky-actions">
+          <button type="button" className="secondary" onClick={() => remove(draft)} disabled={busy}>{t.nutrition.backToEdit}</button>
+          <button type="button" className="button" onClick={() => confirm(draft)} disabled={busy}><NavIcon name="check" />{copy.confirmMeal}</button>
         </div>
-      </>}
+      </div>}
     </div>
   </dialog>;
 }
