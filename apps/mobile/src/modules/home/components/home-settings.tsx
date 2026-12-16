@@ -2,9 +2,9 @@ import { LanguageSwitch,useLanguage } from "@/components/localization/language";
 import { Directory } from "expo-file-system";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Share, View } from "react-native";
+import { Linking, Share, View } from "react-native";
 import { Text, TextInput } from "@/components/ui/typography";
-import { apiData, FitApiError, languageNames, type components } from "@nyxara-fit/shared";
+import { apiData, FitApiError, languageNames, type components, type FitIconName } from "@nyxara-fit/shared";
 import { useFitAppearance,useThemeStyle } from "@/components/ui/appearance";
 import { ButtonSurface,Button,Icon,Notice,Screen,useFitStyles } from "@/components/ui/primitives";
 import { AppearanceSettings } from "@/components/ui/appearance-settings";
@@ -17,24 +17,33 @@ import { useConfirmDialog } from "@/components/ui/confirm-dialog";
 import { authorize, availableProviders, type Provider } from "@/modules/auth/services/provider-login";
 import { useNutritionQueue } from "@/modules/journal/hooks/use-nutrition-queue";
 import { resumeQueuedPhotos } from "@/modules/journal/services/nutrition-sync";
-import { LegalLinks } from "@/modules/health/components/legal-links";
+import { publicDocUrl, type PublicDocKey } from "@/modules/health/components/legal-links";
 import { RescuePreference } from "./rescue-preference";
 import { UserMemorySettings } from "./user-memory";
 
-// nnkienn: cả hàng có thể bấm và trạng thái nhấn rõ trên thiết bị cảm ứng
-function SettingRow({ title, detail, onPress, divided = false, disabled = false }: {
-  title: string; detail?: string; onPress: () => void; divided?: boolean; disabled?: boolean;
+// nnkienn: cả hàng có thể bấm, có hộp biểu tượng đồng bộ với web
+function SettingRow({ title, detail, icon, tone, onPress, divided = false, disabled = false }: {
+  title: string; detail?: string; icon?: FitIconName; tone?: "water" | "danger";
+  onPress: () => void; divided?: boolean; disabled?: boolean;
 }) {
   const settingsStyles = useThemeStyle(createSettingsStyles);
   const { theme } = useFitAppearance();
+  const iconColor = tone === "danger" ? theme.danger : tone === "water" ? theme.waterStrong : theme.primaryStrong;
   return <ButtonSurface accessibilityLabel={detail ? `${title}. ${detail}` : title}
     disabled={disabled} onPress={onPress}
     style={[settingsStyles.item, divided && settingsStyles.separator]}>
+    {icon && <View style={[
+      settingsStyles.itemIcon,
+      tone === "water" && settingsStyles.itemIconWater,
+      tone === "danger" && settingsStyles.itemIconDanger,
+    ]}>
+      <Icon name={icon} size={18} color={iconColor} />
+    </View>}
     <View style={settingsStyles.itemCopy}>
-      <Text style={settingsStyles.itemTitle}>{title}</Text>
+      <Text style={[settingsStyles.itemTitle, tone === "danger" && settingsStyles.itemTitleDanger]}>{title}</Text>
       {detail && <Text style={settingsStyles.itemDetail}>{detail}</Text>}
     </View>
-    <Icon name="back" size={18} color={theme.primary} style={{ transform: [{ scaleX: -1 }] }} />
+    <Icon name="forward" size={18} color={tone === "danger" ? theme.danger : theme.muted} />
   </ButtonSurface>;
 }
 
@@ -48,6 +57,18 @@ export function HomeSettings({ model }: { model: ReturnType<typeof useHome> & { 
   const [billing, setBilling] = useState(false);
   const canChangeGoal = status.stage === "ready" && !status.choose_starting_goal;
   const goalLabels = simple ? easy.startingGoal : t.startingGoal;
+  const openPublicDoc = (page: PublicDocKey) => {
+    const url = publicDocUrl(page, locale);
+    if (!url) return;
+    setError("");
+    void Linking.openURL(url).catch(() => setError(t.error));
+  };
+  const helpDocs: { key: PublicDocKey; title: string }[] = [
+    { key: "privacy", title: t.legal.privacy.title },
+    { key: "terms", title: t.legal.terms.title },
+    { key: "guide", title: t.entry.guide },
+    { key: "faq", title: t.entry.faq },
+  ];
   if (view === "goal") return <Screen>
     {dialog}
     <Text accessibilityRole="header" style={styles.title}>{goalLabels.title}</Text>
@@ -70,12 +91,15 @@ export function HomeSettings({ model }: { model: ReturnType<typeof useHome> & { 
     withdraw={view === "withdraw"} onWithdraw={() => setView("withdraw")}
     onSaved={() => model.finishWithdrawal(id)} />;
     const title = view === "settings" ? easy.settings
+      : view === "general" ? t.settings.general
       : view === "account" ? t.security.title : t.security.deviceOptions;
+    const description = view === "settings" ? t.settings.description
+      : view === "general" ? t.settings.generalHint : undefined;
     if (!simple) return <Screen>
       {dialog}
       <View style={settingsStyles.heading}>
         <Text accessibilityRole="header" style={styles.title}>{title}</Text>
-        {view === "settings" && <Text style={styles.muted}>{t.settings.description}</Text>}
+        {description && <Text style={styles.muted}>{description}</Text>}
       </View>
       {!!error && <Notice text={error} alert />}
       {view === "settings" ? <>
@@ -83,46 +107,61 @@ export function HomeSettings({ model }: { model: ReturnType<typeof useHome> & { 
         {status.stage === "ready" && <View style={settingsStyles.group}>
           <Text accessibilityRole="header" style={styles.header}>{t.profile}</Text>
           <View style={[styles.panel, settingsStyles.list]}>
-            <SettingRow title={t.profileForm.edit} detail={t.settings.profileHint} onPress={() => setEdit("profile")} />
+            <SettingRow icon="account" title={t.profileForm.edit} detail={t.settings.profileHint} onPress={() => setEdit("profile")} />
             {status.plan_status !== "needs_screening" && <>
-              <SettingRow divided title={t.settings.screening} detail={t.settings.screeningHint} onPress={() => setEdit("screening")} />
+              <SettingRow divided icon="heart" tone="water" title={t.settings.screening} detail={t.settings.screeningHint} onPress={() => setEdit("screening")} />
               {status.screening && <Notice text={status.screening.advice} alert={status.plan_status === "stopped"} />}
             </>}
+            {canChangeGoal && <SettingRow divided icon="workout" title={goalLabels.title} onPress={() => setView("goal")}
+              detail={status.starting_goal ? goalLabels[status.starting_goal] : t.startingGoal.unset} />}
           </View>
         </View>}
         <View style={settingsStyles.group}>
           <Text accessibilityRole="header" style={styles.header}>{t.settings.preferences}</Text>
           <View style={[styles.panel, settingsStyles.list]}>
-            <SettingRow title={t.entry.changeMode} detail={status.recommended_ui_mode === "simple" ? t.entry.recommendedSimple : t.entry.standard}
-              onPress={() => changeMode(id)} disabled={busy} />
-            <View style={[settingsStyles.item, settingsStyles.separator]}>
-              <Text style={[settingsStyles.itemTitle, settingsStyles.itemCopy]}>{t.settings.language}</Text>
-              <LanguageSwitch />
-            </View>
-            <AppearanceSettings />
-            {status.stage === "ready" && <>
-              <SettingRow title={t.settings.reminders.title} detail={t.settings.reminders.workout}
-                onPress={() => router.push("/notifications")} />
-              <RescuePreference />
-              {canChangeGoal && <SettingRow title={goalLabels.title} onPress={() => setView("goal")}
-                detail={status.starting_goal ? goalLabels[status.starting_goal] : t.startingGoal.unset} />}
-              <SettingRow title={t.memory.title} onPress={() => setView("memory")} />
-            </>}
+            <SettingRow icon="system" title={t.settings.general} detail={t.settings.generalHint}
+              onPress={() => setView("general")} />
+            {status.stage === "ready" && <SettingRow divided icon="bell" tone="water" title={t.settings.reminders.title}
+              detail={t.settings.reminders.workout} onPress={() => router.push("/notifications")} />}
           </View>
         </View>
         <View style={settingsStyles.group}>
           <Text accessibilityRole="header" style={styles.header}>{t.settings.account}</Text>
           <View style={[styles.panel, settingsStyles.list]}>
-            <SettingRow title={t.myData.title} onPress={() => setView("data")} />
-            <SettingRow divided title={t.security.deviceOptions} onPress={() => setView("device")} />
-            <SettingRow divided title={t.logout} detail={t.settings.logoutHint} onPress={confirmSignOut} disabled={busy} />
+            <SettingRow icon="eye" title={t.security.deviceOptions} onPress={() => setView("device")} />
+            <SettingRow divided icon="journal" tone="water" title={t.myData.title} onPress={() => setView("data")} />
+            <SettingRow divided icon="close" tone="danger" title={t.logout} detail={t.settings.logoutHint} onPress={confirmSignOut} disabled={busy} />
           </View>
         </View>
-        <LegalLinks simple={false} />
-      </> : view === "device" && <View style={[styles.panel, settingsStyles.list]}>
-        <SettingRow title={lock.enabled ? t.security.disableBiometrics : t.security.enableBiometrics}
+        {publicDocUrl("privacy", locale) && <View style={settingsStyles.group}>
+          <Text accessibilityRole="header" style={styles.header}>{t.settings.help}</Text>
+          <View style={[styles.panel, settingsStyles.list]}>
+            {helpDocs.map((doc, index) => (
+              <SettingRow key={doc.key} divided={index > 0} title={doc.title} onPress={() => openPublicDoc(doc.key)} />
+            ))}
+          </View>
+        </View>}
+      </> : view === "general" ? <View style={settingsStyles.group}>
+        <View style={[styles.panel, settingsStyles.list]}>
+          <SettingRow icon="system" title={t.entry.changeMode} detail={status.recommended_ui_mode === "simple" ? t.entry.recommendedSimple : t.entry.standard}
+            onPress={() => changeMode(id)} disabled={busy} />
+          <View style={[settingsStyles.item, settingsStyles.separator]}>
+            <View style={[settingsStyles.itemIcon, settingsStyles.itemIconWater]}>
+              <Icon name="globe" size={18} color={model.theme.waterStrong} />
+            </View>
+            <Text style={[settingsStyles.itemTitle, settingsStyles.itemCopy]}>{t.settings.language}</Text>
+            <LanguageSwitch />
+          </View>
+          <AppearanceSettings />
+          {status.stage === "ready" && <>
+            <RescuePreference />
+            <SettingRow divided icon="coach" tone="water" title={t.memory.title} onPress={() => setView("memory")} />
+          </>}
+        </View>
+      </View> : view === "device" && <View style={[styles.panel, settingsStyles.list]}>
+        <SettingRow icon="eye" title={lock.enabled ? t.security.disableBiometrics : t.security.enableBiometrics}
           onPress={async () => { setError(await lock.toggle()); }} disabled={busy} />
-        {!managed && <SettingRow divided title={t.security.deleteAccount}
+        {!managed && <SettingRow divided icon="trash" tone="danger" title={t.security.deleteAccount}
           onPress={() => router.push("/delete-account")} disabled={busy} />}
       </View>}
     </Screen>;
@@ -142,6 +181,7 @@ export function HomeSettings({ model }: { model: ReturnType<typeof useHome> & { 
       ...(canChangeGoal ? [{ title: goalLabels.title, open: () => setView("goal") }] : []),
       { title: t.entry.changeMode, open: () => changeMode(id) },
       { title: t.security.title, open: () => setView("account") },
+      ...(publicDocUrl("privacy", locale) ? helpDocs.map(doc => ({ title: doc.title, open: () => openPublicDoc(doc.key) })) : []),
       { title: `${t.settings.language}: ${languageNames[nextLanguage]}`, open: async () => {
         const result = await askConfirmation({
           title: t.settings.language, detail: languageNames[nextLanguage], large: true,
@@ -155,7 +195,6 @@ export function HomeSettings({ model }: { model: ReturnType<typeof useHome> & { 
       <Text accessibilityRole="header" style={styles.title}>{title}</Text>
       {!!error && <Notice text={error} alert large />}
       {view === "settings" && <Text style={styles.simpleBody}>{t.entry.simple}</Text>}
-      {view === "settings" && <LegalLinks simple />}
       <SimpleSettings key={view} title={title} choices={choices} busy={busy} />
     </Screen>;
 }

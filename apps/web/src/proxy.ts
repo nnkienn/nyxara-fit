@@ -1,11 +1,14 @@
 import createMiddleware from "next-intl/middleware";
-import { guidePathnames } from "./app/localized-paths";
+import { faqPathnames, guidePathnames } from "./app/localized-paths";
 import { routing } from "./i18n/routing";
 
 export default createMiddleware({
   ...routing,
   alternateLinks: false,
-  pathnames: { "/getting-started": guidePathnames },
+  pathnames: {
+    "/getting-started": guidePathnames,
+    "/faq": faqPathnames,
+  },
 });
 
 export const config = {

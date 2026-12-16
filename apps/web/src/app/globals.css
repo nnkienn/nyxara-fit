@@ -140,10 +140,6 @@ small { font-size: .875rem; }
 .bar, .content, .footer { width: min(1120px, calc(100% - 2rem)); margin-inline: auto; }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 68px; }
 .brand { display: inline-flex; align-items: center; gap: 8px; font-size: 1.125rem; font-weight: 780; color: var(--fit-text); }
-.fit-brand-icon { width: 36px; height: 36px; border-radius: 10px; flex: none; }
-.fit-wordmark { display: flex; align-items: baseline; gap: .33rem; white-space: nowrap; }
-.fit-wordmark strong { font-size: 1.5rem; font-weight: 850; letter-spacing: -.065em; line-height: 1; }
-.fit-wordmark small { color: inherit; font-size: .64rem; font-weight: 780; }
 .content { margin-top: 1.5rem; min-height: 66vh; }
 .footer { border-top: 1px solid var(--fit-border); color: var(--fit-muted); margin-top: 2.5rem; padding: 1rem 0; font-size: .875rem; }
 .flow { display: grid; gap: var(--fit-gap); align-content: start; }
@@ -389,6 +385,10 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
   display: inline-flex; min-height: 44px; align-items: center;
   font-size: .91rem; font-weight: 500; white-space: nowrap; color: var(--fit-muted);
 }
+.landing-nav a[aria-current="page"] {
+  color: var(--fit-primaryStrong); font-weight: 700;
+  text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px;
+}
 .language-switch { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding-inline: 4px; gap: 2px; color: var(--fit-muted); white-space: nowrap; font-size: .77rem; font-weight: 750; }
 .language-switch :is(a, span) { display: grid; min-height: 34px; padding-inline: 8px; place-items: center; border-radius: 6px; }
 .language-switch a { color: var(--fit-muted); }
@@ -528,13 +528,14 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
 }
 .landing-close-inner img { width: 100%; height: auto; }
 .landing-close h2 { font-size: clamp(1.625rem, 3.1vw, 2.75rem); }
-.landing-footer-grid { display: grid; grid-template-columns: 1.2fr .95fr .85fr 1fr; gap: 1.75rem 2rem; padding-block: clamp(2.5rem, 5vw, 4.25rem); }
+.landing-footer-grid { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 1.75rem 2.25rem; padding-block: clamp(2.5rem, 5vw, 4.25rem); }
 .landing-footer h2 { margin: .4rem 0 .55rem; font-size: 1rem; font-weight: 600; letter-spacing: 0; }
-.landing-footer-brand p { margin-top: .75rem; color: var(--fit-muted); }
+.landing-footer-brand p { margin-top: .75rem; color: var(--fit-muted); max-width: 34ch; }
 .landing-footer li a {
   display: flex; min-height: 44px; padding-block: .375rem;
   align-items: center; color: var(--fit-muted); text-underline-offset: 4px;
 }
+.landing-footer li a[aria-current="page"] { color: var(--fit-primaryStrong); font-weight: 680; }
 .landing-footer-note {
   padding-block: 1.125rem 1.5rem; border-top: 1px solid var(--fit-border);
   font-size: .875rem; color: var(--fit-muted);
@@ -597,6 +598,7 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
     border-radius: var(--radius-field); box-shadow: var(--shadow-card);
   }
   .landing-menu nav > a { display: flex; align-items: center; min-height: 44px; color: var(--fit-text); font-weight: 600; }
+  .landing-menu nav > a[aria-current="page"] { color: var(--fit-primaryStrong); font-weight: 740; }
   .landing-menu nav > a + a { border-top: 1px solid var(--fit-border); }
 }
 @media (max-width: 760px) {
@@ -634,7 +636,7 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
 }
 @media (max-width: 360px) {
   .landing-bar .landing-brand { min-width: 44px; justify-content: center; }
-  .landing-bar .fit-app-wordmark, .landing-bar .fit-wordmark { display: none; }
+  .landing-bar .fit-app-wordmark { display: none; }
   .landing-actions > .header-dropdown:first-child .header-dropdown-panel { inset-inline-start: 0; inset-inline-end: auto; }
 }
 /* nnkienn: chuyển động landing: mở trang thì lời chào hiện theo thứ tự đọc, cuộn tới đâu ảnh sản phẩm
@@ -1304,7 +1306,7 @@ span.fit-metric-meter::after {
 .fit-app-nav {
   grid-column: 2; display: grid; grid-template-columns: repeat(5, auto); align-items: center; gap: .22rem;
 }
-.fit-app-nav a, .fit-app-settings, .fit-settings-sidebar :is(nav a, .fit-settings-back) {
+.fit-app-nav a, .fit-app-settings {
   display: flex; align-items: center; min-height: 44px; gap: .5rem; border-radius: 10px;
   padding: .48rem .8rem; color: var(--fit-muted); font-weight: 730; font-size: .88rem;
 }
@@ -1324,7 +1326,7 @@ span.fit-metric-meter::after {
 .fit-app-nav .fit-nav-plus svg { width: 18px; height: 18px; stroke-width: 2.6; }
 .fit-app-nav svg { flex: none; width: 19px; height: 19px; }
 .fit-app-nav > :not(.fit-nav-plus) > svg { display: none; }
-.fit-app-nav a[aria-current], .fit-app-settings[aria-current], .fit-settings-sidebar nav a[aria-current] {
+.fit-app-nav a[aria-current], .fit-app-settings[aria-current] {
   background: var(--fit-soft); color: var(--fit-primaryStrong);
 }
 .fit-app-nav a[aria-current] { border-radius: 0; background: transparent; color: var(--fit-primary); border-block-end: 2px solid currentColor; }
@@ -1459,13 +1461,6 @@ span.fit-metric-meter::after {
 .simple-mode .fit-coach-chat .fit-feedback-btn { width: 44px; height: 40px; min-height: 40px; }
 .simple-mode .fit-coach-composer textarea { min-height: 44px; font-size: 1em; }
 .simple-mode .fit-coach-send { width: 44px; height: 44px; min-height: 44px; }
-.fit-settings { display: grid; grid-template-columns: minmax(11rem, 15rem) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 3.6rem); align-items: start; }
-.fit-settings:has(.fit-settings-heading):not(:has(.fit-settings-sidebar)) { grid-template-columns: minmax(0, 1fr); }
-.fit-settings:not(:has(.fit-settings-sidebar)) .fit-settings-main { width: min(100%, 760px); margin-inline: auto; }
-.fit-settings-sidebar { position: sticky; inset-block-start: 1.25rem; min-width: 0; display: grid; gap: .7rem; }
-.fit-settings-back svg { width: 18px; height: 18px; flex: none; }
-.fit-settings-sidebar .fit-settings-back { width: fit-content; padding-inline-start: .45rem; color: var(--fit-primaryStrong); }
-.fit-settings-sidebar nav { display: grid; gap: .28rem; border: 1px solid var(--panel-edge); background: var(--fit-surface); border-radius: var(--fit-radius); box-shadow: var(--panel-shadow); padding: .45rem; }
 .fit-settings-main { display: grid; min-width: 0; gap: clamp(1rem, 2.5vw, 1.5rem); }
 .fit-settings-heading { display: grid; gap: .55rem; padding-block: .35rem .5rem; }
 .fit-settings-heading p { color: var(--fit-muted); max-width: 58ch; }
@@ -1492,7 +1487,7 @@ span.fit-metric-meter::after {
 .fit-device-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem 1rem; padding-block: .8rem; border-block-end: 1px solid var(--fit-border); overflow-wrap: anywhere; }
 .fit-device-current { border-radius: 999px; background: var(--fit-soft); color: var(--fit-primaryStrong); padding: .35rem .65rem; font-weight: 760; font-size: .85rem; }
 @media (hover: hover) {
-  .fit-setting-row:is(a,button):hover, .fit-settings-sidebar a:hover { background: var(--fit-soft); }
+  .fit-setting-row:is(a,button):hover { background: var(--fit-soft); }
   .fit-app-settings:hover, .fit-app-nav :is(a:not([aria-current]), button:not(.fit-nav-plus)):hover { background: var(--fit-soft); }
 }
 @media (min-width: 60rem) and (hover: hover) {

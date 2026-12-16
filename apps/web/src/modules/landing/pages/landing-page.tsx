@@ -103,7 +103,10 @@ export default function LandingPage({ locale }: { locale: Locale }) {
     </section>
 
     <section id="questions" className="landing-wrap faq-section" aria-labelledby="faq-title">
-      <h2 id="faq-title" className="landing-section-title">{copy.faq}</h2>
+      <div className="landing-section-copy">
+        <h2 id="faq-title" className="landing-section-title">{copy.faq}</h2>
+        <Link href={localizedPaths.faq[locale]} className="landing-text-link">{copy.faqHub.viewAll}</Link>
+      </div>
       <div>{copy.faqs.map(({ question, answer }) =>
         <details key={question}>
           <summary>{question}<NavIcon name="chevronDown" /></summary>
@@ -118,9 +121,5 @@ export default function LandingPage({ locale }: { locale: Locale }) {
         <PublicEntryLink locale={locale} label={copy.startPlan} />
       </div>
     </section>
-    <footer className="landing-wrap actions py-4">
-      <Link href={localizedPaths.privacy[locale]} className="landing-text-link">{t.legal.privacy.title}</Link>
-      <Link href={localizedPaths.terms[locale]} className="landing-text-link">{t.legal.terms.title}</Link>
-    </footer>
   </PublicShell>;
 }

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { createContext, useContext, useRef, type ReactNode } from "react";
 import { interfaceCopy, type Locale } from "@nyxara-fit/shared";
-import { localizedPaths } from "@/app/localized-paths";
+import { localizedPaths, type PublicDocPage } from "@/app/localized-paths";
 import { getPathname } from "@/i18n/navigation";
 import { useWebSession } from "@/modules/auth/hooks/use-web-session";
 import { AppearanceControl } from "./appearance-control";
@@ -23,22 +23,26 @@ export function PublicEntryLink({ locale, label }: { locale: Locale; label: stri
 
 // nnkienn: nhận diện, ngôn ngữ và điều hướng nhất quán giữa các trang công khai
 export function PublicShell({ children, locale, page = "home" }: {
-  children: ReactNode; locale: Locale; page?: "home" | "guide";
+  children: ReactNode; locale: Locale; page?: "home" | PublicDocPage;
 }) {
-  const { t } = interfaceCopy(locale);
+  const { t, easy } = interfaceCopy(locale);
   const menu = useRef<HTMLDetailsElement>(null);
   const copy = t.entry;
   const home = localizedPaths.home[locale];
-  const isLanding = page === "home";
   const destination = useWebSession()?.entry?.destination;
   const accountHref = destination ? getPathname({ href: destination, locale }) : localizedPaths.login[locale];
-  const headerNavigation = [
+  const headerNavigation: { label: string; href: string; active?: boolean }[] = [
     { label: copy.explore, href: home + "#features" },
     { label: copy.nutritionNav, href: home + "#nutrition" },
-    { label: copy.guide, href: localizedPaths.guide[locale] },
-    { label: isLanding ? copy.questions : copy.faq, href: home + "#questions" },
+    { label: copy.guide, href: localizedPaths.guide[locale], active: page === "guide" },
+    { label: copy.faq, href: localizedPaths.faq[locale], active: page === "faq" },
   ];
-  const navigation = [...headerNavigation, { label: copy.appNav, href: home + "#app" }];
+  const mobileNavigation: { label: string; href: string; active?: boolean }[] = [
+    ...headerNavigation,
+    { label: t.legal.privacy.title, href: localizedPaths.privacy[locale], active: page === "privacy" },
+    { label: t.legal.terms.title, href: localizedPaths.terms[locale], active: page === "terms" },
+    { label: copy.appNav, href: home + "#app" },
+  ];
   // nnkienn: đóng menu và trả focus về nút mở khi chọn mục hoặc nhấn Escape
   function closeMenu(restoreFocus = true) {
     if (!menu.current?.open) return;
@@ -55,10 +59,12 @@ export function PublicShell({ children, locale, page = "home" }: {
     <header className="landing-header">
       <div className="landing-wrap landing-bar">
         <Link href={home} className="landing-brand" aria-label={t.brand}>
-          <FitBrand app={isLanding} />
+          <FitBrand />
         </Link>
         <nav className="landing-nav" aria-label={copy.navigation}>
-          {headerNavigation.map(({ label, href }) => <Link key={href} href={href}>{label}</Link>)}
+          {headerNavigation.map(({ label, href, active }) => (
+            <Link key={href} href={href} aria-current={active ? "page" : undefined}>{label}</Link>
+          ))}
         </nav>
         <div className="landing-actions" onFocus={() => closeMenu(false)} onPointerDown={() => closeMenu(false)}>
           <AppearanceControl compact />
@@ -75,7 +81,9 @@ export function PublicShell({ children, locale, page = "home" }: {
           <nav aria-label={copy.navigation} onClick={event => {
             if (event.target instanceof Element && event.target.closest("a")) closeMenu();
           }}>
-            {navigation.map(({ label, href }) => <Link key={href} href={href}>{label}</Link>)}
+            {mobileNavigation.map(({ label, href, active }) => (
+              <Link key={href} href={href} aria-current={active ? "page" : undefined}>{label}</Link>
+            ))}
             <Link href={accountHref}>{destination ? copy.open : t.login}</Link>
           </nav>
         </details>
@@ -88,27 +96,31 @@ export function PublicShell({ children, locale, page = "home" }: {
       <div className="landing-wrap landing-footer-grid">
         <div className="landing-footer-brand">
           <Link href={home} className="landing-brand" aria-label={t.brand}>
-            <FitBrand app={isLanding} />
+            <FitBrand />
           </Link>
           <p>{copy.footerSummary}</p>
         </div>
-        <nav aria-label={copy.footerExplore}>
-          <h2>{copy.footerExplore}</h2>
-          <ul>{navigation.map(({ label, href }) => <li key={href}><Link href={href}>{label}</Link></li>)}</ul>
+        <nav aria-label={copy.footerLegal}>
+          <h2>{copy.footerLegal}</h2>
+          <ul>
+            <li><Link href={localizedPaths.privacy[locale]} aria-current={page === "privacy" ? "page" : undefined}>{t.legal.privacy.title}</Link></li>
+            <li><Link href={localizedPaths.terms[locale]} aria-current={page === "terms" ? "page" : undefined}>{t.legal.terms.title}</Link></li>
+            <li><Link href={localizedPaths.guide[locale]} aria-current={page === "guide" ? "page" : undefined}>{copy.guide}</Link></li>
+            <li><Link href={localizedPaths.faq[locale]} aria-current={page === "faq" ? "page" : undefined}>{copy.faq}</Link></li>
+          </ul>
         </nav>
         <nav aria-label={copy.footerAccount}>
           <h2>{copy.footerAccount}</h2>
           <ul>
             <li><Link href={accountHref}>{destination ? copy.open : t.login}</Link></li>
-            {!destination && <li><Link href={localizedPaths.register[locale]}>{t.register}</Link></li>}
-          </ul>
-        </nav>
-        <nav aria-label={copy.footerAccess}>
-          <h2>{copy.footerAccess}</h2>
-          <ul>
-            <li><Link href={localizedPaths.managed[locale]}>{t.security.managedLogin}</Link></li>
-            <li><Link href={localizedPaths.forgot[locale]}>{t.security.forgotPassword}</Link></li>
-            <li><Link href={getPathname({ href: "/delete-account", locale })}>{t.security.deleteAccount}</Link></li>
+            {destination ? <>
+              <li><Link href={getPathname({ href: "/account", locale })}>{easy.settings}</Link></li>
+              <li><Link href={getPathname({ href: "/account/security", locale })}>{t.security.title}</Link></li>
+              <li><Link href={`${getPathname({ href: "/account", locale })}?edit=data`}>{t.myData.title}</Link></li>
+            </> : <>
+              <li><Link href={localizedPaths.register[locale]}>{t.register}</Link></li>
+              <li><Link href={localizedPaths.deleteAccount[locale]}>{t.security.deleteAccount}</Link></li>
+            </>}
           </ul>
         </nav>
       </div>
