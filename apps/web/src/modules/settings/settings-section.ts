@@ -6,6 +6,7 @@ type Health = Pick<components["schemas"]["HealthStatus"], "stage" | "plan_status
 export function settingsSections(status: Health, simple: boolean) {
   const ready = status.stage === "ready";
   return {
+    general: !simple,
     profile: ready && !simple,
     screening: ready && !simple && status.plan_status !== "needs_screening",
     goal: ready && !status.choose_starting_goal,

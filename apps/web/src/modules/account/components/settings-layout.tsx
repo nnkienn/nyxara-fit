@@ -8,10 +8,11 @@ import { NavIcon, Notice } from "@/components/layout/shell";
 import { useConfirmation } from "@/components/layout/confirm-dialog";
 import { useFitCopy } from "@/i18n/copy";
 import { Link, useRouter } from "@/i18n/navigation";
+import { clearFamilyAccessCache } from "@/modules/account/services/family-access";
 import "@/modules/settings/settings.css";
 
-// nnkienn: điều hướng cài đặt và đường quay lại trên điện thoại
-export function SettingsLayout({ section, children, family = false, title, description, onBack, destination = "/app" }: {
+// nnkienn: khung Cài đặt một cột gọn, mỗi mục có đường dẫn riêng và nút quay lại rõ ràng
+export function SettingsLayout({ section, children, title, description, onBack, destination = "/app" }: {
   section: "overview" | "security" | "family" | "detail" | "withdraw";
   onBack?: () => void;
   children: ReactNode;
@@ -22,30 +23,20 @@ export function SettingsLayout({ section, children, family = false, title, descr
 }) {
   const { t, easy } = useFitCopy();
   const detail = section === "detail" || section === "withdraw";
-  const back = destination === "/admin" ? "/admin" : section === "overview" ? "/app"
-    : section === "withdraw" ? "/account?edit=data" : "/account";
-  const links = [
-    { key: "overview", href: "/account", label: easy.settings, icon: "account" as const },
-    { key: "security", href: "/account/security", label: t.security.title, icon: "eye" as const },
-    ...(family ? [{ key: "family", href: "/account/family", label: t.security.family, icon: "qr" as const }] : []),
-  ];
+  const showBack = destination !== "/account/security" && (section !== "overview" || destination === "/admin");
+  const back = destination === "/admin" ? "/admin" : section === "withdraw" ? "/account?edit=data" : "/account";
   return <div className="fit-settings">
-    {destination !== "/account/security" && <aside className="fit-settings-sidebar">
-      <Link className="fit-settings-back" href={back} onNavigate={onBack} replace={detail}>
-        <NavIcon name="back" />{destination === "/admin" ? t.admin.title : section === "overview" ? t.dashboard.today : section === "withdraw" ? t.myData.title : easy.settings}
-      </Link>
-      {(destination === "/app" || destination === undefined) && <nav aria-label={easy.settings}>
-        {links.map(({ key, href, label, icon }) => <Link key={key} href={href}
-          aria-current={key === section ? "page" : key === "overview" && detail ? "location" : undefined}>
-          <NavIcon name={icon} /><span>{label}</span>
-        </Link>)}
-      </nav>}
-    </aside>}
     <div className="fit-settings-main">
-      {title && <header className="fit-settings-heading">
-        <h1 tabIndex={-1}>{title}</h1>
-        {description && <p>{description}</p>}
-      </header>}
+      <div className="fit-settings-top">
+        {showBack && <Link className="fit-settings-back" href={back} onNavigate={onBack} replace={detail}>
+          <NavIcon name="back" />
+          <span>{destination === "/admin" ? t.admin.title : section === "withdraw" ? t.myData.title : easy.settings}</span>
+        </Link>}
+        {title && <header className="fit-settings-heading">
+          <h1 tabIndex={-1}>{title}</h1>
+          {description && <p>{description}</p>}
+        </header>}
+      </div>
       {children}
     </div>
   </div>;
@@ -107,6 +98,7 @@ export function SignOutButton({ asRow = false }: { asRow?: boolean }) {
     setError("");
     try {
       apiData(await browserApi.POST("/auth/logout"));
+      clearFamilyAccessCache();
       router.replace("/");
     } catch (failure) {
       setError(errorText(failure, t.error));

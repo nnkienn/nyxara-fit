@@ -7,7 +7,10 @@ import { useEffect, useState, type FormEvent } from "react";
 import { apiData, FitApiError, type components } from "@nyxara-fit/shared";
 import { browserSets } from "@/modules/workout/browser-sets";
 import { clearLocalWorkout } from "@/modules/workout/set-queue";
+import { localizedPaths } from "@/app/localized-paths";
 import { browserApi, errorText } from "@/client/api";
+import { AppearanceControl } from "@/components/layout/appearance-control";
+import { LanguageSwitch } from "@/components/layout/language-switch";
 import { Notice, Shell } from "@/components/layout/shell";
 import { AuthPanel } from "@/modules/auth/components/auth-panel";
 import { OAuthButtons } from "@/modules/auth/components/oauth-buttons";
@@ -62,38 +65,50 @@ export default function DeleteAccount() {
     }
   }
 
-  return <Shell>
-    <div className="narrow flow">
-      <section className="panel flow">
-        <h1>{t.security.deleteTitle}</h1>
-        {error && <Notice status="alert">{error}</Notice>}
-        {stage === "done" ? <Notice>{t.security.deleteDone}</Notice> : <>
-          <p>{t.security.deleteDetails}</p>
-          <p className="muted">{t.security.deleteRetention}</p>
-          {stage === "checking" && (error
-            ? <button className="secondary" onClick={load}>{t.retry}</button>
-            : <Notice>{t.loading}</Notice>)}
-          {stage === "login" && <p>{t.security.deleteSignIn}</p>}
-          {stage === "confirm" && methods?.managed && <Notice>{t.security.managedByFamily}</Notice>}
-          {stage === "confirm" && methods?.password && <form method="post" className="flow" onSubmit={submit}>
-            <label>{t.security.oldPassword}<input name="password" type="password"
-              autoComplete="current-password" maxLength={128} required /></label>
-            {requiresCode && <label>{t.security.twoFactorCode}<input name="code"
-              autoComplete="one-time-code" autoCapitalize="none" minLength={6} maxLength={16} required />
-            </label>}
-            <button className="danger-button" disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined}>
-              {t.security.deleteAccount}
-            </button>
-          </form>}
-          {stage === "confirm" && methods && methods.providers.length > 0 && <>
-            <p>{t.security.providerReauth}</p>
-            <OAuthButtons purpose="delete" linked={methods.providers} locale={locale} />
-          </>}
-        </>}
-        <Link href="/">{t.back}</Link>
-      </section>
-      {stage === "login" && <AuthPanel signedIn={load} allowRegistration={false} />}
-    </div>
-    {confirmation}
-  </Shell>;
+  const signedIn = stage === "confirm";
+  return <div className={signedIn ? undefined : "auth-page"}>
+    <Shell appChrome={signedIn} navigation={signedIn ? "settings" : undefined}
+      actions={signedIn ? undefined : <><AppearanceControl compact /><LanguageSwitch paths={localizedPaths.deleteAccount} /></>}>
+      <div className="narrow flow">
+        <section className="auth-shell">
+          <div className="auth-card">
+            <div className="auth-heading">
+              <h1>{t.security.deleteTitle}</h1>
+              <p className="muted">{t.security.deleteDetails}</p>
+            </div>
+            {error && <Notice status="alert">{error}</Notice>}
+            {stage === "done" ? <Notice>{t.security.deleteDone}</Notice> : <>
+              <p className="muted">{t.security.deleteRetention}</p>
+              {stage === "checking" && (error
+                ? <button type="button" className="secondary" onClick={load}>{t.retry}</button>
+                : <Notice>{t.loading}</Notice>)}
+              {stage === "login" && <p>{t.security.deleteSignIn}</p>}
+              {stage === "confirm" && methods?.managed && <Notice>{t.security.managedByFamily}</Notice>}
+              {stage === "confirm" && methods?.password && <form method="post" className="flow" onSubmit={submit}>
+                <label>{t.security.oldPassword}<input name="password" type="password"
+                  autoComplete="current-password" maxLength={128} required /></label>
+                {requiresCode && <label>{t.security.twoFactorCode}<input name="code"
+                  autoComplete="one-time-code" autoCapitalize="none" minLength={6} maxLength={16} required />
+                </label>}
+                <button className="danger-button" disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined}>
+                  {t.security.deleteAccount}
+                </button>
+              </form>}
+              {stage === "confirm" && methods && methods.providers.length > 0 && <>
+                <p>{t.security.providerReauth}</p>
+                <OAuthButtons purpose="delete" linked={methods.providers} locale={locale} />
+              </>}
+            </>}
+            <div className="auth-links">
+              <Link className="text-button" href={signedIn ? "/account/security" : "/"}>
+                {signedIn ? t.security.title : t.back}
+              </Link>
+            </div>
+          </div>
+        </section>
+        {stage === "login" && <AuthPanel signedIn={load} allowRegistration={false} locale={locale} />}
+      </div>
+      {confirmation}
+    </Shell>
+  </div>;
 }

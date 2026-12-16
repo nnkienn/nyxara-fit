@@ -5,6 +5,7 @@ import { useRouter } from "@/i18n/navigation";
 import { useCallback,useEffect,useRef,useState } from "react";
 import { apiData,FitApiError,type components } from "@nyxara-fit/shared";
 import { appRegistrationKey } from "@/modules/auth/hooks/use-auth-panel";
+import { cachedFamilyAccess, checkFamilyAccess, clearFamilyAccessCache } from "@/modules/account/services/family-access";
 import { browserApi,errorText } from "@/client/api";
 import "@/modules/journal/nutrition.css";
 
@@ -25,7 +26,7 @@ export function useFitPage({ settings = false, today = false }: { settings?: boo
   const { t, easy, locale } = useFitCopy();
   const router = useRouter();
   const [snapshot, setSnapshot] = useState<Snapshot>();
-  const [family, setFamily] = useState(false);
+  const [family, setFamily] = useState(() => (settings ? cachedFamilyAccess() : false));
   const [familyError, setFamilyError] = useState("");
   const [familyAttempt, setFamilyAttempt] = useState(0);
   const [edit, setEdit] = useState<"screening">();
@@ -81,6 +82,7 @@ export function useFitPage({ settings = false, today = false }: { settings?: boo
       setVerify(health.stage === "verify_email" && !!sessionStorage.getItem(appRegistrationKey));
     } catch (failure) {
       if (failure instanceof FitApiError && failure.status === 401) {
+        clearFamilyAccessCache();
         setSnapshot(undefined);
         router.replace("/login");
       } else {
@@ -95,21 +97,20 @@ export function useFitPage({ settings = false, today = false }: { settings?: boo
   useEffect(() => { content.current?.querySelector("h1")?.focus(); }, [screen]);
   const settingsProfileId = settings && !simple ? profile?.id : undefined;
   useEffect(() => {
-    setFamily(false);
     setFamilyError("");
-    if (!settingsProfileId) return;
+    if (!settingsProfileId) {
+      if (simple) setFamily(false);
+      return;
+    }
+    setFamily(cachedFamilyAccess(settingsProfileId));
     const controller = new AbortController();
-    void browserApi.GET("/profiles/{profile_id}/family-access", {
-      params: { path: { profile_id: settingsProfileId } }, signal: controller.signal,
-    }).then(result => {
-      if (controller.signal.aborted || result.response.status === 403) return;
-      apiData(result);
-      setFamily(true);
+    void checkFamilyAccess(settingsProfileId, controller.signal).then(allowed => {
+      if (!controller.signal.aborted) setFamily(allowed);
     }).catch((failure: unknown) => {
       if (!controller.signal.aborted) setFamilyError(errorText(failure, t.error));
     });
     return () => controller.abort();
-  }, [familyAttempt, settingsProfileId, t.error]);
+  }, [familyAttempt, settingsProfileId, simple, t.error]);
 
   // nnkienn: chỉ chuyển màn hoặc cập nhật Cài đặt khi backend đã lưu lựa chọn
   async function saveStartingGoal(goal: components["schemas"]["StartingGoalInput"]["goal"]) {

@@ -10,6 +10,7 @@ import { Loading, NavIcon, Notice, Shell } from "@/components/layout/shell";
 import { TwoFactorSettings } from "../components/two-factor-settings";
 import { AccountActivity, ChangeEmail } from "../components/account-activity";
 import { OAuthButtons } from "@/modules/auth/components/oauth-buttons";
+import { cachedFamilyAccess, checkFamilyAccess, clearFamilyAccessCache } from "../services/family-access";
 import { SecurityDetail, SettingsLayout, SignOutButton } from "../components/settings-layout";
 
 type Session = components["schemas"]["SessionDetails"];
@@ -28,6 +29,7 @@ export default function SecurityPage() {
   const [factor, setFactor] = useState<components["schemas"]["TotpStatus"]>();
   const [entry, setEntry] = useState<components["schemas"]["SessionEntry"]>();
   const [simple, setSimple] = useState(false);
+  const [family, setFamily] = useState(() => cachedFamilyAccess());
   const [topic, setTopic] = useState<SecurityTopic>();
   const [device, setDevice] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -57,7 +59,17 @@ export default function SecurityPage() {
       if (current.destination === "/app") {
         const profile = apiData(await browserApi.GET("/profiles/me", { signal }));
         if (signal?.aborted) return;
-        setSimple(profile.ui_mode === "simple");
+        const isSimple = profile.ui_mode === "simple";
+        setSimple(isSimple);
+        if (!isSimple) {
+          void checkFamilyAccess(profile.id, signal).then(allowed => {
+            if (!signal?.aborted) setFamily(allowed);
+          }).catch(() => undefined);
+        } else {
+          setFamily(false);
+        }
+      } else {
+        setFamily(false);
       }
       setEntry(current);
       const methods = apiData(signIn);
@@ -70,8 +82,10 @@ export default function SecurityPage() {
       }
     } catch (failure) {
       if (signal?.aborted) return;
-      if (failure instanceof FitApiError && failure.status === 401) router.replace("/login");
-      else setError(errorText(failure, t.error));
+      if (failure instanceof FitApiError && failure.status === 401) {
+        clearFamilyAccessCache();
+        router.replace("/login");
+      } else setError(errorText(failure, t.error));
     }
   }, [router, t.error]);
 
@@ -293,7 +307,7 @@ export default function SecurityPage() {
 
   return <Shell appChrome navigation={!entry || entry.destination === "/app" ? "settings" : undefined}>
     <SettingsLayout section="security" title={t.security.title} description={t.settings.securityHint}
-      destination={entry?.destination}>
+      family={family} destination={entry?.destination}>
       {panels}
     </SettingsLayout>
     {confirmation}

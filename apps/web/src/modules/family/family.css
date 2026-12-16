@@ -1,0 +1,306 @@
+/* nnkienn: bố cục trang Quản lý hồ sơ gia đình đồng bộ hệ màu Bình minh và khung Cài đặt */
+.fit-family-page {
+  display: grid;
+  gap: 1.5rem;
+  min-width: 0;
+}
+
+/* nnkienn: thẻ tạo hồ sơ người thân mới ở đầu trang */
+.fit-family-create {
+  display: grid;
+  gap: 1rem;
+  padding: 1.2rem;
+  border-radius: 22px;
+  background: var(--fit-surface);
+  border: 1px solid var(--panel-edge);
+  box-shadow: var(--panel-shadow);
+}
+.fit-family-create-head {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  min-width: 0;
+}
+.fit-family-create-head > div {
+  display: grid;
+  gap: .15rem;
+  min-width: 0;
+}
+.fit-family-create-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 740;
+  color: var(--fit-text);
+}
+.fit-family-create-head p {
+  margin: 0;
+  font-size: .85rem;
+  color: var(--fit-muted);
+}
+.fit-family-create-row {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+.fit-family-create-field {
+  display: grid;
+  gap: .4rem;
+  flex: 1 1 15rem;
+  min-width: 0;
+}
+.fit-family-create-field label {
+  font-size: .86rem;
+  font-weight: 680;
+  color: var(--fit-text);
+}
+.fit-family-create-field input {
+  width: 100%;
+  min-height: 48px;
+  padding: .55rem .9rem;
+  border-radius: 14px;
+  border: 1.5px solid var(--fit-inputBorder);
+  background: var(--fit-background);
+  color: var(--fit-text);
+  font-size: 1rem;
+}
+.fit-family-create-submit {
+  min-height: 48px;
+  padding-inline: 1.35rem;
+}
+
+/* nnkienn: tiêu đề danh sách kèm số lượng hồ sơ thật */
+.fit-family-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding-inline: .25rem;
+}
+.fit-family-list-head h2 {
+  margin: 0;
+  font-size: .82rem;
+  font-weight: 740;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--fit-muted);
+}
+.fit-family-count {
+  padding: .18rem .65rem;
+  border-radius: var(--radius-pill);
+  background: var(--fit-surface);
+  border: 1px solid var(--fit-border);
+  font-size: .78rem;
+  font-weight: 700;
+  color: var(--fit-text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* nnkienn: trạng thái trống nêu rõ công dụng và dẫn thẳng tới ô thêm hồ sơ */
+.fit-family-empty {
+  display: grid;
+  justify-items: start;
+  gap: .85rem;
+  padding: 1.35rem;
+  border-radius: 22px;
+  background: var(--fit-surface);
+  border: 1px solid var(--panel-edge);
+  box-shadow: var(--panel-shadow);
+}
+.fit-family-empty-head {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+}
+.fit-family-empty strong {
+  display: block;
+  font-size: 1rem;
+  font-weight: 730;
+  color: var(--fit-text);
+}
+.fit-family-empty p {
+  margin: 0;
+  font-size: .88rem;
+  line-height: 1.5;
+  color: var(--fit-muted);
+  max-width: 56ch;
+}
+
+/* nnkienn: thẻ thành viên có avatar chữ cái đầu, trạng thái thật và danh sách thao tác */
+.fit-family-member-card {
+  display: grid;
+  gap: .8rem;
+  min-width: 0;
+}
+.fit-family-member-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .65rem 1rem;
+  padding: .95rem 1.15rem;
+  border-radius: 20px;
+  background: var(--fit-surface);
+  border: 1px solid var(--panel-edge);
+  box-shadow: var(--panel-shadow);
+}
+.fit-family-member-id {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  min-width: 0;
+  flex: 1 1 12rem;
+}
+.fit-family-avatar {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 14px;
+  background: var(--fit-accent);
+  border: 1px solid var(--fit-accentOutline);
+  color: var(--fit-accentText);
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 760;
+}
+.fit-family-avatar[data-pending] {
+  background: var(--fit-waterSurface);
+  border-color: var(--fit-waterSoft);
+  color: var(--fit-waterStrong);
+}
+.fit-family-member-name {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 740;
+  color: var(--fit-text);
+  overflow-wrap: anywhere;
+}
+.fit-family-status {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .26rem .72rem;
+  border-radius: var(--radius-pill);
+  background: var(--fit-accent);
+  border: 1px solid var(--fit-accentOutline);
+  color: var(--fit-accentText);
+  font-size: .78rem;
+  font-weight: 720;
+  white-space: nowrap;
+}
+.fit-family-status[data-pending] {
+  background: var(--fit-waterSurface);
+  border-color: var(--fit-waterSoft);
+  color: var(--fit-waterStrong);
+}
+.fit-family-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+/* nnkienn: hộp mã mời QR giữ nền trắng quanh mã để máy ảnh quét tốt cả chế độ tối */
+.fit-family-invite-box {
+  display: grid;
+  justify-items: center;
+  gap: .9rem;
+  margin: .25rem 1.15rem 1.15rem;
+  padding: 1.15rem;
+  border-radius: 18px;
+  background: var(--fit-background);
+  border: 1px solid var(--fit-border);
+  text-align: center;
+}
+.fit-family-invite-box p {
+  margin: 0;
+  font-size: .86rem;
+  line-height: 1.48;
+  color: var(--fit-muted);
+  max-width: 44ch;
+}
+.fit-family-qr-frame {
+  padding: 12px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid var(--fit-border);
+  line-height: 0;
+}
+.fit-family-qr-frame img {
+  display: block;
+  width: 200px;
+  height: 200px;
+}
+.fit-family-code-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .65rem;
+}
+.fit-family-code {
+  padding: .45rem 1rem;
+  border-radius: 14px;
+  background: var(--fit-surface);
+  border: 1.5px solid var(--fit-border);
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  font-weight: 760;
+  letter-spacing: .16em;
+  font-variant-numeric: tabular-nums;
+  color: var(--fit-text);
+}
+.fit-family-invite-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .6rem 1rem;
+  font-size: .84rem;
+  color: var(--fit-muted);
+}
+
+/* nnkienn: trạng thái tải tĩnh giữ chiều cao */
+.fit-family-loading {
+  display: grid;
+  gap: .85rem;
+  padding: 1.25rem;
+  border-radius: 22px;
+  background: var(--fit-surface);
+  border: 1px solid var(--panel-edge);
+  box-shadow: var(--panel-shadow);
+}
+.fit-family-loading p {
+  margin: 0;
+  font-size: .92rem;
+  font-weight: 650;
+  color: var(--fit-muted);
+}
+.fit-family-loading-bar {
+  height: 14px;
+  border-radius: 999px;
+  background: var(--fit-track);
+}
+.fit-family-loading-bar[data-short] {
+  width: 55%;
+}
+
+@media (max-width: 560px) {
+  .fit-family-create {
+    padding: 1rem;
+  }
+  .fit-family-create-submit {
+    width: 100%;
+  }
+  .fit-family-member-head {
+    padding: .9rem 1rem;
+  }
+  .fit-family-invite-box {
+    margin: .2rem .9rem 1rem;
+    padding: 1rem;
+  }
+}

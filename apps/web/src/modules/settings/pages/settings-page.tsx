@@ -10,6 +10,7 @@ import { ProfileForm, ScreeningForm, profileWizardKey } from "@/modules/health/c
 import { StartingGoal } from "@/modules/onboarding/components/starting-goal";
 import { useFitPage } from "@/modules/today/hooks/use-fit-page";
 import { BillingPlan } from "../components/billing-plan";
+import { GeneralSettings } from "../components/general-settings";
 import { MyData } from "../components/my-data";
 import { SettingsOverview } from "../components/settings-overview";
 import { ReminderSettings } from "@/modules/notifications/pages/reminder-settings";
@@ -48,6 +49,11 @@ export default function SettingsPage() {
   let title, description;
   let body;
   switch (section) {
+    case "general":
+      title = t.settings.general;
+      description = t.settings.generalHint;
+      body = <GeneralSettings model={{ ...model, profile, status }} available={available} />;
+      break;
     case "profile":
       body = <ProfileForm id={profile.id} previous={status.health} onSaved={saved} simple={simple} />;
       break;
@@ -62,6 +68,7 @@ export default function SettingsPage() {
       break;
     case "notifications":
       title = t.settings.reminders.title;
+      description = t.settings.reminders.hint;
       body = <ReminderSettings key={profile.id} profile={profile.id} simple={simple} />;
       break;
     case "memory":

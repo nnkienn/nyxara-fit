@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { apiData, interfaceCopy, type Locale } from "@nyxara-fit/shared";
 import { localizedPaths } from "@/app/localized-paths";
+import { AppearanceControl } from "@/components/layout/appearance-control";
 import { LanguageSwitch } from "@/components/layout/language-switch";
 import { browserApi, errorText } from "@/client/api";
 import { Notice, Shell } from "@/components/layout/shell";
@@ -31,15 +32,25 @@ export default function ForgotPassword({ locale = "vi" }: { locale?: Locale }) {
     }
   }
 
-  return <Shell actions={<LanguageSwitch paths={localizedPaths.forgot} />}>
-    <section className="panel narrow flow">
-      <h1>{t.security.forgotPassword}</h1>
-      {message ? <Notice>{message}</Notice> : <form method="post" className="flow" onSubmit={submit}>
-        <label>{t.email}<input type="email" name="email" autoComplete="email" required /></label>
-        {error && <Notice status="alert">{error}</Notice>}
-        <button className="button" disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined}>{t.security.sendReset}</button>
-      </form>}
-      <Link href={localizedPaths.login[locale]}>{t.login}</Link>
-    </section>
-  </Shell>;
+  return <div className="auth-page">
+    <Shell actions={<><AppearanceControl compact /><LanguageSwitch paths={localizedPaths.forgot} /></>}>
+      <section className="auth-shell">
+        <div className="auth-card">
+          <div className="auth-heading">
+            <h1>{t.security.forgotPassword}</h1>
+          </div>
+          {message ? <Notice>{message}</Notice> : <form method="post" className="flow" onSubmit={submit}>
+            <label>{t.email}<input type="email" name="email" autoComplete="email" required /></label>
+            {error && <Notice status="alert">{error}</Notice>}
+            <button className="button" disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined}>
+              {t.security.sendReset}
+            </button>
+          </form>}
+          <div className="auth-links">
+            <Link className="text-button" href={localizedPaths.login[locale]}>{t.login}</Link>
+          </div>
+        </div>
+      </section>
+    </Shell>
+  </div>;
 }

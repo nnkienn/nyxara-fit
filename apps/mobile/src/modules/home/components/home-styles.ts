@@ -50,8 +50,15 @@ export const createSettingsStyles = (theme: FitTheme) => StyleSheet.create({
   group: { gap: 8 },
   list: { padding: 0, gap: 0 },
   item: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 15, paddingVertical: 12, minHeight: 58 },
+  itemIcon: {
+    width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center",
+    backgroundColor: theme.background, borderWidth: 1, borderColor: theme.border,
+  },
+  itemIconWater: { backgroundColor: theme.waterSurface, borderColor: theme.waterSoft },
+  itemIconDanger: { backgroundColor: theme.dangerSurface, borderColor: "transparent" },
   separator: { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth },
   itemCopy: { flex: 1, gap: 2 },
   itemTitle: { color: theme.text, fontSize: 16, fontWeight: "700" },
+  itemTitleDanger: { color: theme.danger },
   itemDetail: { color: theme.muted, fontSize: 14, lineHeight: 20 },
 });
