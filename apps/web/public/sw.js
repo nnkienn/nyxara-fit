@@ -1,4 +1,4 @@
-const CACHE_NAME = "nyxara-fit-static-v4";
+const CACHE_NAME = "nyxara-fit-static-v5";
 
 // nnkienn: luôn gọi showNotification theo đúng quy định userVisibleOnly của Chrome và Safari
 self.addEventListener("push", (event) => {

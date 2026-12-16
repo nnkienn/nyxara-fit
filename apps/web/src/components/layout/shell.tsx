@@ -70,9 +70,9 @@ export function Shell({ children, actions, simple = false, appChrome = false, na
       {appChrome && <a className="app-skip" href="#app-main">{t.dashboard.skip}</a>}
       <header className="top">
         <div className="bar">
-          {simple && navigation === "workout" ? <span className="brand"><FitBrand app /></span> :
+          {simple && navigation === "workout" ? <span className="brand"><FitBrand /></span> :
           <Link href={appChrome ? "/app" : "/"} className="brand" aria-label={t.brand}>
-            <FitBrand app={screen !== "offline"} />
+            <FitBrand />
           </Link>}
           {hasNavigation && <nav className="fit-app-nav" aria-label={t.entry.navigation}>
             <Link href="/app" aria-current={navigation === "today" ? "page" : undefined}><NavIcon name="today" />{t.dashboard.today}</Link>
