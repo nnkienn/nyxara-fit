@@ -60,8 +60,13 @@ export function useFitPage({ settings = false, today = false }: { settings?: boo
         const opened = location.hash.slice("#reminder=".length);
         history.replaceState(history.state, "", location.pathname + location.search);
         const result = await browserApi.GET("/me/notification-preferences", { params: { query: { opened } } });
-        if (result.data?.destination === "workout") {
+        const target = result.data?.destination;
+        if (target === "workout") {
           router.replace("/app/workout");
+          return;
+        }
+        if (target === "journal_meal" || target === "journal_water") {
+          router.replace(target === "journal_water" ? "/app/journal#water-entry" : "/app/journal#meal-entry");
           return;
         }
       }

@@ -10,12 +10,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.domain.errors import HealthConflict
 from app.domain.health.profile import HealthProfile
 from app.domain.ports.push import PushSubscription
-from app.domain.push import PushSubscriptionStatus, ReminderOptions, ReminderState, WorkoutReminder
+from app.domain.push import (
+    DailyLogStatus,
+    PushSubscriptionStatus,
+    ReminderOptions,
+    ReminderState,
+    WorkoutReminder,
+)
 from app.infrastructure.adapters.auth.models import auth_sessions
 from app.infrastructure.adapters.health.models import health_profiles
 from app.infrastructure.adapters.health.models import notification_preferences as prefs
 from app.infrastructure.adapters.health.models import push_subscriptions as subscriptions
 from app.infrastructure.adapters.health.store import health_schema
+from app.infrastructure.adapters.meals.models import meal_logs
+from app.infrastructure.adapters.tracking.models import water_logs
 from app.infrastructure.adapters.tracking.store import SQLTrackingStore
 
 options_schema = TypeAdapter(ReminderOptions)
@@ -74,6 +82,20 @@ class SQLPushStore:
         total, _, _ = await SQLTrackingStore(self.db).waterings(profile_id, today, today)
         return total
 
+    # nnkienn: đọc nhanh hôm nay đã có ít nhất một bữa xác nhận và lần uống nước chưa
+    async def daily_log_status(self, profile_id: UUID, today: date) -> DailyLogStatus:
+        has_meal = bool(await self.db.scalar(select(exists().where(
+            meal_logs.c.profile_id == profile_id,
+            meal_logs.c.day == today,
+            meal_logs.c.confirmed_at.is_not(None),
+        ))))
+        has_water = bool(await self.db.scalar(select(exists().where(
+            water_logs.c.profile_id == profile_id,
+            water_logs.c.day == today,
+            water_logs.c.amount_ml > 0,
+        ))))
+        return DailyLogStatus(has_meal=has_meal, has_water=has_water)
+
     # nnkienn: khóa unique theo endpoint, dọn đăng ký đã hết phiên ở máy dùng chung trước khi lưu
     async def save(
         self, profile_id: UUID, endpoint: str, p256dh: str, auth: str,
@@ -115,18 +137,25 @@ class SQLPushStore:
             query = query.where(subscriptions.c.id != keep)
         await self.db.execute(query)
 
-    # nnkienn: chỉ quét các máy web được chọn và còn phiên
-    async def reminder_profiles(self) -> list[tuple[UUID, HealthProfile]]:
+    # nnkienn: chỉ quét các máy web được chọn và còn phiên cho cả nhắc tập lẫn nhắc cuối ngày
+    async def reminder_profiles(self) -> list[tuple[UUID, HealthProfile, ReminderOptions]]:
         rows = await self.db.execute(select(
-            prefs.c.profile_id, health_profiles.c.details,
+            prefs.c.profile_id, health_profiles.c.details, prefs.c.options,
         ).select_from(prefs.join(auth_sessions).join(
             health_profiles, health_profiles.c.profile_id == prefs.c.profile_id,
         )).where(
-            prefs.c.subscription_id.is_not(None), auth_sessions.c.revoked_at.is_(None),
+            prefs.c.subscription_id.is_not(None),
+            auth_sessions.c.revoked_at.is_(None),
             auth_sessions.c.expires_at > func.now(),
-            health_profiles.c.details["preferred_time"].as_string().is_not(None),
         ))
-        return [(key, health_schema.validate_python(value)) for key, value in rows]
+        return [
+            (
+                key,
+                health_schema.validate_python(value),
+                options_schema.validate_python(opts) if opts else ReminderState().options,
+            )
+            for key, value, opts in rows
+        ]
 
     # nnkienn: một đích duy nhất dù tài khoản đã đăng ký nhiều trình duyệt
     async def pending(self, profile_id: UUID, subscription_id: UUID) -> PushSubscription | None:
@@ -153,13 +182,19 @@ class SQLPushStore:
                 subscriptions.c.auth == subscription.auth,
             ))
         elif 200 <= status < 300:
-            values = {"last_day": message.day}
-            if message.story:
-                values.update(story_day=message.day, story_key=message.story)
-            await self.db.execute(update(prefs).where(
-                prefs.c.profile_id == profile_id,
-                (prefs.c.last_day.is_(None) | (prefs.c.last_day < message.day)),
-            ).values(**values))
-            await self.db.execute(update(subscriptions).where(
-                subscriptions.c.id == subscription.id,
-            ).values(last_sent_day=message.day))
+            if message.kind == "daily_checkin":
+                await self.db.execute(update(prefs).where(
+                    prefs.c.profile_id == profile_id,
+                    (prefs.c.last_checkin_day.is_(None) | (prefs.c.last_checkin_day < message.day)),
+                ).values(last_checkin_day=message.day))
+            else:
+                values = {"last_day": message.day}
+                if message.story:
+                    values.update(story_day=message.day, story_key=message.story)
+                await self.db.execute(update(prefs).where(
+                    prefs.c.profile_id == profile_id,
+                    (prefs.c.last_day.is_(None) | (prefs.c.last_day < message.day)),
+                ).values(**values))
+                await self.db.execute(update(subscriptions).where(
+                    subscriptions.c.id == subscription.id,
+                ).values(last_sent_day=message.day))

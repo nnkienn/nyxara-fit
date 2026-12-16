@@ -643,6 +643,38 @@
   width: 58%;
 }
 
+/* nnkienn: khối chọn giờ và xem trước lời hỏi thăm ăn uống cuối ngày dễ thương */
+.fit-checkin-detail {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem 1.1rem 1.15rem;
+  border-block-start: 1px solid var(--fit-surfaceBorder);
+}
+
+.fit-checkin-preview {
+  display: grid;
+  gap: .3rem;
+  padding: .8rem .95rem;
+  border-radius: 16px;
+  background: var(--fit-accent);
+  border: 1px solid var(--fit-accentOutline);
+}
+
+.fit-checkin-preview-label {
+  font-size: .74rem;
+  font-weight: 760;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--fit-accentText);
+}
+
+.fit-checkin-preview p {
+  margin: 0;
+  font-size: .86rem;
+  line-height: 1.5;
+  color: var(--fit-text);
+}
+
 /* nnkienn: trạng thái tablet và điện thoại tự xếp tầng không tràn ngang */
 @media (max-width: 720px) {
   .fit-reminder-focal {

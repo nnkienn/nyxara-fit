@@ -12,6 +12,7 @@ import { useLanguage } from "@/components/localization/language";
 import { useFitStyles } from "@/components/ui/primitives";
 import { useFitAppearance } from "@/components/ui/appearance";
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";
+import { refreshReminders } from "@/modules/notifications/services/sync";
 import { useNutritionStyles } from "../components/nutrition-summary";
 import { deletePhoto, readCatalog, type QueueEntry } from "../services/offline-store";
 import { quotaExceeded } from "@/modules/journal/services/quota";
@@ -609,6 +610,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
         setPhotoReviewId(undefined);
         setComposer(undefined);
         setMessage(copy.mealSaved);
+        refreshReminders();
         if (!simple) await load();
       } else {
         apiData(await nativeApi.DELETE("/meals/{meal_id}", { params }));
@@ -633,6 +635,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
       setWaterAmount("");
       setComposer(undefined);
       setMessage(t.dashboard.waterSaved);
+      refreshReminders();
       await load();
     });
   }

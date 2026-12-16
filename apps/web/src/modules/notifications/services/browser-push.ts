@@ -31,6 +31,13 @@ export async function browserSubscription() {
   return registration?.pushManager?.getSubscription() ?? null;
 }
 
+export const notificationsRefreshEvent = "fit:notifications-refresh";
+
+// nnkienn: báo chuông trên thanh đầu tải lại sau khi ghi bữa, uống nước hoặc đổi cài đặt
+export function notifyNotificationsChanged() {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(notificationsRefreshEvent));
+}
+
 // nnkienn: hủy đúng trình duyệt, giữ service worker phục vụ ngoại tuyến
 export async function clearBrowserPush(clearPending = false) {
   if (clearPending) localStorage.removeItem("fit.pending-disable");
@@ -38,8 +45,10 @@ export async function clearBrowserPush(clearPending = false) {
   if (subscription) await subscription.unsubscribe();
   if ("serviceWorker" in navigator) {
     const registration = await navigator.serviceWorker.getRegistration();
-    const shown = await registration?.getNotifications?.({ tag: "fit-workout" });
-    shown?.forEach(item => item.close());
+    for (const tag of ["fit-workout", "fit-daily-checkin"]) {
+      const shown = await registration?.getNotifications?.({ tag });
+      shown?.forEach(item => item.close());
+    }
   }
 }
 

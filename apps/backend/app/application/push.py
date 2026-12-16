@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Literal
 from uuid import UUID
@@ -12,10 +12,18 @@ from app.domain.health.profile import HealthProfile
 from app.domain.ports.health import HealthStore
 from app.domain.ports.push import PushStore, PushSubscription
 from app.domain.push import (
+    CHECKIN_COPY,
+    DAYTIME_CHECKIN_COPY,
+    CheckinMissing,
+    DailyLogStatus,
+    InboxItem,
+    NotificationDestination,
     PushSubscriptionStatus,
     ReminderOptions,
     ReminderState,
     WorkoutReminder,
+    checkin_missing,
+    daily_checkin_message,
     reminder_message,
 )
 
@@ -24,7 +32,7 @@ Action = Literal["enable_local", "save", "disable_device", "disable_all", "tomor
 Reason = Literal["disabled", "time", "quiet", "paused", "no_plan", "scheduled", "no_session"]
 
 
-# nnkienn: hợp đồng trả sẵn trạng thái, lịch và đích mở cho cả hai ứng dụng
+# nnkienn: hợp đồng trả sẵn trạng thái, lịch, nhắc cuối ngày, hộp chuông và đích mở
 @dataclass(frozen=True)
 class ReminderView:
     revision: int
@@ -38,8 +46,10 @@ class ReminderView:
     reason: Reason
     next_reminder: WorkoutReminder | None
     remaining: int
-    destination: Literal["home", "workout"]
+    destination: NotificationDestination
     public_key: str | None
+    next_checkin: WorkoutReminder | None = None
+    inbox: list[InboxItem] = field(default_factory=list)
 
 
 # nnkienn: cùng quy tắc xét lịch cho web, lịch cục bộ và bấm mở
@@ -71,6 +81,18 @@ async def eligible_dates(
     return profile, days
 
 
+# nnkienn: đổi chuỗi giờ địa phương HH:MM sang mốc UTC, bỏ qua giờ không tồn tại khi đổi DST
+def scheduled_clock_at(timezone: str, day: date, clock: str) -> datetime | None:
+    parts = clock.split(":")
+    if len(parts) != 2:
+        return None
+    hour, minute = int(parts[0]), int(parts[1])
+    zone = ZoneInfo(timezone)
+    local = datetime.combine(day, time(hour, minute), zone)
+    instant = local.astimezone(UTC)
+    return instant if instant.astimezone(zone) == local else None
+
+
 # nnkienn: loại giờ không tồn tại khi đổi giờ mùa hè và chỉ nhắc một lần khi trùng giờ
 def scheduled_at(profile: HealthProfile, day: date) -> datetime | None:
     if profile.preferred_time is None:
@@ -79,6 +101,87 @@ def scheduled_at(profile: HealthProfile, day: date) -> datetime | None:
     local = datetime.combine(day, profile.preferred_time, zone)
     instant = local.astimezone(UTC)
     return instant if instant.astimezone(zone) == local else None
+
+
+# nnkienn: lên lịch nhắc ăn uống cuối ngày, bỏ qua khi đã ghi đủ bữa ăn và nước
+def schedule_daily_checkin(
+    timezone: str, state: ReminderState, today: date, status: DailyLogStatus, now: datetime,
+    *, worker: bool = False,
+) -> tuple[date, datetime, CheckinMissing] | None:
+    if (not state.session_id or not state.options.daily_checkin
+            or state.options.quiet(state.options.daily_checkin_time)):
+        return None
+    candidates = [today] if worker else [today, today + timedelta(days=1)]
+    for day in candidates:
+        missing: CheckinMissing | None = checkin_missing(status) if day == today else "both"
+        if missing is None:
+            continue
+        at = scheduled_clock_at(timezone, day, state.options.daily_checkin_time)
+        if (not at
+                or (state.last_checkin_day and day <= state.last_checkin_day)
+                or (state.paused_until and at < state.paused_until)
+                or (state.expires_at and at >= state.expires_at)):
+            continue
+        if not state.mobile and state.local_checkin_day == day:
+            continue
+        if worker:
+            if at <= now < at + timedelta(minutes=5):
+                return day, at, missing
+        elif at > now:
+            return day, at, missing
+    return None
+
+
+# nnkienn: tổng hợp hộp chuông hôm nay từ dữ liệu ăn uống và lịch tập thật của hồ sơ
+def build_inbox(
+    profile: HealthProfile | None, days: list[date], state: ReminderState,
+    today: date, status: DailyLogStatus, now: datetime,
+) -> list[InboxItem]:
+    if profile is None:
+        return []
+    english = state.options.locale == "en"
+    items: list[InboxItem] = []
+    missing = checkin_missing(status)
+    if missing is not None:
+        checkin_at = scheduled_clock_at(profile.timezone, today, state.options.daily_checkin_time)
+        is_due = bool(checkin_at and now >= checkin_at)
+        destination: NotificationDestination = (
+            "journal_water" if missing == "water" else "journal_meal"
+        )
+        if is_due:
+            title, body = CHECKIN_COPY[missing][int(english)]
+        else:
+            title, template = DAYTIME_CHECKIN_COPY[missing][int(english)]
+            body = template.replace("{time}", state.options.daily_checkin_time)
+        items.append(InboxItem(
+            id=f"checkin:{today.isoformat()}:{missing}",
+            kind="daily_checkin",
+            title=title,
+            body=body,
+            destination=destination,
+            at=checkin_at if state.options.daily_checkin else None,
+            due=is_due,
+            missing=missing,
+        ))
+    if today in days:
+        workout_at = scheduled_at(profile, today)
+        workout_due = bool(workout_at and now >= workout_at)
+        title = "Today’s workout" if english else "Buổi tập hôm nay"
+        body = (
+            "Your planned workout is ready whenever you are."
+            if english else "Bạn có buổi tập trong lịch hôm nay, sẵn sàng lúc nào mình tập nhé!"
+        )
+        items.append(InboxItem(
+            id=f"workout:{today.isoformat()}",
+            kind="workout",
+            title=title,
+            body=body,
+            destination="workout",
+            at=workout_at,
+            due=workout_due,
+        ))
+    items.sort(key=lambda item: not item.due)
+    return items
 
 
 # nnkienn: áp dụng quyền tắt, khoảng yên tĩnh, giới hạn ngày và phiên trước khi chọn truyện
@@ -205,8 +308,11 @@ class PushService:
                     if state.local_at and state.session_id != actor.session_id:
                         # Máy cũ có thể ngoại tuyến. Không cấp lại lượt đã đặt trên máy đó.
                         state.settle(state.local_at)
+                    if state.local_checkin_at and state.session_id != actor.session_id:
+                        state.settle(state.local_checkin_at)
                     if action != "enable_local":
                         state.local_at = state.local_day = state.local_story = None
+                        state.local_checkin_at = state.local_checkin_day = None
                         state.paused_until = None
                     state.subscription_id = None
                     state.mobile = action == "enable_local"
@@ -235,24 +341,48 @@ class PushService:
                 day, at = upcoming[0]
                 total = await self.store.watered(profile_id, today)
                 message = reminder_message(state, at, day, total)
+            daily_status = (await self.store.daily_log_status(profile_id, today)
+                            if profile else DailyLogStatus(False, False))
+            checkin_slot = (schedule_daily_checkin(zone, state, today, daily_status, now)
+                            if profile else None)
+            checkin_msg = (daily_checkin_message(state, checkin_slot[1], checkin_slot[0],
+                                                 checkin_slot[2])
+                           if checkin_slot else None)
             if action == "sync" and mine and state.mobile:
                 state.local_at = message.at if message else None
                 state.local_day = message.day if message else None
                 state.local_story = message.story if message else None
+                state.local_checkin_at = checkin_msg.at if checkin_msg else None
+                state.local_checkin_day = checkin_msg.day if checkin_msg else None
                 await self.store.persist(profile_id, state)
-            destination = "home"
-            if mine and opened and today in days and profile:
-                due = scheduled_at(profile, today)
-                if (due and due <= now < due + timedelta(minutes=30)
-                        and (not state.paused_until or state.paused_until <= now)
-                        and reminder_message(state, due, today, 0).id == opened):
-                    destination = "workout"
+            destination: NotificationDestination = "home"
+            if mine and opened and profile:
+                if today in days:
+                    due = scheduled_at(profile, today)
+                    if (due and due <= now < due + timedelta(minutes=30)
+                            and (not state.paused_until or state.paused_until <= now)
+                            and reminder_message(state, due, today, 0).id == opened):
+                        destination = "workout"
+                if destination == "home":
+                    checkin_due = scheduled_clock_at(
+                        profile.timezone, today, state.options.daily_checkin_time,
+                    )
+                    missing = checkin_missing(daily_status)
+                    if (missing and checkin_due
+                            and checkin_due <= now < checkin_due + timedelta(minutes=30)
+                            and (not state.paused_until or state.paused_until <= now)
+                            and daily_checkin_message(
+                                state, checkin_due, today, missing,
+                            ).id == opened):
+                        destination = "journal_water" if missing == "water" else "journal_meal"
+            inbox = build_inbox(profile, days, state, today, daily_status, now)
             return ReminderView(
                 state.revision, bool(state.session_id), mine, state.device_name, state.options,
                 profile.preferred_time.strftime("%H:%M") if profile and profile.preferred_time
                 else None, zone,
                 state.paused_until if state.paused_until and state.paused_until > now else None,
                 reason, message, len(upcoming), destination, self.public_key,
+                checkin_msg, inbox,
             )
 
 
@@ -260,6 +390,17 @@ class PushService:
 def due_workout_day(profile: HealthProfile, now: datetime) -> date | None:
     today = now.astimezone(ZoneInfo(profile.timezone)).date()
     at = scheduled_at(profile, today)
+    return today if at and at <= now < at + timedelta(minutes=5) else None
+
+
+# nnkienn: chỉ khóa hồ sơ trong cửa sổ 5 phút quanh giờ nhắc ăn uống cuối ngày
+def due_checkin_day(
+    profile: HealthProfile, options: ReminderOptions, now: datetime,
+) -> date | None:
+    if not options.daily_checkin:
+        return None
+    today = now.astimezone(ZoneInfo(profile.timezone)).date()
+    at = scheduled_clock_at(profile.timezone, today, options.daily_checkin_time)
     return today if at and at <= now < at + timedelta(minutes=5) else None
 
 
@@ -287,4 +428,35 @@ async def pending_reminders(
         if subscription:
             total = await store.watered(profile_id, day)
             return reminder_message(state, at, day, total), subscription
+        return None
+
+
+# nnkienn: kiểm tra bữa ăn và nước cuối ngày trong giao dịch ngắn trước khi gửi Web Push
+async def pending_daily_checkin(
+    health: HealthStore, store: PushStore, profile_id: UUID, now: datetime,
+) -> tuple[WorkoutReminder, PushSubscription] | None:
+    async with health.transaction():
+        try:
+            await health.lock_profile(profile_id)
+        except NotFound:
+            return None
+        if await health.consent_version(profile_id) != HEALTH_CONSENT_VERSION:
+            return None
+        record = await health.health_profile(profile_id)
+        if record is None:
+            return None
+        profile, _ = record
+        state = await store.preferences(profile_id)
+        state.settle(now)
+        if not state.subscription_id or state.mobile or not state.options.daily_checkin:
+            return None
+        today = now.astimezone(ZoneInfo(profile.timezone)).date()
+        status = await store.daily_log_status(profile_id, today)
+        slot = schedule_daily_checkin(profile.timezone, state, today, status, now, worker=True)
+        if slot is None:
+            return None
+        day, at, missing = slot
+        subscription = await store.pending(profile_id, state.subscription_id)
+        if subscription:
+            return daily_checkin_message(state, at, day, missing), subscription
         return None

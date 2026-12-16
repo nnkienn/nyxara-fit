@@ -1,22 +1,25 @@
-const CACHE_NAME = "nyxara-fit-static-v5";
+const CACHE_NAME = "nyxara-fit-static-v6";
 
 // nnkienn: luôn gọi showNotification theo đúng quy định userVisibleOnly của Chrome và Safari
 self.addEventListener("push", (event) => {
   let title = "Nyxara Fit";
   let body = "Đến giờ tập rồi";
   let id;
+  let kind = "workout";
   try {
     if (event.data) {
       const payload = event.data.json();
       if (typeof payload?.title === "string" && payload.title) title = payload.title;
       if (typeof payload?.body === "string" && payload.body) body = payload.body;
       if (typeof payload?.id === "string" && payload.id) id = payload.id;
+      if (payload?.kind === "daily_checkin") kind = "daily_checkin";
     }
   } catch {
     // Giữ câu mặc định để không vi phạm yêu cầu userVisibleOnly khi payload lỗi.
   }
+  const tag = kind === "daily_checkin" ? "fit-daily-checkin" : "fit-workout";
   event.waitUntil(self.registration.showNotification(title, {
-    body, icon: "/icon-192.png", tag: "fit-workout", data: id ? { id } : {}, renotify: false,
+    body, icon: "/icon-192.png", badge: "/icon-192.png", tag, data: id ? { id } : {}, renotify: false,
   }));
 });
 
@@ -34,6 +37,8 @@ async function openReminder(id) {
       } else if (result.ok) {
         const view = await result.json();
         if (view.destination === "workout") path = "/app/workout";
+        else if (view.destination === "journal_meal") path = "/app/journal#meal-entry";
+        else if (view.destination === "journal_water") path = "/app/journal#water-entry";
         if (view.options?.locale === "en") prefix = "/en";
       }
     } catch {
@@ -44,7 +49,7 @@ async function openReminder(id) {
   const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
   const tab = clients.find(item => {
     const url = new URL(item.url);
-    return url.origin === self.location.origin && url.pathname.replace(/^\/en\//, "/") === path;
+    return url.origin === self.location.origin && (url.pathname.replace(/^\/en\//, "/") + url.hash) === path;
   });
   return tab ? tab.focus() : self.clients.openWindow(prefix + path);
 }

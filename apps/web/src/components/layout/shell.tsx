@@ -9,6 +9,7 @@ import { FitBrand } from "./fit-brand";
 import { NavIcon } from "./nav-icon";
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { MealCaptureButton } from "@/modules/journal/meal-capture";
+import { NotificationBell } from "@/modules/notifications/components/notification-bell";
 import fitMascot from "../../../../../packages/shared/assets/fit-mascot.png";
 
 const ExerciseQuestions = dynamic(() => import("@/modules/exercises/pages/exercise-questions").then(module => module.ExerciseQuestions));
@@ -84,6 +85,7 @@ export function Shell({ children, actions, simple = false, appChrome = false, na
               <NavIcon name="coach" />{t.coach.tab}</button>
           </nav>}
           {hasNavigation && <div className="fit-app-tools">
+            <NotificationBell />
             <Link className="secondary icon-button fit-app-settings" href="/account" aria-label={easy.settings} aria-current={navigation === "settings" ? "page" : undefined}>
               <NavIcon name="account" />
             </Link>

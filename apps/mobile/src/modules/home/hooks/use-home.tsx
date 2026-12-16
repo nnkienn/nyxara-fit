@@ -9,6 +9,7 @@ import { apiData,FitApiError,waterProgressData,type TodayMeals,type components }
 import { useFitAppearance,useThemeStyle } from "@/components/ui/appearance";
 import { apiUrl,nativeApi,nativeError,storedSession } from "@/client/api";
 import { logout } from "@/modules/auth/services/auth";
+import { refreshReminders } from "@/modules/notifications/services/sync";
 import { useLocalLock } from "@/modules/auth/components/local-lock";
 import { ButtonSurface,useFitStyles } from "@/components/ui/primitives";
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -206,6 +207,7 @@ export function useHome(training: boolean) {
       const updated = waterProgressData(result, t.dashboard.waterProgressError);
       pendingGlass.current = undefined;
       setOverview(current => current?.profile === id ? { ...current, water: updated } : current);
+      refreshReminders();
     } catch (failure) {
       setWaterError(nativeError(failure, t));
     } finally {

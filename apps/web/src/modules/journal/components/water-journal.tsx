@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { apiData, formatPlanDate, waterProgressData, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
+import { notifyNotificationsChanged } from "@/modules/notifications/services/browser-push";
 import { NavIcon, Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 
@@ -125,6 +126,7 @@ export function WaterJournal({ day, onChange }: { day: string; onChange: () => v
       setDeletingId(undefined);
       form?.reset();
       onChange();
+      notifyNotificationsChanged();
       // nnkienn: chỉ ăn mừng khi lần ghi này đưa tổng nước qua mục tiêu do backend tính
       const next = await load();
       const crossed = !reached && !!next && next.remaining_ml <= 0;

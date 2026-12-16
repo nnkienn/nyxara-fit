@@ -3351,6 +3351,31 @@ export interface components {
             /** License Url */
             license_url: string;
         };
+        /** InboxItem */
+        InboxItem: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "workout" | "daily_checkin";
+            /** Title */
+            title: string;
+            /** Body */
+            body: string;
+            /**
+             * Destination
+             * @enum {string}
+             */
+            destination: "home" | "workout" | "journal_meal" | "journal_water";
+            /** At */
+            at: string | null;
+            /** Due */
+            due: boolean;
+            /** Missing */
+            missing?: ("both" | "meal" | "water") | null;
+        };
         /** Ingredient */
         Ingredient: {
             /** Food Id */
@@ -4480,6 +4505,16 @@ export interface components {
              * @enum {string}
              */
             locale: "vi" | "en";
+            /**
+             * Daily Checkin
+             * @default true
+             */
+            daily_checkin?: boolean;
+            /**
+             * Daily Checkin Time
+             * @default 20:30
+             */
+            daily_checkin_time?: string;
         };
         /** ReminderOptions */
         ReminderOptions: {
@@ -4496,6 +4531,16 @@ export interface components {
              * @enum {string}
              */
             locale: "vi" | "en";
+            /**
+             * Daily Checkin
+             * @default true
+             */
+            daily_checkin?: boolean;
+            /**
+             * Daily Checkin Time
+             * @default 20:30
+             */
+            daily_checkin_time?: string;
         };
         /** ReminderView */
         ReminderView: {
@@ -4526,9 +4571,12 @@ export interface components {
              * Destination
              * @enum {string}
              */
-            destination: "home" | "workout";
+            destination: "home" | "workout" | "journal_meal" | "journal_water";
             /** Public Key */
             public_key: string | null;
+            next_checkin?: components["schemas"]["WorkoutReminder"] | null;
+            /** Inbox */
+            inbox?: components["schemas"]["InboxItem"][];
         };
         /** RepeatMealInput */
         RepeatMealInput: {
@@ -5392,6 +5440,18 @@ export interface components {
             body: string;
             /** Story */
             story: string | null;
+            /**
+             * Kind
+             * @default workout
+             * @enum {string}
+             */
+            kind?: "workout" | "daily_checkin";
+            /**
+             * Destination
+             * @default workout
+             * @enum {string}
+             */
+            destination?: "home" | "workout" | "journal_meal" | "journal_water";
         };
         /** WorkoutStepInput */
         WorkoutStepInput: {

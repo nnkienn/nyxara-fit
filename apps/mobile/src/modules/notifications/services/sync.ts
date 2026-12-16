@@ -4,6 +4,17 @@ import { nativeApiForProfile, storedSession } from "@/client/api";
 import { canNotify, pendingDisable, reconcileReminder } from "./device";
 
 let sequence = 0;
+const listeners = new Set<(view: ReminderView | undefined) => void>();
+
+// nnkienn: cho chuông trên thanh đầu nhận trạng thái mới nhất sau mỗi lần đồng bộ
+export function subscribeReminderView(listener: (view: ReminderView | undefined) => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+function publishReminderView(view: ReminderView | undefined) {
+  listeners.forEach(listener => listener(view));
+}
 
 // nnkienn: đồng bộ lệnh tắt trước khi nhận lịch mới, bỏ phản hồi của phiên cũ
 export async function syncReminder(): Promise<ReminderView | undefined> {
@@ -31,7 +42,9 @@ export async function syncReminder(): Promise<ReminderView | undefined> {
   const state = apiData(allowed ? await api.PATCH("/me/notification-preferences", { body: { action: "sync" } }) :
     await api.GET("/me/notification-preferences"));
   if (request === sequence && session.profile_id === (await storedSession())?.profile_id) {
-    await reconcileReminder(allowed && state.this_device ? state.next_reminder : null, !state.this_device);
+    const items = allowed && state.this_device ? [state.next_reminder, state.next_checkin] : [];
+    await reconcileReminder(items, !state.this_device);
+    publishReminderView(state);
   }
   return state;
 }

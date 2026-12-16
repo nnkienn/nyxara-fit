@@ -101,6 +101,9 @@ notification_preferences = Table(
     Column("local_at", DateTime(timezone=True)),
     Column("local_day", Date),
     Column("local_story", String(48)),
+    Column("last_checkin_day", Date),
+    Column("local_checkin_at", DateTime(timezone=True)),
+    Column("local_checkin_day", Date),
 )
 screenings = Table(
     "screenings",

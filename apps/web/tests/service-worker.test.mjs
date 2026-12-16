@@ -121,3 +121,28 @@ test("push fallback satisfies userVisibleOnly and click preserves English locale
   await done;
   assert.deepEqual(opened, ["/en/app/workout"]);
 });
+
+// nnkienn: nhắc ăn uống cuối ngày dùng tag riêng và mở đúng phần bữa ăn hoặc nước uống
+test("daily check-in push uses its own tag and routes to meal or water journal anchors", async () => {
+  const shown = [];
+  const opened = [];
+  let destination = "journal_meal";
+  const handlers = loadWorker("sw.js", {
+    registration: { showNotification: async (title, options) => { shown.push({ title, ...options }); } },
+    clients: { matchAll: async () => [], openWindow: path => opened.push(path) },
+  }, {}, async () => Response.json({ destination, options: { locale: "vi" } }));
+  let done;
+  const event = { waitUntil: task => { done = task; } };
+  handlers.get("push")({ ...event, data: { json: () => ({
+    id: "chk-1", kind: "daily_checkin", title: "Fit hỏi thăm cuối ngày nè", body: "Uống nước nha!",
+  }) } });
+  await done;
+  assert.equal(shown[0].tag, "fit-daily-checkin");
+  assert.equal(shown[0].badge, "/icon-192.png");
+
+  for (destination of ["journal_meal", "journal_water"]) {
+    handlers.get("notificationclick")({ ...event, notification: { data: { id: "chk-1" }, close() {} } });
+    await done;
+  }
+  assert.deepEqual(opened, ["/app/journal#meal-entry", "/app/journal#water-entry"]);
+});

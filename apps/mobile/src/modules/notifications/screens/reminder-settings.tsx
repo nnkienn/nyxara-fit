@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { AppState, Linking, StyleSheet, Switch, View } from "react-native";
 import {
-  apiData, reminderActions, reminderForm, reminderFormChanged, reminderInQuietHours,
-  reminderQuickTimes, reminderSummary, validReminder,
+  apiData, checkinInQuietHours, checkinQuickTimes, reminderActions, reminderForm,
+  reminderFormChanged, reminderInQuietHours, reminderQuickTimes, reminderSummary, validReminder,
   type FitTheme, type ReminderAction, type ReminderForm, type ReminderView,
 } from "@nyxara-fit/shared";
 import { nativeApi, nativeApiForProfile, nativeError } from "@/client/api";
@@ -96,6 +96,14 @@ const createReminderStyles = (theme: FitTheme) => StyleSheet.create({
   pauseBtn: { flex: 1, minWidth: 140 },
   saveNote: { fontSize: 14, fontWeight: "600", color: theme.muted },
   saveNoteDirty: { color: theme.accentText, fontWeight: "700" },
+  previewCard: {
+    padding: 12, gap: 4, borderRadius: 16,
+    backgroundColor: theme.accent, borderWidth: 1, borderColor: theme.accentOutline,
+  },
+  previewLabel: {
+    fontSize: 11, fontWeight: "700", letterSpacing: .5, textTransform: "uppercase", color: theme.accentText,
+  },
+  previewBody: { fontSize: 14, lineHeight: 20, color: theme.text },
 });
 
 // nnkienn: tùy chọn nhắc theo lịch tập, dùng chung trạng thái và lời kể với web
@@ -209,9 +217,9 @@ export default function ReminderSettings() {
   }
 
   // nnkienn: dùng hộp thoại chọn giờ 24h thay vì gõ tay trên Expo
-  function clock(key: "preferred_time" | "quiet_start" | "quiet_end", label: string, compact = false) {
+  function clock(key: "preferred_time" | "daily_checkin_time" | "quiet_start" | "quiet_end", label: string, compact = false) {
     if (!form) return null;
-    const fallback = key === "quiet_start" ? "22:00" : key === "quiet_end" ? "07:00" : "18:00";
+    const fallback = key === "quiet_start" ? "22:00" : key === "quiet_end" ? "07:00" : key === "daily_checkin_time" ? "20:30" : "18:00";
     return <View style={{ gap: 6 }}>
       <Text style={compact ? rStyles.fieldLabel : body}>{label}</Text>
       <TimePicker label={label} value={form[key] ?? ""} fallback={fallback}
@@ -258,6 +266,13 @@ export default function ReminderSettings() {
           </View>
           <Text style={body}>{copy.storyHint}</Text>
           <View style={styles.row}>
+            <Text style={body}>{copy.checkinToggle}</Text>
+            <Switch accessibilityLabel={copy.checkinToggle} value={form.daily_checkin ?? true} disabled={busy}
+              onValueChange={daily_checkin => setForm({ ...form, daily_checkin })} />
+          </View>
+          <Text style={body}>{copy.checkinHint}</Text>
+          {(form.daily_checkin ?? true) && clock("daily_checkin_time", copy.checkinTime)}
+          <View style={styles.row}>
             <Text style={body}>{copy.quiet}</Text>
             <Switch accessibilityLabel={copy.quiet} value={form.quiet_start !== null} disabled={busy}
               onValueChange={quiet => setForm({ ...form, quiet_start: quiet ? "22:00" : null, quiet_end: quiet ? "07:00" : null })} />
@@ -294,6 +309,7 @@ export default function ReminderSettings() {
     : "";
   const dirty = Boolean(view && form && reminderFormChanged(view, form));
   const quietConflict = Boolean(form && reminderInQuietHours(form));
+  const checkinQuietConflict = Boolean(form && checkinInQuietHours(form));
   const primaryAction: ReminderAction | undefined = actions.includes("enable") ? "enable"
     : actions.includes("save") ? "save" : undefined;
   const primaryTitle = !primaryAction || !view ? ""
@@ -370,6 +386,10 @@ export default function ReminderSettings() {
               <Text style={rStyles.factLabel}>{copy.next}</Text>
               <Text style={rStyles.factValue}>{formatReminderMoment(view.next_reminder.at, locale, view.timezone)}</Text>
             </View>}
+            {view.next_checkin && <View style={rStyles.fact}>
+              <Text style={rStyles.factLabel}>{copy.checkinNext}</Text>
+              <Text style={rStyles.factValue}>{formatReminderMoment(view.next_checkin.at, locale, view.timezone)}</Text>
+            </View>}
             {view.remaining > 0 && <View style={rStyles.fact}>
               <Text style={rStyles.factLabel}>{copy.remaining}</Text>
               <Text style={rStyles.factValue}>{view.remaining}</Text>
@@ -414,6 +434,43 @@ export default function ReminderSettings() {
               </ButtonSurface>;
             })}
           </View>
+        </View>
+      </View>
+
+      <View style={rStyles.group}>
+        <Text accessibilityRole="header" style={rStyles.sectionLabel}>{copy.checkinSection}</Text>
+        <View style={styles.panel}>
+          <View style={rStyles.switchRow}>
+            <View style={rStyles.switchCopy}>
+              <Text style={rStyles.fieldLabel}>{copy.checkinToggle}</Text>
+              <Text style={styles.muted}>{copy.checkinHint}</Text>
+            </View>
+            <Switch accessibilityLabel={copy.checkinToggle} value={form.daily_checkin ?? true} disabled={busy}
+              onValueChange={daily_checkin => setForm({ ...form, daily_checkin })} />
+          </View>
+          {(form.daily_checkin ?? true) && <View style={{ gap: 10 }}>
+            <View style={rStyles.fieldHead}>
+              <Text style={rStyles.fieldLabel}>{copy.checkinTime}</Text>
+              <Text style={rStyles.tzLabel}>{view.timezone}</Text>
+            </View>
+            <TimePicker label={copy.checkinTime} value={form.daily_checkin_time ?? "20:30"} fallback="20:30"
+              disabled={busy} onChange={daily_checkin_time => setForm({ ...form, daily_checkin_time })} />
+            <View style={rStyles.chipRow}>
+              {checkinQuickTimes.map(preset => {
+                const active = (form.daily_checkin_time ?? "20:30") === preset;
+                return <ButtonSurface key={preset} accessibilityLabel={preset} accessibilityState={{ selected: active }}
+                  disabled={busy} style={[rStyles.presetChip, active && rStyles.presetChipSelected]}
+                  onPress={() => setForm({ ...form, daily_checkin_time: preset })}>
+                  <Text style={[rStyles.presetText, active && rStyles.presetTextSelected]}>{preset}</Text>
+                </ButtonSurface>;
+              })}
+            </View>
+            <View style={rStyles.previewCard}>
+              <Text style={rStyles.previewLabel}>{copy.checkinPreviewLabel}</Text>
+              <Text style={rStyles.previewBody}>“{copy.checkinPreviewBody}”</Text>
+            </View>
+            {checkinQuietConflict && <Notice alert text={copy.checkinQuietOverlap} />}
+          </View>}
         </View>
       </View>
 

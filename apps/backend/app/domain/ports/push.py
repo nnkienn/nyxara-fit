@@ -4,7 +4,13 @@ from typing import Protocol
 from uuid import UUID
 
 from app.domain.health.profile import HealthProfile
-from app.domain.push import PushSubscriptionStatus, ReminderState, WorkoutReminder
+from app.domain.push import (
+    DailyLogStatus,
+    PushSubscriptionStatus,
+    ReminderOptions,
+    ReminderState,
+    WorkoutReminder,
+)
 
 
 # nnkienn: thông tin gửi chỉ được dùng trong worker
@@ -33,8 +39,8 @@ class PushStore(Protocol):
     # nnkienn: lưu máy nhận, phiên bản và lịch cục bộ
     async def persist(self, profile_id: UUID, state: ReminderState) -> None: ...
 
-    # nnkienn: đọc các hồ sơ có đăng ký và đã chọn giờ nhắc
-    async def reminder_profiles(self) -> list[tuple[UUID, HealthProfile]]: ...
+    # nnkienn: đọc các hồ sơ có đăng ký web đang hoạt động kèm tùy chọn nhắc
+    async def reminder_profiles(self) -> list[tuple[UUID, HealthProfile, ReminderOptions]]: ...
 
     # nnkienn: lấy đúng đích đã chọn
     async def pending(self, profile_id: UUID, subscription_id: UUID) -> PushSubscription | None: ...
@@ -47,3 +53,6 @@ class PushStore(Protocol):
 
     # nnkienn: tổng số lần tưới đến ngày hiện tại
     async def watered(self, profile_id: UUID, today: date) -> int: ...
+
+    # nnkienn: kiểm tra hôm nay hồ sơ đã ghi bữa xác nhận và nước uống chưa
+    async def daily_log_status(self, profile_id: UUID, today: date) -> DailyLogStatus: ...

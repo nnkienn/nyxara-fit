@@ -117,7 +117,7 @@ class SQLHealthStore:
         queries.update(
             notification_preferences=select(
                 reminders.options, reminders.paused_until, reminders.last_day,
-                reminders.story_day, reminders.story_key,
+                reminders.last_checkin_day, reminders.story_day, reminders.story_key,
             ).where(reminders.profile_id == profile_id),
             ai_questions=select(ai_questions).where(ai_questions.c.call_id.in_(
                 select(ai_calls.c.id).where(ai_calls.c.profile_id == profile_id),

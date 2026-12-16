@@ -12,6 +12,7 @@ import { useActivityReport,weekProgressText } from "@/modules/journal/use-activi
 import { useTodayWorkout } from "@/modules/workout/use-today-workout";
 import { NutritionSummary } from "@/modules/journal/components/nutrition-summary";
 import { HabitTreeCard, useHabitTree } from "./habit-tree";
+import { notifyNotificationsChanged } from "@/modules/notifications/services/browser-push";
 import "@/modules/journal/nutrition.css";
 
 const previewCount = 3;
@@ -58,6 +59,7 @@ export function useQuickWater(profileId: string) {
       }));
       pendingWater.current = undefined;
       setWaterSaved(true);
+      notifyNotificationsChanged();
       await loadWater();
     } catch (failure) {
       setWaterSaveError(errorText(failure, t.error));

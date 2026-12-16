@@ -61,7 +61,12 @@ class PushSubscriptionStatus:
     last_sent_day: date | None
 
 
-# nnkienn: lịch theo thứ và khoảng yên tĩnh theo múi giờ hồ sơ
+ReminderKind = Literal["workout", "daily_checkin"]
+CheckinMissing = Literal["both", "meal", "water"]
+NotificationDestination = Literal["home", "workout", "journal_meal", "journal_water"]
+
+
+# nnkienn: lịch theo thứ, nhắc cuối ngày và khoảng yên tĩnh theo múi giờ hồ sơ
 @dataclass(frozen=True)
 class ReminderOptions:
     weekdays: tuple[int, ...]
@@ -69,6 +74,8 @@ class ReminderOptions:
     quiet_start: str | None
     quiet_end: str | None
     locale: Literal["vi", "en"]
+    daily_checkin: bool = True
+    daily_checkin_time: str = "20:30"
 
     # nnkienn: khoảng yên tĩnh gồm giờ bắt đầu và có thể vắt qua nửa đêm
     def quiet(self, value: str) -> bool:
@@ -76,6 +83,13 @@ class ReminderOptions:
         if not start or not end:
             return False
         return start <= value < end if start < end else value >= start or value < end
+
+
+# nnkienn: trạng thái ghi bữa và nước trong ngày theo múi giờ hồ sơ
+@dataclass(frozen=True)
+class DailyLogStatus:
+    has_meal: bool
+    has_water: bool
 
 
 # nnkienn: định danh máy nhận và các lần nhắc gần nhất trong kho riêng
@@ -93,6 +107,9 @@ class ReminderState:
     local_at: datetime | None = None
     local_day: date | None = None
     local_story: str | None = None
+    last_checkin_day: date | None = None
+    local_checkin_at: datetime | None = None
+    local_checkin_day: date | None = None
     device_name: str | None = None
     expires_at: datetime | None = None
 
@@ -103,6 +120,11 @@ class ReminderState:
             if self.local_story and (not self.story_day or self.local_day >= self.story_day):
                 self.story_key, self.story_day = self.local_story, self.local_day
             self.local_at = self.local_day = self.local_story = None
+        if self.local_checkin_at and self.local_checkin_at <= now and self.local_checkin_day:
+            self.last_checkin_day = max(
+                self.last_checkin_day or date.min, self.local_checkin_day,
+            )
+            self.local_checkin_at = self.local_checkin_day = None
 
 
 # nnkienn: lời nhắc và mã mở duy nhất theo phiên, ngày và phiên bản
@@ -114,6 +136,21 @@ class WorkoutReminder:
     title: str
     body: str
     story: str | None
+    kind: ReminderKind = "workout"
+    destination: NotificationDestination = "workout"
+
+
+# nnkienn: mục hiển thị trong hộp chuông trên web và app, gom từ trạng thái thật trong ngày
+@dataclass(frozen=True)
+class InboxItem:
+    id: str
+    kind: ReminderKind
+    title: str
+    body: str
+    destination: NotificationDestination
+    at: datetime | None
+    due: bool
+    missing: CheckinMissing | None = None
 
 
 # nnkienn: mẫu viết sẵn theo 12 chương Vườn nhỏ, chỉ kể tình tiết đã mở
@@ -162,4 +199,106 @@ def reminder_message(
         body = STORY_LINES[garden.story_key][int(english)]
     assert state.session_id is not None
     return WorkoutReminder(uuid5(state.session_id, f"{state.revision}:{day}"), at, day,
-                           title, body, story)
+                           title, body, story, "workout", "workout")
+
+
+# nnkienn: mẫu nhắc cuối ngày dễ thương theo giọng Fit và Cây, không lộ số đo hay món ăn
+CHECKIN_COPY: dict[CheckinMissing, tuple[tuple[str, str], tuple[str, str]]] = {
+    "both": (
+        (
+            "Fit hỏi thăm cuối ngày nè",
+            "Hôm nay bụng có đói không nè? Bạn chưa ghi bữa ăn và chưa uống nước với Fit đó, "
+            "uống ngụm nước rồi ghé ghi nhẹ nhé!",
+        ),
+        (
+            "Fit’s gentle evening check-in",
+            "How’s your tummy today? You haven’t logged a meal or water yet — grab a sip and "
+            "drop a quick note with Fit!",
+        ),
+    ),
+    "meal": (
+        (
+            "Hôm nay bạn ăn gì ngon nè?",
+            "Sắp hết ngày rồi mà Fit chưa thấy bữa ăn nào của bạn. Ghi nhanh vài giây trước "
+            "khi nghỉ ngơi nhé!",
+        ),
+        (
+            "What tasty food did you have?",
+            "The day is winding down and Fit hasn’t seen a meal yet. Log a quick bite before "
+            "you rest!",
+        ),
+    ),
+    "water": (
+        (
+            "Cây nhỏ nhắc uống nước nè",
+            "Lá cây đang chờ nước tưới, bạn cũng nhớ uống thêm ly nước rồi ghi lại trước "
+            "khi đi ngủ nha!",
+        ),
+        (
+            "Little Tree’s water nudge",
+            "My leaves are thirsty and you might be too — have a glass of water and log it "
+            "before bed!",
+        ),
+    ),
+}
+
+# nnkienn: lời nhắn nhẹ ban ngày trong hộp chuông trước giờ nhắc cuối ngày
+DAYTIME_CHECKIN_COPY: dict[CheckinMissing, tuple[tuple[str, str], tuple[str, str]]] = {
+    "both": (
+        (
+            "Nhớ ăn đủ bữa và uống nước nha",
+            "Hôm nay bạn chưa ghi bữa ăn và nước uống. Fit sẽ nhắc nhẹ lúc {time} nếu bạn quên!",
+        ),
+        (
+            "Remember to eat & hydrate",
+            "No meal or water logged yet today. Fit will send a gentle nudge at {time} if needed!",
+        ),
+    ),
+    "meal": (
+        (
+            "Chưa thấy bữa ăn hôm nay nè",
+            "Ăn gì ngon nhớ kể Fit nghe nha. Fit sẽ nhắc nhẹ lúc {time} nếu bạn vẫn chưa ghi!",
+        ),
+        (
+            "No meals logged yet today",
+            "Tell Fit what you ate when you have a moment. Evening nudge is set for {time}!",
+        ),
+    ),
+    "water": (
+        (
+            "Cây nhỏ đang đợi bạn uống nước",
+            "Hôm nay bạn chưa ghi ly nước nào. Uống ngụm nước tươi tỉnh nhé, "
+            "Fit sẽ nhắc lúc {time}!",
+        ),
+        (
+            "Little Tree is waiting for water",
+            "You haven’t logged water yet today. Grab a refreshing sip — "
+            "evening nudge is at {time}!",
+        ),
+    ),
+}
+
+
+# nnkienn: phân loại phần còn thiếu trong ngày để chọn câu nhắc phù hợp
+def checkin_missing(status: DailyLogStatus) -> CheckinMissing | None:
+    if not status.has_meal and not status.has_water:
+        return "both"
+    if not status.has_meal:
+        return "meal"
+    if not status.has_water:
+        return "water"
+    return None
+
+
+# nnkienn: tạo lời nhắc cuối ngày dễ thương với đích mở đúng phần ăn hoặc nước
+def daily_checkin_message(
+    state: ReminderState, at: datetime, day: date, missing: CheckinMissing,
+) -> WorkoutReminder:
+    english = state.options.locale == "en"
+    title, body = CHECKIN_COPY[missing][int(english)]
+    destination: NotificationDestination = "journal_water" if missing == "water" else "journal_meal"
+    assert state.session_id is not None
+    return WorkoutReminder(
+        uuid5(state.session_id, f"checkin:{state.revision}:{day}"),
+        at, day, title, body, None, "daily_checkin", destination,
+    )

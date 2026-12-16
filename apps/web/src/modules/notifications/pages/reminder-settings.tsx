@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import {
-  apiData, reminderActions, reminderForm, reminderFormChanged, reminderInQuietHours,
-  reminderQuickTimes, reminderSummary, validReminder,
+  apiData, checkinInQuietHours, checkinQuickTimes, reminderActions, reminderForm,
+  reminderFormChanged, reminderInQuietHours, reminderQuickTimes, reminderSummary, validReminder,
   type ReminderAction, type ReminderForm, type ReminderView,
 } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
@@ -12,7 +12,7 @@ import { NavIcon, Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 import { SettingAction } from "@/modules/account/components/settings-layout";
 import { TimePicker } from "../components/time-picker";
-import { browserSubscription, clearBrowserPush, detectPushSupport, enableBrowserPush, flushPendingDisable } from "../services/browser-push";
+import { browserSubscription, clearBrowserPush, detectPushSupport, enableBrowserPush, flushPendingDisable, notifyNotificationsChanged } from "../services/browser-push";
 import "../reminders.css";
 
 // nnkienn: định dạng thời điểm nhắc hoặc tạm dừng theo đúng múi giờ của hồ sơ
@@ -110,6 +110,7 @@ export function ReminderSettings({ profile, simple }: { profile: string; simple:
         }
       }
       setNotice(copy.saved);
+      notifyNotificationsChanged();
       setAttempt(n => n + 1);
     } catch (failure) {
       setError(errorText(failure, t.error, t.offline));
@@ -160,6 +161,15 @@ export function ReminderSettings({ profile, simple }: { profile: string; simple:
           <label className="check"><input type="checkbox" checked={form.stories}
             onChange={event => setForm({ ...form, stories: event.target.checked })} />{copy.stories}</label>
           <p className="muted">{copy.storyHint}</p>
+          <label className="check"><input type="checkbox" checked={form.daily_checkin ?? true}
+            onChange={event => setForm({ ...form, daily_checkin: event.target.checked })} />{copy.checkinToggle}</label>
+          <p className="muted">{copy.checkinHint}</p>
+          {(form.daily_checkin ?? true) && <div className="flow">
+            <span>{copy.checkinTime}</span>
+            <TimePicker label={copy.checkinTime} value={form.daily_checkin_time ?? "20:30"}
+              fallback="20:30" disabled={busy} simple
+              onChange={daily_checkin_time => setForm({ ...form, daily_checkin_time })} />
+          </div>}
           <label className="check"><input type="checkbox" checked={form.quiet_start !== null}
             onChange={event => setForm({ ...form, quiet_start: event.target.checked ? "22:00" : null,
               quiet_end: event.target.checked ? "07:00" : null })} />{copy.quiet}</label>
@@ -209,6 +219,7 @@ export function ReminderSettings({ profile, simple }: { profile: string; simple:
 
   const dirty = Boolean(view && form && reminderFormChanged(view, form));
   const quietConflict = Boolean(form && reminderInQuietHours(form));
+  const checkinQuietConflict = Boolean(form && checkinInQuietHours(form));
   const primaryAction: ReminderAction | undefined = !view ? undefined
     : available.includes("enable") && (!view.this_device || needsReconnect) ? "enable"
     : available.includes("save") ? "save" : undefined;
@@ -261,6 +272,10 @@ export function ReminderSettings({ profile, simple }: { profile: string; simple:
             {view.next_reminder && <div className="fit-reminder-fact">
               <dt>{copy.next}</dt>
               <dd>{formatReminderMoment(view.next_reminder.at, locale, view.timezone)}</dd>
+            </div>}
+            {view.next_checkin && <div className="fit-reminder-fact">
+              <dt>{copy.checkinNext}</dt>
+              <dd>{formatReminderMoment(view.next_checkin.at, locale, view.timezone)}</dd>
             </div>}
             {view.remaining > 0 && <div className="fit-reminder-fact">
               <dt>{copy.remaining}</dt>
@@ -318,6 +333,51 @@ export function ReminderSettings({ profile, simple }: { profile: string; simple:
               </div>
             </fieldset>
           </fieldset>
+        </div>
+      </section>
+
+      <section className="fit-setting-group" aria-labelledby="fit-reminder-checkin-heading">
+        <h2 id="fit-reminder-checkin-heading">{copy.checkinSection}</h2>
+        <div className="fit-setting-list">
+          <div className="fit-setting-row">
+            <label className="fit-switch-row">
+              <span className="fit-setting-lead">
+                <span className="fit-setting-icon" data-tone="water" aria-hidden="true"><NavIcon name="water" /></span>
+                <span className="fit-setting-copy">
+                  <strong>{copy.checkinToggle}</strong>
+                  <small>{copy.checkinHint}</small>
+                </span>
+              </span>
+              <span className="fit-switch-control">
+                <input type="checkbox" role="switch" checked={form.daily_checkin ?? true} disabled={busy}
+                  onChange={event => setForm({ ...form, daily_checkin: event.target.checked })} />
+              </span>
+            </label>
+          </div>
+
+          {(form.daily_checkin ?? true) && <div className="fit-checkin-detail">
+            <div className="fit-reminder-time-block">
+              <div className="fit-reminder-field-head">
+                <label htmlFor="fit-checkin-time">{copy.checkinTime}</label>
+                <span className="fit-reminder-tz">{view.timezone}</span>
+              </div>
+              <div className="fit-reminder-time-row">
+                <TimePicker id="fit-checkin-time" label={copy.checkinTime}
+                  value={form.daily_checkin_time ?? "20:30"} fallback="20:30" disabled={busy}
+                  onChange={daily_checkin_time => setForm({ ...form, daily_checkin_time })} />
+                <div className="fit-time-presets" role="group" aria-label={copy.checkinQuickTimes}>
+                  {checkinQuickTimes.map(preset => <button key={preset} type="button" className="fit-time-chip"
+                    aria-pressed={(form.daily_checkin_time ?? "20:30") === preset}
+                    onClick={() => setForm({ ...form, daily_checkin_time: preset })}>{preset}</button>)}
+                </div>
+              </div>
+            </div>
+            <div className="fit-checkin-preview">
+              <span className="fit-checkin-preview-label">{copy.checkinPreviewLabel}</span>
+              <p>“{copy.checkinPreviewBody}”</p>
+            </div>
+            {checkinQuietConflict && <Notice status="alert">{copy.checkinQuietOverlap}</Notice>}
+          </div>}
         </div>
       </section>
 

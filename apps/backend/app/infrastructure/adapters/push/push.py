@@ -28,9 +28,10 @@ async def send_reminder(
               "exp": int((datetime.now(UTC) + timedelta(hours=1)).timestamp())}
     token = jwt.encode(claims, key, algorithm="ES256")
     payload = json.dumps({"title": message.title, "body": message.body,
-                          "id": str(message.id)},
+                          "id": str(message.id), "kind": message.kind},
                          ensure_ascii=False).encode()
     encrypted = WebPusher({"endpoint": endpoint, "keys": {"auth": auth, "p256dh": p256dh}})
+    topic = "fit-daily-checkin" if message.kind == "daily_checkin" else "fit-workout"
     response = await client.post(
         endpoint, content=encrypted.encode(payload)["body"], follow_redirects=False,
         headers={
@@ -39,7 +40,7 @@ async def send_reminder(
             "Urgency": "normal",
             "Content-Type": "application/octet-stream",
             "Content-Encoding": "aes128gcm",
-            "Topic": "fit-workout",
+            "Topic": topic,
         },
     )
     return response.status_code

@@ -196,3 +196,62 @@ async def test_shared_browser_stale_endpoint_and_410_cleanup(auth_case, monkeypa
         assert after.session_id is None and after.subscription_id is None
         assert after.revision == before.revision + 1
         assert await store.pending(profile_b, sub_b_id) is None
+
+
+# nnkienn: nhắc cuối ngày dễ thương theo trạng thái ăn/uống thật, tự ẩn khi đã ghi đủ
+@pytest.mark.anyio
+async def test_daily_checkin_inbox_open_and_skip_when_logged(auth_case, monday, monkeypatch):
+    from datetime import UTC, datetime
+
+    from app.infrastructure.adapters.meals.models import meal_logs
+    from app.infrastructure.adapters.tracking.models import water_logs
+
+    monkeypatch.setattr(push, "datetime", monday)
+    client, _, headers, url, _ = await make_plan(auth_case)
+    profile = UUID(url.split("/")[-1])
+    checkin_form = {**FORM, "daily_checkin": True, "daily_checkin_time": "20:30"}
+
+    res = await client.patch(URL, headers=headers, json={
+        "action": "enable_local", "revision": 0, "form": checkin_form,
+    })
+    assert res.status_code == 200, res.text
+    view = res.json()
+    assert view["next_checkin"] is not None
+    assert view["next_checkin"]["kind"] == "daily_checkin"
+    assert view["next_checkin"]["destination"] == "journal_meal"
+    checkin_items = [item for item in view["inbox"] if item["kind"] == "daily_checkin"]
+    assert len(checkin_items) == 1
+    assert checkin_items[0]["missing"] == "both"
+    assert checkin_items[0]["due"] is False
+
+    # Đến 20:35 giờ Việt Nam (13:35 UTC): lời nhắc cuối ngày trở thành due và mở đúng Nhật ký ăn.
+    monday.instant = datetime(2026, 12, 7, 13, 35, tzinfo=UTC)
+    evening = (await client.get(URL, headers=headers, params={
+        "opened": view["next_checkin"]["id"],
+    })).json()
+    assert evening["destination"] == "journal_meal"
+    evening_checkin = [item for item in evening["inbox"] if item["kind"] == "daily_checkin"][0]
+    assert evening_checkin["due"] is True
+    assert evening_checkin["missing"] == "both"
+
+    # Ghi 1 bữa xác nhận hôm nay -> chỉ còn thiếu nước, đích chuyển sang journal_water.
+    await auth_case[2].execute(insert(meal_logs).values(
+        id=uuid4(), profile_id=profile, day=MONDAY.date(),
+        created_at=MONDAY, confirmed_at=MONDAY, items=[], calories=500, macros={},
+    ))
+    water_only = (await client.get(URL, headers=headers, params={
+        "opened": view["next_checkin"]["id"],
+    })).json()
+    assert water_only["destination"] == "journal_water"
+    water_item = [item for item in water_only["inbox"] if item["kind"] == "daily_checkin"][0]
+    assert water_item["missing"] == "water"
+
+    # Ghi thêm nước -> không còn nhắc cuối ngày trong inbox, mở tin cũ về home.
+    await auth_case[2].execute(insert(water_logs).values(
+        id=uuid4(), profile_id=profile, day=MONDAY.date(), amount_ml=250, created_at=MONDAY,
+    ))
+    done = (await client.get(URL, headers=headers, params={
+        "opened": view["next_checkin"]["id"],
+    })).json()
+    assert done["destination"] == "home"
+    assert not [item for item in done["inbox"] if item["kind"] == "daily_checkin"]

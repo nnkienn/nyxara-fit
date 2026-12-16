@@ -20,7 +20,12 @@ export function useReminders() {
   }, [online]);
   useEffect(() => listenForReminder(id => {
     void nativeApi.GET("/me/notification-preferences", { params: { query: { opened: id } } })
-      .then(apiData).then(result => router.navigate(result.destination === "workout" ? "/workout" : "/"))
+      .then(apiData).then(result => {
+        if (result.destination === "workout") router.navigate("/workout");
+        else if (result.destination === "journal_meal") router.navigate({ pathname: "/journal", params: { entry: "meal" } });
+        else if (result.destination === "journal_water") router.navigate({ pathname: "/journal", params: { entry: "water" } });
+        else router.navigate("/");
+      })
       .catch(() => router.navigate("/"));
   }), []);
 }

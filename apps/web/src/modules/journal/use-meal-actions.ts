@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { apiData, mealWarningText, writeMeal, type MealItemDisplay, type components, type paths } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
+import { notifyNotificationsChanged } from "@/modules/notifications/services/browser-push";
 import { useConfirmation } from "@/components/layout/confirm-dialog";
 import { useFitCopy } from "@/i18n/copy";
 
@@ -49,7 +50,9 @@ export function useMealActions(simple = false) {
 
   // nnkienn: giữ nguyên câu nhập để backend nhận dạng và quyết định có tự lưu
   async function log(body: components["schemas"]["MealTextInput"]) {
-    return apiData(await browserApi.POST("/meals/log", { body }));
+    const saved = apiData(await browserApi.POST("/meals/log", { body }));
+    notifyNotificationsChanged();
+    return saved;
   }
 
   // nnkienn: tạo bản nháp tính sẵn sau khi người dùng chọn món
@@ -59,12 +62,16 @@ export function useMealActions(simple = false) {
 
   // nnkienn: xác nhận trên cùng mã bản nháp để có thể gửi lại
   async function confirm(meal_id: string, confirm_unusual?: true) {
-    return apiData(await browserApi.PUT("/meals/{meal_id}/confirmation", { params: { path: { meal_id }, query: { confirm_unusual } } }));
+    const saved = apiData(await browserApi.PUT("/meals/{meal_id}/confirmation", { params: { path: { meal_id }, query: { confirm_unusual } } }));
+    notifyNotificationsChanged();
+    return saved;
   }
 
   // nnkienn: hủy hoặc hoàn tác bằng mã bữa do API trả
   async function remove(meal_id: string) {
-    return apiData(await browserApi.DELETE("/meals/{meal_id}", { params: { path: { meal_id } } }));
+    const removed = apiData(await browserApi.DELETE("/meals/{meal_id}", { params: { path: { meal_id } } }));
+    notifyNotificationsChanged();
+    return removed;
   }
 
   return { busy, error, setError, run, write, confirmation, requestConfirmation, log, createDraft, confirm, remove };

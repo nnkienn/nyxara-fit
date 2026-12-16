@@ -37,6 +37,8 @@ class ReminderForm(BaseModel):
     quiet_end: Clock | None
     stories: bool
     locale: Literal["vi", "en"]
+    daily_checkin: bool = True
+    daily_checkin_time: Clock = "20:30"
 
     # nnkienn: chặn lịch mâu thuẫn ngay tại biên API
     @model_validator(mode="after")
@@ -50,8 +52,10 @@ class ReminderForm(BaseModel):
 
     # nnkienn: giờ nhắc thuộc hồ sơ, các tùy chọn còn lại thuộc lịch
     def options(self) -> ReminderOptions:
-        return ReminderOptions(tuple(sorted(self.weekdays)), self.stories, self.quiet_start,
-                               self.quiet_end, self.locale)
+        return ReminderOptions(
+            tuple(sorted(self.weekdays)), self.stories, self.quiet_start,
+            self.quiet_end, self.locale, self.daily_checkin, self.daily_checkin_time,
+        )
 
 
 # nnkienn: thay đổi theo phiên bản để thao tác cũ không tự bật lại

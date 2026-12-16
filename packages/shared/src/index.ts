@@ -27,6 +27,6 @@ export { treeApple, treeArt, treeBurst, treeCan, treeDone, treeDrops, treeViewBo
 export { habitTreeStripLine, habitTreeView, weeklyGardenView } from "./habit-tree-view";
 export { fitIcons, type FitIconName } from "./icons";
 export { reminderForm, validReminder, reminderSummary, reminderActions,
-  reminderFormChanged, reminderInQuietHours, reminderQuickTimes,
-  reminderHours, reminderMinutes, parseClock, formatClock, stepClockMinute,
-  type ReminderView, type ReminderForm, type ReminderAction } from "./reminders";
+  reminderFormChanged, reminderInQuietHours, checkinInQuietHours, reminderQuickTimes,
+  checkinQuickTimes, reminderHours, reminderMinutes, parseClock, formatClock, stepClockMinute,
+  type ReminderView, type ReminderForm, type ReminderAction, type InboxItem } from "./reminders";
