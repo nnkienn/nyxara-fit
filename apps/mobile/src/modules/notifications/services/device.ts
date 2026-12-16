@@ -14,18 +14,23 @@ Notifications.setNotificationHandler({
   }),
 });
 
+// nnkienn: luôn bảo đảm kênh Android tồn tại trước khi kiểm tra hoặc đặt lịch nhắc
+async function ensureChannel(label?: string) {
+  if (Platform?.OS !== "android") return true;
+  let channel = await Notifications.getNotificationChannelAsync(channelId);
+  if (label || !channel) {
+    channel = await Notifications.setNotificationChannelAsync(channelId, {
+      name: label ?? channel?.name ?? "Nhắc tập",
+      importance: Notifications.AndroidImportance.DEFAULT,
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
+    });
+  }
+  return channel?.importance !== Notifications.AndroidImportance.NONE;
+}
+
 // nnkienn: kiểm tra cả quyền ứng dụng và kênh nhắc tập
 export async function canNotify(requestWithLabel?: string) {
-  if (Platform.OS === "android") {
-    if (requestWithLabel) {
-      await Notifications.setNotificationChannelAsync(channelId, {
-        name: requestWithLabel, importance: Notifications.AndroidImportance.DEFAULT,
-        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
-      });
-    }
-    const channel = await Notifications.getNotificationChannelAsync(channelId);
-    if (channel?.importance === Notifications.AndroidImportance.NONE) return false;
-  }
+  if (!await ensureChannel(requestWithLabel)) return false;
   let permission = await Notifications.getPermissionsAsync();
   if (!permission.granted && permission.canAskAgain && requestWithLabel) {
     permission = await Notifications.requestPermissionsAsync({
@@ -53,7 +58,7 @@ export function reconcileReminder(message: ReminderView["next_reminder"], clearS
         if (item.request.identifier.startsWith(prefix)) await Notifications.dismissNotificationAsync(item.request.identifier);
       }
     }
-    if (message && id && at && !found && at > Date.now()) {
+    if (message && id && at && !found && at > Date.now() && await ensureChannel()) {
       await Notifications.scheduleNotificationAsync({
         identifier: id,
         content: { title: message.title, body: message.body, sound: false, data: { reminderId: message.id } },

@@ -51,7 +51,7 @@ async function transport(request: Request): Promise<Response> {
   if (response.ok && (path === "/api/auth/logout" || path === "/api/auth/delete-account" ||
     path.endsWith("/complete-delete") || path.endsWith("/withdraw-consent"))) {
     await import("@/modules/notifications/services/browser-push")
-      .then(module => module.clearBrowserPush()).catch(() => console.warn("Browser reminder cleanup failed"));
+      .then(module => module.clearBrowserPush(true)).catch(() => console.warn("Browser reminder cleanup failed"));
   }
   return response;
 }

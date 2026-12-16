@@ -57,11 +57,15 @@ async def eligible_dates(
     if screening is None or screening.result == "stop":
         return profile, []
     week = today - timedelta(days=today.weekday())
-    plan = await health.plan(profile_id, week, revision, screening)
-    if not plan:
+    next_week = week + timedelta(days=7)
+    plans = [item for item in (
+        await health.plan(profile_id, week, revision, screening),
+        await health.plan(profile_id, next_week, revision, screening),
+    ) if item]
+    if not plans:
         return profile, []
-    logged = await health.workout_days(profile_id, today, week + timedelta(days=6))
-    days = sorted({item.day for item in plan.sessions
+    logged = await health.workout_days(profile_id, today, next_week + timedelta(days=6))
+    days = sorted({item.day for plan in plans for item in plan.sessions
                    if item.day >= today and item.day not in logged
                    and any(exercise.exercise_id for exercise in item.items)})
     return profile, days

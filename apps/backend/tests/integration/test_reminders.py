@@ -127,3 +127,72 @@ async def test_reminder_transfer_and_withdraw(auth_case):
     assert withdrawn.status_code == 204
     assert not (await client.get(URL, headers=other)).json()["enabled"]
     assert not (await client.get(base + "/data", headers=owner)).json()["notification_preferences"]
+
+
+# nnkienn: dọn endpoint hết phiên ở máy dùng chung và xóa session khi push trả 410
+@pytest.mark.anyio
+async def test_shared_browser_stale_endpoint_and_410_cleanup(auth_case, monkeypatch):
+    from base64 import urlsafe_b64encode
+
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
+    from app.domain.push import WorkoutReminder
+
+    client, mail, conn = auth_case
+    vapid_key = ec.generate_private_key(ec.SECP256R1())
+    monkeypatch.setattr(client._transport.app.state, "vapid_key", vapid_key)
+    endpoint = f"https://fcm.googleapis.com/fcm/send/{uuid4().hex}"
+    browser_key = ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(
+        Encoding.X962, PublicFormat.UncompressedPoint,
+    )
+    keys = {
+        "p256dh": urlsafe_b64encode(browser_key).decode().rstrip("="),
+        "auth": urlsafe_b64encode(b"0123456789abcdef").decode().rstrip("="),
+    }
+
+    email_a, email_b = fake_email(), fake_email()
+    reg_a = await sign_up(client, email_a)
+    assert (await verify(client, reg_a, mail.code())).status_code == 204
+    sess_a = (await login(client, email_a)).json()
+    headers_a = bearer(sess_a)
+    await prepare_health(client, sess_a["profile_id"], headers_a)
+
+    reg_b = await sign_up(client, email_b)
+    assert (await verify(client, reg_b, mail.code())).status_code == 204
+    sess_b = (await login(client, email_b)).json()
+    headers_b = bearer(sess_b)
+    await prepare_health(client, sess_b["profile_id"], headers_b)
+
+    sub_a = await client.put("/push-subscriptions", headers=headers_a, json={
+        "endpoint": endpoint, "keys": keys, "revision": 0, "form": FORM,
+    })
+    assert sub_a.status_code == 200, sub_a.text
+
+    # Trong lúc phiên A còn sống, B không được chiếm cùng endpoint.
+    blocked = await client.put("/push-subscriptions", headers=headers_b, json={
+        "endpoint": endpoint, "keys": keys, "revision": 0, "form": FORM,
+    })
+    assert blocked.status_code == 409
+
+    # Khi phiên A đã đăng xuất, B dùng lại trình duyệt đăng ký thành công.
+    assert (await client.post("/auth/logout", headers=headers_a)).status_code == 204
+    sub_b = await client.put("/push-subscriptions", headers=headers_b, json={
+        "endpoint": endpoint, "keys": keys, "revision": 0, "form": FORM,
+    })
+    assert sub_b.status_code == 200, sub_b.text
+    sub_b_id = UUID(sub_b.json()["id"])
+
+    # Push service trả 410 -> dọn cả subscription lẫn session_id/subscription_id và tăng revision.
+    async with AsyncSession(conn, join_transaction_mode="create_savepoint") as db:
+        store = SQLPushStore(db)
+        profile_b = UUID(sess_b["profile_id"])
+        before = await store.preferences(profile_b)
+        pending = await store.pending(profile_b, sub_b_id)
+        assert pending is not None
+        msg = WorkoutReminder(uuid4(), MONDAY, MONDAY.date(), "Fit", "Tập nhé", None)
+        await store.delivery(profile_b, pending, msg, 410)
+        after = await store.preferences(profile_b)
+        assert after.session_id is None and after.subscription_id is None
+        assert after.revision == before.revision + 1
+        assert await store.pending(profile_b, sub_b_id) is None

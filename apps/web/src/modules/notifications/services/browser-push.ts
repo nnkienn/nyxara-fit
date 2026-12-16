@@ -1,5 +1,16 @@
-import { apiData, type ReminderForm } from "@nyxara-fit/shared";
+import { apiData, FitApiError, type ReminderForm } from "@nyxara-fit/shared";
 import { browserApi } from "@/client/api";
+
+// nnkienn: chuyển khóa VAPID base64url sang Uint8Array để tương thích Safari iOS và mọi trình duyệt
+export function decodeVapidKey(publicKey: string): Uint8Array<ArrayBuffer> {
+  const padded = publicKey + "=".repeat((4 - (publicKey.length % 4)) % 4);
+  const base64 = padded.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(base64);
+  const buffer = new ArrayBuffer(binary.length);
+  const bytes = new Uint8Array(buffer);
+  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
 
 // nnkienn: nhận diện Web Push theo pushSupport của Newway, kể cả iPad giả Mac
 export function detectPushSupport() {
@@ -21,7 +32,8 @@ export async function browserSubscription() {
 }
 
 // nnkienn: hủy đúng trình duyệt, giữ service worker phục vụ ngoại tuyến
-export async function clearBrowserPush() {
+export async function clearBrowserPush(clearPending = false) {
+  if (clearPending) localStorage.removeItem("fit.pending-disable");
   const subscription = await browserSubscription();
   if (subscription) await subscription.unsubscribe();
   if ("serviceWorker" in navigator) {
@@ -31,26 +43,50 @@ export async function clearBrowserPush() {
   }
 }
 
-// nnkienn: chỉ tạo đăng ký từ thao tác trực tiếp, dọn đăng ký dở khi API từ chối
+// nnkienn: gửi đăng ký trình duyệt lên máy chủ, kiểm đủ hai khóa mã hóa trước khi lưu
+async function registerSubscription(
+  subscription: PushSubscription,
+  revision: number,
+  form: ReminderForm,
+) {
+  const keys = subscription.toJSON().keys;
+  if (!keys?.p256dh || !keys.auth) throw new Error();
+  apiData(await browserApi.PUT("/push-subscriptions", {
+    body: { endpoint: subscription.endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth }, revision, form },
+  }));
+}
+
+// nnkienn: đợi service worker sẵn sàng, xoay endpoint khi xung đột máy dùng chung và dọn nếu API từ chối
 export async function enableBrowserPush(publicKey: string, revision: number, form: ReminderForm) {
   if (Notification.permission !== "granted" && await Notification.requestPermission() !== "granted") {
     return false;
   }
-  const worker = await navigator.serviceWorker.getRegistration();
-  if (!worker?.active) throw new Error();
+  const worker = await navigator.serviceWorker.ready;
+  if (!worker.pushManager) throw new Error();
+  const keyBytes = decodeVapidKey(publicKey);
   const existing = await worker.pushManager.getSubscription();
-  const subscription = existing ?? await worker.pushManager.subscribe({
-    userVisibleOnly: true, applicationServerKey: publicKey,
+  let subscription = existing ?? await worker.pushManager.subscribe({
+    userVisibleOnly: true, applicationServerKey: keyBytes,
   });
+  let created = !existing;
   try {
-    const keys = subscription.toJSON().keys;
-    if (!keys?.p256dh || !keys.auth) throw new Error();
-    apiData(await browserApi.PUT("/push-subscriptions", {
-      body: { endpoint: subscription.endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth }, revision, form },
-    }));
+    try {
+      await registerSubscription(subscription, revision, form);
+    } catch (failure) {
+      if (existing && failure instanceof FitApiError && failure.status === 409) {
+        await existing.unsubscribe();
+        subscription = await worker.pushManager.subscribe({
+          userVisibleOnly: true, applicationServerKey: keyBytes,
+        });
+        created = true;
+        await registerSubscription(subscription, revision, form);
+      } else {
+        throw failure;
+      }
+    }
     return true;
   } catch (failure) {
-    if (!existing) await subscription.unsubscribe();
+    if (created) await subscription.unsubscribe().catch(() => undefined);
     throw failure;
   }
 }

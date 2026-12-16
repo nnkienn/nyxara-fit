@@ -1,24 +1,41 @@
 const CACHE_NAME = "nyxara-fit-static-v4";
 
-// nnkienn: một thông báo hiển thị cho mỗi lượt, không để tên hồ sơ trên màn hình khóa
+// nnkienn: luôn gọi showNotification theo đúng quy định userVisibleOnly của Chrome và Safari
 self.addEventListener("push", (event) => {
-  if (!event.data) return;
-  const { title, body, id } = event.data.json();
+  let title = "Nyxara Fit";
+  let body = "Đến giờ tập rồi";
+  let id;
+  try {
+    if (event.data) {
+      const payload = event.data.json();
+      if (typeof payload?.title === "string" && payload.title) title = payload.title;
+      if (typeof payload?.body === "string" && payload.body) body = payload.body;
+      if (typeof payload?.id === "string" && payload.id) id = payload.id;
+    }
+  } catch {
+    // Giữ câu mặc định để không vi phạm yêu cầu userVisibleOnly khi payload lỗi.
+  }
   event.waitUntil(self.registration.showNotification(title, {
-    body, icon: "/icon-192.png", tag: "fit-workout", data: { id }, renotify: false,
+    body, icon: "/icon-192.png", tag: "fit-workout", data: id ? { id } : {}, renotify: false,
   }));
 });
 
-// nnkienn: dùng lại tab cùng nguồn như Newway, chỉ mở đích do API xác nhận
+// nnkienn: dùng lại tab cùng nguồn như Newway, chỉ mở đích và ngôn ngữ do API xác nhận
 async function openReminder(id) {
   let path = "/app";
+  let prefix = "";
   if (typeof id === "string") {
     try {
       const result = await fetch("/api/me/notification-preferences?opened=" + encodeURIComponent(id),
         { credentials: "same-origin", cache: "no-store" });
       // Trình duyệt có thể làm mới phiên qua khóa chung giữa các tab của Fit.
-      if (result.status === 401) path = "/app#reminder=" + encodeURIComponent(id);
-      if (result.ok && (await result.json()).destination === "workout") path = "/app/workout";
+      if (result.status === 401) {
+        path = "/app#reminder=" + encodeURIComponent(id);
+      } else if (result.ok) {
+        const view = await result.json();
+        if (view.destination === "workout") path = "/app/workout";
+        if (view.options?.locale === "en") prefix = "/en";
+      }
     } catch {
       // Máy đang ngoại tuyến vẫn mở được trang hướng dẫn kết nối.
       path = "/offline";
@@ -29,7 +46,7 @@ async function openReminder(id) {
     const url = new URL(item.url);
     return url.origin === self.location.origin && url.pathname.replace(/^\/en\//, "/") === path;
   });
-  return tab ? tab.focus() : self.clients.openWindow(path);
+  return tab ? tab.focus() : self.clients.openWindow(prefix + path);
 }
 
 // nnkienn: giữ worker sống đến khi hoàn tất xác minh và điều hướng

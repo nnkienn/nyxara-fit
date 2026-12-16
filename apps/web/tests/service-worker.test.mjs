@@ -100,3 +100,24 @@ test("reminder click reuses a matching Fit tab and rejects stale and external de
   }
   assert.deepEqual(events, ["focus", "/app", "/app", "/app#reminder=opaque"]);
 });
+
+// nnkienn: luôn gọi showNotification khi payload hỏng và giữ /en khi mở tab mới
+test("push fallback satisfies userVisibleOnly and click preserves English locale", async () => {
+  const shown = [];
+  const opened = [];
+  const handlers = loadWorker("sw.js", {
+    registration: { showNotification: async (title, options) => { shown.push({ title, ...options }); } },
+    clients: { matchAll: async () => [], openWindow: path => opened.push(path) },
+  }, {}, async () => Response.json({ destination: "workout", options: { locale: "en" } }));
+  let done;
+  const event = { waitUntil: task => { done = task; } };
+  handlers.get("push")({ ...event, data: { json: () => { throw new SyntaxError("bad json"); } } });
+  await done;
+  assert.equal(shown.length, 1);
+  assert.equal(shown[0].title, "Nyxara Fit");
+  assert.deepEqual(Object.keys(shown[0].data), []);
+
+  handlers.get("notificationclick")({ ...event, notification: { data: { id: "abc" }, close() {} } });
+  await done;
+  assert.deepEqual(opened, ["/en/app/workout"]);
+});

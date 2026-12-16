@@ -94,7 +94,7 @@ async def run_workout_reminders(now: datetime) -> int:
                 attempt = uuid4().hex
                 if not await redis.set(reservation, attempt, nx=True, ex=86400):
                     continue
-                ttl = min(120, int((message.at + timedelta(minutes=5) - now).total_seconds()))
+                ttl = min(1800, int((message.at + timedelta(minutes=30) - now).total_seconds()))
                 if ttl < 1:
                     continue
                 try:
@@ -109,8 +109,11 @@ async def run_workout_reminders(now: datetime) -> int:
                     await SQLPushStore(session).delivery(profile_id, subscription, message, status)
                 if 200 <= status < 300:
                     sent += 1
-                elif status in (0, 429) or status >= 500:
-                    await redis.eval(RELEASE_REMINDER, 1, reservation, attempt)
+                else:
+                    if status:
+                        logger.warning("workout_push_rejected status=%s", status)
+                    if status in (0, 429) or status >= 500:
+                        await redis.eval(RELEASE_REMINDER, 1, reservation, attempt)
     finally:
         await engine.dispose()
     return sent

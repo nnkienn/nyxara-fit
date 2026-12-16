@@ -3,7 +3,7 @@ from datetime import date
 from uuid import UUID, uuid4
 
 from pydantic import TypeAdapter
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, exists, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -74,10 +74,22 @@ class SQLPushStore:
         total, _, _ = await SQLTrackingStore(self.db).waterings(profile_id, today, today)
         return total
 
-    # nnkienn: khóa unique theo endpoint và không cho phiên khác chiếm đăng ký
+    # nnkienn: khóa unique theo endpoint, dọn đăng ký đã hết phiên ở máy dùng chung trước khi lưu
     async def save(
         self, profile_id: UUID, endpoint: str, p256dh: str, auth: str,
     ) -> PushSubscriptionStatus:
+        active_owner = exists(
+            select(1).select_from(prefs.join(auth_sessions)).where(
+                prefs.c.subscription_id == subscriptions.c.id,
+                auth_sessions.c.revoked_at.is_(None),
+                auth_sessions.c.expires_at > func.now(),
+            )
+        )
+        await self.db.execute(delete(subscriptions).where(
+            subscriptions.c.endpoint == endpoint,
+            subscriptions.c.profile_id != profile_id,
+            ~active_owner,
+        ))
         keys = {"p256dh": p256dh, "auth": auth}
         statement = insert(subscriptions).values(
             id=uuid4(), profile_id=profile_id, endpoint=endpoint, **keys,
@@ -125,12 +137,16 @@ class SQLPushStore:
                 subscriptions.c.id == subscription_id))).one_or_none()
         return PushSubscription(*row) if row else None
 
-    # nnkienn: ghi dấu trên hồ sơ để chuyển máy không nhận lại cùng ngày
+    # nnkienn: ghi dấu trên hồ sơ và dọn trạng thái thiết bị khi đăng ký Web Push đã hết hạn
     async def delivery(
         self, profile_id: UUID, subscription: PushSubscription,
         message: WorkoutReminder, status: int,
     ) -> None:
         if status in (404, 410):
+            await self.db.execute(update(prefs).where(
+                prefs.c.profile_id == profile_id,
+                prefs.c.subscription_id == subscription.id,
+            ).values(session_id=None, subscription_id=None, revision=prefs.c.revision + 1))
             await self.db.execute(delete(subscriptions).where(
                 subscriptions.c.id == subscription.id,
                 subscriptions.c.p256dh == subscription.p256dh,

@@ -33,7 +33,13 @@ async def send_reminder(
     encrypted = WebPusher({"endpoint": endpoint, "keys": {"auth": auth, "p256dh": p256dh}})
     response = await client.post(
         endpoint, content=encrypted.encode(payload)["body"], follow_redirects=False,
-        headers={"Authorization": f"vapid t={token}, k={public_push_key(key)}",
-                 "TTL": str(ttl), "Content-Encoding": "aes128gcm", "Topic": "fit-workout"},
+        headers={
+            "Authorization": f"vapid t={token}, k={public_push_key(key)}",
+            "TTL": str(ttl),
+            "Urgency": "normal",
+            "Content-Type": "application/octet-stream",
+            "Content-Encoding": "aes128gcm",
+            "Topic": "fit-workout",
+        },
     )
     return response.status_code
