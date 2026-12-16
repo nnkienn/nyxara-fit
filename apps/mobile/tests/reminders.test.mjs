@@ -3,7 +3,10 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
-import { reminderActions, reminderForm, validReminder } from "../../../packages/shared/src/reminders.ts";
+import {
+  formatClock, parseClock, reminderActions, reminderForm, reminderFormChanged,
+  reminderInQuietHours, stepClockMinute, validReminder,
+} from "../../../packages/shared/src/reminders.ts";
 
 // nnkienn: kiểm tra biểu mẫu và nút tắt khi chuyển máy
 test("reminder form preserves off, pause and optional stories", () => {
@@ -16,6 +19,18 @@ test("reminder form preserves off, pause and optional stories", () => {
   assert.equal(validReminder({ ...form, weekdays: [] }), false);
   assert.equal(validReminder({ ...form, quiet_end: "22:00" }), false);
   assert.equal(validReminder({ ...form, preferred_time: "25:00" }), false);
+  assert.equal(reminderFormChanged(state, form), false);
+  assert.equal(reminderFormChanged(state, { ...form, preferred_time: "19:00" }), true);
+  assert.equal(reminderFormChanged(state, { ...form, weekdays: [1, 3] }), true);
+  assert.equal(reminderInQuietHours(form), false);
+  assert.equal(reminderInQuietHours({ ...form, preferred_time: "23:15" }), true);
+  assert.equal(reminderInQuietHours({ ...form, preferred_time: "06:30" }), true);
+  assert.equal(reminderInQuietHours({ ...form, preferred_time: "13:00", quiet_start: "12:00", quiet_end: "14:00" }), true);
+  assert.deepEqual(parseClock("07:05"), { hour: 7, minute: 5 });
+  assert.deepEqual(parseClock("", "22:00"), { hour: 22, minute: 0 });
+  assert.equal(formatClock(6, 5), "06:05");
+  assert.deepEqual(stepClockMinute(23, 59, 1), { hour: 0, minute: 0 });
+  assert.deepEqual(stepClockMinute(0, 0, -1), { hour: 23, minute: 59 });
 });
 
 // nnkienn: kiểm tra adapter Expo với lịch hệ điều hành trong bộ nhớ

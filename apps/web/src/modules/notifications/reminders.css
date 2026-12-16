@@ -1,0 +1,728 @@
+/* nnkienn: bố cục trang Cài đặt Thông báo theo hệ màu Bình minh và khung Cài đặt chuẩn */
+.fit-reminder-page {
+  display: grid;
+  gap: 1.5rem;
+  min-width: 0;
+}
+
+.fit-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* nnkienn: thẻ trạng thái chính, chỉ dùng dải Bình minh khi nhắc tập đang hoạt động trên máy này */
+.fit-reminder-hero {
+  display: grid;
+  gap: 1.15rem;
+  min-width: 0;
+  padding: 1.25rem;
+  border-radius: 24px;
+  background: var(--fit-surface);
+  border: 1px solid var(--panel-edge);
+  box-shadow: var(--panel-shadow);
+}
+.fit-reminder-hero[data-state="active"] {
+  background: var(--gradient-dawn);
+  border-color: var(--fit-accentOutline);
+}
+
+.fit-reminder-hero-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .75rem 1rem;
+}
+.fit-reminder-hero-title {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  min-width: 0;
+  flex: 1 1 13rem;
+}
+.fit-reminder-hero-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 14px;
+  background: var(--fit-background);
+  border: 1px solid var(--fit-border);
+  color: var(--fit-primaryStrong);
+}
+.fit-reminder-hero[data-state="active"] .fit-reminder-hero-icon {
+  background: var(--fit-surface);
+  border-color: var(--fit-accentOutline);
+  color: var(--fit-primary);
+}
+.fit-reminder-hero[data-state="other"] .fit-reminder-hero-icon,
+.fit-reminder-hero[data-state="paused"] .fit-reminder-hero-icon {
+  background: var(--fit-waterSurface);
+  border-color: var(--fit-waterSoft);
+  color: var(--fit-waterStrong);
+}
+.fit-reminder-hero[data-state="attention"] .fit-reminder-hero-icon {
+  background: var(--fit-dangerSurface);
+  border-color: transparent;
+  color: var(--fit-danger);
+}
+.fit-reminder-hero-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.fit-reminder-hero-copy {
+  display: grid;
+  gap: .18rem;
+  min-width: 0;
+}
+.fit-reminder-hero-copy h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 740;
+  line-height: 1.25;
+  color: var(--fit-text);
+}
+.fit-reminder-hero-copy p {
+  margin: 0;
+  font-size: .88rem;
+  line-height: 1.45;
+  color: var(--fit-muted);
+}
+
+/* nnkienn: nhãn trạng thái thật, luôn đi kèm chữ và chấm tĩnh đánh dấu trạng thái */
+.fit-reminder-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .3rem .75rem;
+  border-radius: var(--radius-pill);
+  background: var(--fit-background);
+  border: 1px solid var(--fit-border);
+  color: var(--fit-muted);
+  font-size: .8rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.fit-reminder-badge-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+.fit-reminder-badge[data-tone="active"] {
+  background: var(--fit-surface);
+  border-color: var(--fit-accentOutline);
+  color: var(--fit-accentText);
+}
+.fit-reminder-badge[data-tone="water"] {
+  background: var(--fit-waterSurface);
+  border-color: var(--fit-waterSoft);
+  color: var(--fit-waterStrong);
+}
+.fit-reminder-badge[data-tone="danger"] {
+  background: var(--fit-dangerSurface);
+  border-color: transparent;
+  color: var(--fit-danger);
+}
+
+/* nnkienn: điểm nhấn giờ nhắc và lưới thông tin thực từ hồ sơ */
+.fit-reminder-focal {
+  display: grid;
+  grid-template-columns: minmax(10rem, auto) minmax(0, 1fr);
+  gap: 1rem 1.5rem;
+  align-items: center;
+  padding: 1rem 1.15rem;
+  border-radius: 18px;
+  background: var(--fit-surface);
+  border: 1px solid var(--fit-border);
+}
+.fit-reminder-hero[data-state="active"] .fit-reminder-focal {
+  border-color: color-mix(in srgb, var(--fit-accentOutline) 75%, var(--fit-border));
+}
+.fit-reminder-clock-summary {
+  display: grid;
+  gap: .2rem;
+  min-width: 0;
+}
+.fit-reminder-clock-value {
+  font-family: var(--font-display);
+  font-size: clamp(1.85rem, 4.5vw, 2.4rem);
+  font-weight: 760;
+  line-height: 1.05;
+  letter-spacing: -.03em;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--fit-text);
+}
+.fit-reminder-clock-meta {
+  font-size: .82rem;
+  font-weight: 620;
+  color: var(--fit-muted);
+}
+
+.fit-reminder-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: .75rem 1rem;
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  border-inline-start: 1px solid var(--fit-border);
+  min-width: 0;
+}
+.fit-reminder-fact {
+  display: grid;
+  gap: .15rem;
+  min-width: 0;
+}
+.fit-reminder-fact dt {
+  font-size: .78rem;
+  font-weight: 650;
+  color: var(--fit-muted);
+}
+.fit-reminder-fact dd {
+  margin: 0;
+  font-size: .9rem;
+  font-weight: 700;
+  color: var(--fit-text);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.fit-reminder-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem;
+}
+
+/* nnkienn: khối chỉnh lịch nhắc có đồng hồ lớn, mốc chọn nhanh và lưới 7 ngày */
+.fit-reminder-fieldset {
+  display: grid;
+  gap: 1.35rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.fit-reminder-time-block {
+  display: grid;
+  gap: .75rem;
+  min-width: 0;
+}
+.fit-reminder-field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .35rem .75rem;
+}
+.fit-reminder-field-head label,
+.fit-reminder-days-fieldset > legend {
+  font-size: .94rem;
+  font-weight: 720;
+  color: var(--fit-text);
+}
+.fit-reminder-tz {
+  font-size: .8rem;
+  font-weight: 600;
+  color: var(--fit-muted);
+}
+.fit-reminder-time-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+.fit-time-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  width: min(100%, 11.5rem);
+  min-height: 52px;
+  padding: .5rem .95rem;
+  border-radius: 15px;
+  border: 1.5px solid var(--fit-inputBorder);
+  background: var(--fit-background);
+  color: var(--fit-text);
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 720;
+  font-variant-numeric: tabular-nums lining-nums;
+  cursor: pointer;
+}
+.fit-time-trigger[data-compact] {
+  width: 100%;
+  min-height: 46px;
+  padding: .45rem .85rem;
+  border-radius: 12px;
+  background: var(--fit-surface);
+  font-size: 1.05rem;
+}
+.fit-time-trigger[data-simple] {
+  width: min(100%, 14rem);
+  min-height: 58px;
+  font-size: 1.5rem;
+}
+.fit-time-trigger-value {
+  letter-spacing: -.01em;
+}
+.fit-time-trigger-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--fit-muted);
+  flex: none;
+}
+.fit-time-trigger-icon svg {
+  width: 19px;
+  height: 19px;
+}
+.fit-time-trigger:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+/* nnkienn: popup chọn giờ 24h ở top-layer, desktop căn giữa và mobile dạng bottom sheet */
+.fit-time-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(calc(100% - 2rem), 23.5rem);
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--panel-edge);
+  border-radius: 24px;
+  background: var(--fit-surface);
+  color: var(--fit-text);
+  box-shadow: var(--shadow-floating);
+}
+.fit-time-dialog::backdrop {
+  background: color-mix(in srgb, var(--fit-ink) 52%, transparent);
+}
+.fit-time-dialog-inner {
+  display: grid;
+  gap: 1rem;
+  padding: 1.15rem;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+.fit-time-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+}
+.fit-time-dialog-head h2 {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 740;
+  color: var(--fit-text);
+}
+.fit-time-close {
+  --button-border: var(--fit-border);
+  --button-fill: var(--fit-background);
+  --button-text: var(--fit-text);
+}
+.fit-time-preview {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .75rem;
+  padding: .75rem .9rem;
+  border-radius: 18px;
+  background: var(--fit-background);
+  border: 1px solid var(--fit-border);
+}
+.fit-time-readout {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: .18rem;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 6vw, 2.55rem);
+  font-weight: 760;
+  line-height: 1;
+  letter-spacing: -.03em;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--fit-text);
+}
+.fit-time-colon {
+  color: var(--fit-primary);
+}
+.fit-time-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 44px;
+  padding-inline: .6rem;
+  border-radius: 12px;
+  border: 1.5px solid color-mix(in srgb, var(--fit-inputBorder) 65%, var(--fit-border));
+  background: var(--fit-surface);
+  color: var(--fit-text);
+  font-family: var(--font-display);
+  font-size: .88rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.fit-time-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+}
+.fit-time-col {
+  display: grid;
+  gap: .45rem;
+  min-width: 0;
+}
+.fit-time-col-label {
+  font-size: .78rem;
+  font-weight: 740;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--fit-muted);
+}
+.fit-time-list {
+  display: grid;
+  gap: .3rem;
+  height: 14.5rem;
+  padding: .35rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y proximity;
+  border-radius: 16px;
+  background: var(--fit-background);
+  border: 1px solid var(--fit-border);
+}
+.fit-time-option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  padding: .4rem;
+  border-radius: 11px;
+  border: 1.5px solid transparent;
+  background: transparent;
+  color: var(--fit-text);
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 660;
+  font-variant-numeric: tabular-nums;
+  scroll-snap-align: center;
+  cursor: pointer;
+}
+.fit-time-option[aria-pressed="true"] {
+  border-color: var(--fit-primary);
+  background: var(--fit-accent);
+  color: var(--fit-accentText);
+  font-weight: 760;
+}
+.fit-time-dialog-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .65rem;
+  padding-top: .2rem;
+}
+.fit-time-dialog-actions > button {
+  width: 100%;
+  min-height: 48px;
+}
+
+.fit-time-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.fit-time-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 64px;
+  min-height: 44px;
+  padding: .4rem .8rem;
+  border-radius: 12px;
+  border: 1.5px solid color-mix(in srgb, var(--fit-inputBorder) 65%, var(--fit-border));
+  background: var(--fit-background);
+  color: var(--fit-text);
+  font-family: var(--font-display);
+  font-size: .9rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.fit-time-chip[aria-pressed="true"] {
+  border-color: var(--fit-primary);
+  background: var(--fit-accent);
+  color: var(--fit-accentText);
+  font-weight: 740;
+}
+
+/* nnkienn: chọn 7 ngày trong tuần bằng checkbox thật, chạm thoải mái trên điện thoại */
+.fit-reminder-days-fieldset {
+  display: grid;
+  gap: .75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.fit-weekday-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: .45rem;
+}
+.fit-weekday-pill {
+  position: relative;
+  display: grid;
+  place-items: center;
+  gap: .15rem;
+  min-width: 44px;
+  min-height: 52px;
+  padding: .45rem .25rem;
+  border-radius: 14px;
+  border: 1.5px solid color-mix(in srgb, var(--fit-inputBorder) 65%, var(--fit-border));
+  background: var(--fit-background);
+  color: var(--fit-muted);
+  font-family: var(--font-display);
+  font-size: .9rem;
+  font-weight: 680;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+}
+.fit-weekday-pill:has(:checked) {
+  border-color: var(--fit-primary);
+  background: var(--fit-accent);
+  color: var(--fit-accentText);
+  font-weight: 760;
+}
+.fit-weekday-pill:has(:focus-visible) {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.fit-weekday-pill:has(:disabled) {
+  opacity: .55;
+  cursor: not-allowed;
+}
+.fit-weekday-mark {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: transparent;
+}
+.fit-weekday-pill:has(:checked) .fit-weekday-mark {
+  background: var(--fit-primary);
+}
+
+/* nnkienn: khung giờ yên tĩnh mở rộng trong danh sách tùy chọn */
+.fit-quiet-range {
+  display: grid;
+  gap: .75rem;
+  padding: .95rem 1.15rem 1.1rem;
+  background: var(--fit-background);
+}
+.fit-quiet-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+}
+.fit-quiet-field {
+  display: grid;
+  gap: .35rem;
+  min-width: 0;
+}
+.fit-quiet-field label {
+  font-size: .82rem;
+  font-weight: 680;
+  color: var(--fit-muted);
+}
+
+/* nnkienn: thanh lưu chính đặt ngay sau toàn bộ biểu mẫu lịch và tùy chọn */
+.fit-reminder-savebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .75rem 1rem;
+  padding: .9rem 1.15rem;
+  border-radius: 20px;
+  background: var(--fit-surface);
+  border: 1px solid var(--panel-edge);
+  box-shadow: var(--panel-shadow);
+}
+.fit-reminder-savebar-note {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin: 0;
+  font-size: .86rem;
+  font-weight: 620;
+  color: var(--fit-muted);
+}
+.fit-reminder-savebar-note[data-dirty] {
+  color: var(--fit-accentText);
+  font-weight: 700;
+}
+.fit-reminder-submit {
+  min-height: 48px;
+  padding-inline: 1.35rem;
+}
+
+/* nnkienn: nhóm tạm dừng nhanh và hàng tắt tách bạch ở cuối */
+.fit-reminder-pause-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .65rem;
+}
+.fit-pause-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55rem;
+  width: 100%;
+  min-height: 52px;
+  padding: .65rem 1rem;
+  border-radius: 16px;
+  border: 1.5px solid color-mix(in srgb, var(--fit-inputBorder) 65%, var(--fit-border));
+  background: var(--fit-surface);
+  color: var(--fit-text);
+  font-size: .9rem;
+  font-weight: 680;
+  box-shadow: var(--panel-shadow);
+  cursor: pointer;
+}
+.fit-pause-btn svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--fit-waterStrong);
+}
+.fit-pause-btn:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* nnkienn: trạng thái tải tĩnh giữ chiều cao, không gây nhảy bố cục */
+.fit-reminder-loading {
+  display: grid;
+  gap: .9rem;
+  padding: 1.25rem;
+  border-radius: 22px;
+  background: var(--fit-surface);
+  border: 1px solid var(--panel-edge);
+  box-shadow: var(--panel-shadow);
+}
+.fit-reminder-loading p {
+  margin: 0;
+  font-size: .92rem;
+  font-weight: 650;
+  color: var(--fit-muted);
+}
+.fit-reminder-loading-bar {
+  height: 14px;
+  border-radius: 999px;
+  background: var(--fit-track);
+}
+.fit-reminder-loading-bar[data-short] {
+  width: 58%;
+}
+
+/* nnkienn: trạng thái tablet và điện thoại tự xếp tầng không tràn ngang */
+@media (max-width: 720px) {
+  .fit-reminder-focal {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .9rem;
+  }
+  .fit-reminder-facts {
+    padding-inline-start: 0;
+    padding-block-start: .85rem;
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--fit-border);
+  }
+}
+
+@media (max-width: 560px) {
+  .fit-reminder-hero {
+    padding: 1rem;
+    border-radius: 20px;
+  }
+  .fit-reminder-focal {
+    padding: .9rem;
+  }
+  .fit-time-trigger {
+    width: 100%;
+  }
+  .fit-time-dialog {
+    inset: auto 0 0 0;
+    margin: 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: 88dvh;
+    border-radius: 24px 24px 0 0;
+    border-bottom: 0;
+  }
+  .fit-time-dialog-inner {
+    padding-bottom: max(1.15rem, env(safe-area-inset-bottom));
+  }
+  .fit-time-list {
+    height: 12.5rem;
+  }
+  .fit-reminder-pause-grid,
+  .fit-quiet-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fit-reminder-savebar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .fit-reminder-submit {
+    width: 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  .fit-weekday-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (hover: hover) {
+  .fit-time-trigger:not(:disabled):hover,
+  .fit-time-step:not(:disabled):hover,
+  .fit-time-option:not([aria-pressed="true"]):not(:disabled):hover,
+  .fit-time-chip:not([aria-pressed="true"]):not(:disabled):hover,
+  .fit-weekday-pill:not(:has(:checked)):not(:has(:disabled)):hover,
+  .fit-pause-btn:not(:disabled):hover {
+    background: var(--fit-raised);
+    border-color: var(--fit-accentOutline);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fit-time-trigger,
+  .fit-time-step,
+  .fit-time-option,
+  .fit-time-chip,
+  .fit-weekday-pill,
+  .fit-pause-btn {
+    transition: background-color var(--dur-micro) var(--ease-out),
+      border-color var(--dur-micro) var(--ease-out),
+      color var(--dur-micro) var(--ease-out);
+  }
+}
