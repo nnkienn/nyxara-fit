@@ -47,16 +47,22 @@ def auth_client(request: Request) -> AuthClient:
         device_id = UUID(marker) if marker else uuid4()
     except ValueError:
         device_id = uuid4()
-    return AuthClient(ip, prefix, device_label(request.headers.get("user-agent", ""), mobile=mobile), device_id)
+    label = device_label(request.headers.get("user-agent", ""), mobile=mobile)
+    return AuthClient(ip, prefix, label, device_id)
 
 
 # nnkienn: gọi đúng trình duyệt và hệ điều hành, Android được xét trước Linux vì chuỗi UA có cả hai
 def device_label(agent: str, *, mobile: bool) -> str:
     lowered = agent.lower()
     browser = ""
-    for token, name in (("edg/", "Edge"), ("opr/", "Opera"), ("chrome/", "Chrome"), ("crios/", "Chrome"),
-                        ("firefox/", "Firefox"), ("fxios/", "Firefox"), ("safari/", "Safari")):
-        if token in lowered and not (name == "Safari" and any(mark in lowered for mark in ("chrome/", "crios/", "edg/", "opr/"))):
+    browsers = (
+        ("edg/", "Edge"), ("opr/", "Opera"), ("chrome/", "Chrome"), ("crios/", "Chrome"),
+        ("firefox/", "Firefox"), ("fxios/", "Firefox"), ("safari/", "Safari"),
+    )
+    chromium = ("chrome/", "crios/", "edg/", "opr/")
+    is_chromium = any(mark in lowered for mark in chromium)
+    for token, name in browsers:
+        if token in lowered and not (name == "Safari" and is_chromium):
             browser = name
             break
     platform = ""
