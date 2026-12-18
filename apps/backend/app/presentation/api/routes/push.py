@@ -90,6 +90,24 @@ async def change_preferences(
     )
 
 
+# nnkienn: danh sách mã mục hộp chuông cần đánh dấu đã đọc
+class MarkReadInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    item_ids: Annotated[list[Annotated[str, StringConstraints(min_length=1, max_length=120)]],
+                        Field(max_length=60)] = []
+    all: bool = False
+
+
+# nnkienn: lưu trạng thái đã đọc hộp chuông theo hồ sơ để web và app đồng bộ
+@router.post("/me/notifications/read", operation_id="markNotificationsRead")
+async def mark_notifications_read(
+    payload: MarkReadInput, actor: CurrentActor, service: Push, response: Response,
+) -> ReminderView:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.mark_inbox_read(actor, payload.item_ids, mark_all=payload.all)
+
+
 # nnkienn: khóa mã hóa do PushSubscription.toJSON trả về
 class PushKeysInput(BaseModel):
     model_config = ConfigDict(extra="forbid")

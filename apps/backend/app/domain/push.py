@@ -64,6 +64,48 @@ class PushSubscriptionStatus:
 ReminderKind = Literal["workout", "daily_checkin"]
 CheckinMissing = Literal["both", "meal", "water"]
 NotificationDestination = Literal["home", "workout", "journal_meal", "journal_water"]
+ReminderStatusState = Literal["off", "attention", "paused", "active", "other"]
+AvailableReminderAction = Literal[
+    "enable", "save", "tomorrow", "week", "resume", "disable_device", "disable_all",
+]
+
+
+# nnkienn: giờ mặc định cho form nhắc nhở do backend giữ làm nguồn duy nhất
+@dataclass(frozen=True)
+class ReminderDefaults:
+    preferred_time: str = "18:00"
+    daily_checkin: bool = True
+    daily_checkin_time: str = "20:30"
+    quiet_start: str = "22:00"
+    quiet_end: str = "07:00"
+
+
+# nnkienn: danh sách thao tác hợp lệ theo trạng thái thiết bị và tạm dừng
+def reminder_available_actions(
+    enabled: bool, this_device: bool, paused: bool,
+) -> tuple[AvailableReminderAction, ...]:
+    actions: list[AvailableReminderAction] = ["save" if this_device else "enable"]
+    if enabled:
+        actions.extend(["resume"] if paused else ["tomorrow", "week"])
+        if this_device:
+            actions.append("disable_device")
+        actions.append("disable_all")
+    return tuple(actions)
+
+
+# nnkienn: trạng thái tổng quan của thẻ nhắc nhở để hai giao diện không tự suy luận
+def reminder_status_state(
+    enabled: bool, this_device: bool, paused: bool, reason: str,
+) -> ReminderStatusState:
+    if not enabled:
+        return "off"
+    if not this_device:
+        return "other"
+    if paused:
+        return "paused"
+    if reason in ("time", "quiet", "no_plan"):
+        return "attention"
+    return "active"
 
 
 # nnkienn: lịch theo thứ, nhắc cuối ngày và khoảng yên tĩnh theo múi giờ hồ sơ
@@ -112,6 +154,7 @@ class ReminderState:
     local_checkin_day: date | None = None
     device_name: str | None = None
     expires_at: datetime | None = None
+    read_inbox_ids: tuple[str, ...] = ()
 
     # nnkienn: tính cả lịch local đã qua để không gửi bù từ thiết bị khác
     def settle(self, now: datetime) -> None:
@@ -151,6 +194,7 @@ class InboxItem:
     at: datetime | None
     due: bool
     missing: CheckinMissing | None = None
+    is_read: bool = False
 
 
 # nnkienn: mẫu viết sẵn theo 12 chương Vườn nhỏ, chỉ kể tình tiết đã mở

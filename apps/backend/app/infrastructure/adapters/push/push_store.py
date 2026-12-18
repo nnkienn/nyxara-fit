@@ -62,6 +62,7 @@ class SQLPushStore:
             values["options"] = options_schema.validate_python(values["options"])
         else:
             del values["options"]  # Đăng ký trước khi có tùy chọn dùng mặc định của miền.
+        values["read_inbox_ids"] = tuple(values.get("read_inbox_ids") or ())
         state = ReminderState(**values)
         if not state.expires_at or not (state.mobile or state.subscription_id):
             state.session_id = state.subscription_id = state.device_name = None
@@ -72,6 +73,7 @@ class SQLPushStore:
     async def persist(self, profile_id: UUID, state: ReminderState) -> None:
         values = asdict(state)
         del values["device_name"], values["expires_at"]
+        values["read_inbox_ids"] = list(state.read_inbox_ids)[-60:]
         statement = insert(prefs).values(profile_id=profile_id, **values)
         await self.db.execute(statement.on_conflict_do_update(
             index_elements=[prefs.c.profile_id], set_=values,

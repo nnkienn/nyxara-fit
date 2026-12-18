@@ -13,6 +13,7 @@ from sqlalchemy import (
     Table,
     UniqueConstraint,
     Uuid,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 
@@ -104,6 +105,7 @@ notification_preferences = Table(
     Column("last_checkin_day", Date),
     Column("local_checkin_at", DateTime(timezone=True)),
     Column("local_checkin_day", Date),
+    Column("read_inbox_ids", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
 )
 screenings = Table(
     "screenings",

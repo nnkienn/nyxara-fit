@@ -14,17 +14,22 @@ from app.domain.ports.push import PushStore, PushSubscription
 from app.domain.push import (
     CHECKIN_COPY,
     DAYTIME_CHECKIN_COPY,
+    AvailableReminderAction,
     CheckinMissing,
     DailyLogStatus,
     InboxItem,
     NotificationDestination,
     PushSubscriptionStatus,
+    ReminderDefaults,
     ReminderOptions,
     ReminderState,
+    ReminderStatusState,
     WorkoutReminder,
     checkin_missing,
     daily_checkin_message,
+    reminder_available_actions,
     reminder_message,
+    reminder_status_state,
 )
 
 Action = Literal["enable_local", "save", "disable_device", "disable_all", "tomorrow", "week",
@@ -50,6 +55,12 @@ class ReminderView:
     public_key: str | None
     next_checkin: WorkoutReminder | None = None
     inbox: list[InboxItem] = field(default_factory=list)
+    unread_count: int = 0
+    available_actions: tuple[AvailableReminderAction, ...] = ()
+    status_state: ReminderStatusState = "off"
+    defaults: ReminderDefaults = field(default_factory=ReminderDefaults)
+    workout_in_quiet: bool = False
+    checkin_in_quiet: bool = False
 
 
 # nnkienn: cùng quy tắc xét lịch cho web, lịch cục bộ và bấm mở
@@ -140,6 +151,7 @@ def build_inbox(
     if profile is None:
         return []
     english = state.options.locale == "en"
+    read_ids = frozenset(state.read_inbox_ids)
     items: list[InboxItem] = []
     missing = checkin_missing(status)
     if missing is not None:
@@ -153,8 +165,9 @@ def build_inbox(
         else:
             title, template = DAYTIME_CHECKIN_COPY[missing][int(english)]
             body = template.replace("{time}", state.options.daily_checkin_time)
+        item_id = f"checkin:{today.isoformat()}:{missing}"
         items.append(InboxItem(
-            id=f"checkin:{today.isoformat()}:{missing}",
+            id=item_id,
             kind="daily_checkin",
             title=title,
             body=body,
@@ -162,6 +175,7 @@ def build_inbox(
             at=checkin_at if state.options.daily_checkin else None,
             due=is_due,
             missing=missing,
+            is_read=item_id in read_ids,
         ))
     if today in days:
         workout_at = scheduled_at(profile, today)
@@ -171,14 +185,16 @@ def build_inbox(
             "Your planned workout is ready whenever you are."
             if english else "Bạn có buổi tập trong lịch hôm nay, sẵn sàng lúc nào mình tập nhé!"
         )
+        item_id = f"workout:{today.isoformat()}"
         items.append(InboxItem(
-            id=f"workout:{today.isoformat()}",
+            id=item_id,
             kind="workout",
             title=title,
             body=body,
             destination="workout",
             at=workout_at,
             due=workout_due,
+            is_read=item_id in read_ids,
         ))
     items.sort(key=lambda item: not item.due)
     return items
@@ -376,14 +392,57 @@ class PushService:
                             ).id == opened):
                         destination = "journal_water" if missing == "water" else "journal_meal"
             inbox = build_inbox(profile, days, state, today, daily_status, now)
-            return ReminderView(
-                state.revision, bool(state.session_id), mine, state.device_name, state.options,
+            paused_until = (
+                state.paused_until if state.paused_until and state.paused_until > now else None
+            )
+            preferred = (
                 profile.preferred_time.strftime("%H:%M") if profile and profile.preferred_time
-                else None, zone,
-                state.paused_until if state.paused_until and state.paused_until > now else None,
+                else None
+            )
+            enabled = bool(state.session_id)
+            paused = paused_until is not None
+            return ReminderView(
+                state.revision, enabled, mine, state.device_name, state.options,
+                preferred, zone, paused_until,
                 reason, message, len(upcoming), destination, self.public_key,
                 checkin_msg, inbox,
+                unread_count=sum(not item.is_read for item in inbox),
+                available_actions=reminder_available_actions(enabled, mine, paused),
+                status_state=reminder_status_state(enabled, mine, paused, reason),
+                defaults=ReminderDefaults(),
+                workout_in_quiet=bool(preferred and state.options.quiet(preferred)),
+                checkin_in_quiet=bool(
+                    state.options.daily_checkin
+                    and state.options.quiet(state.options.daily_checkin_time)
+                ),
             )
+
+    # nnkienn: đánh dấu đã đọc mục hộp chuông theo hồ sơ để đồng bộ web và mobile
+    async def mark_inbox_read(
+        self, actor: Actor, item_ids: list[str] | None = None, *, mark_all: bool = False,
+    ) -> ReminderView:
+        profile_id = actor.profile_id
+        authorize(actor, "push_preferences", profile_id)
+        now = datetime.now(UTC)
+        async with self.health.transaction():
+            await self.health.lock_profile(profile_id)
+            state = await self.store.preferences(profile_id)
+            state.settle(now)
+            result = await eligible_dates(self.health, profile_id, now)
+            profile, days = result if result else (None, [])
+            zone = profile.timezone if profile else "Asia/Ho_Chi_Minh"
+            today = now.astimezone(ZoneInfo(zone)).date()
+            daily_status = (await self.store.daily_log_status(profile_id, today)
+                            if profile else DailyLogStatus(False, False))
+            current_inbox = build_inbox(profile, days, state, today, daily_status, now)
+            to_add = [item.id for item in current_inbox] if mark_all else list(item_ids or [])
+            merged: list[str] = list(state.read_inbox_ids)
+            for item_id in to_add:
+                if item_id and item_id not in merged:
+                    merged.append(item_id)
+            state.read_inbox_ids = tuple(merged[-60:])
+            await self.store.persist(profile_id, state)
+        return await self.preferences(actor)
 
 
 # nnkienn: chỉ thử gửi trong cửa sổ ngắn quanh giờ nhắc theo ngày của hồ sơ
