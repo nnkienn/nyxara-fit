@@ -12,6 +12,7 @@ import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
 import "./habit-tree.css";
 
 type HabitTree = components["schemas"]["HabitTree"];
+export type HabitTreeState = { tree?: HabitTree; setTree: (next: HabitTree) => void; error: string; retry: () => void };
 export type QuickWater = { amount: number; busy: boolean; error: string; onAdd: () => void };
 
 // nnkienn: vườn nhỏ — vẽ một hình trong bộ hình dùng chung với Expo
@@ -27,7 +28,7 @@ function TreeArt({ tree, label, quiet, watering = false, grew = false, className
   tree: HabitTree | components["schemas"]["GardenProgress"]; label?: string; quiet: boolean; watering?: boolean; grew?: boolean; className?: string;
 }) {
   const { background, plant, pot } = treeArt(tree.stage_index, "mood" in tree ? tree.mood : "happy",
-    tree.mature_tree_count, tree.story_key, quiet ? { scene: tree.scene } : tree);
+    tree.mature_tree_count, tree.scene, quiet ? undefined : tree.props);
   return <svg className={className} viewBox={`0 0 ${treeViewBox.width} ${treeViewBox.height}`}
     role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
     <g>{shapes(background)}</g>
@@ -72,7 +73,7 @@ export function useHabitTree(version: unknown) {
 
 // nnkienn: vườn nhỏ — cảnh cây ở trên, hành trình 6 mốc và ba việc làm ngay tại chỗ; Đơn giản chỉ giữ truyện và một nút
 export function HabitTreeCard({ state, simple = false, active = false, caution = false, quickWater }: {
-  state: ReturnType<typeof useHabitTree>; simple?: boolean; active?: boolean; caution?: boolean; quickWater?: QuickWater;
+  state: HabitTreeState; simple?: boolean; active?: boolean; caution?: boolean; quickWater?: QuickWater;
 }) {
   const { t, locale } = useFitCopy();
   const copy = t.habitTree;
@@ -207,7 +208,7 @@ export function HabitTreeCard({ state, simple = false, active = false, caution =
         </button>
         {showPath && <div className="habit-tree-journey-body">
           <ol className="habit-tree-path" aria-label={copy.pathLabel}
-            style={{ "--path-fill": Math.min(1, tree.stage_index / Math.max(1, view.path.length - 1)) } as CSSProperties}>
+            style={{ "--path-fill": view.stageProgress } as CSSProperties}>
             {view.path.map(step => <li key={step.key} data-state={step.state} aria-current={step.state === "now" ? "step" : undefined}>
               <span className="habit-tree-dot" aria-hidden="true">
                 {step.state === "past" ? <NavIcon name="check" />

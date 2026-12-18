@@ -48,8 +48,7 @@ async function transport(request: Request): Promise<Response> {
   const retry = secured ? outgoing.clone() : undefined;
   let response = await fetch(outgoing);
   if (response.status === 401 && retry && await renewSession()) response = await fetch(retry);
-  if (response.ok && (path === "/api/auth/logout" || path === "/api/auth/delete-account" ||
-    path.endsWith("/complete-delete") || path.endsWith("/withdraw-consent"))) {
+  if (response.ok && response.headers.get("X-Reminders-Clear") === "1") {
     await import("@/modules/notifications/services/browser-push")
       .then(module => module.clearBrowserPush(true)).catch(() => console.warn("Browser reminder cleanup failed"));
   }

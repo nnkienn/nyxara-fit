@@ -10,7 +10,6 @@ import { Loading, NavIcon, Notice, Shell } from "@/components/layout/shell";
 import { TwoFactorSettings } from "../components/two-factor-settings";
 import { AccountActivity, ChangeEmail } from "../components/account-activity";
 import { OAuthButtons } from "@/modules/auth/components/oauth-buttons";
-import { cachedFamilyAccess, checkFamilyAccess, clearFamilyAccessCache } from "../services/family-access";
 import { SecurityDetail, SettingsLayout, SignOutButton } from "../components/settings-layout";
 
 type Session = components["schemas"]["SessionDetails"];
@@ -29,7 +28,7 @@ export default function SecurityPage() {
   const [factor, setFactor] = useState<components["schemas"]["TotpStatus"]>();
   const [entry, setEntry] = useState<components["schemas"]["SessionEntry"]>();
   const [simple, setSimple] = useState(false);
-  const [family, setFamily] = useState(() => cachedFamilyAccess());
+  const [family, setFamily] = useState(false);
   const [topic, setTopic] = useState<SecurityTopic>();
   const [device, setDevice] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -61,13 +60,7 @@ export default function SecurityPage() {
         if (signal?.aborted) return;
         const isSimple = profile.ui_mode === "simple";
         setSimple(isSimple);
-        if (!isSimple) {
-          void checkFamilyAccess(profile.id, signal).then(allowed => {
-            if (!signal?.aborted) setFamily(allowed);
-          }).catch(() => undefined);
-        } else {
-          setFamily(false);
-        }
+        setFamily(!isSimple && Boolean(profile.can_manage_family));
       } else {
         setFamily(false);
       }
@@ -83,7 +76,6 @@ export default function SecurityPage() {
     } catch (failure) {
       if (signal?.aborted) return;
       if (failure instanceof FitApiError && failure.status === 401) {
-        clearFamilyAccessCache();
         router.replace("/login");
       } else setError(errorText(failure, t.error));
     }
@@ -197,7 +189,7 @@ export default function SecurityPage() {
       {showsTopic("providers") && <>
         {simple && methods.providers.length > 0 && <p>{methods.providers.map(provider => t.security[provider]).join(", ")}</p>}
         <OAuthButtons purpose="link" linked={methods.providers} locale={locale} asRows={!simple}
-          canUnlink={Boolean(methods.password || methods.providers.length > 1)} onChanged={load} />
+          canUnlink={Boolean(methods.can_unlink_provider)} onChanged={load} />
       </>}
     </>}
   </>;

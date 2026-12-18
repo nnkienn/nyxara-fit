@@ -10,7 +10,6 @@ import { Loading, NavIcon, Notice, Shell } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 import { Link, useRouter } from "@/i18n/navigation";
 import { SettingAction, SettingsLayout } from "@/modules/account/components/settings-layout";
-import { clearFamilyAccessCache, setFamilyAccessCache } from "@/modules/account/services/family-access";
 import { ActivityReport } from "@/modules/journal/components/activity-report";
 import { WeekPlan } from "@/modules/workout/components/week-plan";
 import "../family.css";
@@ -91,33 +90,19 @@ export default function FamilySettings() {
       }
       const methods = apiData(methodsRes);
       setHasPassword(methods.password);
+      setRequiresCode(Boolean(methods.two_factor_enabled));
 
-      const [meRes, profilesRes] = await Promise.all([
-        browserApi.GET("/profiles/me", { signal }),
-        browserApi.GET("/auth/managed-profiles", { signal }),
-      ]);
+      const profilesRes = await browserApi.GET("/auth/managed-profiles", { signal });
       if (signal?.aborted) return;
-      const me = apiData(meRes);
       if (profilesRes.response.status === 403) {
-        setFamilyAccessCache(me.id, false);
         setForbidden(true);
         setMembers(undefined);
         return;
       }
-      const list = apiData(profilesRes);
-      setFamilyAccessCache(me.id, true);
-      setMembers(list);
-
-      if (methods.password) {
-        const factorRes = await browserApi.GET("/auth/2fa", { signal });
-        if (!signal?.aborted) setRequiresCode(apiData(factorRes).enabled);
-      } else {
-        setRequiresCode(false);
-      }
+      setMembers(apiData(profilesRes));
     } catch (failure) {
       if (signal?.aborted) return;
       if (failure instanceof FitApiError && failure.status === 401) {
-        clearFamilyAccessCache();
         router.replace("/login");
       } else if (failure instanceof FitApiError && failure.status === 403) {
         setForbidden(true);
@@ -152,7 +137,6 @@ export default function FamilySettings() {
     try { await action(); }
     catch (failure) {
       if (failure instanceof FitApiError && failure.status === 401) {
-        clearFamilyAccessCache();
         router.replace("/login");
       } else {
         setError(errorText(failure, t.error));

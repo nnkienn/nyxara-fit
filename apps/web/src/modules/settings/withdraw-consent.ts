@@ -1,6 +1,5 @@
-import { apiData, type paths, type Locale } from "@nyxara-fit/shared";
+import { apiData, clearLocalWorkout, type paths, type Locale } from "@nyxara-fit/shared";
 import { browserSets } from "@/modules/workout/browser-sets";
-import { clearLocalWorkout } from "@/modules/workout/set-queue";
 import { browserApi } from "@/client/api";
 import { getPathname } from "@/i18n/navigation";
 import { profileWizardKey } from "@/modules/health/components/health-forms";

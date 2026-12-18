@@ -19,11 +19,11 @@ export function SimpleHome({ profileId, health }: { profileId: string; health: c
   const [attempt, setAttempt] = useState(0);
   const { today, error } = useTodayWorkout(attempt);
   const { report, error: weekError, retry } = useActivityReport(profileId, "week");
-  const progress = weekProgressText(easy.weekTotal, locale, report, health.health?.sessions_per_week);
+  const progress = weekProgressText(easy.weekTotal, locale, report, report?.planned_workouts ?? health.health?.sessions_per_week);
   const { water, savingWater, waterError, waterSaveError, waterSaved, loadWater, logGlass } = useQuickWater(profileId);
   const habit = useHabitTree(`${today?.status}:${water?.total_ml}:${attempt}`);
-  const caution = health.screening && health.screening.result !== "ok" && health.screening.advice;
-  const activity = today && todayAction(t, today.status, true);
+  const caution = health.caution_advice;
+  const activity = today && todayAction(t, today, true);
   const choices = { ...simpleTodayChoices(t, easy.settings, !activity && !error ? t.loading : today?.status === "no_plan" ? easy.makePlan : activity?.label),
     weight: t.dashboard.logWeight };
   const [choice, setChoice] = useState<keyof typeof choices>("workout");

@@ -9,26 +9,6 @@ import { Link } from "@/i18n/navigation";
 import { notificationsRefreshEvent } from "../services/browser-push";
 import "../bell.css";
 
-const readStorageKey = "fit.inbox-read";
-
-function readSeenIds(): Set<string> {
-  try {
-    const raw = localStorage.getItem(readStorageKey);
-    const parsed: unknown = raw ? JSON.parse(raw) : [];
-    return new Set(Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : []);
-  } catch {
-    return new Set();
-  }
-}
-
-function writeSeenIds(ids: Set<string>) {
-  try {
-    localStorage.setItem(readStorageKey, JSON.stringify([...ids].slice(-40)));
-  } catch {
-    // Bỏ qua khi trình duyệt chặn bộ nhớ cục bộ.
-  }
-}
-
 function itemHref(destination: InboxItem["destination"]): string {
   if (destination === "workout") return "/app/workout";
   if (destination === "journal_water") return "/app/journal#water-entry";
@@ -48,7 +28,6 @@ export function NotificationBell() {
   const copy = t.settings.reminders;
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<ReminderView>();
-  const [seen, setSeen] = useState<Set<string>>(() => new Set());
   const wrapRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -62,7 +41,6 @@ export function NotificationBell() {
   }, []);
 
   useEffect(() => {
-    setSeen(readSeenIds());
     const controller = new AbortController();
     void load(controller.signal);
     const refresh = () => void load();
@@ -100,15 +78,18 @@ export function NotificationBell() {
   }, [open, load]);
 
   const items = view?.inbox ?? [];
-  const unreadItems = items.filter(item => !seen.has(item.id));
-  const unreadCount = unreadItems.length;
+  const unreadCount = view?.unread_count ?? 0;
 
-  function markRead(id?: string) {
-    const next = new Set(seen);
-    if (id) next.add(id);
-    else items.forEach(item => next.add(item.id));
-    setSeen(next);
-    writeSeenIds(next);
+  // nnkienn: đánh dấu đã đọc qua API và cập nhật hộp thư từ ReminderView backend trả về
+  async function markRead(id?: string) {
+    try {
+      const next = apiData(await browserApi.POST("/me/notifications/read", {
+        body: id ? { item_ids: [id] } : { all: true },
+      }));
+      setView(next);
+    } catch {
+      // Giữ trạng thái hiện tại nếu mất kết nối.
+    }
   }
 
   const ariaLabel = unreadCount > 0
@@ -128,7 +109,7 @@ export function NotificationBell() {
     {open && <section className="fit-bell-popover" role="dialog" aria-label={copy.inboxTitle}>
       <header className="fit-bell-head">
         <h2>{copy.inboxTitle}</h2>
-        {unreadCount > 0 && <button type="button" className="fit-bell-mark-read" onClick={() => markRead()}>
+        {unreadCount > 0 && <button type="button" className="fit-bell-mark-read" onClick={() => void markRead()}>
           {copy.inboxMarkRead}
         </button>}
       </header>
@@ -142,7 +123,7 @@ export function NotificationBell() {
 
       {items.length > 0 ? <div className="fit-bell-list">
         {items.map(item => {
-          const unread = !seen.has(item.id);
+          const unread = !item.is_read;
           const tone = item.kind === "workout" ? "workout"
             : item.missing === "water" ? "water" : "meal";
           const icon = item.kind === "workout" ? "workout"
@@ -153,7 +134,7 @@ export function NotificationBell() {
             ? copy.inboxScheduled.replace("{time}", formatClock(item.at, locale, view.timezone))
             : null;
           return <Link key={item.id} href={itemHref(item.destination)} className="fit-bell-item"
-            data-unread={unread || undefined} onClick={() => { markRead(item.id); setOpen(false); }}>
+            data-unread={unread || undefined} onClick={() => { void markRead(item.id); setOpen(false); }}>
             <span className="fit-bell-item-icon" data-tone={tone} aria-hidden="true">
               <NavIcon name={icon} />
             </span>

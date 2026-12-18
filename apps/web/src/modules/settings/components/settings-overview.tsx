@@ -21,7 +21,7 @@ export function SettingsOverview({ model, available }: {
 }) {
   const {
     simple, t, easy, error, busy, modeDialog, family,
-    status, familyError, setFamilyAttempt, profile, locale,
+    status, profile, locale,
   } = model;
   const [choice, setChoice] = useState("");
   return simple ? <section className="panel setup-card flow">
@@ -124,8 +124,6 @@ export function SettingsOverview({ model, available }: {
         </Link>
         <SignOutButton asRow />
       </div>
-      {familyError && <><Notice status="alert">{familyError}</Notice>
-        <button className="secondary" onClick={() => setFamilyAttempt(current => current + 1)}>{t.retry}</button></>}
     </section>
     <section className="fit-setting-group" aria-labelledby="fit-settings-help">
       <h2 id="fit-settings-help">{t.settings.help}</h2>

@@ -4,23 +4,19 @@ import { useConfirmation } from "@/components/layout/confirm-dialog";
 import { useFitCopy } from "@/i18n/copy";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { apiData, FitApiError, type components, type InterfaceCopy } from "@nyxara-fit/shared";
+import { apiData, FitApiError, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { Loading, Notice, Shell } from "@/components/layout/shell";
 
 type Video = components["schemas"]["VideoReview"];
 
-// nnkienn: mô tả trạng thái biên tập theo URL và cờ duyệt được lưu
-function videoStatus(video: Video, copy: InterfaceCopy["admin"]) {
-  return video.approved ? copy.published : video.video_url ? copy.pending : copy.missing;
-}
-
-// nnkienn: quản trị danh mục video dựa trên quyền và dữ liệu từ backend
+// nnkienn: quản trị danh mục video dùng video.status và lọc q trực tiếp trên backend
 export default function AdminPage() {
   const { requestConfirmation, confirmation } = useConfirmation();
   const { t } = useFitCopy();
   const copy = t.admin;
   const router = useRouter();
+  const [authorized, setAuthorized] = useState(false);
   const [usage, setUsage] = useState<components["schemas"]["AIMetric"][]>();
   const [metrics, setMetrics] = useState<components["schemas"]["ProductMetrics"]>();
   const [videos, setVideos] = useState<Video[]>();
@@ -44,7 +40,9 @@ export default function AdminPage() {
         setError(copy.forbidden);
         return;
       }
-      setVideos(apiData(await browserApi.GET("/admin/videos")));
+      setAuthorized(true);
+      const q = query.trim() || undefined;
+      setVideos(apiData(await browserApi.GET("/admin/videos", { params: { query: { q } } })));
       setMetrics(apiData(await browserApi.GET("/admin/metrics")));
       setUsage(apiData(await browserApi.GET("/admin/ai-usage")));
     } catch (failure) {
@@ -56,6 +54,20 @@ export default function AdminPage() {
   }
 
   useEffect(() => { void load(); }, []);
+
+  // nnkienn: gửi từ khóa lọc danh mục video về backend thay vì lọc trên client
+  useEffect(() => {
+    if (!authorized) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const q = query.trim() || undefined;
+    void browserApi.GET("/admin/videos", { params: { query: { q } }, signal })
+      .then(apiData).then(list => { if (!signal.aborted) setVideos(list); })
+      .catch(failure => {
+        if (!signal.aborted) setError(errorText(failure, t.error));
+      });
+    return () => controller.abort();
+  }, [authorized, query, t.error]);
 
   // nnkienn: yêu cầu lưu duyệt hoặc gỡ duyệt trên máy chủ
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -97,8 +109,6 @@ export default function AdminPage() {
     }
   }
 
-  const normalized = query.trim().toLocaleLowerCase("vi");
-  const shown = videos?.filter((video) => video.name_vi.toLocaleLowerCase("vi").includes(normalized));
   return <Shell actions={videos && <>
     <Link className="secondary" href="/account/security">{t.security.title}</Link>
     <button className="secondary" disabled={busy} onClick={logout}>{t.logout}</button>
@@ -117,19 +127,19 @@ export default function AdminPage() {
           <label className="flow">{copy.search}<input className="admin-search" type="search" value={query}
             onChange={(event) => setQuery(event.currentTarget.value)} /></label>
           <ul className="admin-list">
-            {shown?.map((video) => <li key={video.id}>
+            {videos.map((video) => <li key={video.id}>
               <button className="admin-row" type="button" aria-pressed={selected?.id === video.id} disabled={busy}
                 onClick={() => { setSelected(video); setNotice(""); setError(""); }}>
-                <strong>{video.name_vi}</strong><span>{videoStatus(video, copy)}</span>
+                <strong>{video.name_vi}</strong><span>{copy[video.status ?? "missing"]}</span>
               </button>
             </li>)}
           </ul>
-          {!shown?.length && <p>{copy.noResults}</p>}
+          {!videos.length && <p>{copy.noResults}</p>}
         </section>
         <section className="panel flow admin-editor">
           <h2>{copy.videos}</h2>
           {selected ? <form key={selected.id + selected.video_url} onSubmit={save} className="flow">
-            <h3>{selected.name_vi}</h3><p>{videoStatus(selected, copy)}</p>
+            <h3>{selected.name_vi}</h3><p>{copy[selected.status ?? "missing"]}</p>
             <label>{copy.videoUrl}<input name="video_url" type="url" maxLength={2048}
               defaultValue={selected.video_url ?? ""} required /></label>
             {selected.video_url && <a className="text-button" href={selected.video_url} target="_blank"

@@ -8,7 +8,6 @@ import { NavIcon, Notice } from "@/components/layout/shell";
 import { useConfirmation } from "@/components/layout/confirm-dialog";
 import { useFitCopy } from "@/i18n/copy";
 import { Link, useRouter } from "@/i18n/navigation";
-import { clearFamilyAccessCache } from "@/modules/account/services/family-access";
 import "@/modules/settings/settings.css";
 
 // nnkienn: khung Cài đặt một cột gọn, mỗi mục có đường dẫn riêng và nút quay lại rõ ràng
@@ -98,7 +97,6 @@ export function SignOutButton({ asRow = false }: { asRow?: boolean }) {
     setError("");
     try {
       apiData(await browserApi.POST("/auth/logout"));
-      clearFamilyAccessCache();
       router.replace("/");
     } catch (failure) {
       setError(errorText(failure, t.error));

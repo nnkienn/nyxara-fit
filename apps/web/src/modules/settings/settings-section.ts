@@ -1,20 +1,23 @@
 import type { components } from "@nyxara-fit/shared";
 
-type Health = Pick<components["schemas"]["HealthStatus"], "stage" | "plan_status" | "choose_starting_goal">;
+type SectionKey = NonNullable<components["schemas"]["HealthStatus"]["available_settings_sections"]>[number];
+type Health = Pick<components["schemas"]["HealthStatus"], "available_settings_sections" | "simple_settings_sections">;
 
-// nnkienn: dùng cùng điều kiện cho hàng cài đặt và liên kết mở thẳng
-export function settingsSections(status: Health, simple: boolean) {
-  const ready = status.stage === "ready";
+// nnkienn: đọc thẳng danh sách mục cài đặt khả dụng từ HealthStatus của backend
+export function settingsSections(status: Health, simple: boolean): Record<SectionKey, boolean> {
+  const allowed = new Set<SectionKey>(
+    (simple ? status.simple_settings_sections : status.available_settings_sections) ?? [],
+  );
   return {
-    general: !simple,
-    profile: ready && !simple,
-    screening: ready && !simple && status.plan_status !== "needs_screening",
-    goal: ready && !status.choose_starting_goal,
-    notifications: ready,
-    memory: ready,
-    data: true,
-    withdraw: true,
-    billing: simple,
+    general: allowed.has("general"),
+    profile: allowed.has("profile"),
+    screening: allowed.has("screening"),
+    goal: allowed.has("goal"),
+    notifications: allowed.has("notifications"),
+    memory: allowed.has("memory"),
+    data: allowed.has("data"),
+    withdraw: allowed.has("withdraw"),
+    billing: allowed.has("billing"),
   };
 }
 

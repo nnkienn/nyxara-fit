@@ -5,8 +5,7 @@ import { useRouter } from "@/i18n/navigation";
 import { useCallback,useEffect,useRef,useState } from "react";
 import { apiData,FitApiError,type components } from "@nyxara-fit/shared";
 import { appRegistrationKey } from "@/modules/auth/hooks/use-auth-panel";
-import { cachedFamilyAccess, checkFamilyAccess, clearFamilyAccessCache } from "@/modules/account/services/family-access";
-import { browserApi,errorText } from "@/client/api";
+import { browserApi, errorText } from "@/client/api";
 import "@/modules/journal/nutrition.css";
 
 type HealthStatus = components["schemas"]["HealthStatus"];
@@ -26,9 +25,6 @@ export function useFitPage({ settings = false, today = false }: { settings?: boo
   const { t, easy, locale } = useFitCopy();
   const router = useRouter();
   const [snapshot, setSnapshot] = useState<Snapshot>();
-  const [family, setFamily] = useState(() => (settings ? cachedFamilyAccess() : false));
-  const [familyError, setFamilyError] = useState("");
-  const [familyAttempt, setFamilyAttempt] = useState(0);
   const [edit, setEdit] = useState<"screening">();
   const [verify, setVerify] = useState(false);
   const modeDialog = useRef<HTMLDialogElement>(null);
@@ -42,6 +38,7 @@ export function useFitPage({ settings = false, today = false }: { settings?: boo
   const status = snapshot?.health;
   const plan = snapshot?.plan;
   const simple = profile?.ui_mode === "simple";
+  const family = settings && !simple && Boolean(profile?.can_manage_family);
   const stage = status?.stage;
   const screen = `${settings}:${simple}:${edit ?? stage}:${status?.choose_starting_goal}:${verify}:${creating}:${planReady}:${Boolean(plan)}`;
 
@@ -87,7 +84,6 @@ export function useFitPage({ settings = false, today = false }: { settings?: boo
       setVerify(health.stage === "verify_email" && !!sessionStorage.getItem(appRegistrationKey));
     } catch (failure) {
       if (failure instanceof FitApiError && failure.status === 401) {
-        clearFamilyAccessCache();
         setSnapshot(undefined);
         router.replace("/login");
       } else {
@@ -100,22 +96,6 @@ export function useFitPage({ settings = false, today = false }: { settings?: boo
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { content.current?.querySelector("h1")?.focus(); }, [screen]);
-  const settingsProfileId = settings && !simple ? profile?.id : undefined;
-  useEffect(() => {
-    setFamilyError("");
-    if (!settingsProfileId) {
-      if (simple) setFamily(false);
-      return;
-    }
-    setFamily(cachedFamilyAccess(settingsProfileId));
-    const controller = new AbortController();
-    void checkFamilyAccess(settingsProfileId, controller.signal).then(allowed => {
-      if (!controller.signal.aborted) setFamily(allowed);
-    }).catch((failure: unknown) => {
-      if (!controller.signal.aborted) setFamilyError(errorText(failure, t.error));
-    });
-    return () => controller.abort();
-  }, [familyAttempt, settingsProfileId, simple, t.error]);
 
   // nnkienn: chỉ chuyển màn hoặc cập nhật Cài đặt khi backend đã lưu lựa chọn
   async function saveStartingGoal(goal: components["schemas"]["StartingGoalInput"]["goal"]) {
@@ -129,7 +109,7 @@ export function useFitPage({ settings = false, today = false }: { settings?: boo
         body: { goal },
       }));
       setSnapshot(current => current && { ...current, health: {
-        ...current.health, starting_goal: saved.goal, choose_starting_goal: false,
+        ...current.health, starting_goal: saved.goal, choose_starting_goal: false, active_gate: "ready",
       } });
       if (settings) router.replace("/account");
       else router.replace(saved.destination === "meal_entry" ? "/app/journal#meal-entry" : "/app/workout");
@@ -151,7 +131,11 @@ export function useFitPage({ settings = false, today = false }: { settings?: boo
     const params = { path: { profile_id: profile.id } };
     try {
       const saved = apiData(await browserApi.POST("/plans/{profile_id}", { params }));
-      setSnapshot(current => current && { ...current, plan: saved });
+      setSnapshot(current => current && {
+        ...current,
+        plan: saved,
+        health: { ...current.health, has_active_plan: true, workout_gate: "ready" },
+      });
       setPlanReady(true);
     } catch (failure) {
       if (failure instanceof FitApiError && failure.status === 401) router.replace("/login");
@@ -182,7 +166,7 @@ export function useFitPage({ settings = false, today = false }: { settings?: boo
 
   return {
     simple, t, easy, error, busy, modeDialog, family, stage,
-    setEdit, status, familyError, setFamilyAttempt, profile, locale, load, edit, verify, setVerify,
+    setEdit, status, profile, locale, load, edit, verify, setVerify,
     snapshot, creating, plan, planReady, setPlanReady, generate, setError, content,
     changeMode, saveStartingGoal,
   };

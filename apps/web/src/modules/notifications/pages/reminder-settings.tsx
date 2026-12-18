@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import {
-  apiData, checkinInQuietHours, checkinQuickTimes, reminderActions, reminderForm,
-  reminderFormChanged, reminderInQuietHours, reminderQuickTimes, reminderSummary, validReminder,
+  apiData, checkinQuickTimes, reminderActions, reminderForm,
+  reminderFormChanged, reminderQuickTimes, reminderSummary, validReminder,
   type ReminderAction, type ReminderForm, type ReminderView,
 } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
@@ -127,9 +127,14 @@ export function ReminderSettings({ profile, simple }: { profile: string; simple:
     setForm({ ...form, weekdays: next });
   }
 
+  const defaults = view?.defaults;
+  const defaultCheckin = defaults?.daily_checkin ?? true;
+  const defaultCheckinTime = defaults?.daily_checkin_time ?? "20:30";
+  const defaultQuietStart = defaults?.quiet_start ?? "22:00";
+  const defaultQuietEnd = defaults?.quiet_end ?? "07:00";
   const problem = !view?.public_key ? copy.unavailable : issue && copy[issue];
   const actions = view ? reminderActions(view) : [];
-  if (missing && view?.this_device) actions.unshift("enable");
+  if (missing && view?.this_device && !actions.includes("enable")) actions.unshift("enable");
   const available = actions.filter(item => item !== "enable" || !problem);
 
   // nnkienn: giữ luồng Chế độ Đơn giản 1 việc rõ ràng, chữ lớn và xác nhận trước khi thực hiện
@@ -161,25 +166,25 @@ export function ReminderSettings({ profile, simple }: { profile: string; simple:
           <label className="check"><input type="checkbox" checked={form.stories}
             onChange={event => setForm({ ...form, stories: event.target.checked })} />{copy.stories}</label>
           <p className="muted">{copy.storyHint}</p>
-          <label className="check"><input type="checkbox" checked={form.daily_checkin ?? true}
+          <label className="check"><input type="checkbox" checked={form.daily_checkin ?? defaultCheckin}
             onChange={event => setForm({ ...form, daily_checkin: event.target.checked })} />{copy.checkinToggle}</label>
           <p className="muted">{copy.checkinHint}</p>
-          {(form.daily_checkin ?? true) && <div className="flow">
+          {(form.daily_checkin ?? defaultCheckin) && <div className="flow">
             <span>{copy.checkinTime}</span>
-            <TimePicker label={copy.checkinTime} value={form.daily_checkin_time ?? "20:30"}
-              fallback="20:30" disabled={busy} simple
+            <TimePicker label={copy.checkinTime} value={form.daily_checkin_time ?? defaultCheckinTime}
+              fallback={defaultCheckinTime} disabled={busy} simple
               onChange={daily_checkin_time => setForm({ ...form, daily_checkin_time })} />
           </div>}
           <label className="check"><input type="checkbox" checked={form.quiet_start !== null}
-            onChange={event => setForm({ ...form, quiet_start: event.target.checked ? "22:00" : null,
-              quiet_end: event.target.checked ? "07:00" : null })} />{copy.quiet}</label>
+            onChange={event => setForm({ ...form, quiet_start: event.target.checked ? defaultQuietStart : null,
+              quiet_end: event.target.checked ? defaultQuietEnd : null })} />{copy.quiet}</label>
           {form.quiet_start !== null && <div className="actions">
             {(["quiet_start", "quiet_end"] as const).map(key => {
               const fieldLabel = key === "quiet_start" ? copy.from : copy.to;
               return <div key={key} className="flow">
                 <span>{fieldLabel}</span>
                 <TimePicker label={`${copy.quiet} · ${fieldLabel}`} value={form[key] ?? ""}
-                  fallback={key === "quiet_start" ? "22:00" : "07:00"} disabled={busy} simple
+                  fallback={key === "quiet_start" ? defaultQuietStart : defaultQuietEnd} disabled={busy} simple
                   onChange={next => setForm({ ...form, [key]: next })} />
               </div>;
             })}
@@ -198,11 +203,7 @@ export function ReminderSettings({ profile, simple }: { profile: string; simple:
   }
 
   const needsReconnect = Boolean(view?.this_device && missing);
-  const heroState = !view ? "off"
-    : needsReconnect ? "attention"
-    : !view.enabled ? "off"
-    : view.paused_until ? "paused"
-    : view.this_device ? "active" : "other";
+  const heroState = !view ? "off" : needsReconnect ? "attention" : (view.status_state ?? "off");
   const badgeTone = heroState === "active" ? "active"
     : heroState === "attention" ? "danger"
     : heroState === "paused" || heroState === "other" ? "water" : undefined;
@@ -218,8 +219,8 @@ export function ReminderSettings({ profile, simple }: { profile: string; simple:
     : "";
 
   const dirty = Boolean(view && form && reminderFormChanged(view, form));
-  const quietConflict = Boolean(form && reminderInQuietHours(form));
-  const checkinQuietConflict = Boolean(form && checkinInQuietHours(form));
+  const quietConflict = Boolean(view?.workout_in_quiet);
+  const checkinQuietConflict = Boolean(view?.checkin_in_quiet);
   const primaryAction: ReminderAction | undefined = !view ? undefined
     : available.includes("enable") && (!view.this_device || needsReconnect) ? "enable"
     : available.includes("save") ? "save" : undefined;
@@ -349,13 +350,13 @@ export function ReminderSettings({ profile, simple }: { profile: string; simple:
                 </span>
               </span>
               <span className="fit-switch-control">
-                <input type="checkbox" role="switch" checked={form.daily_checkin ?? true} disabled={busy}
+                <input type="checkbox" role="switch" checked={form.daily_checkin ?? defaultCheckin} disabled={busy}
                   onChange={event => setForm({ ...form, daily_checkin: event.target.checked })} />
               </span>
             </label>
           </div>
 
-          {(form.daily_checkin ?? true) && <div className="fit-checkin-detail">
+          {(form.daily_checkin ?? defaultCheckin) && <div className="fit-checkin-detail">
             <div className="fit-reminder-time-block">
               <div className="fit-reminder-field-head">
                 <label htmlFor="fit-checkin-time">{copy.checkinTime}</label>
@@ -363,11 +364,11 @@ export function ReminderSettings({ profile, simple }: { profile: string; simple:
               </div>
               <div className="fit-reminder-time-row">
                 <TimePicker id="fit-checkin-time" label={copy.checkinTime}
-                  value={form.daily_checkin_time ?? "20:30"} fallback="20:30" disabled={busy}
+                  value={form.daily_checkin_time ?? defaultCheckinTime} fallback={defaultCheckinTime} disabled={busy}
                   onChange={daily_checkin_time => setForm({ ...form, daily_checkin_time })} />
                 <div className="fit-time-presets" role="group" aria-label={copy.checkinQuickTimes}>
                   {checkinQuickTimes.map(preset => <button key={preset} type="button" className="fit-time-chip"
-                    aria-pressed={(form.daily_checkin_time ?? "20:30") === preset}
+                    aria-pressed={(form.daily_checkin_time ?? defaultCheckinTime) === preset}
                     onClick={() => setForm({ ...form, daily_checkin_time: preset })}>{preset}</button>)}
                 </div>
               </div>
@@ -412,8 +413,8 @@ export function ReminderSettings({ profile, simple }: { profile: string; simple:
               <span className="fit-switch-control">
                 <input type="checkbox" role="switch" checked={form.quiet_start !== null} disabled={busy}
                   onChange={event => setForm({ ...form,
-                    quiet_start: event.target.checked ? "22:00" : null,
-                    quiet_end: event.target.checked ? "07:00" : null })} />
+                    quiet_start: event.target.checked ? defaultQuietStart : null,
+                    quiet_end: event.target.checked ? defaultQuietEnd : null })} />
               </span>
             </label>
           </div>
@@ -426,7 +427,7 @@ export function ReminderSettings({ profile, simple }: { profile: string; simple:
                 return <div key={key} className="fit-quiet-field">
                   <label htmlFor={fieldId}>{fieldLabel}</label>
                   <TimePicker id={fieldId} label={`${copy.quiet} · ${fieldLabel}`} value={form[key] ?? ""}
-                    fallback={key === "quiet_start" ? "22:00" : "07:00"} disabled={busy} compact
+                    fallback={key === "quiet_start" ? defaultQuietStart : defaultQuietEnd} disabled={busy} compact
                     onChange={next => setForm({ ...form, [key]: next })} />
                 </div>;
               })}

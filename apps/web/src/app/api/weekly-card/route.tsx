@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
   });
   if (!card) return new Response(null, { status: response.status, headers });
 
-  const tree = treeArt(card.tree_stage_index, "happy", card.mature_tree_count, card.story_key);
+  const tree = treeArt(card.tree_stage_index, "happy", card.mature_tree_count, card.scene ?? "window", card.props);
   const locale = options.get("locale") === "en" ? "en" : "vi";
   const { t } = interfaceCopy(locale);
   const copy = t.shareWeek;

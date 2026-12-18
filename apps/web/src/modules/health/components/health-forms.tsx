@@ -15,14 +15,11 @@ import { GoalArt, isGoalArt } from "@/modules/health/components/goal-art";
 import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
 
 type HealthStatus = components["schemas"]["HealthStatus"];
+type HealthOptions = components["schemas"]["HealthOptions"];
 type ScreeningInput = components["schemas"]["ScreeningInput"];
 type Update = () => Promise<void>;
-
-const equipmentGroups = {
-  home: ["backpack", "band", "chair", "counter", "dumbbell", "mat", "wall"],
-  gym: ["barbell", "bench", "cable", "rack", "back_extension_bench", "leg_press_machine", "chest_press_machine", "row_machine", "shoulder_press_machine"],
-  park: ["pullup_bar"],
-} as const;
+type EquipmentPlace = "home" | "gym" | "park";
+const equipmentPlaces: readonly EquipmentPlace[] = ["home", "gym", "park"];
 
 // nnkienn: bản nháp trong tab thuộc đúng hồ sơ, chế độ và luồng thiết lập hoặc chỉnh sửa
 export function profileWizardKey(id: string, simple: boolean, editing: boolean) {
@@ -75,15 +72,15 @@ export function ConsentForm({ id, version, onSaved }: { id: string; version: str
   </section>;
 }
 
-// nnkienn: chỉnh một nhóm nhỏ mỗi bước và giữ lựa chọn khi quay lại
-export function ProfileForm({ id, previous, onSaved, simple }: {
-  id: string; previous?: HealthStatus["health"]; onSaved: Update; simple: boolean;
+// nnkienn: chỉnh một nhóm nhỏ mỗi bước dùng tùy chọn và ngày server từ backend
+export function ProfileForm({ id, previous, options, today, onSaved, simple }: {
+  id: string; previous?: HealthStatus["health"]; options?: HealthOptions; today?: string; onSaved: Update; simple: boolean;
 }) {
   const { t } = useFitCopy();
   const [step, setStep] = useState(0);
   const [restored, setRestored] = useState(false);
   const storageKey = profileWizardKey(id, simple, !!previous);
-  const [draft, setDraft] = useState(() => profileDraft(previous));
+  const [draft, setDraft] = useState(() => profileDraft(previous, options));
   const [invalid, setInvalid] = useState<ProfileField[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -97,7 +94,7 @@ export function ProfileForm({ id, previous, onSaved, simple }: {
   useEffect(() => {
     const saved = new URLSearchParams(sessionStorage.getItem(storageKey) ?? "");
     const savedStep = Number(saved.get("step"));
-    const initial = profileDraft(previous);
+    const initial = profileDraft(previous, options);
     for (const field of Object.keys(initial) as ProfileField[]) {
       if (field === "equipment" || field === "painful_joints") {
         if (saved.has(field)) initial[field] = saved.getAll(field).filter(Boolean);
@@ -109,7 +106,7 @@ export function ProfileForm({ id, previous, onSaved, simple }: {
     setDraft(initial);
     setStep(Number.isInteger(savedStep) && savedStep >= 0 && savedStep < steps.length ? savedStep : 0);
     setRestored(true);
-  }, [previous, steps.length, storageKey]);
+  }, [options, previous, steps.length, storageKey]);
 
   useEffect(() => {
     if (!restored) return;
@@ -130,7 +127,7 @@ export function ProfileForm({ id, previous, onSaved, simple }: {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    const invalidFields = invalidProfileFields(draft, group.fields);
+    const invalidFields = invalidProfileFields(draft, group.fields, options, today);
     setInvalid(invalidFields);
     setError("");
     if (invalidFields.length) {
@@ -168,7 +165,7 @@ export function ProfileForm({ id, previous, onSaved, simple }: {
     <form key={field} method="post" noValidate onSubmit={submit} className="flow wizard-step" data-step={group.id} aria-busy={busy}>
       <fieldset className="wizard-fields" disabled={busy}>
         {group.fields.filter(field => profileFieldVisible(draft, field)).map(field => <ProfileControl key={field} field={field} draft={draft}
-          invalid={invalid.includes(field)} onChange={value => {
+          healthOptions={options} invalid={invalid.includes(field)} onChange={value => {
             setDraft(current => ({ ...current, [field]: value }));
             setInvalid(current => current.filter(name => name !== field));
             setError("");
@@ -185,13 +182,13 @@ export function ProfileForm({ id, previous, onSaved, simple }: {
   </section>;
 }
 
-// nnkienn: hiển thị lựa chọn theo từng nhóm và gắn lỗi vào đúng trường
-function ProfileControl({ field, draft, invalid, onChange }: {
-  field: ProfileField; draft: ProfileDraft; invalid: boolean; onChange: (value: string | string[]) => void;
+// nnkienn: hiển thị lựa chọn theo từng nhóm dùng metadata HealthOptions từ backend
+function ProfileControl({ field, draft, healthOptions, invalid, onChange }: {
+  field: ProfileField; draft: ProfileDraft; healthOptions?: HealthOptions; invalid: boolean; onChange: (value: string | string[]) => void;
 }) {
   const { t } = useFitCopy();
   const label = t.profileForm[profileFieldLabels[field]];
-  const options = profileChoices(t, field);
+  const options = profileChoices(t, field, healthOptions);
   const hints: Record<string, string> | undefined = field === "goal" ? t.profileForm.goalHints
     : field === "setting" ? t.profileForm.settingHints : undefined;
   const value = draft[field];
@@ -215,19 +212,25 @@ function ProfileControl({ field, draft, invalid, onChange }: {
           <span className="wizard-option-copy"><span className="wizard-option-label">{text}</span>{hints && <small>{hints[key]}</small>}</span>
           <span className="wizard-choice-indicator" aria-hidden="true"><NavIcon name={key === "other" ? "plus" : "check"} /></span>
         </label>);
-    if (field === "equipment") return <fieldset className="coach-choice-group">
-      <legend>{t.coach.gearDetails}</legend>
-      <div className="flow">
-        {(Object.keys(equipmentGroups) as (keyof typeof equipmentGroups)[]).map(place =>
-          <fieldset className="coach-choice-group" key={place}>
-            <legend>{t.profileForm.settings[place]}</legend>
-            <div className="coach-choices" data-field={field}>
-              {controls(equipmentGroups[place].map(key => [key, options[key]]))}
-            </div>
-          </fieldset>)}
-      </div>
-      {feedback}
-    </fieldset>;
+    if (field === "equipment") {
+      const groups = healthOptions?.equipment_groups;
+      return <fieldset className="coach-choice-group">
+        <legend>{t.coach.gearDetails}</legend>
+        <div className="flow">
+          {equipmentPlaces.map(place => {
+            const items = groups?.[place] ?? [];
+            if (!items.length) return null;
+            return <fieldset className="coach-choice-group" key={place}>
+              <legend>{t.profileForm.settings[place]}</legend>
+              <div className="coach-choices" data-field={field}>
+                {controls(items.map(key => [key, options[key] ?? key]))}
+              </div>
+            </fieldset>;
+          })}
+        </div>
+        {feedback}
+      </fieldset>;
+    }
     return <fieldset className="coach-choice-group">
       <legend className={hints ? "sr-only" : undefined}>{label}</legend>
       <div className={field === "sessions_per_week" ? "coach-choices coach-numbers" : "coach-choices"} data-field={field}>
@@ -249,16 +252,16 @@ function ProfileControl({ field, draft, invalid, onChange }: {
   </div>;
 }
 
-// nnkienn: xác nhận cả danh sách trước khi gửi đủ chín câu trả lời
-export function ScreeningForm({ id, onSaved, confirmChange = false }: {
-  id: string; onSaved: Update; confirmChange?: boolean;
+// nnkienn: xác nhận danh sách câu hỏi sàng lọc theo screening_questions từ backend
+export function ScreeningForm({ id, questions, onSaved, confirmChange = false }: {
+  id: string; questions?: HealthOptions["screening_questions"]; onSaved: Update; confirmChange?: boolean;
 }) {
   const { t } = useFitCopy();
   const { confirmation, requestConfirmation } = useConfirmation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<Partial<ScreeningInput>>({});
-  const entries = Object.entries(t.screening.questions) as [keyof ScreeningInput, string][];
+  const entries = (questions ?? []).map((key): [keyof ScreeningInput, string] => [key, t.screening.questions[key]]);
   const action = Object.values(selected).some(Boolean) ? t.screening.action : t.screening.none;
 
   // nnkienn: chỉ ghi tất cả là Không khi người dùng bấm Không có điều nào

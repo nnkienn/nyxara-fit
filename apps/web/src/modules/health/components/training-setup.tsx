@@ -8,27 +8,30 @@ import { useFitPage } from "@/modules/today/hooks/use-fit-page";
 import { ScreeningForm } from "./health-forms";
 import { PlanBuildStatus } from "./plan-build-status";
 
-// nnkienn: hỏi sàng lọc khi vào Tập luyện, chỉ mở buổi tập khi có lịch hiện hành
+// nnkienn: hỏi sàng lọc khi vào Tập luyện, dùng thẳng workout_gate và has_active_plan từ backend
 export function TrainingSetup({ children }: { children: ReactNode }) {
   const {
     profile, status, simple, t, easy, busy, error, load, edit, setEdit, content,
     snapshot, creating, plan, planReady, setPlanReady, generate,
   } = useFitPage({});
   const router = useRouter();
+  const gate = status?.workout_gate;
+  const blockedOnProfile = gate === "verify_email" || gate === "consent" || gate === "profile";
   useEffect(() => {
-    if (status && status.stage !== "ready") router.replace("/app");
-  }, [router, status]);
+    if (blockedOnProfile) router.replace("/app");
+  }, [blockedOnProfile, router]);
 
   let body;
-  if (!profile || !status || status.stage !== "ready") {
+  if (!profile || !status || blockedOnProfile) {
     body = error ? <><Notice status="alert">{error}</Notice>
       <button className="button" onClick={load}>{t.retry}</button></> : <Loading />;
-  } else if (status.plan_status === "needs_screening" || edit === "screening") {
+  } else if (gate === "screening" || edit === "screening") {
     body = <>
       {error && <Notice status="alert">{error}</Notice>}
-      <ScreeningForm id={profile.id} onSaved={load} confirmChange={simple && status.plan_status !== "needs_screening"} />
+      <ScreeningForm id={profile.id} questions={status.options?.screening_questions}
+        onSaved={load} confirmChange={simple && gate !== "screening"} />
     </>;
-  } else if (status.plan_status === "stopped") {
+  } else if (gate === "stopped") {
     body = <section className="panel setup-card flow">
       <h1 tabIndex={-1}>{t.plan.stopped}</h1>
       {status.screening && <Notice status="alert">{status.screening.advice}</Notice>}
@@ -42,7 +45,7 @@ export function TrainingSetup({ children }: { children: ReactNode }) {
     </section>;
   } else if (creating || (planReady && plan)) {
     body = <PlanBuildStatus onOpen={plan ? () => setPlanReady(false) : undefined} />;
-  } else if (!plan) {
+  } else if (gate === "needs_plan" || (!status.has_active_plan && !plan)) {
     body = <section className="panel setup-card setup-wizard plan-review flow">
       <header className="setup-heading"><h1 tabIndex={-1}>{t.setup.ready}</h1></header>
       {status.health && <dl className="plan-preview">

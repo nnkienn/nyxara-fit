@@ -4,9 +4,8 @@ import { useConfirmation } from "@/components/layout/confirm-dialog";
 import { useFitCopy } from "@/i18n/copy";
 import { Link } from "@/i18n/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { apiData, FitApiError, type components } from "@nyxara-fit/shared";
+import { apiData, clearLocalWorkout, FitApiError, type components } from "@nyxara-fit/shared";
 import { browserSets } from "@/modules/workout/browser-sets";
-import { clearLocalWorkout } from "@/modules/workout/set-queue";
 import { localizedPaths } from "@/app/localized-paths";
 import { browserApi, errorText } from "@/client/api";
 import { AppearanceControl } from "@/components/layout/appearance-control";
@@ -21,19 +20,16 @@ export default function DeleteAccount() {
   const { t, locale } = useFitCopy();
   const [stage, setStage] = useState<"checking" | "login" | "confirm" | "done">("checking");
   const [busy, setBusy] = useState(false);
-  const [requiresCode, setRequiresCode] = useState(false);
   const [methods, setMethods] = useState<components["schemas"]["SignInMethods"]>();
   const [error, setError] = useState("");
+  const requiresCode = Boolean(methods?.two_factor_enabled);
+  const reauthProviders = methods?.reauth_providers ?? [];
 
-  // nnkienn: chỉ hiện form xóa sau khi API xác nhận phiên chính chủ
+  // nnkienn: chỉ gọi GET /auth/methods để xác nhận phiên và lấy trạng thái 2FA cùng nhà cung cấp xác thực lại
   async function load() {
     setError("");
     try {
-      const [factor, credentials] = await Promise.all([
-        browserApi.GET("/auth/2fa"), browserApi.GET("/auth/methods"),
-      ]);
-      setRequiresCode(apiData(factor).enabled);
-      setMethods(apiData(credentials));
+      setMethods(apiData(await browserApi.GET("/auth/methods")));
       setStage("confirm");
     } catch (failure) {
       if (failure instanceof FitApiError && failure.status === 401) setStage("login");
@@ -94,9 +90,9 @@ export default function DeleteAccount() {
                   {t.security.deleteAccount}
                 </button>
               </form>}
-              {stage === "confirm" && methods && methods.providers.length > 0 && <>
+              {stage === "confirm" && reauthProviders.length > 0 && <>
                 <p>{t.security.providerReauth}</p>
-                <OAuthButtons purpose="delete" linked={methods.providers} locale={locale} />
+                <OAuthButtons purpose="delete" linked={reauthProviders} locale={locale} />
               </>}
             </>}
             <div className="auth-links">

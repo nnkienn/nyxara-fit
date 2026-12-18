@@ -8,12 +8,6 @@ import { NavIcon, Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 import { Link } from "@/i18n/navigation";
 
-// nnkienn: chỉ gợi ý xem gói khi hết lượt ngày
-export function quotaExceeded(error: unknown) {
-  const body = error instanceof FitApiError ? error.body : error;
-  return !!body && typeof body === "object" && "code" in body && body.code === "ai_quota_exceeded";
-}
-
 // nnkienn: mở thẳng phần dùng thử từ chỗ hết lượt
 export function QuotaNotice() {
   const { t } = useFitCopy();
@@ -76,7 +70,7 @@ export function BillingPlan({ simple = false }: { simple?: boolean }) {
   const quotaIcons = { photos: "camera", coach: "coach", estimates: "flame" } as const;
   const actions = [
     ...(data?.trial_available ? [{ label: copy.trial, run: trial }] : []),
-    { label: copy.upgrade, run: () => setNotice(copy.soon) },
+    ...(data?.upgrade_available ? [{ label: copy.upgrade, run: () => setNotice(copy.soon) }] : []),
     { label: copy.copy, run: copyLink },
   ];
   const selected = actions.find(item => item.label === choice);
@@ -132,8 +126,8 @@ export function BillingPlan({ simple = false }: { simple?: boolean }) {
         <span className="fit-billing-section-label">{labels.remaining}</span>
         <div className="fit-billing-quotas">
           {(["photos", "coach", "estimates"] as const).map(key => {
-            const { remaining, limit } = data.quota[key];
-            const ratio = limit > 0 ? Math.min(1, remaining / limit) : 0;
+            const { remaining, limit, remaining_ratio } = data.quota[key];
+            const ratio = remaining_ratio ?? 0;
             return <div className="fit-quota-tile" key={key}>
               <span className="fit-quota-head"><NavIcon name={quotaIcons[key]} />{labels[key]}</span>
               <span className="fit-quota-val">{remaining}<small> / {limit}</small></span>
@@ -157,7 +151,7 @@ export function BillingPlan({ simple = false }: { simple?: boolean }) {
 
       <div className="fit-billing-actions">
         {data.trial_available && <button type="button" className="button" disabled={busy} onClick={trial}>{copy.trial}</button>}
-        <button type="button" className="secondary" disabled={busy} onClick={() => setNotice(copy.soon)}>{copy.upgrade}</button>
+        {data.upgrade_available && <button type="button" className="secondary" disabled={busy} onClick={() => setNotice(copy.soon)}>{copy.upgrade}</button>}
       </div>
     </div> : !error && <div className="fit-billing-card"><p role="status" className="muted">{t.loading}</p></div>}
     {notice && <Notice>{notice}</Notice>}

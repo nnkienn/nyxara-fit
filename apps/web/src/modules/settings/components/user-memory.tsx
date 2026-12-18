@@ -11,18 +11,14 @@ import { useFitCopy } from "@/i18n/copy";
 type MemoryField = components["schemas"]["MemoryField"];
 const icons = { spice: "flame", usual_dish: "bowl", workout_time: "calendar" } as const;
 
-// nnkienn: cho phép tìm tên món có dấu bằng bàn phím không dấu
-function searchText(text: string) {
-  return text.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d");
-}
-
-// nnkienn: xem, đổi và xoá một sở thích sau khi xác nhận
+// nnkienn: xem, đổi và xoá một sở thích sau khi xác nhận; lọc món hay ăn trực tiếp trên backend
 export function UserMemorySettings({ simple }: { simple: boolean }) {
   const { t, easy } = useFitCopy();
   const copy = t.memory;
   const [fields, setFields] = useState<MemoryField[]>();
   const [kind, setKind] = useState<MemoryField["kind"]>();
   const [field, setField] = useState<MemoryField>();
+  const [searchOptions, setSearchOptions] = useState<MemoryField["options"]>();
   const dialog = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
   const [value, setValue] = useState("");
@@ -33,14 +29,35 @@ export function UserMemorySettings({ simple }: { simple: boolean }) {
   const { requestConfirmation, confirmation } = useConfirmation();
 
   const choice = fields?.find(item => item.kind === kind);
-  const term = searchText(query);
-  const options = field?.options.filter(option => !term || searchText(option.name).includes(term)) ?? [];
+  const trimmedQuery = query.trim();
+  const options = field?.kind === "usual_dish" && trimmedQuery
+    ? (searchOptions ?? [])
+    : (field?.options ?? []);
 
-  const canSave = !busy && value !== (field?.value ?? "") && (!term || options.some(option => option.value === value));
+  const canSave = !busy && value !== (field?.value ?? "") && (!trimmedQuery || options.some(option => option.value === value));
 
   useEffect(() => {
     if (field) dialog.current?.showModal();
   }, [field]);
+
+  useEffect(() => {
+    if (field?.kind !== "usual_dish" || !trimmedQuery) {
+      setSearchOptions(undefined);
+      return;
+    }
+    const controller = new AbortController();
+    const { signal } = controller;
+    void browserApi.GET("/profiles/me/user-memory", {
+      params: { query: { q: trimmedQuery } }, signal,
+    }).then(apiData).then(result => {
+      if (signal.aborted) return;
+      const matched = result.find(item => item.kind === "usual_dish");
+      setSearchOptions(matched?.options ?? []);
+    }).catch(failure => {
+      if (!signal.aborted) setError(errorText(failure, t.error, t.offline));
+    });
+    return () => controller.abort();
+  }, [field?.kind, trimmedQuery, t.error, t.offline]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -123,7 +140,7 @@ export function UserMemorySettings({ simple }: { simple: boolean }) {
             {field.kind === "usual_dish" ? option.name : label(field, option.value)}
           </label>)}
           {!options.length && <p className="muted" role="status">{t.nutrition.noDishes}</p>}
-          {field.value && !term && <label className="check fit-memory-remove">
+          {field.value && !trimmedQuery && <label className="check fit-memory-remove">
             <input type="radio" name="preference" value="" checked={!value} onChange={() => setValue("")} />
             {copy.remove}
           </label>}

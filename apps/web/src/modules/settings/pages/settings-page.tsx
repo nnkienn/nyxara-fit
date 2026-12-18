@@ -55,10 +55,10 @@ export default function SettingsPage() {
       body = <GeneralSettings model={{ ...model, profile, status }} available={available} />;
       break;
     case "profile":
-      body = <ProfileForm id={profile.id} previous={status.health} onSaved={saved} simple={simple} />;
+      body = <ProfileForm id={profile.id} previous={status.health} options={status.options} today={profile.today} onSaved={saved} simple={simple} />;
       break;
     case "screening":
-      body = <ScreeningForm id={profile.id} onSaved={saved} />;
+      body = <ScreeningForm id={profile.id} questions={status.options?.screening_questions} onSaved={saved} />;
       break;
     case "goal":
       title = t.startingGoal.title;

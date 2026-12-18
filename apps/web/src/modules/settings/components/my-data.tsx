@@ -20,26 +20,22 @@ export function MyData({ id, simple, withdraw, onWithdraw }: {
   const [attempt, setAttempt] = useState(0);
   const [choice, setChoice] = useState("");
   const [methods, setMethods] = useState<components["schemas"]["SignInMethods"]>();
-  const [factor, setFactor] = useState(false);
   const [provider, setProvider] = useState<Provider>();
 
+  // nnkienn: chỉ gọi GET /auth/methods để đọc quyền xác thực lại, 2FA và nhà cung cấp hợp lệ
   useEffect(() => {
     setError("");
     if (!withdraw) return;
     const controller = new AbortController();
     const { signal } = controller;
-    void Promise.all([browserApi.GET("/auth/methods", { signal }), browserApi.GET("/auth/2fa", { signal }),
-      browserApi.GET("/auth/oauth/options", { signal })]).then(([credentials, mfa, available]) => {
+    void browserApi.GET("/auth/methods", { signal }).then(apiData).then(stored => {
       if (signal.aborted) return;
-      const stored = apiData(credentials);
-      const options = apiData(available);
-      const providers = stored.providers.filter(value => options[value]);
-      if (!stored.password && !stored.managed && !providers.length) {
+      if (stored.can_reauthenticate === false) {
         setError(t.security.providerRetry);
         return;
       }
-      setFactor(apiData(mfa).enabled);
-      setMethods({ ...stored, providers });
+      const providers = stored.reauth_providers ?? [];
+      setMethods(stored);
       setProvider(stored.password ? undefined : providers[0]);
     }).catch(failure => { if (!signal.aborted) setError(errorText(failure, t.error)); });
     return () => controller.abort();
@@ -78,7 +74,7 @@ export function MyData({ id, simple, withdraw, onWithdraw }: {
       } else if (await requestConfirmation(copy.confirm, copy.withdraw, !simple)) {
         const code = String(fields.get("code") ?? "").trim();
         await withdrawConsent(id, locale, methods.managed ? { code } :
-          { password: String(fields.get("password")), code: factor ? code : undefined });
+          { password: String(fields.get("password")), code: methods.two_factor_enabled ? code : undefined });
       }
     } catch (failure) {
       setError(errorText(failure, t.error));
@@ -104,17 +100,17 @@ export function MyData({ id, simple, withdraw, onWithdraw }: {
       <p>{copy.details}</p><p className={simple ? undefined : "muted"}>{copy.before}</p>
       {!methods ? error ? <button className="secondary" onClick={() => setAttempt(n => n + 1)}>{t.retry}</button>
         : <Notice>{t.loading}</Notice> : <form method="post" className="flow" onSubmit={submit}>
-        {methods.providers.length > 0 && <fieldset className="flow"><legend>{t.security.providerReauth}</legend>
+        {(methods.reauth_providers?.length ?? 0) > 0 && <fieldset className="flow"><legend>{t.security.providerReauth}</legend>
           {methods.password && <label className="check"><input type="radio" name="method" checked={!provider}
             onChange={() => setProvider(undefined)} />{t.security.oldPassword}</label>}
-          {methods.providers.map(value => <label key={value} className="check"><input type="radio" name="method"
+          {(methods.reauth_providers ?? []).map(value => <label key={value} className="check"><input type="radio" name="method"
             checked={provider === value} onChange={() => setProvider(value)} />{t.security[value]}</label>)}
         </fieldset>}
         {methods.managed && <><p>{copy.pairing}</p><label>{t.security.managedCode}
           <input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required /></label></>}
         {!provider && methods.password && <label>{t.security.oldPassword}
           <input name="password" type="password" autoComplete="current-password" maxLength={128} required /></label>}
-        {!provider && factor && <label>{t.security.twoFactorCode}
+        {!provider && methods.two_factor_enabled && <label>{t.security.twoFactorCode}
           <input name="code" autoComplete="one-time-code" minLength={6} maxLength={16} required /></label>}
         <button className={simple || provider ? "button" : "danger-button"} disabled={busy}>{t.coach.continue}</button>
       </form>}
