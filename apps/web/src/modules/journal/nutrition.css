@@ -362,8 +362,9 @@
 .fit-weight-dialog-heading h2 { margin-block-end: .3rem; font-size: 1.25rem; font-weight: 770; }
 .fit-weight-dialog-heading time { color: var(--nutrition-muted, var(--fit-muted)); font-size: .9rem; }
 .fit-meal-dialog-body { padding: 1rem 1.15rem 1.15rem; }
-/* nnkienn: ô cân là trọng tâm, chỉ hiện một hướng dẫn ảnh tại mỗi bước */
-html:has(:is(.fit-weigh-in, .fit-meal-dialog, .fit-water-dialog)[open]) { overflow: hidden; }
+/* nnkienn: ô cân là trọng tâm, ẩn thanh tab nổi khi mở hộp thoại để lớp nền mờ phủ trọn màn hình */
+html:has(:is(.fit-weigh-in, .fit-meal-dialog, .fit-water-dialog, .fit-coach-dialog, .fit-quick-sheet)[open]) { overflow: hidden; }
+html:has(:is(.fit-weigh-in, .fit-meal-dialog, .fit-water-dialog)[open]) .fit-app-nav { visibility: hidden; pointer-events: none; }
 .fit-weigh-in { max-height: calc(100dvh - 2rem); }
 :is(.fit-weigh-in, .fit-meal-dialog, .fit-water-dialog) .fit-weight-dialog-heading { border: 0; align-items: center; padding: 1.25rem 1.25rem 0; }
 :is(.fit-weigh-in, .fit-meal-dialog, .fit-water-dialog) .icon-button { --button-fill: var(--fit-background); --button-text: var(--fit-muted); }
@@ -1467,8 +1468,16 @@ html:has(:is(.fit-weigh-in, .fit-meal-dialog, .fit-water-dialog)[open]) { overfl
   .fit-nutrition .fit-energy-card[data-compact="true"] { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: center; gap: 14px 24px; }
   .fit-nutrition .fit-energy-macros { padding-inline-start: 24px; border-inline-start: 1px solid var(--fit-border); }
 }
-/* nnkienn: nút chọn nhanh khẩu phần nằm ngay dưới ô nhập */
+/* nnkienn: ô khẩu phần tự định dạng nhãn và ô nhập (cả ngoài thẻ form) kèm nút chọn nhanh ngay dưới */
 .fit-portion { display: grid; gap: .45rem; min-width: 0; }
+.fit-portion > label { display: grid; gap: .35rem; color: var(--nutrition-muted, var(--fit-muted)); font-size: .88rem; font-weight: 680; }
+.fit-portion > label input {
+  width: 100%; min-width: 0; min-height: 44px; padding: .55rem .75rem;
+  border: 1px solid var(--fit-inputBorder); border-radius: var(--radius-field);
+  background: var(--fit-surface); color: var(--fit-text); font: inherit; font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.fit-portion > label input:focus { border-color: var(--fit-primary); outline: 3px solid var(--fit-accent); outline-offset: 0; }
 .fit-portion-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .35rem; }
 .fit-portion-steps button {
   min-height: 44px; padding: .3rem .2rem; border: 1.5px solid var(--fit-inputBorder); border-radius: 12px;

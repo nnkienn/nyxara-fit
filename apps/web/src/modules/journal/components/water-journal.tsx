@@ -5,6 +5,7 @@ import { apiData, formatPlanDate, waterProgressData, type components } from "@ny
 import { browserApi, errorText } from "@/client/api";
 import { notifyNotificationsChanged } from "@/modules/notifications/services/browser-push";
 import { NavIcon, Notice } from "@/components/layout/shell";
+import { AnimatedNumber } from "@/components/ui/animated-number";
 import { useFitCopy } from "@/i18n/copy";
 
 const pageSize = 10;
@@ -183,7 +184,7 @@ export function WaterJournal({ day, onChange }: { day: string; onChange: () => v
 
     {data && <>
       <p className="fit-water-hero-total">
-        <strong>{number.format(data.total_ml)}</strong>
+        <strong><AnimatedNumber value={data.total_ml} locale={locale} /></strong>
         <span> / {number.format(data.goal_ml)} {copy.milliliter}</span>
       </p>
 

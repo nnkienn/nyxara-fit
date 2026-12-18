@@ -1,6 +1,7 @@
 import { useId, type CSSProperties, type ReactNode } from "react";
 import type { MealDay } from "@nyxara-fit/shared";
 import { NavIcon } from "@/components/layout/shell";
+import { AnimatedNumber } from "@/components/ui/animated-number";
 import { useFitCopy } from "@/i18n/copy";
 
 // nnkienn: cùng vòng tiến độ cho dinh dưỡng và vận động
@@ -23,7 +24,6 @@ export function NutritionSummary({ title, meals, loading, children, compact }: {
   const { t, locale } = useFitCopy();
   const id = useId();
   const number = new Intl.NumberFormat(locale);
-  const macroGrams = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
   const daily = meals && "calorie_target" in meals ? meals : undefined;
   const hasGoal = Boolean(daily && (daily.has_calorie_goal ?? daily.calorie_target > 0));
   const isOver = Boolean(daily?.is_over_target);
@@ -43,18 +43,19 @@ export function NutritionSummary({ title, meals, loading, children, compact }: {
             : compact ? t.journal.remainingSmall : t.journal.remaining}</dt>
           <dd>
             <ProgressRing fraction={daily.calorie_progress ?? 0} />
-            {number.format(Math.abs(daily.remaining_calories))}
+            <AnimatedNumber value={Math.abs(daily.remaining_calories)} locale={locale} />
             {!compact && <> <small>{t.plan.calorieUnit}</small></>}
           </dd>
         </dl>
         <dl className="fit-energy-values">
           <div className="fit-energy-stat">
             <dt><span className="fit-energy-stat-dot" data-tone="primary" aria-hidden="true" />{t.journal.consumed}</dt>
-            <dd>{number.format(meals.consumed_calories)} <small>{t.plan.calorieUnit}</small></dd>
+            <dd><AnimatedNumber value={meals.consumed_calories} locale={locale} /> <small>{t.plan.calorieUnit}</small></dd>
           </div>
           <div className="fit-energy-stat">
-            <dt><span className="fit-energy-stat-dot" data-tone="water" aria-hidden="true" />{t.nutrition.expended}</dt>
-            <dd>{number.format(daily.expended_calories)} <small>{t.plan.calorieUnit}</small></dd>
+            {/* nnkienn: đặt mục tiêu calo cạnh Đã ăn thay cho TDEE nền dễ nhầm với calo tập */}
+            <dt><span className="fit-energy-stat-dot" data-tone="water" aria-hidden="true" />{t.dashboard.calorieGoal}</dt>
+            <dd><AnimatedNumber value={daily.calorie_target} locale={locale} /> <small>{t.plan.calorieUnit}</small></dd>
           </div>
         </dl>
       </div> : <div className="fit-energy-consumed">
@@ -62,7 +63,7 @@ export function NutritionSummary({ title, meals, loading, children, compact }: {
         <dl className="fit-energy-consumed-copy">
           <dt>{t.journal.consumed}</dt>
           <dd>
-            <strong>{number.format(meals.consumed_calories)}</strong>
+            <strong><AnimatedNumber value={meals.consumed_calories} locale={locale} /></strong>
             <small>{t.plan.calorieUnit}</small>
           </dd>
         </dl>
@@ -77,7 +78,8 @@ export function NutritionSummary({ title, meals, loading, children, compact }: {
             <dt><i aria-hidden="true" />{label}</dt>
             <dd>
               <span className="fit-macro-num">
-                {amount == null ? <><span aria-hidden="true">—</span><span className="sr-only">{t.journal.noValue}</span></> : <strong>{macroGrams.format(amount)}</strong>}
+                {amount == null ? <><span aria-hidden="true">—</span><span className="sr-only">{t.journal.noValue}</span></>
+                  : <strong><AnimatedNumber value={amount} locale={locale} /></strong>}
                 {goal != null && <span className="fit-macro-goal"> / {number.format(goal)}</span>}
                 {(amount != null || goal != null) && <small>&nbsp;{t.plan.gram}</small>}
               </span>

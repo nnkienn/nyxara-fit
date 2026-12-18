@@ -7,7 +7,7 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   advancePrompt, apiData, doseLabel, exerciseExplanation, exerciseName, finishQuestion, FitApiError,
-  formatPlanDate, formatRestTime, highlightLabel, previousLabel, previewWorkoutSwap, queuedKeys,
+  formatExerciseCount, formatPlanDate, formatRestTime, highlightLabel, previousLabel, previewWorkoutSwap, queuedKeys,
   recordSetInput, restDayArt, restOptions, resultLabel, sendSet, workoutDose, workoutSummary,
   workoutWeekStats, type components, type InitialLoad, type RestAction, type WorkoutCommand,
 } from "@nyxara-fit/shared";
@@ -385,7 +385,8 @@ function WorkoutContent() {
       if (!pain) { setError(copy.choosePain); return; }
       void send({ action: "report_pain", pain });
     }}>
-      <label>{copy.painPrompt}<select required value={pain ?? ""} onChange={(event) => {
+      {/* nnkienn: dùng nhãn riêng cho ô chọn đau để không lặp lại tiêu đề h1 */}
+      <label>{copy.painAreaLabel}<select required value={pain ?? ""} onChange={(event) => {
         const chosen = event.target.value as Pain | "";
         setPain(chosen || undefined);
       }}>
@@ -427,7 +428,7 @@ function WorkoutContent() {
         <span className="fit-checklist-ring" data-done={allDone || undefined} aria-hidden="true">{number.format(overallPct)}%</span>
         <div className="fit-checklist-summary-copy">
           <strong>{copy.completedSets.replace("{count}", number.format(totalDoneSets))}</strong>
-          <p>{t.dashboard.exerciseCount.replace("{count}", number.format(items.length))}</p>
+          <p>{formatExerciseCount(t, number, items.length)}</p>
         </div>
       </div>
       <ol className="fit-checklist-items" aria-label={copy.workoutList}>
@@ -747,7 +748,7 @@ function WorkoutContent() {
         <h2>{copy.scheduled}</h2>
         <p>{ready ? copy.tapToTrain : copy.guideHint}</p>
       </div>
-      <span className="fit-workout-queue-count" aria-label={t.dashboard.exerciseCount.replace("{count}", number.format(exercises.length))}>
+      <span className="fit-workout-queue-count" aria-label={formatExerciseCount(t, number, exercises.length)}>
         {number.format(exercises.length)}
       </span>
     </header>
@@ -883,7 +884,7 @@ function WorkoutContent() {
                 {heroPhoto && <Image className="fit-workout-photo" src={heroPhoto} alt="" fill sizes="(max-width: 960px) 100vw, 640px" preload />}
                 <div className="fit-workout-hero-copy">
                   <div className="fit-workout-hero-tags">
-                    <span className="fit-workout-hero-pill"><NavIcon name="workout" />{t.dashboard.exerciseCount.replace("{count}", number.format(preview.exercises.length))}</span>
+                    <span className="fit-workout-hero-pill"><NavIcon name="workout" />{formatExerciseCount(t, number, preview.exercises.length)}</span>
                     <span className="fit-workout-hero-pill">{t.profileForm.settings[preview.setting]}</span>
                   </div>
                   <h2>{copy.sessionPosition.replace("{number}", number.format(preview.session_number))

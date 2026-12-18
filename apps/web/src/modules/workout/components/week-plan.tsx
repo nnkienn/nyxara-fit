@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
-  apiData, changeLabel, doseLabel, exerciseExplanation, exerciseName, FitApiError, formatPlanDate,
-  loadFields, previewPlanChange, readLoad, savePlanChange, workoutCalendar,
-  type components, type LoadFields, type PlanChange,
+  apiData, changeLabel, doseLabel, exerciseExplanation, exerciseName, FitApiError,
+  formatExerciseCount, formatPlanDate, loadFields, previewPlanChange, readLoad, savePlanChange,
+  setList, workoutCalendar, type components, type LoadFields, type PlanChange,
 } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { NavIcon, Notice } from "@/components/layout/shell";
@@ -253,7 +253,7 @@ export function WeekPlan({ plan, profileId, today, initialDay, report, pullForwa
           <h3><time dateTime={selected}>{current.heading}</time></h3>
           <p><small className="fit-plan-status" data-status={current.status}>
             <NavIcon name={current.icon} />{current.label}</small>
-            {session && <span>{t.dashboard.exerciseCount.replace("{count}", number.format(session.exercise_count ?? 0))}</span>}</p>
+            {session && <span>{formatExerciseCount(t, number, session.exercise_count ?? 0)}</span>}</p>
         </div>
         {session?.editable && <button type="button" className={editing ? "button fit-plan-edit-btn" : "secondary fit-plan-edit-btn"} disabled={busy}
           aria-pressed={editing} onClick={() => { setEditingId(editing ? undefined : session.id); setPanel(undefined); }}>
@@ -288,10 +288,24 @@ export function WeekPlan({ plan, profileId, today, initialDay, report, pullForwa
         <ol className="fit-plan-items" data-editing={editing || undefined}>{session.items.map((item, index) => {
           const mine = panel?.position === item.position ? panel : undefined;
           const emptySlot = !item.exercise_id;
+          // nnkienn: hiển thị số hiệp đã ghi trong buổi thay cho "Chưa đặt số hiệp, số lần" khi đã có hiệp
+          const loggedSetsCount = item.sets_completed ?? 0;
+          const loggedSummary = item.logged_sets?.length ? setList(t, number, item.logged_sets) : "";
+          const loggedText = loggedSetsCount > 0
+            ? (loggedSummary
+              ? (loggedSetsCount === 1 ? copy.loggedSetsOne : copy.loggedSets)
+                .replace("{sets}", number.format(loggedSetsCount))
+                .replace("{summary}", loggedSummary)
+              : (loggedSetsCount === 1 ? copy.loggedSetsCountOne : copy.loggedSetsCount)
+                .replace("{sets}", number.format(loggedSetsCount)))
+            : "";
+          const doseDisplay = item.prescription
+            ? (loggedText ? `${doseLabel(t, number, item.prescription)} · ${loggedText}` : doseLabel(t, number, item.prescription))
+            : (loggedText || copy.noLoad);
           const text = <span className="fit-plan-text">
             <small>{t.plan.patterns[item.pattern]}</small>
             <strong>{item.exercise_id ? exerciseName(locale, item) : exerciseExplanation(locale, item)}</strong>
-            {item.exercise_id && <em data-empty={!item.prescription || undefined}>{item.prescription ? doseLabel(t, number, item.prescription) : copy.noLoad}</em>}
+            {item.exercise_id && <em data-empty={(!item.prescription && !loggedSetsCount) || undefined}>{doseDisplay}</em>}
           </span>;
           return <li key={item.exercise_id ?? `slot-${item.position}`} className="fit-plan-item"
             data-empty={emptySlot || undefined} data-open={!!mine || undefined}>
