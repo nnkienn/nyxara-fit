@@ -424,10 +424,21 @@ class PhotoOption:
 
 UNIT_ALIASES = {"chen": "chén", "bat": "chén", "to": "tô", "qua": "quả", "trai": "quả",
                 "coc": "ly", "hop": "hộp", "dia": "đĩa", "phan": "phần", "suat": "suất",
+                "cai": "cái", "lat": "lát", "cuon": "cuốn", "bap": "bắp", "muong": "muỗng",
+                "thia": "muỗng", "mieng": "miếng", "o": "ổ", "dĩa": "đĩa",
                 "bát": "chén", "trái": "quả", "cốc": "ly", "thìa": "muỗng",
                 "gam": "g", "gram": "g", "gr": "g"}
 UNITS = {"g", "ml", "chén", "tô", "ly", "quả", "cái", "lát", "cuốn", "bắp", "muỗng",
          "miếng", "phần", "suất", "đĩa", "dĩa", "hộp", "ổ", *UNIT_ALIASES}
+IMPLICIT_ONE_UNITS = {"ly", "chén", "tô", "đĩa", "hộp", "ổ", "phần", "suất"}
+IMPLICIT_ONE_UNIT_WORDS = {
+    unit for unit in UNITS if UNIT_ALIASES.get(unit, unit) in IMPLICIT_ONE_UNITS
+}
+IMPLICIT_ONE_UNIT_PATTERN = "|".join(sorted(IMPLICIT_ONE_UNIT_WORDS, key=len, reverse=True))
+IMPLICIT_ONE_PREFIX = re.compile(
+    rf"^(?P<unit>{IMPLICIT_ONE_UNIT_PATTERN})\s+(?P<name>.+)$",
+    re.IGNORECASE,
+)
 WORD_NUMBERS = {"nửa": 0.5, "một": 1.0, "hai": 2.0, "ba": 3.0, "bốn": 4.0, "năm": 5.0}
 NUMBER = r"\d+(?:[.,]\d+)?|nửa|một|hai|ba|bốn|năm"
 STATED_NUMBER = re.compile(
@@ -444,9 +455,45 @@ MEAL_SEPARATOR = re.compile(
 )
 EATING_PREFIX = re.compile(
     r"^(?:(?:sáng|sang|trưa|trua|tối|toi|chiều|chieu)(?:\s+(?:nay|qua))?\s+)?"
-    r"(?:(?:tôi|toi|mình|minh|em)\s+)?(?:đã\s+)?(?:ăn|an)(?:\s+thêm)?\s+",
+    r"(?:(?:tôi|toi|mình|minh|em|tớ|to|t|tui)\s+)?(?:(?:đã|da|vừa|vua|mới|moi)\s+)?"
+    r"(?:ăn|an|uống|uong)(?:\s+(?:thêm|them|hết|het))?\b(?:\s*[:,-]\s*|\s+)",
     re.IGNORECASE,
 )
+FOOD_AMOUNT_LOOKAHEAD = (
+    r"(?=(?:(?:\d+(?:[.,]\d+)?|nửa|nua|một|mot|hai|ba|bốn|bon|năm|nam)\s*"
+    r"(?:ly|cốc|coc|tô|to|bát|bat|chén|chen|đĩa|dia|dĩa|phần|phan|suất|suat|"
+    r"ổ|o|cái|cai|quả|qua|trái|trai|hộp|hop|lon|chai|miếng|mieng|lát|lat|"
+    r"cuốn|cuon|bắp|bap|g|gam|gram|ml)\b|"
+    r"(?:ly|cốc|coc|tô|to|bát|bat|chén|chen|đĩa|dia|dĩa|phần|phan|suất|suat|"
+    r"ổ|o|hộp|hop|lon|chai)\b))"
+)
+GROUND_PREFIX = re.compile(
+    r"^(?:(?:sáng|sang|trưa|trua|tối|toi|chiều|chieu|bữa phụ|bua phu|"
+    r"hồi nãy|hoi nay|lúc nãy|luc nay|nãy|nay|hôm qua|hom qua|hôm nay|hom nay)"
+    r"(?:\s+(?:nay|qua|kia))?\s+)?"
+    r"(?:(?:(?:tôi|toi|mình|minh|em|tớ|to|t|tui)\s+)?(?:(?:đã|da|vừa|vua|mới|moi)\s+)?"
+    r"(?:(?:ăn|an|uống|uong)(?:\s+(?:thêm|them|hết|het))?\b(?:\s*[:,-]\s*|\s+)|"
+    r"(?:cho\s+(?:tôi|toi|mình|minh|em|tớ|to|t|tui)\s+)?(?:thêm|them)"
+    rf"(?:\s+(?:món|mon)\b(?:\s*[:,-]\s*|\s+)|(?:\s*[:,-]\s*|\s+){FOOD_AMOUNT_LOOKAHEAD})|"
+    rf"(?:làm|lam)\s+(?:(?:hết|het)\s+)?{FOOD_AMOUNT_LOOKAHEAD}|"
+    r"(?:xử|xơi|măm)(?:\s+(?:hết|het))?\b(?:\s*[:,-]\s*|\s+)|"
+    r"(?:ghi|log)\s+(?:thêm|them|món|mon|bữa(?: ăn)?|bua(?: an)?|meal)\b(?:\s*[:,-]\s*|\s+))|"
+    r"(?:(?:(?:tôi|toi|mình|minh|em|tớ|to|t|tui)\s+)(?:(?:đã|da|vừa|vua|mới|moi)\s+)?|"
+    r"(?:đã|da|vừa|vua|mới|moi)\s+)(?:chén|chen|xoi|xu|mam)(?:\s+(?:hết|het))?\b(?:\s*[:,-]\s*|\s+)|"
+    r"(?:chén|chen)\s+(?:hết|het)\b(?:\s*[:,-]\s*|\s+))",
+    re.IGNORECASE,
+)
+GROUND_TIME_PREFIX = re.compile(
+    r"^(?:(?:sáng|sang|trưa|trua|tối|toi|chiều|chieu|bữa phụ|bua phu|"
+    r"hồi nãy|hoi nay|lúc nãy|luc nay|nãy|nay|hôm qua|hom qua|hôm nay|hom nay)"
+    r"(?:\s+(?:nay|qua|kia))?\s+)",
+    re.IGNORECASE,
+)
+GROUND_TAIL = re.compile(
+    r"(?:\s+(?:nha|nhé|nhe|ạ|nè|ne|rồi|roi|đó|do|đi|di|luôn|luon))+[.!?]*$|[.!?]+$",
+    re.IGNORECASE,
+)
+UNIT_TOKEN = re.compile(rf"\s*(?P<unit>{UNIT})(?!\w)", re.IGNORECASE)
 MEAL_TYPE_WORD = re.compile(r"(?<!\w)(sáng|trưa|tối|bữa phụ|ăn vặt|xế)(?!\w)", re.IGNORECASE)
 MEAL_TYPE_OF: dict[str, MealType] = {"sáng": "breakfast", "trưa": "lunch", "tối": "dinner",
                                      "bữa phụ": "snack", "ăn vặt": "snack", "xế": "snack"}
@@ -494,16 +541,18 @@ def text_mentions(text: str, recipes: dict[str, Recipe]) -> list[MealMention]:
         match = MENTION.fullmatch(part)
         if match is None:
             continue
-        number, unit = match["quantity"], match["unit"]
+        number, unit, raw_name = match["quantity"], match["unit"], match["name"]
         if match["after"] and number and unit:
             raise InvalidMeal("Bạn tách các món và lượng bằng dấu phẩy nhé.")
         if match["after"]:
             number, unit = match["after"], match["after_unit"]
+        elif number is None and unit is None and (implicit := IMPLICIT_ONE_PREFIX.match(raw_name)):
+            number, unit, raw_name = "1", implicit["unit"], implicit["name"]
         quantity = parse_number(number) if number else None
         if quantity is not None and not 0 < quantity <= 3000:
             raise InvalidMeal("Khẩu phần phải lớn hơn 0 và tối đa 3.000 g.")
         try:
-            result.append(MealMention(name=match["name"], quantity=quantity,
+            result.append(MealMention(name=raw_name, quantity=quantity,
                                       unit=unit.lower() if unit else None))
         except ValidationError as error:
             raise InvalidMeal("Tên món quá dài. Bạn tách từng món bằng dấu phẩy nhé.") from error
@@ -512,22 +561,68 @@ def text_mentions(text: str, recipes: dict[str, Recipe]) -> list[MealMention]:
     return result
 
 
-# nnkienn: chỉ giữ số, đơn vị và tên có thật trong lời người dùng (model hay tự thêm "0,5 chén")
+# nnkienn: tách cụm tên món theo lời người dùng từ một vế, bỏ động từ ăn uống và định lượng
+def _clause_food_phrase(clause: str) -> str:
+    cleaned = GROUND_TAIL.sub("", clause.strip()).strip(" :,-")
+    cleaned = GROUND_PREFIX.sub("", cleaned)
+    cleaned = GROUND_TIME_PREFIX.sub("", cleaned)
+    if match := MENTION.fullmatch(cleaned):
+        raw_name = match["name"].strip()
+        if match["quantity"] is None and (implicit := IMPLICIT_ONE_PREFIX.match(raw_name)):
+            return implicit["name"].strip()
+        return raw_name
+    return cleaned
+
+
+# nnkienn: kiểm tra số lượng và đơn vị model đưa có thật trong vế lời người dùng không
+def _clause_has_amount(clause: str, quantity: float | None, unit: str | None) -> bool:
+    if quantity is None or unit not in UNITS:
+        return False
+    canonical = UNIT_ALIASES.get(unit, unit)
+    numbers = list(STATED_NUMBER.finditer(clause))
+    if len(numbers) == 1 and parse_number(numbers[0].group()) == quantity:
+        following = UNIT_TOKEN.match(clause[numbers[0].end():])
+        if following:
+            found = following["unit"].lower()
+            return UNIT_ALIASES.get(found, found) == canonical
+        return False
+    if not numbers and quantity == 1 and canonical in IMPLICIT_ONE_UNITS:
+        words = terms(clause)
+        return any(
+            UNIT_ALIASES.get(word, word) == canonical
+            for word in words
+            if word in IMPLICIT_ONE_UNIT_WORDS
+        )
+    return False
+
+
+# nnkienn: khớp món theo tập từ của cụm trong lời người dùng, luôn giữ tên theo lời người dùng
 def grounded(mention: MealMention, text: str) -> MealMention:
-    name = " ".join(terms(mention.name))
-    parts = [part for part in MEAL_SEPARATOR.split(text.casefold())
-             if name and re.search(rf"\b{re.escape(name)}\b", " ".join(terms(part)))]
-    if not parts:
+    model_words = set(terms(mention.name))
+    if not model_words:
         raise ValueError("Tên món không khớp lời người dùng.")
-    for clause in parts:
-        numbers = list(STATED_NUMBER.finditer(clause))
-        if len(numbers) != 1 or parse_number(numbers[0].group()) != mention.quantity:
+    model_norm = " ".join(terms(mention.name))
+    matched: list[tuple[str, str]] = []
+    for raw_clause in MEAL_SEPARATOR.split(text):
+        clause = raw_clause.strip()
+        if not clause:
             continue
-        if mention.unit in UNITS and re.match(
-            rf"\s*{re.escape(mention.unit)}\b", clause[numbers[0].end():], re.I,
-        ):
-            return mention
-    return MealMention(name=mention.name, quantity=None, unit=None)
+        user_phrase = _clause_food_phrase(clause)
+        user_words = set(terms(user_phrase))
+        clause_norm = " ".join(terms(clause))
+        if user_words and (user_words <= model_words or model_words <= user_words):
+            resolved = mention.name if len(user_words - model_words) > 2 and re.search(
+                rf"\b{re.escape(model_norm)}\b", clause_norm,
+            ) else user_phrase
+            matched.append((clause, resolved))
+        elif re.search(rf"\b{re.escape(model_norm)}\b", clause_norm):
+            matched.append((clause, mention.name))
+    if not matched:
+        raise ValueError("Tên món không khớp lời người dùng.")
+    for clause, resolved in matched:
+        if _clause_has_amount(clause, mention.quantity, mention.unit):
+            return MealMention(name=resolved, quantity=mention.quantity, unit=mention.unit)
+    return MealMention(name=matched[0][1], quantity=None, unit=None)
 
 
 # nnkienn: gram = số lượng × gram/đơn vị (khẩu phần riêng của hồ sơ trước, rồi bảng USDA)
@@ -914,13 +1009,11 @@ class MealService:
         async with self.meals.transaction():
             await require_health(self.health, actor.profile_id)
 
-    # nnkienn: tra trước, chỉ sửa tên món yếu, lượng và đơn vị luôn thuộc cụm ban đầu
-    async def log(
-        self, actor: Actor, text: str, local: LLMClient | None, backup: AIBackup | None,
-        day: date | None = None, meal_type: MealType | None = None,
+    # nnkienn: bổ sung ứng viên gần đúng và viết lại tên yếu, dùng chung cho Nhật ký và chat
+    async def complete_preview(
+        self, actor: Actor, preview: MealLog, text: str,
+        local: LLMClient | None, backup: AIBackup | None,
     ) -> MealLog:
-        meal_type = meal_type or stated_meal_type(text)
-        preview = await self.log_mentions(actor, text, day, meal_type)
         if (any(item.recipe_id for item in preview.suggestions)
                 or all(item.food_id for item in preview.suggestions)
                 or has_urgent_signal(text)):
@@ -928,6 +1021,15 @@ class MealService:
         return replace(preview, suggestions=await self._with_candidates(
             actor, preview.suggestions, text=True, local=local, backup=backup,
         ))
+
+    # nnkienn: tra trước, chỉ sửa tên món yếu, lượng và đơn vị luôn thuộc cụm ban đầu
+    async def log(
+        self, actor: Actor, text: str, local: LLMClient | None, backup: AIBackup | None,
+        day: date | None = None, meal_type: MealType | None = None,
+    ) -> MealLog:
+        meal_type = meal_type or stated_meal_type(text)
+        preview = await self.log_mentions(actor, text, day, meal_type)
+        return await self.complete_preview(actor, preview, text, local, backup)
 
     # nnkienn: một lần viết lại theo thứ tự món, chỉ chuyển từ vựng kho công khai ra ngoài
     async def _rewrite_foods(

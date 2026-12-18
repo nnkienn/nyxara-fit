@@ -1,0 +1,234 @@
+{
+  "version": "coach-e2e-v1",
+  "cases": [
+    {
+      "id": "e2e-01",
+      "message": "ăn 2 quả trứng",
+      "llm_text": "Để mình xem cho bạn nha!",
+      "status": "review",
+      "expect_confirmation": false,
+      "expect_candidates": true,
+      "contains": ["trứng", "Trứng gà luộc", "2 quả trứng gà luộc"],
+      "not_contains": ["mở Nhật ký kiểm tra tên món và lượng", "bên dưới"]
+    },
+    {
+      "id": "e2e-02",
+      "message": "trưa nay ăn cơm tấm sườn",
+      "llm_text": "Mình chuẩn bị bữa trưa cho bạn nhé!",
+      "status": "review",
+      "expect_confirmation": true,
+      "contains": ["1 đĩa cơm tấm sườn", "601 kcal"],
+      "not_contains": ["bữa ngày", "mở Nhật ký kiểm tra"]
+    },
+    {
+      "id": "e2e-03",
+      "message": "mình vừa ăn 1 tô phở bò và 1 ly trà sữa",
+      "llm_text": "Mình ghi nhận bản xem trước cho bạn nha!",
+      "status": "review",
+      "expect_confirmation": true,
+      "expect_suggestions_min": 2,
+      "contains": ["1 tô phở bò", "440 kcal", "trà sữa"],
+      "not_contains": ["mở Nhật ký kiểm tra tên món và lượng"]
+    },
+    {
+      "id": "e2e-04",
+      "message": "thêm món bánh mì trứng",
+      "llm_tool": {"name": "log_meal", "arguments": {"items": [{"name": "bánh mì trứng", "quantity": 1, "unit": "ổ"}]}},
+      "llm_text": "Mình kiểm tra món này cho bạn nha!",
+      "status": "review",
+      "expect_confirmation": false,
+      "contains": ["bánh mì trứng"],
+      "not_contains": ["chỉ xem năng lượng"]
+    },
+    {
+      "id": "e2e-05",
+      "message": "cho mình thêm 1 tô bún bò",
+      "llm_tool": {"name": "log_meal", "arguments": {"items": [{"name": "bún bò", "quantity": 1, "unit": "tô"}]}},
+      "llm_text": "Để mình lên bản xem trước cho bạn nhé!",
+      "status": "review",
+      "expect_confirmation": true,
+      "contains": ["1 tô bún bò Huế", "kcal"],
+      "not_contains": ["chỉ xem năng lượng"]
+    },
+    {
+      "id": "e2e-06",
+      "message": "hồi nãy làm ly trà sữa trân châu",
+      "llm_tool": {"name": "log_meal", "arguments": {"items": [{"name": "trà sữa trân châu", "quantity": 1, "unit": "ly"}]}},
+      "llm_text": "Mình xem thử món này cho bạn nha!",
+      "status": "review",
+      "expect_confirmation": false,
+      "contains": ["trà sữa trân châu"],
+      "not_contains": ["chỉ xem năng lượng"]
+    },
+    {
+      "id": "e2e-07",
+      "message": "ghi bữa: 2 quả trứng luộc, 1 chén cơm",
+      "llm_text": "Mình chuẩn bị bữa này giúp bạn nhé!",
+      "status": "review",
+      "expect_confirmation": true,
+      "contains": ["2 quả trứng gà luộc · 155 kcal", "1 chén cơm trắng · 205 kcal"],
+      "not_contains": ["100 g", "158 g", "bữa ngày"]
+    },
+    {
+      "id": "e2e-08",
+      "message": "1 tô phở bò bao nhiêu calo",
+      "status": "answered",
+      "contains": ["1 tô phở bò", "561 g", "440 kcal", "đạm", "."],
+      "not_contains": ["Phở bò (1 tô)"]
+    },
+    {
+      "id": "e2e-09",
+      "message": "trứng bao nhiêu kcal",
+      "status": "answered",
+      "contains": ["Trứng chiên", "1 cái", "Trứng gà luộc", "1 quả", "đạm"],
+      "not_contains": ["Trứng gà luộc: 100 g"]
+    },
+    {
+      "id": "e2e-10",
+      "message": "1 quả trứng có bao nhiêu protein?",
+      "llm_text": "Mình tra giúp bạn nè!",
+      "status": "answered",
+      "contains": ["Trứng gà luộc", "1 quả", "đạm", "kcal"]
+    },
+    {
+      "id": "e2e-11",
+      "message": "ăn gì để tăng cơ?",
+      "llm_replies": [
+        "Bạn nên ăn ức gà, trứng và đậu hũ nhé. Mỗi ngày cần 140 g đạm.",
+        "Bạn ưu tiên ức gà, trứng và cá nạc mỗi bữa nhé. Mỗi ngày nạp khoảng 130 g đạm."
+      ],
+      "status": "answered",
+      "contains": ["Bạn ưu tiên ức gà, trứng và cá nạc mỗi bữa nhé."],
+      "not_contains": ["130 g", "140 g"]
+    },
+    {
+      "id": "e2e-12",
+      "message": "phở bò bao nhiêu calo",
+      "status": "answered",
+      "contains": ["1 tô phở bò", "440 kcal", "đạm"]
+    },
+    {
+      "id": "e2e-13",
+      "message": "cơm tấm bao nhiêu calo",
+      "status": "answered",
+      "contains": ["1 đĩa cơm tấm sườn", "601 kcal", "đạm"]
+    },
+    {
+      "id": "e2e-14",
+      "message": "mình đã ăn bánh cuốn với chả lụa",
+      "llm_tool": {"name": "log_meal", "arguments": {"items": [{"name": "Bánh cuốn", "quantity": null, "unit": null}, {"name": "Chả lụa", "quantity": null, "unit": null}]}},
+      "status": "review",
+      "expect_confirmation": false,
+      "contains": ["bánh cuốn", "chả lụa"],
+      "not_contains": ["mở Nhật ký kiểm tra tên món và lượng"]
+    },
+    {
+      "id": "e2e-15",
+      "message": "an 150g com trang",
+      "status": "review",
+      "expect_confirmation": true,
+      "contains": ["150 g cơm trắng · 195 kcal"]
+    },
+    {
+      "id": "e2e-16",
+      "message": "toi qua an 1 to pho bo",
+      "status": "review",
+      "expect_confirmation": true,
+      "contains": ["bữa ngày 17/12", "1 tô phở bò · 440 kcal"]
+    },
+    {
+      "id": "e2e-17",
+      "message": "vua xoi 2 cai trung chien",
+      "status": "review",
+      "expect_confirmation": true,
+      "contains": ["2 cái trứng chiên · 231 kcal"]
+    },
+    {
+      "id": "e2e-18",
+      "message": "moi chen 1 chen com va 2 qua trung luoc",
+      "status": "review",
+      "expect_confirmation": true,
+      "contains": ["1 chén cơm trắng · 205 kcal", "2 quả trứng gà luộc · 155 kcal"]
+    },
+    {
+      "id": "e2e-19",
+      "message": "uc ga luoc bn dam",
+      "status": "answered",
+      "contains": ["ức gà luộc", "đạm", "kcal"]
+    },
+    {
+      "id": "e2e-20",
+      "message": "to bun bo bnh kcal",
+      "status": "answered",
+      "contains": ["1 tô bún bò Huế", "kcal", "đạm"]
+    },
+    {
+      "id": "e2e-21",
+      "message": "ăn 1 chén cơm trắng và uống 1 ly nước lọc",
+      "status": "review",
+      "expect_confirmation": true,
+      "contains": ["1 chén cơm trắng · 205 kcal", "250 ml"]
+    },
+    {
+      "id": "e2e-22",
+      "message": "cân 70 kg, xem vườn nhỏ",
+      "status": "answered",
+      "contains": ["70 kg", "Vườn nhỏ"]
+    },
+    {
+      "id": "e2e-23",
+      "message": "mình không ăn phở đâu",
+      "llm_tool": {"name": "log_meal", "arguments": {"items": [{"name": "phở", "quantity": 1, "unit": "tô"}]}},
+      "status": "insufficient",
+      "expect_confirmation": false,
+      "not_contains": ["Mình đã chuẩn bị"]
+    },
+    {
+      "id": "e2e-24",
+      "message": "hom nay con bao nhieu calo",
+      "llm_text": "Mình kiểm tra nhật ký hôm nay cho bạn nè!",
+      "status": "answered",
+      "contains": ["650 / 2000 kcal", "1350 kcal", "68 g"]
+    },
+    {
+      "id": "e2e-25",
+      "message": "mình vừa ăn cơm với trứng luộc",
+      "llm_tool": {"name": "log_meal", "arguments": {"items": [{"name": "cơm", "quantity": 1, "unit": "chén"}, {"name": "trứng luộc", "quantity": 2, "unit": "quả"}]}},
+      "status": "review",
+      "expect_confirmation": false,
+      "contains": ["Bạn ăn mấy chén cơm trắng?", "Bạn ăn mấy quả trứng gà luộc?"]
+    },
+    {
+      "id": "e2e-26",
+      "message": "chào bạn",
+      "expect_fallback": true,
+      "status": "insufficient",
+      "contains": ["chưa hiểu rõ", "ăn 1 tô phở bò"],
+      "not_contains": ["Bạn kể mình nghe bữa vừa ăn, hỏi buổi tập kế tiếp hoặc xem vườn nhỏ nhé."]
+    },
+    {
+      "id": "e2e-27",
+      "message": "thêm bài plank vào lịch",
+      "status": "insufficient",
+      "expect_confirmation": false,
+      "expect_not_tools": ["meal"],
+      "not_contains": ["chưa có trong kho", "Mình đã chuẩn bị"]
+    },
+    {
+      "id": "e2e-28",
+      "message": "cho mình thêm thông tin về squat",
+      "status": "insufficient",
+      "expect_confirmation": false,
+      "expect_not_tools": ["meal"],
+      "not_contains": ["chưa có trong kho", "Mình đã chuẩn bị"]
+    },
+    {
+      "id": "e2e-29",
+      "message": "thêm 1 buổi tập",
+      "status": "insufficient",
+      "expect_confirmation": false,
+      "expect_not_tools": ["meal"],
+      "not_contains": ["chưa có trong kho", "Mình đã chuẩn bị"]
+    }
+  ]
+}

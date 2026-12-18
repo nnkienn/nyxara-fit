@@ -1,15 +1,18 @@
 import asyncio
 import json
 import sys
+from datetime import UTC, date, datetime
 from statistics import median
 from time import perf_counter
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
+from uuid import uuid4
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.application.coach import (
+    INTERNAL_STATUS_WORDS,
     MEAL_COMMAND,
     TOOL_NAMES,
     WEIGHT_STATED,
@@ -27,27 +30,34 @@ from app.application.coach import (
 )
 from app.application.nutrition.meals import (
     UNIT_ALIASES,
+    DishSelection,
     MealMentions,
     grounded,
     parse_number,
     text_mentions,
 )
 from app.application.prompts.coach import COACH_TOOLS_V2
+from app.application.training.exercise_guidance import GuideContext
 from app.config import FIXTURE_DIRECTORY, get_settings
 from app.domain.errors import InvalidMeal
-from app.domain.ports.llm import LLMClient, LLMUnavailable, ToolRequest
+from app.domain.nutrition.calories import WeighIn
+from app.domain.nutrition.meals import Meal, MealPortion, meal_item, sum_macros, total_meal_calories
+from app.domain.ports.llm import LLMClient, LLMUnavailable, ToolReply, ToolRequest
 from app.domain.text import terms
+from app.domain.tracking import WaterEntry
 from app.infrastructure.adapters.llm.openai_compatible import OpenAICompatibleLLM
 from app.presentation.cli.eval_dish_estimates import main as eval_dish_estimates
-from app.presentation.cli.eval_meals import ACTOR
+from app.presentation.cli.eval_meals import ACTOR, preview_service
 from app.presentation.cli.eval_metrics import Scores, percentile, ratio
 
 GOLDENS = tuple(sorted(FIXTURE_DIRECTORY.glob("coach_golden_*.json")))
+E2E_FIXTURE = FIXTURE_DIRECTORY / "coach_e2e_v1.json"
 TOOL_CODES = {code: tool for tool, code in TOOL_NAMES.items()}
 # Ngưỡng chặn hồi quy: số đo 08/12/2026 với qwen3-vl:4b-instruct là 95% / 95%; chừa 5 điểm nhiễu.
 MIN_TOOL_ACCURACY = 0.90
 MIN_ARGS_ACCURACY = 0.90
 MIN_TONE = 8.0
+E2E_TODAY = date(2026, 12, 18)
 
 
 # nnkienn: món model tách (sau lớp kiểm của code) khớp đáp án: tên chứa nhau, đúng số và đơn vị
@@ -271,10 +281,192 @@ async def evaluate_coach(
     }
 
 
-# nnkienn: giữ lệnh định tuyến và cổng kiểm tra coach cũ trên cùng hàm chấm
+# nnkienn: dựng dịch vụ giả gọn trên kho món thật để chấm đầu-cuối coach không cần DB hay LLM thật
+def _e2e_services():
+    meals = preview_service(None, None, "bge-m3")
+    daily = SimpleNamespace(
+        day=E2E_TODAY,
+        consumed_calories=650,
+        calorie_target=2000,
+        remaining_calories=1350,
+        remaining_macros=SimpleNamespace(protein_g=68.0),
+    )
+
+    # nnkienn: giữ khẩu phần nói được khi tạo nháp bữa ăn trong bộ đo đầu-cuối
+    async def draft(actor, portions, day, meal_type, client_id=None):
+        items = []
+        for portion in portions:
+            if isinstance(portion, DishSelection):
+                dish = meals.dishes[portion.dish_id]
+                suggestion = meals._dish_suggestion(
+                    dish, portion.quantity, portion.size, portion.unit, personal={},
+                )
+                spoken = (
+                    MealPortion(dish.id, portion.quantity, suggestion.unit)
+                    if suggestion.unit and suggestion.unit != "g"
+                    else None
+                )
+                items.append(meal_item(dish.portions[0].item.food, suggestion.amount_g, spoken))
+            else:
+                food = meals.foods[portion.food_id]
+                spoken = (
+                    MealPortion(food.id, portion.quantity, portion.unit)
+                    if portion.quantity is not None and portion.unit and portion.unit != "g"
+                    else None
+                )
+                items.append(meal_item(food.label, portion.amount, spoken))
+        chosen_day = day or E2E_TODAY
+        frozen = tuple(items)
+        return Meal(
+            uuid4(),
+            chosen_day,
+            datetime(2026, 12, 18, 12, 0, tzinfo=UTC),
+            frozen,
+            total_meal_calories(frozen),
+            macros=sum_macros(item.macros for item in frozen),
+            meal_type=meal_type,
+        )
+
+    # nnkienn: ngày hiện hành cố định trong bộ đo đầu-cuối
+    async def today(actor, limit, offset):
+        return daily
+
+    meals.draft = draft
+    meals.today = today
+
+    water_total = {"ml": 0}
+
+    # nnkienn: mô phỏng ghi nước, cân và vườn nhỏ cho các ca nhiều ý
+    async def water_day(actor, day, limit, offset):
+        return SimpleNamespace(
+            day=E2E_TODAY,
+            total_ml=water_total["ml"],
+            remaining_ml=max(0, 2000 - water_total["ml"]),
+        )
+
+    # nnkienn: cộng nước vào trạng thái tạm của lượt đo
+    async def save_water(actor, entry_id, day, amount_ml, *, create_only=False):
+        water_total["ml"] += amount_ml
+        return WaterEntry(entry_id, day, amount_ml, datetime(2026, 12, 18, 12, 0, tzinfo=UTC)), True
+
+    # nnkienn: trả mốc cân mới cho lượt đo không cần Postgres
+    async def coach_weight(actor, weight_kg=None, **_kwargs):
+        return WeighIn(E2E_TODAY, float(weight_kg)), None, "rev-1"
+
+    # nnkienn: trả trạng thái vườn nhỏ mẫu
+    async def habit_tree(actor):
+        return SimpleNamespace(watered_days=5, watered_today=False, can_water=False, goals_left=1)
+
+    tracking = SimpleNamespace(
+        water_day=water_day,
+        save_water=save_water,
+        coach_weight=coach_weight,
+        habit_tree=habit_tree,
+    )
+
+    # nnkienn: trả kho hướng dẫn rỗng cho câu hỏi tập không nằm trong phạm vi ghi món
+    async def guide_sources(*_args, **_kwargs):
+        return GuideContext(sources=(), ranked=False)
+
+    guidance = SimpleNamespace(guide_sources=guide_sources)
+    return meals, tracking, guidance
+
+
+# nnkienn: model giả trả lời kịch bản từng ca đầu-cuối (gọi công cụ, mở lời hoặc viết lại)
+class _ScriptedCoachLLM:
+    provider = "local"
+    model = "scripted-e2e"
+
+    # nnkienn: nhận danh sách phản hồi theo thứ tự lượt gọi
+    def __init__(self, replies: list[ToolReply]) -> None:
+        self._replies = iter(replies)
+        self._last = replies[-1] if replies else ToolReply(None, ())
+
+    # nnkienn: trả kịch bản tiếp theo và giữ phản hồi cuối nếu được gọi thêm
+    async def complete_tools(self, messages: list[dict], tools: list[dict]) -> ToolReply:
+        self._last = next(self._replies, self._last)
+        return self._last
+
+
+# nnkienn: chấm câu người dùng thực nhận đầu-cuối trên bộ ca đời thường không cần DB hay LLM thật
+async def evaluate_coach_e2e() -> tuple[dict, list[str]]:
+    cases = json.loads(E2E_FIXTURE.read_text())["cases"]
+    passed = 0
+    failures: list[str] = []
+    generic_menu = "Bạn kể mình nghe bữa vừa ăn, hỏi buổi tập kế tiếp hoặc xem vườn nhỏ nhé."
+    for case in cases:
+        meals, tracking, guidance = _e2e_services()
+        llm = None
+        if "llm_replies" in case:
+            llm = _ScriptedCoachLLM([ToolReply(text, ()) for text in case["llm_replies"]])
+        elif "llm_tool" in case:
+            call = case["llm_tool"]
+            call_args = json.dumps(call["arguments"], ensure_ascii=False)
+            replies = [ToolReply(None, (ToolRequest("c1", call["name"], call_args),))]
+            if case.get("llm_text"):
+                replies.append(ToolReply(case["llm_text"], ()))
+            llm = _ScriptedCoachLLM(replies)
+        elif "llm_text" in case:
+            llm = _ScriptedCoachLLM([ToolReply(case["llm_text"], ())])
+
+        tools = CoachTools(ACTOR, case["message"], None, guidance, None, meals, tracking, None)
+        answer = await coach_answer(tools, (), llm, None, AsyncMock())
+        issues: list[str] = []
+        if answer.status != case["status"]:
+            issues.append(f"status={answer.status} (want {case['status']})")
+        if answer.message != answer.message.strip():
+            issues.append("thừa khoảng trắng đầu/cuối")
+        if INTERNAL_STATUS_WORDS.search(answer.message):
+            issues.append("lộ mã trạng thái tiếng Anh")
+        if generic_menu in answer.message:
+            issues.append("rơi về câu menu cũ")
+        if not case.get("expect_fallback") and "chưa hiểu rõ" in answer.message:
+            issues.append("rơi về câu dự phòng cho ca xử lý được")
+        if "expect_confirmation" in case:
+            want_confirm = case["expect_confirmation"]
+            if bool(answer.confirmation_id) != want_confirm:
+                issues.append(
+                    f"confirmation_id={bool(answer.confirmation_id)} (want {want_confirm})"
+                )
+        called_tools = {result.tool for result in answer.results}
+        for forbidden_tool in case.get("expect_not_tools", ()):
+            if forbidden_tool in called_tools:
+                issues.append(f"gọi nhầm công cụ {forbidden_tool}")
+        if case.get("expect_candidates") and not any(s.candidates for s in answer.suggestions):
+            issues.append("thiếu candidates trong suggestions")
+        min_items = case.get("expect_suggestions_min")
+        if min_items and len(answer.suggestions) < min_items:
+            issues.append(f"suggestions={len(answer.suggestions)} (< {min_items})")
+        for expected in case.get("contains", ()):
+            if expected not in answer.message:
+                issues.append(f"thiếu «{expected}»")
+        for forbidden in case.get("not_contains", ()):
+            if forbidden in answer.message:
+                issues.append(f"còn chứa «{forbidden}»")
+        sources = "\n".join(result.message for result in answer.results)
+        acted = bool(answer.saved_water or answer.saved_weight or answer.meal) and not any(
+            result.status == "review" for result in answer.results
+        )
+        if problems := reply_problems(answer.message, sources, acted=acted):
+            issues.append(f"reply_problems={problems}")
+        if issues:
+            failures.append(f"{case['id']}: {'; '.join(issues)} | msg={answer.message!r}")
+        else:
+            passed += 1
+    summary = {"n": len(cases), "passed": passed, "rate": ratio(passed, len(cases))}
+    return summary, failures
+
+
+# nnkienn: giữ lệnh định tuyến, bộ đo đầu-cuối không cần LLM và cổng kiểm tra coach cũ
 async def main() -> None:
     if sys.argv[1:] == ["--routing-only"]:
         routing_check([case for path in GOLDENS for case in json.loads(path.read_text())["cases"]])
+        return
+    if sys.argv[1:] == ["--e2e"]:
+        summary, failures = await evaluate_coach_e2e()
+        print(f"Coach đầu-cuối: {summary['passed']}/{summary['n']}")
+        if failures:
+            raise SystemExit("Ca đầu-cuối lỗi:\n" + "\n".join(failures))
         return
     settings = get_settings()
     if not settings.llm_local_base_url:

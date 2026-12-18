@@ -285,9 +285,9 @@ async def test_coach_water_followup_stream_and_retry(auth_case):
     assert water["total_ml"] == 550 and water["total"] == 2
 
 
-# nnkienn: API ngoài chỉ được nhận trạng thái chung sau khi phiên đồng ý
+# nnkienn: API ngoài nhận ngữ cảnh lượt hiện tại sau khi đồng ý, không gửi lịch sử hay PII
 @pytest.mark.anyio
-async def test_coach_backup_contains_only_tool_status(auth_case):
+async def test_coach_backup_sends_turn_context_without_history_pii(auth_case):
     client, mail, _ = auth_case
     profile, headers = await sign_in(client, mail)
     await prepare_health(client, profile, headers)
@@ -312,7 +312,11 @@ async def test_coach_backup_contains_only_tool_status(auth_case):
         assert updated.is_success
         next_response = await client.post("/coach/messages", headers=headers, json=payload)
         assert next_response.is_success and len(backup.calls) == 1
-    assert json.loads(backup.calls[0].prompt) == [{"role": "user", "content": "answered"}]
+    sent = backup.calls[0].prompt
+    assert "Hôm nay còn bao nhiêu calo?" in sent and "Kết quả:" in sent
+    assert "answered" not in sent
+    for private in ("Anh Nam", "nam@example.org", "0900000000"):
+        assert private not in sent
 
 
 # nnkienn: dùng lượt kế tiếp, ghi vận động và ngày nghỉ cùng luật vườn với API chính

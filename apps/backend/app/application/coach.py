@@ -15,19 +15,26 @@ from app.application.auth.authorization import authorize
 from app.application.health.ai_preferences import AIBackup
 from app.application.health.user_memory import UserMemoryService
 from app.application.nutrition.meals import (
+    FOOD_AMOUNT_LOOKAHEAD,
+    UNIT_ALIASES,
+    CatalogFood,
     CatalogPortion,
     DishSelection,
+    MealMention,
     MealMentions,
     MealService,
     MealSuggestion,
     RecipeSelection,
     grounded,
     parse_number,
+    portion_grams,
 )
 from app.application.nutrition.meals import stated_meal_type as meal_type_in
 from app.application.prompts.coach import (
     COACH_AGENT_EN_V4,
     COACH_AGENT_V4,
+    COACH_FRAME_EN_V1,
+    COACH_FRAME_V1,
     COACH_RETRY_EN_V2,
     COACH_RETRY_V2,
     COACH_TOOLS_V2,
@@ -42,13 +49,13 @@ from app.application.training.exercise_retrieval import (
 )
 from app.application.training.today_workout import TodayWorkoutService
 from app.domain.auth.accounts import Actor
-from app.domain.errors import DomainError, HealthConflict
+from app.domain.errors import DomainError, HealthConflict, InvalidMeal
 from app.domain.health.memory import MemoryChange
 from app.domain.health.safety import has_urgent_signal, urgent_advice
 from app.domain.numbers import round_half_up
 from app.domain.nutrition.calories import WeighIn
-from app.domain.nutrition.meals import Meal, MealsWithoutTarget, meal_item
-from app.domain.ports.llm import LLMUnavailable, ToolLLM, ToolRequest
+from app.domain.nutrition.meals import Meal, MealItem, MealMacros, MealsWithoutTarget, meal_item
+from app.domain.ports.llm import LLMClient, LLMUnavailable, ToolLLM, ToolRequest
 from app.domain.text import terms
 from app.domain.tracking import WATER_GLASS_ML, ActivityKind, Intensity, WaterEntry
 from app.domain.training.workout import Pain
@@ -138,16 +145,28 @@ UNIT_EQUIVALENT = {
     "cốc": "ly",
     "tiếng": "giờ",
 }
+INTERNAL_STATUS_WORDS = re.compile(
+    r"\b(?:review|answered|insufficient|unavailable)\b",
+    re.IGNORECASE,
+)
 CLAUSE_SEPARATOR = re.compile(
     r"([;!?\n]+|\.\s+|,\s+|\s+(?:và|va|rồi|roi|sau đó|sau do|and|then)\s+)",
     re.IGNORECASE,
 )
 MEAL_COMMAND = re.compile(
-    r"^(?:(?:sáng|sang|trưa|trua|chiều|chieu|tối|toi|bữa phụ|bua phu)(?: nay| qua)?\s+)?"
-    r"(?:(?:tôi|toi|mình|minh|em|tớ|to|t)\s+)?(?:(?:đã|da|vừa|vua|mới|moi)\s+)?"
-    r"(?:(?:ăn|an|uống|uong)(?:\s+(?:thêm|hết|het))?\b|(?:xử|xu)\b|"
-    r"(?:ghi|log)\s+(?:bữa(?: ăn)?|bua(?: an)?|meal)\b)"
-    r"\s*[:,-]?\s*",
+    r"^(?:(?:sáng|sang|trưa|trua|chiều|chieu|tối|toi|bữa phụ|bua phu|"
+    r"hồi nãy|hoi nay|lúc nãy|luc nay|nãy|nay|hôm qua|hom qua|hôm nay|hom nay)"
+    r"(?:\s+(?:nay|qua|kia))?\s+)?"
+    r"(?:(?:(?:tôi|toi|mình|minh|em|tớ|to|t|tui)\s+)?(?:(?:đã|da|vừa|vua|mới|moi)\s+)?"
+    r"(?:(?:ăn|an|uống|uong)(?:\s+(?:thêm|them|hết|het))?\b(?:\s*[:,-]\s*|\s+)|"
+    r"(?:cho\s+(?:tôi|toi|mình|minh|em|tớ|to|t|tui)\s+)?(?:thêm|them)"
+    rf"(?:\s+(?:món|mon)\b(?:\s*[:,-]\s*|\s+)|(?:\s*[:,-]\s*|\s+){FOOD_AMOUNT_LOOKAHEAD})|"
+    r"(?:xử|xơi|măm)(?:\s+(?:hết|het))?\b(?:\s*[:,-]\s*|\s+)|"
+    rf"(?:làm|lam)\s+(?:(?:hết|het)\s+)?{FOOD_AMOUNT_LOOKAHEAD}|"
+    r"(?:ghi|log)\s+(?:thêm|them|món|mon|bữa(?: ăn)?|bua(?: an)?|meal)\b(?:\s*[:,-]\s*|\s+))|"
+    r"(?:(?:(?:tôi|toi|mình|minh|em|tớ|to|t|tui)\s+)(?:(?:đã|da|vừa|vua|mới|moi)\s+)?|"
+    r"(?:đã|da|vừa|vua|mới|moi)\s+)(?:chén|chen|xoi|xu|mam)(?:\s+(?:hết|het))?\b(?:\s*[:,-]\s*|\s+)|"
+    r"(?:chén|chen)\s+(?:hết|het)\b(?:\s*[:,-]\s*|\s+))",
     re.IGNORECASE,
 )
 WEIGHT_STATED = re.compile(
@@ -358,7 +377,12 @@ def explicit_tool(text: str) -> CoachTool | None:
         message,
     ):
         return "nutrition"
-    if re.search(r"\b(?:kcal|calo|nang luong)\b", message) and not re.search(
+    has_energy_word = bool(re.search(r"\b(?:kcal|calo|nang luong)\b", message))
+    has_macro_lookup = bool(
+        re.search(r"\b(?:protein|chat dam|dam|chat beo|beo|fat|carbs?|tinh bot)\b", message)
+        and re.search(r"\b(?:bao nhieu|nhiu|bn|bnh|may|tra|xem)\b", message)
+    )
+    if (has_energy_word or has_macro_lookup) and not re.search(
         r"\b(?:cach nau|cach kho|nau .* it|lam sao|meo)\b", message
     ):
         if re.search(r"\b(?:hom qua|hom kia|ngay)\b", message):
@@ -381,12 +405,12 @@ def explicit_tool(text: str) -> CoachTool | None:
         return "weight"
     plain_water = re.search(r"\bnuoc(?: loc| suoi)?(?: nha| roi)?$|\bnuoc (?:loc|suoi)\b", message)
     if plain_water and re.match(
-        r"^(?:(?:toi|minh|em|to|nay gio|sang nay) )?(?:da |vua |moi )?"
-        r"(?:uong|tu het|ghi giup minh)\b",
+        r"^(?:(?:toi|minh|em|to|tui|nay gio|sang nay|hoi nay|luc nay) )?(?:da |vua |moi )?"
+        r"(?:uong|tu het|ghi giup minh|them|lam|cho (?:toi|minh|em|to|tui) them)\b",
         message,
     ):
         return "water"
-    if re.match(r"^(?:them |lam )\d+ (?:ly|coc) (?:nua|di)\b", message):
+    if re.match(r"^(?:uong )?(?:them |lam )\d+ (?:ly|coc) (?:nua|di)\b", message):
         return "water"
     if meal_intent(text):
         return "meal"
@@ -464,6 +488,58 @@ def reply_problems(reply: str, sources: str, acted: bool = False) -> list[str]:
     return problems
 
 
+# nnkienn: bỏ riêng câu chứa số đo không nguồn ở lần viết lại, giữ phần còn lại nếu có nghĩa
+def strip_unsourced_sentences(
+    reply: str, sources: str, *, acted: bool = False,
+) -> str | None:
+    sentences = [
+        part.strip()
+        for part in re.split(r"(?<=[.!?])\s+|\n+", reply.strip())
+        if part.strip()
+    ]
+    kept = [line for line in sentences if not reply_problems(line, sources, acted=acted)]
+    if not kept:
+        return None
+    cleaned = " ".join(kept)
+    if len(terms(cleaned)) < 3 or reply_problems(cleaned, sources, acted=acted):
+        return None
+    return cleaned
+
+
+# nnkienn: kiểm model có hỗ trợ complete_json trước khi truyền cho bước viết lại tên món
+def json_llm(llm: ToolLLM | None) -> LLMClient | None:
+    return llm if callable(getattr(llm, "complete_json", None)) else None
+
+
+# nnkienn: câu gợi ý cụ thể khi tham số công cụ model sinh ra chưa hợp lệ
+def tool_input_hint(tool: CoachTool, locale: Literal["vi", "en"] = "vi") -> str:
+    if locale == "en":
+        hints: dict[CoachTool, str] = {
+            "meal": (
+                'I could not read the food and amount clearly. '
+                'Try something like "1 bowl of pho".'
+            ),
+            "weight": 'Please share your weight in kg, for example "I weigh 65 kg".',
+            "guide": "Please name the exercise you want to ask about so I can check the guide.",
+        }
+        return hints.get(
+            tool,
+            "I didn't have enough details for that request. "
+            "Could you phrase it more specifically?",
+        )
+    hints_vi: dict[CoachTool, str] = {
+        "meal": (
+            "Mình chưa đọc rõ tên món hoặc lượng bạn vừa ăn. "
+            "Bạn nhắn kiểu «1 tô phở bò» hoặc «2 quả trứng luộc» giúp mình nha."
+        ),
+        "weight": "Bạn cho mình số cân nặng kèm kg, ví dụ «mình cân 65 kg» nha.",
+        "guide": "Bạn nói rõ tên bài tập muốn hỏi để mình tra hướng dẫn nha.",
+    }
+    return hints_vi.get(
+        tool, "Mình chưa nhận đủ thông tin cho yêu cầu này. Bạn nói rõ hơn một chút giúp mình nha."
+    )
+
+
 # nnkienn: sửa riêng phần diễn đạt trong ngân sách lượt đang chạy theo ngôn ngữ
 def retry_messages(
     messages: list[dict], reply: str, problems: list[str], locale: Literal["vi", "en"] = "vi",
@@ -498,8 +574,13 @@ def coach_messages(
     ]
 
 
-# nnkienn: chốt công cụ một lần, chỉ viết hướng dẫn từ những đoạn đã kiểm
-async def run_agent(model: ToolLLM, messages: list[dict], tools: CoachTools) -> str | None:
+# nnkienn: chốt công cụ một lần, lỗi tham số trả câu gợi ý cụ thể thay vì nuốt im lặng
+async def run_agent(
+    model: ToolLLM,
+    messages: list[dict],
+    tools: CoachTools,
+    backup: AIBackup | None = None,
+) -> str | None:
     with attempt("coach", "coach_agent_v4", model) as measured:
         reply = await model.complete_tools(messages, COACH_TOOLS_V2)
     if not reply.tool_calls:
@@ -509,17 +590,28 @@ async def run_agent(model: ToolLLM, messages: list[dict], tools: CoachTools) -> 
         if tool in tools.completed:
             continue
         try:
-            tool, answer = await run_tool_request(call, tools, model)
+            tool, answer = await run_tool_request(call, tools, model, backup)
             tools.completed[tool] = answer
             measured.tools += (tool,)
-        except (ValidationError, ValueError, DomainError) as error:
-            measured.outcome = "error" if isinstance(error, DomainError) else "invalid_json"
+        except DomainError as error:
+            measured.outcome = "error"
+            if tool is not None:
+                tools.completed[tool] = CoachAnswer("insufficient", str(error))
+        except (ValidationError, ValueError):
+            measured.outcome = "invalid_json"
+            if tool is not None:
+                tools.completed[tool] = CoachAnswer(
+                    "insufficient", tool_input_hint(tool, tools.locale)
+                )
     return None
 
 
-# nnkienn: đổi tên công cụ của model sang công cụ nội bộ; tham số sai thì báo lỗi cho model
+# nnkienn: đổi tên công cụ của model sang công cụ nội bộ; dùng chung luồng tra ứng viên với Nhật ký
 async def run_tool_request(
-    call: ToolRequest, tools: CoachTools, model: ToolLLM,
+    call: ToolRequest,
+    tools: CoachTools,
+    model: ToolLLM,
+    backup: AIBackup | None = None,
 ) -> tuple[CoachTool, CoachAnswer]:
     tool = TOOL_NAMES.get(call.name)
     if tool is None:
@@ -528,26 +620,60 @@ async def run_tool_request(
     actor, message = tools.actor, tools.message
     match tool:
         case "meal":
-            if not meal_intent(message):
+            if meal_blocked(message):
                 return tool, CoachAnswer(
-                    "insufficient", "Bạn muốn ghi món vừa ăn hay chỉ xem năng lượng?"
+                    "insufficient",
+                    "Did you want to log this meal or just check its nutrition?"
+                    if tools.locale == "en"
+                    else "Bạn muốn ghi món vừa ăn hay chỉ đang hỏi tham khảo nha?",
                 )
-            mentions = [
-                grounded(item, message)
-                for item in MealMentions.model_validate_json(arguments).items
-            ]
-            return tool, await meal_answer(
-                tools,
-                await tools.meals.log_mentions(
-                    actor,
-                    mentions,
-                    await meal_day(tools, message),
-                    meal_type_in(message),
-                ),
+            items = MealMentions.model_validate_json(arguments).items
+            mentions: list[MealMention] = []
+            dropped: list[str] = []
+            for item in items:
+                try:
+                    mentions.append(grounded(item, message))
+                except ValueError:
+                    dropped.append(item.name)
+            if not mentions:
+                if dropped:
+                    skipped = ", ".join(dropped)
+                    msg = (
+                        f"I couldn't match {skipped} to your message. "
+                        "Please tell me the dish and amount again."
+                        if tools.locale == "en"
+                        else f"Mình chưa khớp được «{skipped}» với lời bạn vừa nhắn. "
+                        "Bạn nói lại tên món và lượng giúp mình nha."
+                    )
+                    return tool, CoachAnswer("insufficient", msg)
+                return tool, CoachAnswer(
+                    "insufficient",
+                    "Tell me the food and amount you just ate."
+                    if tools.locale == "en"
+                    else "Bạn kể mình nghe tên món và lượng đã ăn nha.",
+                )
+            preview = await tools.meals.log_mentions(
+                actor,
+                mentions,
+                await meal_day(tools, message),
+                meal_type_in(message),
             )
+            logged = await tools.meals.complete_preview(
+                actor, preview, message, json_llm(model), backup
+            )
+            answer = await meal_answer(tools, logged)
+            if dropped:
+                skipped = ", ".join(dropped)
+                note = (
+                    f" I skipped {skipped} because it wasn't in your message."
+                    if tools.locale == "en"
+                    else f" Mình bỏ qua «{skipped}» vì chưa thấy trong lời bạn nhắn."
+                )
+                return tool, replace(answer, message=answer.message + note)
+            return tool, answer
         case "weight":
             WeightArgs.model_validate_json(arguments)
-            return tool, await run_coach_call(CoachCall(tool, message), tools)
+            return tool, await run_coach_call(CoachCall(tool, message), tools, model, backup)
         case "guide":
             args = GuideArgs.model_validate_json(arguments)
             _, questions = explicit_calls(message)
@@ -555,47 +681,196 @@ async def run_tool_request(
             return tool, await guide_answer(tools, question, args.compare, model)
         case _:
             NoArgs.model_validate_json(arguments)
-            return tool, await run_coach_call(CoachCall(tool, message), tools)
+            return tool, await run_coach_call(CoachCall(tool, message), tools, model, backup)
 
 
-# nnkienn: phần đủ thông tin có thể duyệt ngay trong chat, cùng bước lưu bữa của Nhật ký
+# nnkienn: mặc định 1 phần cỡ vừa cho món Việt trong kho khi người dùng chưa nói lượng
+def default_dish_suggestion(item: MealSuggestion) -> MealSuggestion:
+    if item.dish_id is None or item.amount_g is not None or item.quantity is not None:
+        return item
+    target_size = item.size or "medium"
+    selected = next(
+        (
+            part
+            for part in item.portions
+            if part.size == target_size and (item.unit is None or part.unit == item.unit)
+        ),
+        next((part for part in item.portions if part.size == target_size), None),
+    )
+    if selected is None and item.portions:
+        selected = item.portions[0]
+    if selected is None:
+        return item
+    return replace(
+        item,
+        quantity=1.0,
+        size=selected.size,
+        unit=selected.unit,
+        amount_g=selected.item.amount,
+        calories=selected.item.calories,
+        macros=selected.item.macros,
+        portion_text=f"1 {selected.unit}",
+    )
+
+
+# nnkienn: hỏi cụ thể từng món thiếu lượng hoặc chưa có trong kho, gom nhóm cho tự nhiên
+def describe_pending_meal_items(
+    items: Sequence[MealSuggestion],
+    foods: dict[str, CatalogFood],
+    locale: Literal["vi", "en"] = "vi",
+) -> list[str]:
+    notes: list[str] = []
+    missing_catalog: list[str] = []
+    for item in items:
+        if item.food_id is not None:
+            food = foods.get(item.food_id)
+            name = lower_first(item.food.name if item.food else item.name)
+            unit = food.portions[0].unit if food and food.portions else None
+            if item.portion_text:
+                if locale == "en":
+                    ask = f"number of {unit} or grams" if unit else "amount in grams"
+                    notes.append(
+                        f'I couldn\'t convert "{item.portion_text}" for {name}. '
+                        f"Please share the {ask}."
+                    )
+                else:
+                    ask = f"số {unit} hoặc gam" if unit else "lượng theo gam"
+                    notes.append(
+                        f"Mình chưa quy đổi được «{item.portion_text}» cho {name}. "
+                        f"Bạn cho mình {ask} nha."
+                    )
+            elif unit:
+                notes.append(
+                    f"How many {unit} of {name} did you have?"
+                    if locale == "en"
+                    else f"Bạn ăn mấy {unit} {name}?"
+                )
+            else:
+                notes.append(
+                    f"About how many grams of {name} did you have?"
+                    if locale == "en"
+                    else f"Bạn ăn khoảng bao nhiêu gam {name}?"
+                )
+        elif item.candidates:
+            names = ", ".join(candidate.label.name for candidate in item.candidates[:3])
+            sample = next(
+                (
+                    candidate
+                    for candidate in item.candidates[:3]
+                    if item.unit and any(p.unit == item.unit for p in candidate.portions)
+                ),
+                item.candidates[0],
+            )
+            sample_name = lower_first(sample.label.name)
+            if item.portion_text:
+                example = f"{item.portion_text} {sample_name}"
+            elif sample.portions:
+                example = f"1 {sample.portions[0].unit} {sample_name}"
+            else:
+                example = sample_name
+            if locale == "en":
+                notes.append(
+                    f'"{item.name}" matches a few similar items ({names}). '
+                    f'Reply with a specific name like "{example}" or open Journal to pick one.'
+                )
+            else:
+                notes.append(
+                    f"«{item.name}» có vài món gần giống ({names}). "
+                    f"Bạn nhắn lại tên cụ thể như «{example}» hoặc mở Nhật ký chọn món nha."
+                )
+        else:
+            missing_catalog.append(item.name)
+    if missing_catalog:
+        if locale == "en":
+            joined = ", ".join(f'"{name}"' for name in missing_catalog)
+            verb = "isn't" if len(missing_catalog) == 1 else "aren't"
+            pronoun = "it" if len(missing_catalog) == 1 else "them"
+            notes.append(
+                f"{joined} {verb} in my catalog yet. You can log or estimate {pronoun} in Journal."
+            )
+        else:
+            joined = ", ".join(f"«{name}»" for name in missing_catalog)
+            target = "món này" if len(missing_catalog) == 1 else "các món này"
+            notes.append(
+                f"{joined} mình chưa có trong kho, "
+                f"bạn mở Nhật ký nhập tay hoặc ước tính {target} nha."
+            )
+    return notes
+
+
+# nnkienn: dựng bản xem trước cho các món đủ thông tin và hỏi cụ thể từng món còn thiếu
 async def meal_answer(tools: CoachTools, logged) -> CoachAnswer:
     if not logged.suggestions:
-        return CoachAnswer("insufficient", "Bạn kể mình nghe tên món và lượng đã ăn nha.")
+        return CoachAnswer(
+            "insufficient",
+            "Tell me the food and amount you just ate."
+            if tools.locale == "en"
+            else "Bạn kể mình nghe tên món và lượng đã ăn nha.",
+        )
     if tools.memory.pending:
-        return CoachAnswer("insufficient", "Bạn xác nhận hoặc bỏ qua đề xuất đang mở trước nha.")
-    portions = []
-    for item in logged.suggestions:
+        return CoachAnswer(
+            "insufficient",
+            "Please confirm or cancel the pending suggestion first."
+            if tools.locale == "en"
+            else "Bạn xác nhận hoặc bỏ qua đề xuất đang mở trước nha.",
+        )
+    resolved: list[MealSuggestion] = []
+    ready_portions = []
+    ready_suggestions: list[MealSuggestion] = []
+    pending_items: list[MealSuggestion] = []
+    for raw_item in logged.suggestions:
+        item = default_dish_suggestion(raw_item)
+        resolved.append(item)
         if item.recipe_id and item.quantity is not None:
-            portions.append(
+            ready_portions.append(
                 RecipeSelection(source="recipe", recipe_id=item.recipe_id, quantity=item.quantity)
             )
+            ready_suggestions.append(item)
             continue
         if item.amount_g is None or item.food_id is None:
-            return CoachAnswer(
-                "review",
-                "Bạn mở Nhật ký kiểm tra tên món và lượng trước khi lưu nhé.",
-                suggestions=logged.suggestions,
-            )
+            pending_items.append(item)
+            continue
         if item.dish_id and item.unit != "g":
             parts = DishSelection(
-                dish_id=item.dish_id, size=item.size, quantity=item.quantity, unit=item.unit
+                dish_id=item.dish_id,
+                size=item.size or "medium",
+                quantity=item.quantity or 1.0,
+                unit=item.unit,
             )
         else:
             parts = CatalogPortion(item.food_id, item.amount_g, item.quantity, item.unit)
-        portions.append(parts)
+        ready_portions.append(parts)
+        ready_suggestions.append(item)
+
+    foods = getattr(tools.meals, "foods", {})
+    pending_notes = describe_pending_meal_items(pending_items, foods, tools.locale)
+    if not ready_portions:
+        return CoachAnswer("review", " ".join(pending_notes), suggestions=tuple(resolved))
+
     meal = await tools.meals.draft(
         tools.actor,
-        portions,
+        ready_portions,
         logged.day,
         logged.meal_type,
         client_id=uuid5(tools.operation_id, "meal"),
     )
     tools.memory.pending = CoachAction("save_meal", meal=meal)
+    summary = meal_description(
+        meal,
+        today=meal.day if logged.day is None else None,
+        suggestions=ready_suggestions,
+    )
+    message = (
+        f"I prepared {summary}. Please review and confirm."
+        if tools.locale == "en"
+        else f"Mình đã chuẩn bị {summary}. Bạn kiểm tra rồi xác nhận nha."
+    )
+    if pending_notes:
+        message += " " + " ".join(pending_notes)
     return CoachAnswer(
         "review",
-        f"Mình đã chuẩn bị {meal_description(meal)}. Bạn kiểm tra rồi xác nhận nha.",
-        suggestions=logged.suggestions,
+        message,
+        suggestions=tuple(resolved),
         confirmation_id=tools.memory.pending.id,
     )
 
@@ -838,9 +1113,10 @@ async def coach_answer(
         if not urgent(turn.content) and "115" not in turn.content
     ]
     reply = None
+    closing = None
     try:
         async with asyncio.timeout(22):
-            await run_explicit(tools, calls, unresolved)
+            await run_explicit(tools, calls, unresolved, llm, backup)
             if llm and (not tools.completed or unresolved):
                 context = (
                     ("Recent actions: " if locale == "en" else "Các việc trước: ")
@@ -856,7 +1132,7 @@ async def coach_answer(
                     context += f". {ex_label}: {tools.exercise_id}."
                 messages = coach_messages(context, turns, message, locale)
                 try:
-                    reply = await run_agent(llm, messages, tools)
+                    reply = await run_agent(llm, messages, tools, backup)
                 except LLMUnavailable:
                     reply = None
                 if reply and (problems := reply_problems(reply, "")):
@@ -870,12 +1146,12 @@ async def coach_answer(
                         reply = reply.strip() or None
                     if reply and reply_problems(reply, ""):
                         measured.outcome = "error"
-                        reply = None
+                        reply = strip_unsourced_sentences(reply, "")
             if "guide" not in tools.completed and any(
                 tool != "pain" and item.status in ("answered", "review")
                 for tool, item in tools.completed.items()
             ):
-                reply = await coach_opening(llm, backup, tools)
+                reply, closing = await coach_framing(llm, backup, tools)
             if (
                 not tools.completed
                 and unresolved
@@ -890,10 +1166,11 @@ async def coach_answer(
                 )
             ):
                 reply = None
+                closing = None
                 tools.completed["guide"] = await guide_answer(tools, unresolved[0], False, llm)
     except (LLMUnavailable, TimeoutError):
         pass
-    answer = combine(tools.completed, reply, locale)
+    answer = combine(tools.completed, reply, locale, closing)
     remember_turn(memory, message, answer)
     return measured_answer(answer, bool(reply))
 
@@ -920,40 +1197,76 @@ def urgent(message: str) -> bool:
     return has_urgent_signal(message) or reported_pain(" ".join(terms(message))) == "urgent"
 
 
-# nnkienn: chỉ gửi trạng thái chung khi nhờ model viết một câu mở theo ngôn ngữ, kể cả API dự phòng
-async def coach_opening(
-    model: ToolLLM | None, backup: AIBackup | None, tools: CoachTools
-) -> str | None:
-    statuses = ", ".join(value.status for value in tools.completed.values())
-    if tools.locale == "en":
-        prompt = (
-            "Write one short, warm English opening sentence. "
-            "Do not mention internal status codes, numbers, medical advice, or claim an item was "
-            "saved or logged. If review is needed, invite the user to check the details. "
-            "Return one sentence only."
-        )
-    else:
-        prompt = (
-            "Viết một câu mở tiếng Việt ngắn, ấm áp, xưng mình và gọi bạn. "
-            "Không nhắc trạng thái tiếng Anh, số, sức khỏe hay việc đã ghi/lưu. "
-            "Khi cần kiểm tra hãy mời bạn xem tiếp. Chỉ trả một câu."
-        )
-    messages = [{"role": "system", "content": prompt}, {"role": "user", "content": statuses}]
+# nnkienn: kiểm câu mở và câu kết: cấm số thiếu nguồn, từ cấm, trạng thái nội bộ và nhận lưu sai
+def parse_framing(
+    raw: str | None, sources: str, *, acted: bool = False,
+) -> tuple[str | None, str | None]:
+    if not raw:
+        return None, None
+    lines = [line.strip() for line in raw.splitlines() if line.strip()]
+    if not 1 <= len(lines) <= 2:
+        return None, None
+    if any(len(line) > 160 for line in lines) or sum(len(line) for line in lines) > 260:
+        return None, None
+    joined = "\n".join(lines)
+    if (
+        urgent(joined)
+        or INTERNAL_STATUS_WORDS.search(joined)
+        or reply_problems(joined, sources, acted=acted)
+    ):
+        return None, None
+    source_norm = " ".join(terms(sources))
+    if any(line and " ".join(terms(line)) == source_norm for line in lines):
+        return None, None
+    return lines[0], (lines[1] if len(lines) == 2 else None)
+
+
+# nnkienn: viết câu mở và câu kết tùy chọn từ tin nhắn người dùng và kết quả công cụ thật
+async def coach_framing(
+    model: ToolLLM | None, backup: AIBackup | None, tools: CoachTools,
+) -> tuple[str | None, str | None]:
+    if model is None and backup is None:
+        return None, None
+    result_lines = [
+        item.message.strip() for item in tools.completed.values() if item.message.strip()
+    ]
+    if not result_lines:
+        return None, None
+    sources = "\n".join(result_lines)
+    saved_tools = any(
+        item.saved_water is not None
+        or item.saved_weight is not None
+        or item.meal is not None
+        or (tool == "activity" and item.status == "answered")
+        for tool, item in tools.completed.items()
+    )
+    has_unconfirmed = any(item.status == "review" for item in tools.completed.values())
+    acted = saved_tools and not has_unconfirmed
+    prompt = COACH_FRAME_EN_V1 if tools.locale == "en" else COACH_FRAME_V1
+    summary = "\n".join(f"- {line}" for line in result_lines)
+    user_content = (
+        f"User message: {tools.message}\nTool results:\n{summary}"
+        if tools.locale == "en"
+        else f"Tin nhắn người dùng: {tools.message}\nKết quả:\n{summary}"
+    )
+    messages = [{"role": "system", "content": prompt}, {"role": "user", "content": user_content}]
     for external in (False, True):
-        if external:
-            model = await backup.backup_for(tools.actor, tools.actor.profile_id) if backup else None
-        if model is None:
+        candidate = (
+            await backup.backup_for(tools.actor, tools.actor.profile_id) if backup else None
+        ) if external else model
+        if candidate is None:
             continue
         try:
-            with attempt("coach", "coach_opening_v1", model) as measured:
-                reply = (await model.complete_tools(messages, [])).text
+            with attempt("coach", "coach_frame_v1", candidate) as measured:
+                raw = (await candidate.complete_tools(messages, [])).text
         except LLMUnavailable:
             continue
-        if reply and len(reply) <= 140 and not re.search(r"\d|\n", reply):
-            if not reply_problems(reply, ""):
-                return reply.strip()
+        opening, closing = parse_framing(raw, sources, acted=acted)
+        if opening:
+            return opening, closing
         measured.outcome = "error"
-    return None
+        return None, None
+    return None, None
 
 
 # nnkienn: giữ sáu cặp gần nhất, cuộn trạng thái công cụ cũ vào tóm tắt giới hạn
@@ -976,11 +1289,13 @@ def remember_turn(memory: CoachMemory, message: str, answer: CoachAnswer) -> Non
     )
 
 
-# nnkienn: chốt lệnh có căn cứ trước khi hỏi model
+# nnkienn: chốt lệnh có căn cứ trước khi hỏi model, truyền llm/backup cho tra món
 async def run_explicit(
     tools: CoachTools,
     calls: list[CoachCall],
     unresolved: list[str],
+    llm: ToolLLM | None = None,
+    backup: AIBackup | None = None,
 ) -> None:
     for text in unresolved:
         intent = " ".join(terms(text))
@@ -998,29 +1313,45 @@ async def run_explicit(
         calls.insert(0, CoachCall("pain", tools.message))
     for call in calls[:MAX_COACH_TOOLS]:
         try:
-            tools.completed[call.tool] = await run_coach_call(call, tools)
+            tools.completed[call.tool] = await run_coach_call(call, tools, llm, backup)
         except DomainError as error:
             tools.completed[call.tool] = CoachAnswer("insufficient", str(error))
 
 
-# nnkienn: giữ lời backend khi có công cụ, kể cả kết quả một phần hay bản cần duyệt
+# nnkienn: ghép câu mở, lời công cụ và câu kết tự nhiên; dự phòng gợi ý ví dụ cụ thể
 def combine(
     completed: dict[CoachTool, CoachAnswer],
     reply: str | None,
     locale: Literal["vi", "en"] = "vi",
+    closing: str | None = None,
 ) -> CoachAnswer:
     if not completed:
         fallback = (
-            "Tell me what you just ate, ask about your next workout, or check your little garden."
+            'I didn\'t quite catch that. Try something like "I ate 1 bowl of pho", '
+            '"how much protein in 1 egg", or "what\'s my workout today"!'
             if locale == "en"
-            else "Bạn kể mình nghe bữa vừa ăn, hỏi buổi tập kế tiếp hoặc xem vườn nhỏ nhé."
+            else "Mình chưa hiểu rõ ý bạn lắm. Bạn thử nhắn kiểu như «ăn 1 tô phở bò», "
+            "«1 quả trứng bao nhiêu đạm» hoặc «hôm nay tập gì» nha!"
         )
         return CoachAnswer("answered", reply) if reply else CoachAnswer("insufficient", fallback)
     results = tuple(
         CoachToolResult(tool, item.status, item.message) for tool, item in completed.items()
     )
     guide = completed.get("guide")
-    written = (reply, *(item.message for item in completed.values()))
+    tool_messages = list(
+        dict.fromkeys(item.message.strip() for item in completed.values() if item.message.strip())
+    )
+    body = "\n".join(tool_messages)
+    opening = reply.strip() if reply else ""
+    if opening and opening != body:
+        separator = "\n" if ("\n" in body or len(tool_messages) > 1) else " "
+        message = f"{opening}{separator}{body}" if body else opening
+    else:
+        message = body
+    tail = closing.strip() if closing else ""
+    if tail and tail not in message:
+        separator = "\n" if "\n" in message else " "
+        message = f"{message}{separator}{tail}" if message else tail
     fields = {
         field: next(
             (getattr(item, field) for item in reversed(completed.values()) if getattr(item, field)),
@@ -1039,7 +1370,7 @@ def combine(
     }
     return CoachAnswer(
         min((item.status for item in results), key=STATUS_PRIORITY.index),
-        "\n\n".join(dict.fromkeys(part for part in written if part)),
+        message,
         sources=guide.sources if guide else (),
         results=results,
         suggestions=next(
@@ -1050,7 +1381,12 @@ def combine(
 
 
 # nnkienn: công cụ không cần tham số từ model, hoặc câu lệnh rõ ràng của luồng không LLM
-async def run_coach_call(call: CoachCall, tools: CoachTools) -> CoachAnswer:
+async def run_coach_call(
+    call: CoachCall,
+    tools: CoachTools,
+    llm: ToolLLM | None = None,
+    backup: AIBackup | None = None,
+) -> CoachAnswer:
     actor, message, en = tools.actor, call.text, tools.locale == "en"
     intent = " ".join(terms(message))
     match call.tool:
@@ -1139,9 +1475,11 @@ async def run_coach_call(call: CoachCall, tools: CoachTools) -> CoachAnswer:
                 )
             return await meal_answer(
                 tools,
-                await tools.meals.log_mentions(
+                await tools.meals.log(
                     actor,
                     MEAL_COMMAND.sub("", message),
+                    json_llm(llm),
+                    backup,
                     await meal_day(tools, message),
                     meal_type_in(message),
                 ),
@@ -1302,16 +1640,26 @@ async def run_coach_call(call: CoachCall, tools: CoachTools) -> CoachAnswer:
             return CoachAnswer("insufficient", GUIDE_MISSING_EN if en else GUIDE_MISSING)
 
 
-# nnkienn: món hoặc nước chỉ ghi dựa trên lời kể của chính người dùng
-def meal_intent(message: str) -> bool:
-    return (
-        bool(MEAL_COMMAND.match(message))
-        and "?" not in message
-        and not re.search(
+# nnkienn: chặn câu phủ định hoặc câu hỏi để tránh hiểu nhầm thành lệnh ghi bữa
+def meal_blocked(message: str) -> bool:
+    return "?" in message or bool(
+        re.search(
             r"\b(khong an|khong uong|chua|dung an|dung uong|co nen|co duoc|"
-            r"bao nhieu|duoc khong|hay la|co map|co tot|nen an|nen uong)\b",
+            r"bao nhieu|duoc khong|hay la|co map|co tot|nen an|nen uong|an gi|uong gi)\b",
             " ".join(terms(message)),
         )
+    )
+
+
+# nnkienn: món hoặc đồ uống có calo theo lời kể trực tiếp, loại trừ nước lọc và câu hỏi
+def meal_intent(message: str) -> bool:
+    if not MEAL_COMMAND.match(message) or meal_blocked(message):
+        return False
+    intent = " ".join(terms(message))
+    if re.search(r"\bnuoc(?: loc| suoi)?(?: nha| roi)?$|\bnuoc (?:loc|suoi)\b", intent):
+        return False
+    return not re.fullmatch(
+        r"(?:uong )?(?:them|lam) \d+ (?:ly|coc) (?:nua|di)(?: nha)?", intent
     )
 
 
@@ -1435,47 +1783,186 @@ async def activity_answer(tools: CoachTools, message: str, intent: str) -> Coach
     )
 
 
-# nnkienn: tra nhãn kho/USDA và quy đổi khẩu phần, không tạo dữ liệu nhật ký
+# nnkienn: hạ chữ cái đầu tên món khi đặt sau lượng ăn, giữ nguyên chữ viết tắt
+def lower_first(text: str) -> str:
+    if len(text) > 1 and text[:2].isupper():
+        return text
+    return text[:1].lower() + text[1:] if text else text
+
+
+# nnkienn: định dạng macro từ số đã tính ở domain, không tự tính thêm
+def format_macros(macros: MealMacros | None, locale: Literal["vi", "en"] = "vi") -> str:
+    if macros is None:
+        return ""
+    labels = (
+        (("protein_g", "protein"), ("fat_g", "fat"), ("carb_g", "carbs"))
+        if locale == "en"
+        else (("protein_g", "đạm"), ("fat_g", "béo"), ("carb_g", "carb"))
+    )
+    parts = [
+        f"{round_half_up(value, 1):g} g {label}"
+        for field_name, label in labels
+        if (value := getattr(macros, field_name)) is not None
+    ]
+    return (", " + ", ".join(parts)) if parts else ""
+
+
+# nnkienn: quy đổi món sang khẩu phần nói được (ưu tiên lượng hỏi hoặc food.portions thay cho 100 g)
+def food_portion_item(
+    food,
+    quantity: float | None = None,
+    unit: str | None = None,
+) -> tuple[MealItem, str | None]:
+    if not hasattr(food, "label"):
+        qty = quantity or 1
+        return food.portion(qty), f"{qty:g} phần"
+    if quantity is not None and unit:
+        normalized = UNIT_ALIASES.get(unit, unit)
+        grams = portion_grams(food, quantity, normalized, {})
+        if grams is not None:
+            spoken = None if normalized == "g" else f"{quantity:g} {normalized}"
+            return meal_item(food.label, grams), spoken
+    if getattr(food, "portions", ()):
+        first = food.portions[0]
+        return meal_item(food.label, first.grams), f"1 {first.unit}"
+    return meal_item(food.label, food.label.reference_amount), None
+
+
+# nnkienn: định dạng một món tra cứu kèm gram quy đổi, calo và macro
+def format_single_food(
+    name: str,
+    item: MealItem,
+    spoken: str | None,
+    locale: Literal["vi", "en"] = "vi",
+) -> str:
+    macros = format_macros(item.macros, locale)
+    if spoken:
+        if locale == "en":
+            return (
+                f"{spoken} {lower_first(name)} (about {item.amount:g} {item.food.unit}) "
+                f"has {item.calories} kcal{macros}."
+            )
+        return (
+            f"{spoken} {lower_first(name)} (khoảng {item.amount:g} {item.food.unit}) "
+            f"có {item.calories} kcal{macros}."
+        )
+    if locale == "en":
+        return (
+            f"{item.amount:g} {item.food.unit} {lower_first(name)} "
+            f"has {item.calories} kcal{macros}."
+        )
+    return f"{item.amount:g} {item.food.unit} {lower_first(name)} có {item.calories} kcal{macros}."
+
+
+# nnkienn: định dạng từng dòng tham khảo khi câu hỏi khớp nhiều món trong kho
+def format_food_line(
+    name: str,
+    item: MealItem,
+    spoken: str | None,
+    locale: Literal["vi", "en"] = "vi",
+) -> str:
+    macros = format_macros(item.macros, locale)
+    if spoken:
+        approx = "about" if locale == "en" else "khoảng"
+        return (
+            f"- {name} ({spoken}, {approx} {item.amount:g} {item.food.unit}): "
+            f"{item.calories} kcal{macros}."
+        )
+    return f"- {name} ({item.amount:g} {item.food.unit}): {item.calories} kcal{macros}."
+
+
+# nnkienn: tra calo và macro từ nhãn kho/USDA theo khẩu phần nói được, không tạo dữ liệu nhật ký
 async def food_answer(tools: CoachTools, message: str) -> CoachAnswer:
     query = re.sub(
-        r"\b(?:bao nhiêu|bao nhieu|tầm|khoảng|calo|kcal|năng lượng|nang luong|"
-        r"tra|xem|cho mình hỏi|có|co|bnh|bn)\b",
+        r"\b(?:bao nhiêu|bao nhieu|nhiêu|nhiu|tầm|khoảng|khoang|calo|kcal|năng lượng|nang luong|"
+        r"protein|chất đạm|chat dam|đạm|dam|chất béo|chat beo|béo|beo|fat|carbs?|tinh bột|tinh bot|"
+        r"tra|xem|cho mình hỏi|cho minh hoi|hỏi|hoi|có|co|bnh|bn|vậy|vay|nhỉ|nhi|nha|nhé|nhe)\b",
         "",
         message,
         flags=re.I,
     )
-    query = " ".join(query.strip(" ?!.,").split())
+    query = " ".join(query.strip(" ?!.,:").split())
     if not query:
-        return CoachAnswer("insufficient", "Bạn cho mình tên món muốn tra nha.")
-    preview = await tools.meals.log_mentions(tools.actor, query)
-    match = preview.suggestions[0] if len(preview.suggestions) == 1 else None
-    if match and match.calories is not None:
         return CoachAnswer(
-            "answered", f"{match.name} ({match.portion_text or query}) có {match.calories} kcal "
+            "insufficient",
+            "Tell me the food you want to look up."
+            if tools.locale == "en"
+            else "Bạn cho mình tên món muốn tra nha.",
+        )
+    try:
+        preview = await tools.meals.log_mentions(tools.actor, query)
+        match = preview.suggestions[0] if len(preview.suggestions) == 1 else None
+    except InvalidMeal:
+        match = None
+    if (
+        match
+        and match.calories is not None
+        and match.food is not None
+        and match.amount_g is not None
+    ):
+        item = meal_item(match.food, match.amount_g)
+        spoken = None if match.unit == "g" else match.portion_text
+        return CoachAnswer(
+            "answered", format_single_food(match.food.name, item, spoken, tools.locale)
+        )
+    if match and match.food_id and match.food_id in getattr(tools.meals, "foods", {}):
+        food = tools.meals.foods[match.food_id]
+        item, spoken = food_portion_item(food, match.quantity, match.unit)
+        return CoachAnswer(
+            "answered", format_single_food(item.food.name, item, spoken, tools.locale)
         )
     foods = await tools.meals.find_foods(
         tools.actor, match.name if match else query, 3, 0, allow_backup=False
     )
     if not foods:
         return CoachAnswer(
-            "insufficient", "Mình chưa thấy món này. Bạn thử nói tên khác hoặc xem ở Nhật ký nhé."
+            "insufficient",
+            "I couldn't find this food in the catalog. Try another name or check Journal."
+            if tools.locale == "en"
+            else "Mình chưa thấy món này trong kho. Bạn thử nói tên khác hoặc xem ở Nhật ký nhé.",
+        )
+    quantity = match.quantity if match else None
+    unit = match.unit if match else None
+    if len(foods) == 1:
+        item, spoken = food_portion_item(foods[0], quantity, unit)
+        return CoachAnswer(
+            "answered", format_single_food(item.food.name, item, spoken, tools.locale)
         )
     lines = []
     for food in foods:
-        item = (
-            meal_item(food.label, food.label.reference_amount)
-            if hasattr(food, "label")
-            else food.portion(1)
-        )
-        lines.append(f"{item.food.name}: {item.amount:g} {item.food.unit} có {item.calories} kcal")
-    return CoachAnswer(
-        "answered", "Mình tìm thấy các phần tham khảo này: " + "; ".join(lines) + "."
+        item, spoken = food_portion_item(food, quantity, unit)
+        lines.append(format_food_line(item.food.name, item, spoken, tools.locale))
+    header = (
+        "Here are a few close matches:"
+        if tools.locale == "en"
+        else "Mình tìm thấy vài món tham khảo này:"
     )
+    return CoachAnswer("answered", header + "\n" + "\n".join(lines))
 
 
-# nnkienn: hiển thị tên, lượng, đơn vị và ngày trước khi thay đổi hay lưu bữa
-def meal_description(meal: Meal) -> str:
-    items = ", ".join(f"{item.food.name} ({item.amount:g} {item.food.unit})" for item in meal.items)
+# nnkienn: hiển thị món theo khẩu phần người dùng nói và kcal, bỏ ngày khi là hôm nay
+def meal_description(
+    meal: Meal,
+    today: date | None = None,
+    suggestions: Sequence[MealSuggestion] = (),
+) -> str:
+    parts = []
+    for index, item in enumerate(meal.items):
+        if item.portion is not None:
+            amount_text = f"{item.portion.quantity:g} {item.portion.unit}"
+        elif (
+            index < len(suggestions)
+            and suggestions[index].quantity is not None
+            and suggestions[index].unit
+            and suggestions[index].unit != "g"
+        ):
+            amount_text = f"{suggestions[index].quantity:g} {suggestions[index].unit}"
+        else:
+            amount_text = f"{item.amount:g} {item.food.unit}"
+        parts.append(f"{amount_text} {lower_first(item.food.name)} · {item.calories} kcal")
+    items = ", ".join(parts)
+    if today is not None and meal.day == today:
+        return items
     return f"bữa ngày {meal.day:%d/%m} gồm {items}"
 
 
@@ -1550,10 +2037,12 @@ async def propose_change(
         if ml is not None:
             description += f" thành {ml} ml"
     else:
+        today_day: date | None = None
         if memory.meal_id:
             meal = await tools.meals.get(actor, memory.meal_id)
         else:
             today = await tools.meals.today(actor, 1, 0)
+            today_day = today.day
             if today.total != 1:
                 return CoachAnswer(
                     "insufficient",
@@ -1588,7 +2077,7 @@ async def propose_change(
         action = CoachAction(
             "delete_meal" if deleting else "edit_meal", meal=meal, amount=amount, item_index=index
         )
-        description = f"{'xoá' if deleting else 'sửa'} {meal_description(meal)}"
+        description = f"{'xoá' if deleting else 'sửa'} {meal_description(meal, today=today_day)}"
         if not deleting:
             item = meal.items[index]
             description += f", đổi {item.food.name} thành {amount:g} {item.food.unit}"

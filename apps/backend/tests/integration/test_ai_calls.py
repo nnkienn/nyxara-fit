@@ -104,9 +104,10 @@ async def test_ai_backup_timeout_and_cost(auth_case):
     def timeout(request):
         raise httpx.ReadTimeout("test", request=request)
 
-    # nnkienn: API ngoài chỉ nhận trạng thái công cụ
+    # nnkienn: API ngoài nhận ngữ cảnh lượt hiện tại và kết quả công cụ, không nhận mã trạng thái
     def backup(request):
-        assert "calo" not in request.content.decode()
+        body = request.content.decode()
+        assert "Hôm nay còn bao nhiêu calo?" in body and "answered" not in body
         return httpx.Response(200, json={
             "choices": [{"message": {"content": "Mình xem cùng bạn nhé."}}],
             "usage": {"prompt_tokens": 10, "completion_tokens": 20},
