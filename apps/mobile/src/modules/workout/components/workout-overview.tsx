@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { router } from "expo-router";
 import { impactAsync, ImpactFeedbackStyle } from "expo-haptics";
 import { Image, View } from "react-native";
-import { doseLabel, exerciseName, formatPlanDate, workoutDose, type components } from "@nyxara-fit/shared";
+import { doseLabel, exerciseName, formatExerciseCount, formatPlanDate, workoutDose, type components } from "@nyxara-fit/shared";
 import { apiUrl } from "@/client/api";
 import { FitTabBar } from "@/components/navigation/fit-tab-bar";
 import { FitTopBar } from "@/components/navigation/fit-top-bar";
@@ -35,7 +35,7 @@ export function WorkoutOverview({ model, workout, updateWeekPlan, completionDeta
   const heroPhoto = !week && preview && workoutPhotos[preview.setting];
   const number = new Intl.NumberFormat(locale);
   const ready = workout.primary_action === "start" && preview;
-  const exerciseCount = t.dashboard.exerciseCount.replace("{count}", number.format(preview?.exercises.length ?? 0));
+  const exerciseCount = formatExerciseCount(t, number, preview?.exercises.length ?? 0);
   // nnkienn: hiển thị liều tập được giao trong buổi hôm nay
   function renderDose(rx: components["schemas"]["Prescription"] | null | undefined) {
     if (!rx) return <Text style={styles.muted}>{copy.freeSets}</Text>;

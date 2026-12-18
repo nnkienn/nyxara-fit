@@ -62,9 +62,10 @@ export function NutritionSummary({ meals, title }: { meals: MealDay; title?: str
         <View style={ui.energyStat}>
           <View style={ui.macroHead}>
             <View style={[ui.dot, { backgroundColor: theme.water }]} />
-            <Text style={ui.label}>{t.nutrition.expended}</Text>
+            {/* nnkienn: đồng bộ hiển thị mục tiêu calo cạnh Đã ăn như trên web */}
+            <Text style={ui.label}>{t.dashboard.calorieGoal}</Text>
           </View>
-          <Text style={ui.energyDetailNumber}>{n.format(daily.expended_calories)} <Text style={ui.label}>{t.plan.calorieUnit}</Text></Text>
+          <Text style={ui.energyDetailNumber}>{n.format(daily.calorie_target)} <Text style={ui.label}>{t.plan.calorieUnit}</Text></Text>
         </View>
       </View>
     </View> : <View style={ui.consumedHero}>

@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   apiData, changeLabel, doseLabel, exerciseExplanation, exerciseName, FitApiError,
-  loadFields, previewPlanChange, readLoad, savePlanChange, workoutCalendar,
+  formatExerciseCount, loadFields, previewPlanChange, readLoad, savePlanChange, workoutCalendar,
   type components, type LoadFields, type PlanChange,
 } from "@nyxara-fit/shared";
 import { nativeApi, nativeError } from "@/client/api";
@@ -412,7 +412,7 @@ export function WeekPlan({ plan, profileId, today, initialDay, report, pullForwa
           <Text style={styles.muted}>
             {current.label}
             {selectedSession?.exercise_count
-              ? ` · ${t.dashboard.exerciseCount.replace("{count}", number.format(selectedSession.exercise_count))}`
+              ? ` · ${formatExerciseCount(t, number, selectedSession.exercise_count)}`
               : ""}
           </Text>
         </View>
