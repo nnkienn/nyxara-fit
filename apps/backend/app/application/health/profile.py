@@ -1,7 +1,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from math import ceil
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -134,11 +134,21 @@ class HealthProfileService:
                 plan_status = "stopped"
             profile = health[0] if health else None
             goal = await self.store.starting_goal(profile_id) if stage == "ready" else None
+            has_plan = False
+            if stage == "ready" and health is not None and screening is not None and (
+                screening.result != "stop"
+            ):
+                today = datetime.now(ZoneInfo(health[0].timezone)).date()
+                week = today - timedelta(days=today.weekday())
+                has_plan = (
+                    await self.store.plan(profile_id, week, health[1], screening) is not None
+                )
             return HealthStatus(
                 stage, plan_status, HEALTH_CONSENT_VERSION, profile, screening,
                 self._recommended_ui_mode(profile) if profile else None,
                 starting_goal=None if goal == "pending" else goal,
                 choose_starting_goal=goal == "pending",
+                has_active_plan=has_plan,
             )
 
     # nnkienn: chỉ lưu lựa chọn sau khi hồ sơ đã sẵn sàng

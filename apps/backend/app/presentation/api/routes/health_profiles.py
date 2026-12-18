@@ -1,11 +1,19 @@
 from datetime import date, time
-from typing import Annotated
+from typing import Annotated, Self
 from uuid import UUID
 
 from fastapi import APIRouter, Request, Response
-from pydantic import BaseModel, Field, StrictBool, StringConstraints, field_validator
+from pydantic import (
+    BaseModel,
+    Field,
+    StrictBool,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from app.domain.health.profile import (
+    DisplayGoal,
     HealthProfile,
     HealthStatus,
     Screening,
@@ -15,7 +23,7 @@ from app.domain.health.profile import (
     StartingGoalSelection,
     TechComfort,
 )
-from app.domain.nutrition.targets import ActivityLevel, Goal, Sex, Targets
+from app.domain.nutrition.targets import ActivityLevel, Sex, Targets
 from app.domain.training.exercises import Joint
 from app.presentation.api.auth_dependencies import Auth, CurrentActor, is_mobile
 from app.presentation.api.dependencies import HealthProfiles
@@ -35,14 +43,14 @@ class StartingGoalInput(BaseModel):
     goal: StartingGoal
 
 
-# nnkienn: xác thực hình dạng dữ liệu hồ sơ tại API
+# nnkienn: xác thực và chuẩn hóa hồ sơ sức khỏe (gồm mục tiêu "other") ngay tại biên API
 class HealthProfileInput(BaseModel):
     sex: Sex
     birth_date: date
     height_cm: Annotated[float, Field(ge=120, le=220, allow_inf_nan=False)]
     weight_kg: Annotated[float, Field(ge=30, le=250, allow_inf_nan=False)]
     activity_level: ActivityLevel
-    goal: Goal
+    goal: DisplayGoal
     setting: Setting
     equipment: Annotated[
         frozenset[Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,39}$")]], Field(max_length=40)
@@ -67,6 +75,23 @@ class HealthProfileInput(BaseModel):
         if value is not None and value.tzinfo is not None:
             raise ValueError("Giờ ưu tiên phải là giờ địa phương.")
         return value
+
+    # nnkienn: quy ước mục tiêu "other" thành stay_healthy kèm ghi chú bắt buộc ngay tại backend
+    @model_validator(mode="after")
+    def normalize_notes(self) -> Self:
+        if self.goal == "other" and not self.goal_note:
+            raise ValueError("Hãy mô tả mục tiêu của bạn.")
+        if self.setting == "other" and not self.setting_note:
+            raise ValueError("Hãy mô tả nơi bạn thường tập.")
+        return self
+
+    # nnkienn: tạo bản ghi miền với chuẩn hóa mục tiêu "other" thành stay_healthy
+    def to_domain(self) -> HealthProfile:
+        data = self.model_dump()
+        raw_goal: DisplayGoal = data["goal"]
+        data["goal"] = "stay_healthy" if raw_goal == "other" else raw_goal
+        data["display_goal"] = raw_goal
+        return HealthProfile(**data)
 
 
 # nnkienn: yêu cầu trả lời rõ có hoặc không cho từng câu sàng lọc
@@ -112,12 +137,14 @@ async def download_data(
 @router.post("/profiles/{profile_id}/withdraw-consent", status_code=204,
              operation_id="withdrawHealthConsent")
 async def withdraw_consent(
-    profile_id: UUID, actor: CurrentActor, service: Auth, request: Request, oauth: OAuth,
+    profile_id: UUID, actor: CurrentActor, service: Auth, request: Request, response: Response,
+    oauth: OAuth,
     payload: DeleteAccountRequest | OAuthCompleteRequest | ManagedLoginRequest,
 ) -> None:
     photos = request.app.state.photo_cache
     if isinstance(payload, ManagedLoginRequest):
         await service.withdraw_consent(actor, profile_id, photos, pairing=payload.code)
+        response.headers["X-Reminders-Clear"] = "1"
         return
     code = payload.code.get_secret_value() if payload.code else None
     if isinstance(payload, OAuthCompleteRequest):
@@ -131,6 +158,7 @@ async def withdraw_consent(
         await service.withdraw_consent(
             actor, profile_id, photos, password=payload.password.get_secret_value(), code=code,
         )
+    response.headers["X-Reminders-Clear"] = "1"
 
 
 # nnkienn: xác nhận đồng ý trước khi hỏi dữ liệu sức khỏe
@@ -153,8 +181,10 @@ async def save_health(
     payload: HealthProfileInput,
     actor: CurrentActor,
     service: HealthProfiles,
+    response: Response,
 ) -> None:
-    await service.save_profile(actor, profile_id, HealthProfile(**payload.model_dump()))
+    await service.save_profile(actor, profile_id, payload.to_domain())
+    response.headers["X-Reminders-Refresh"] = "1"
 
 
 # nnkienn: lưu câu trả lời và trả về kết quả sàng lọc
@@ -164,8 +194,11 @@ async def submit_screening(
     payload: ScreeningInput,
     actor: CurrentActor,
     service: HealthProfiles,
+    response: Response,
 ) -> Screening:
-    return await service.screen(actor, profile_id, ScreeningAnswers(**payload.model_dump()))
+    result = await service.screen(actor, profile_id, ScreeningAnswers(**payload.model_dump()))
+    response.headers["X-Reminders-Refresh"] = "1"
+    return result
 
 
 # nnkienn: đọc chỉ số đã tính trong domain
