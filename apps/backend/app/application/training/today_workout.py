@@ -100,7 +100,19 @@ class TodayWorkoutService:
             sessions = await self.store.training_workouts(
                 profile_id, today + timedelta(days=1), exercise_id,
             )
-            return exercise_history(exercise_id, entry.timed, today, sessions)
+            result = exercise_history(exercise_id, entry.timed, today, sessions)
+            if (
+                result.personal_record
+                and not result.personal_record.name_en
+                and entry.exercise.name_en
+            ):
+                return replace(
+                    result,
+                    personal_record=replace(
+                        result.personal_record, name_en=entry.exercise.name_en,
+                    ),
+                )
+            return result
 
     # nnkienn: lấy buổi tập trong ngày từ phiên của chính người đang tập
     async def today_workout(

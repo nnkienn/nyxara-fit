@@ -48,7 +48,7 @@ from app.infrastructure.adapters.auth.oauth import OAuthProviders
 from app.infrastructure.adapters.auth.passkeys import WebAuthnPasskeys
 from app.infrastructure.adapters.auth.rate_limiter import RedisAuthLimiter
 from app.infrastructure.adapters.auth.totp import EncryptedTotp
-from app.infrastructure.adapters.exercises.catalog import load_catalog
+from app.infrastructure.adapters.exercises.catalog import load_catalog, seed_catalog
 from app.infrastructure.adapters.llm.metrics import collect_calls
 from app.infrastructure.adapters.llm.openai_compatible import (
     LocalReranker,
@@ -156,6 +156,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
         app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
         async with app.state.session_factory.begin() as db:
+            # nnkienn: đồng bộ kho bài tập (gồm tên và hướng dẫn tiếng Anh) khi khởi động API
+            await seed_catalog(db, entries)
             app.state.fixture_dishes = await load_dishes(
                 db, FIXTURE_DIRECTORY / "dishes.json", app.state.foods,
             )

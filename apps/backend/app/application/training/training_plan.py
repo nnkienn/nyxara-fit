@@ -111,20 +111,35 @@ async def with_today(
     for item in plan.sessions:
         phases = logged.get(item.day, set())
         skipped_on = None
+        record = await store.workout(plan.id, item.day) if phases else None
         if "skipped" in phases:
-            record = await store.workout(plan.id, item.day)
             skipped_on = record.skipped_on if record else None
             phases = phases - {"skipped"}
         unlocked = not phases and skipped_on is None
+        logged_by_exercise = {
+            logged_item.exercise_id: logged_item
+            for logged_item in (record.items if record else ())
+        }
+        enriched_items = tuple(
+            replace(
+                entry,
+                prescription=entry.prescription or logged_item.prescription,
+                sets_completed=logged_item.sets_completed,
+                logged_sets=logged_item.sets,
+            )
+            if entry.exercise_id and (logged_item := logged_by_exercise.get(entry.exercise_id))
+            else entry
+            for entry in item.items
+        )
         sessions.append(PlanSession(
-            item.day, item.items, item.id,
+            item.day, enriched_items, item.id,
             editable=item.day >= today and unlocked,
             can_reschedule=bool(available) and unlocked,
             can_undo_skip=skipped_on == today and not phases,
             status="skipped" if skipped_on else session_status(
                 item.day, today, "complete" in phases, "ended" in phases,
             ),
-            exercise_count=sum(entry.exercise_id is not None for entry in item.items),
+            exercise_count=sum(entry.exercise_id is not None for entry in enriched_items),
         ))
     session = next((session for session in sessions if session.day == today), None)
     if session is not None:

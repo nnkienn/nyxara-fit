@@ -7,7 +7,7 @@ from app.domain.auth.accounts import UIMode
 from app.domain.nutrition.targets import ActivityLevel, BodyProfile, Goal, Sex
 from app.domain.training.catalog import translate_explanation
 from app.domain.training.exercises import Joint, Pattern
-from app.domain.training.progression import Prescription
+from app.domain.training.progression import Prescription, SetLog
 
 Setting = Literal["gym", "home", "park", "other"]
 TechComfort = Literal["comfortable", "limited"]
@@ -215,7 +215,7 @@ class StartingGoalSelection:
     destination: Literal["meal_entry", "training_setup"]
 
 
-# nnkienn: ô đã chọn bài hoặc để trống khi thiếu bài phù hợp
+# nnkienn: ô đã chọn bài hoặc để trống khi thiếu bài phù hợp, kèm số hiệp đã ghi trong buổi
 @dataclass(frozen=True)
 class PlanItem:
     pattern: Pattern
@@ -227,6 +227,8 @@ class PlanItem:
     load_reason: str | None = None
     name_en: str | None = None
     explanation_en: str | None = None
+    sets_completed: int = 0
+    logged_sets: tuple[SetLog, ...] = ()
 
     def __post_init__(self) -> None:
         if self.explanation_en is None:

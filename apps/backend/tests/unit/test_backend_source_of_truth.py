@@ -2,7 +2,7 @@ from datetime import UTC, date, datetime, time
 from pathlib import Path
 from uuid import uuid4
 
-from app.application.coach import CoachAnswer
+from app.application.coach import CoachAnswer, explicit_tool
 from app.application.nutrition.estimates import NutritionQuote
 from app.application.nutrition.meals import MealSuggestion
 from app.application.push import build_inbox
@@ -18,6 +18,7 @@ from app.domain.health.profile import (
     HealthStatus,
     Screening,
 )
+from app.domain.health.safety import urgent_advice
 from app.domain.nutrition.dishes import dish_serving
 from app.domain.nutrition.energy import activity_day
 from app.domain.nutrition.meal_rescue import next_rescue_change
@@ -40,6 +41,7 @@ from app.domain.push import (
 )
 from app.domain.tracking import WaterDay
 from app.domain.training.catalog import translate_explanation
+from app.domain.training.exercises import Slot, TrainingConstraints, select_exercises
 from app.domain.training.progression import Prescription
 from app.domain.training.workout import (
     TodayWorkout,
@@ -60,6 +62,22 @@ def test_exercise_catalog_en_and_explanations() -> None:
     assert all(entry.guide.steps_en for entry in entries)
     assert all(entry.guide.common_mistake_en for entry in entries)
     assert translate_explanation(NO_EXERCISE) != NO_EXERCISE
+
+    # nnkienn: người mới tập tại nhà không dụng cụ vẫn có đủ bài Gập hông, Đẩy và Giữ thân
+    beginner_home = TrainingConstraints("home", frozenset(), 1, frozenset(), "ok")
+    slots = [Slot("hinge"), Slot("push"), Slot("core")]
+    selected = select_exercises(entries, beginner_home, slots)
+    assert all(result.candidates for result in selected)
+    assert {result.candidates[0].id for result in selected} == {
+        "bodyweight-hinge", "wall-push-up", "dead-bug",
+    }
+
+    # nnkienn: câu hỏi tiếng Anh khớp đúng công cụ và thông báo khẩn cấp đúng ngôn ngữ
+    assert explicit_tool("Which exercises are in my workout today?") == "today"
+    assert explicit_tool("How many calories do I have left today?") == "nutrition"
+    assert explicit_tool("How is my week going?") == "week"
+    assert "Stop exercising" in urgent_advice("en")
+    assert "Dừng tập" in urgent_advice("vi")
 
 
 # nnkienn: kiểm tra tiến độ buổi tập, cta và các cờ an toàn do backend tính sẵn

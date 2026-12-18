@@ -1392,9 +1392,7 @@
       "id": "wall-push-up",
       "name_vi": "Chống đẩy vào tường",
       "pattern": "push",
-      "equipment": [
-        "wall"
-      ],
+      "equipment": [],
       "level": 1,
       "joint_load": {
         "knee": 0,
@@ -1686,10 +1684,8 @@
       "id": "dead-bug",
       "name_vi": "Nằm duỗi tay chân đối bên",
       "pattern": "core",
-      "equipment": [
-        "mat"
-      ],
-      "level": 2,
+      "equipment": [],
+      "level": 1,
       "joint_load": {
         "knee": 0,
         "back": 1,
@@ -1731,7 +1727,7 @@
       "equipment": [
         "mat"
       ],
-      "level": 2,
+      "level": 1,
       "joint_load": {
         "knee": 1,
         "back": 1,
