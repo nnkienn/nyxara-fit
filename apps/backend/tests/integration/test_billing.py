@@ -66,8 +66,12 @@ async def test_trial_and_quotas(auth_case):
     assert now + timedelta(days=7) <= datetime.fromisoformat(trial["pro_until"]) <= (
         datetime.now(UTC) + timedelta(days=7)
     )
-    assert trial["quota"]["coach"] == {"limit": 100, "used": 10, "remaining": 90}
-    assert trial["quota"]["estimates"] == {"limit": 20, "used": 2, "remaining": 18}
+    assert trial["quota"]["coach"] == {
+        "limit": 100, "used": 10, "remaining": 90, "remaining_ratio": 0.9,
+    }
+    assert trial["quota"]["estimates"] == {
+        "limit": 20, "used": 2, "remaining": 18, "remaining_ratio": 0.9,
+    }
     assert trial["invite_code"] == free["invite_code"]
     assert (await client.post("/billing/trial", headers=headers)).status_code == 409
     for _ in range(6):
@@ -77,7 +81,9 @@ async def test_trial_and_quotas(auth_case):
     await db.execute(update(users).values(pro_until=now))
     expired = await plan(client, headers)
     assert expired["plan"] == "free" and not expired["trial_available"]
-    assert expired["quota"]["coach"] == {"limit": 10, "used": 16, "remaining": 0}
+    assert expired["quota"]["coach"] == {
+        "limit": 10, "used": 16, "remaining": 0, "remaining_ratio": 0.0,
+    }
     assert (await client.post("/billing/trial", headers=headers)).status_code == 409
 
 

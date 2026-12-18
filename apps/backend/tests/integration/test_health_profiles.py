@@ -173,6 +173,9 @@ async def test_screening_stop_allows_tracking_and_retest(auth_case):
     assert (status["stage"], status["plan_status"]) == ("ready", "stopped")
     blocked = await client.post(f"/plans/{profile_id}", headers=headers)
     assert blocked.status_code == 409 and blocked.json()["detail"] == stopped.json()["advice"]
+    assert (await client.post(
+        "/workouts/today/clear-stop", headers=headers, json={"confirmed_no_symptoms": True},
+    )).status_code == 409
     draft = await client.post("/meals/drafts", headers=headers, json={"items": [MANUAL]})
     assert draft.status_code == 201
     confirmed = await client.put(f"/meals/{draft.json()['id']}/confirmation", headers=headers)
@@ -411,7 +414,10 @@ async def test_today_workout_progress_and_safety(auth_case, case):
     assert active["status"] == "exercise" and active["revision"] == 1
     assert active["exercise"]["exercise_id"] == preview["exercises"][0]["exercise_id"]
     previewed = await client.get(endpoint, params={"preview": "true"}, headers=headers)
-    assert previewed.json() == active
+    # nnkienn: bỏ qua server_now thay đổi theo mili-giây khi so khớp trạng thái buổi tập
+    def without_clock(body):
+        return {k: v for k, v in body.items() if k != "server_now"}
+    assert without_clock(previewed.json()) == without_clock(active)
     assert (await step(active, "record_set", day="1900-01-01")).status_code == 409
     recorded = await step(active, "record_set")
     assert recorded.status_code == 200, recorded.text
@@ -419,7 +425,9 @@ async def test_today_workout_progress_and_safety(auth_case, case):
     assert rest["status"] == "rest" and rest["rest_started_at"]
     assert rest["completed_sets"] == 1 and rest["exercise"]["sets_completed"] == 1
     assert (await step(active, "record_set")).status_code == 409
-    assert (await client.get(endpoint, headers=headers)).json() == rest
+    assert without_clock((await client.get(endpoint, headers=headers)).json()) == without_clock(
+        rest,
+    )
 
     if case == "urgent":
         stopped = await step(active, "report_pain", pain="urgent")
@@ -430,6 +438,17 @@ async def test_today_workout_progress_and_safety(auth_case, case):
         )).status_code == 204
         assert (await client.post(plan_endpoint, headers=headers)).status_code == 200
         assert (await client.get(endpoint, headers=headers)).json()["stopped"] == "urgent"
+        assert (await client.post(
+            "/workouts/today/clear-stop", headers=headers, json={"confirmed_no_symptoms": False},
+        )).status_code == 422
+        restored = await client.post(
+            "/workouts/today/clear-stop", headers=headers, json={"confirmed_no_symptoms": True},
+        )
+        assert restored.status_code == 200 and restored.json()["status"] == "exercise"
+        assert restored.json()["stopped"] is None and restored.json()["completed_sets"] == 1
+        assert (await client.post(
+            "/workouts/today/clear-stop", headers=headers, json={"confirmed_no_symptoms": True},
+        )).status_code == 409
         return
 
     original = rest["exercise"]["exercise_id"]
@@ -446,11 +465,28 @@ async def test_today_workout_progress_and_safety(auth_case, case):
         assert response.status_code == 200
         view = response.json()
     assert view["status"] == "effort"
+    back_to_first = await step(view, "select_exercise", position=0)
+    assert back_to_first.status_code == 200 and back_to_first.json()["status"] == "exercise"
+    assert back_to_first.json()["exercise_number"] == 1
+    assert len(back_to_first.json()["session_exercises"]) == back_to_first.json()["exercise_count"]
+    view = back_to_first.json()
+    while view["status"] == "exercise":
+        response = await step(view, "next")
+        assert response.status_code == 200
+        view = response.json()
+    assert view["status"] == "effort"
     assert (await step(view, "finish")).status_code == 409
     finished = await step(view, "finish", effort=2)
     assert finished.status_code == 200, finished.text
     assert finished.json()["status"] == "complete" and finished.json()["effort"] == 2
-    assert (await client.get(endpoint, headers=headers)).json() == finished.json()
+    assert without_clock((await client.get(endpoint, headers=headers)).json()) == without_clock(
+        finished.json(),
+    )
+    reopened = await client.post("/workouts/today/reopen", headers=headers)
+    assert reopened.status_code == 200 and reopened.json()["status"] == "exercise"
+    assert reopened.json()["completed_sets"] == 1
+    finished_again = await step(reopened.json(), "end_early", effort=2)
+    assert finished_again.status_code == 200 and finished_again.json()["status"] == "complete"
 
     assert (await client.put(
         f"{base}/health", headers=headers, json={**profile, "preferred_time": "09:00:00"},

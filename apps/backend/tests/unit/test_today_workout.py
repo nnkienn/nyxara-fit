@@ -86,6 +86,37 @@ def test_rest_actions():
                         SetLog(8, 5), DOSE)
 
 
+# nnkienn: cho phép ghi hiệp tiếp ngay lúc nghỉ và mở thẳng bài bất kỳ từ danh sách
+def test_one_tap_record_set_and_direct_select():
+    two_items = (ITEM, replace(ITEM, exercise_id="wall", name_vi="Chống đẩy"))
+    jumped = replace(
+        advance_workout(Workout(two_items), "select_exercise", NOW, None, position=1),
+        revision=1,
+    )
+    assert jumped.phase() == "exercise" and jumped.position == 1
+    first = replace(advance_workout(jumped, "record_set", NOW, None), revision=2)
+    assert first.phase() == "rest" and first.items[1].sets_completed == 1
+    second = replace(advance_workout(first, "record_set", NOW, None), revision=3)
+    assert second.phase() == "rest" and second.items[1].sets_completed == 2
+
+
+# nnkienn: sửa hiệp đã ghi, xóa hiệp nhầm và xóa bài trong buổi đang tập
+def test_edit_delete_set_and_remove_exercise():
+    two_items = (ITEM, replace(ITEM, exercise_id="wall", name_vi="Chống đẩy"))
+    started = replace(Workout(two_items), revision=1)
+    s1 = replace(advance_workout(started, "record_set", NOW, None, SetLog(10, 20)), revision=2)
+    s2 = replace(advance_workout(s1, "record_set", NOW, None, SetLog(12, 20)), revision=3)
+    edited = advance_workout(s2, "update_set", NOW, None, SetLog(11, 22.5), set_index=1)
+    assert edited.items[0].sets[1].reps == 11 and edited.items[0].sets[1].weight_kg == 22.5
+    deleted = advance_workout(edited, "delete_set", NOW, None, set_index=1)
+    assert deleted.items[0].sets_completed == 1 and len(deleted.items[0].sets) == 1
+    removed = advance_workout(deleted, "remove_exercise", NOW, None, position=0)
+    assert len(removed.items) == 1 and removed.items[0].exercise_id == "wall"
+    assert removed.completed_sets() == 1
+    with pytest.raises(HealthConflict):
+        advance_workout(removed, "remove_exercise", NOW, None, position=0)
+
+
 # nnkienn: giữ bài trước khi đổi, không báo vượt lần trước khi thiếu hiệp hoặc giảm tạ
 def test_completion_after_swap():
     previous = replace(ITEM, sets_completed=1, sets=(SetLog(8, 5),))

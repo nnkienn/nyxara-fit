@@ -50,9 +50,15 @@ async def test_water_log_crud_and_local_day(auth_case):
 
     created = await client.put(endpoint, headers=headers, json=entry)
     assert created.status_code == 201, created.text
+    created_body = created.json()
     retry = await client.put(endpoint, headers=headers, json=entry)
-    assert retry.status_code == 200 and retry.json() == created.json()
-    assert (await client.get(endpoint, headers=headers)).json() == created.json()
+    assert retry.status_code == 200 and retry.json() == created_body
+    # nnkienn: PUT trả kèm day_summary/habit_tree, GET trả riêng bản ghi WaterEntry
+    entry_keys = ("id", "day", "amount_ml", "created_at")
+    assert (await client.get(endpoint, headers=headers)).json() == {
+        k: created_body[k] for k in entry_keys
+    }
+    assert created_body["day_summary"]["total_ml"] == 250
     assert (await client.get(endpoint, headers=other)).status_code == 404
     assert (await client.delete(endpoint, headers=other)).status_code == 204
     invalid = await client.put(endpoint, headers=headers, json={**entry, "amount_ml": 0})
@@ -61,14 +67,22 @@ async def test_water_log_crud_and_local_day(auth_case):
     assert future.status_code == 422
 
     updated = await client.put(endpoint, headers=headers, json={**entry, "amount_ml": 400})
-    assert updated.json() == {**created.json(), "amount_ml": 400}
+    updated_body = updated.json()
+    assert {k: updated_body[k] for k in entry_keys} == {
+        **{k: created_body[k] for k in entry_keys}, "amount_ml": 400,
+    }
+    assert updated_body["day_summary"]["total_ml"] == 400
     page = await client.get("/water-logs?offset=1", headers=headers)
     assert page.headers["cache-control"] == "no-store"
-    assert page.json() == {
+    page_body = page.json()
+    for key, expected in {
         "day": str(TODAY), "total_ml": 400, "total": 1, "entries": [],
         "goal_ml": 2000, "glass_ml": 250, "remaining_ml": 1600,
-        "glasses_ml": [250, 150, 0, 0, 0, 0, 0, 0],
-    }
+        "glasses_ml": [250, 150, 0, 0, 0, 0, 0, 0], "goal_reached": False,
+    }.items():
+        assert page_body[key] == expected
+    assert page_body["presets_ml"] == [125, 250, 500]
+    assert len(page_body["glasses"]) == 8
     response = await client.put(endpoint, headers=headers, json={**entry, "amount_ml": 2100})
     assert response.status_code == 200
     reached = (await client.get("/water-logs", headers=headers)).json()
@@ -226,14 +240,17 @@ async def test_report_periods_and_totals(auth_case):
     )
     card = await client.get(card_url, headers=headers, params={"day": str(TODAY)})
     assert card.status_code == 200 and card.headers["cache-control"] == "no-store"
-    assert card.json() == {
+    card_body = card.json()
+    for key, expected in {
         "start_day": weekly["current"]["start_day"], "end_day": weekly["current"]["end_day"],
         "completed_workouts": weekly["current"]["totals"]["completed_workouts"],
         "workout_streak_weeks": summary.json()["workout_streak_weeks"],
         "days_in_target": nutrition["days_in_target"],
         "tree_stage_index": 0, "mature_tree_count": 1, "story_key": "first_harvest",
         "homepage_url": str(get_settings().auth_public_web_url),
-    }
+    }.items():
+        assert card_body[key] == expected
+    assert isinstance(card_body["scene"], str) and isinstance(card_body["props"], dict)
     leap = (await client.get(url, headers=headers, params={"period": "month", "day": "2024-02-20"}))
     assert leap.json()["current"]["end_day"] == "2024-02-29" and len(leap.json()["days"]) == 29
     assert (await client.get(url, headers=headers, params={"day": "2026-03-03"})).status_code == 422
@@ -408,7 +425,7 @@ async def test_activity_logs(auth_case):
     created = await client.post(url, headers=owner, json=run)
     assert created.status_code == 201, created.text
     entry = created.json()
-    assert entry["day"] == str(TODAY) and entry["estimated_kcal"] == 315
+    assert entry["day"] == str(TODAY) and entry["estimated_kcal"] == 270
     path = f"{url}/{entry['id']}"
     assert (await client.get(url + "/today")).status_code == 401
     assert (await client.get(url + "/today", headers=other)).json()["entries"] == []
@@ -424,18 +441,21 @@ async def test_activity_logs(auth_case):
     assert (await client.get(url + "?day=2026-03-01", headers=owner)).json() == [custom.json()]
     pickle = {"kind": "pickleball", "minutes": 570, "intensity": "light"}
     saved = (await client.post(url, headers=owner, json=pickle)).json()
-    assert saved["intensity"] == "light" and saved["estimated_kcal"] is None
+    assert saved["intensity"] == "light" and saved["estimated_kcal"] == 432
     today = await client.get(url + "/today", headers=owner)
     assert today.headers["cache-control"] == "no-store"
-    assert today.json() == {
-        "day": str(TODAY), "minutes": 600, "estimated_kcal": 315, "partial": True,
-        "progress": 1, "goal_minutes": 10,
+    today_body = today.json()
+    for key, expected in {
+        "day": str(TODAY), "minutes": 600, "estimated_kcal": 702, "partial": False,
+        "progress": 1, "goal_minutes": 10, "goal_reached": True,
         "entries": (await client.get(url, headers=owner)).json(),
-    }
+    }.items():
+        assert today_body[key] == expected
+    assert today_body["options"]["intensities"] == ["light", "moderate", "vigorous"]
     excess = await client.post(url, headers=owner, json={"kind": "pickleball", "minutes": 1})
     assert excess.status_code == 409 and "600" in excess.json()["detail"]
     daily = (await client.get("/meals/today", headers=owner)).json()
-    assert daily["expended_calories"] == before["expended_calories"] + 315
+    assert daily["expended_calories"] == before["expended_calories"] + 702
     for key in ("calorie_target", "remaining_calories", "has_workout", "protein_shortfall_g"):
         assert daily[key] == before[key]
     summary = (await client.get(f"/profiles/{profile}/weekly-summary", headers=owner)).json()
@@ -445,7 +465,13 @@ async def test_activity_logs(auth_case):
     assert totals["activity_minutes"] == summary["report"]["days"][0]["activity_minutes"] == 600
     assert totals["completed_workouts"] == summary["workout_streak_weeks"] == 0
     assert (await client.delete(path, headers=owner)).status_code == 204
-    assert (await client.get("/meals/today", headers=owner)).json() == before
+    assert (await client.get("/meals/today", headers=owner)).json()["expended_calories"] == (
+        before["expended_calories"] + 432
+    )
     assert (await client.get(url, headers=owner)).json() == [saved]
+    custom_with_level = (await client.post(url, headers=owner, json={
+        "kind": "other", "name": "Cầu lông", "minutes": 30, "intensity": "moderate",
+    })).json()
+    assert custom_with_level["estimated_kcal"] == 137
     after = (await client.get(url + "/today", headers=owner)).json()
-    assert after["estimated_kcal"] is None and after["minutes"] == 570
+    assert after["estimated_kcal"] == 569 and after["minutes"] == 600 and after["partial"] is False

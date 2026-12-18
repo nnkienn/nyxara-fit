@@ -73,31 +73,38 @@ def test_weekly_nutrition_counts_only_logged_days():
     assert summarize_nutrition((points[-1],)).net_calories is None
 
 
-# nnkienn: kiểm mã đã đối chiếu, biên tuổi, làm tròn nửa lên và trần riêng từng lần
+# nnkienn: kiểm đủ 21 mức MET, tính theo BMR mọi độ tuổi ≥18, làm tròn nửa lên và trần từng lần
 def test_free_activity_energy():
     assert ACTIVITY_MET == {
         ("walking", "light"): 2.8, ("walking", "moderate"): 3.8, ("walking", "vigorous"): 4.8,
-        ("running", "moderate"): 8.5, ("running", "vigorous"): 9.3,
-        ("cycling", "light"): 4, ("cycling", "moderate"): 8,
-        ("dancing", "moderate"): 5, ("swimming", "light"): 6,
+        ("running", "light"): 6.0, ("running", "moderate"): 8.5, ("running", "vigorous"): 9.3,
+        ("cycling", "light"): 4.0, ("cycling", "moderate"): 8.0, ("cycling", "vigorous"): 10.0,
+        ("dancing", "light"): 3.0, ("dancing", "moderate"): 5.0, ("dancing", "vigorous"): 7.3,
+        ("swimming", "light"): 6.0, ("swimming", "moderate"): 8.0, ("swimming", "vigorous"): 9.8,
+        ("pickleball", "light"): 4.0, ("pickleball", "moderate"): 5.5,
+        ("pickleball", "vigorous"): 7.0,
+        ("other", "light"): 3.0, ("other", "moderate"): 4.8, ("other", "vigorous"): 7.0,
     }
     now = datetime(2026, 12, 7, tzinfo=UTC)
-    run = FreeActivity(uuid4(), now.date(), "running", 30, "moderate", None, now)
-    assert activity_kcal(run, 18, 60) is None
-    assert activity_kcal(run, 19, 60) == 236
-    assert activity_kcal(run, 59, 60) == 236
-    assert activity_kcal(run, 60, 60) is None
-    assert activity_kcal(run, 25, None) is None
-    assert activity_kcal(replace(run, minutes=20), 25, 60) == 158
-    assert activity_kcal(replace(run, minutes=121), 25, 60) == 945
-    for kind in ("other", "pickleball"):
-        assert activity_kcal(replace(run, kind=kind), 25, 60) is None
-    assert activity_kcal(replace(run, intensity="light"), 25, 60) is None
     body = BodyProfile("male", 25, 172, 60, "active", "maintain")
+    run = FreeActivity(uuid4(), now.date(), "running", 30, "moderate", None, now)
+    assert activity_kcal(run, replace(body, age=17)) is None
+    assert activity_kcal(run, replace(body, age=18)) == 248
+    assert activity_kcal(run, body) == 243
+    senior = BodyProfile("female", 65, 155, 58, "light", "stay_healthy")
+    assert activity_kcal(run, senior) == 166
+    assert activity_kcal(run, replace(body, weight_kg=0)) is None
+    assert activity_kcal(replace(run, minutes=20), body) == 162
+    assert activity_kcal(replace(run, minutes=121), body) == 972
+    assert activity_kcal(replace(run, intensity="light"), body) == 162
+    assert activity_kcal(replace(run, kind="pickleball"), body) == 146
+    assert activity_kcal(replace(run, kind="other", name="Leo núi"), body) == 123
+    for kind in ("other", "pickleball"):
+        assert activity_kcal(replace(run, kind=kind, intensity=None), body) is None
     item = WorkoutExercise("squat", "chair", "Ghế", "", sets_completed=1, elapsed_seconds=600)
     stopped = Workout((item,), finished_at=now, stopped="pain")
     assert workout_energy(body, [stopped], {"chair": 3}, [run, run]) == (
-        energy_expenditure(body, []) + 472, False,
+        energy_expenditure(body, []) + 486, False,
     )
 
 
