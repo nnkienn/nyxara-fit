@@ -26,9 +26,12 @@ function renewSession() {
   return refresh;
 }
 
-// nnkienn: gửi CSRF và thử phiên mới khi tài nguyên được bảo vệ trả 401
+// nnkienn: gửi CSRF, Accept-Language theo ngôn ngữ giao diện và thử phiên mới khi tài nguyên bảo vệ trả 401
 async function transport(request: Request): Promise<Response> {
   const headers = new Headers(request.headers);
+  if (!headers.has("Accept-Language") && typeof document !== "undefined" && document.documentElement.lang) {
+    headers.set("Accept-Language", document.documentElement.lang);
+  }
   if (!["GET", "HEAD", "OPTIONS"].includes(request.method)) {
     headers.set("X-CSRF-Token", await navigator.locks.request(sessionLock, csrfToken));
   }
@@ -57,8 +60,13 @@ async function transport(request: Request): Promise<Response> {
 
 export const browserApi = createFitApi("/api", transport);
 
-// nnkienn: ưu tiên thông báo tiếng Việt do backend trả
+// nnkienn: ưu tiên thông báo nghiệp vụ từ backend, ẩn chuỗi HTTP thô như "Not Found"
 export function errorText(error: unknown, fallback: string, offline?: string) {
   if (offline && !navigator.onLine) return offline;
-  return error instanceof FitApiError && error.message ? error.message : fallback;
+  if (error instanceof FitApiError && error.message) {
+    const rawHttp = (error.status === 404 && error.message === "Not Found")
+      || (error.status >= 500 && error.message === "Internal Server Error");
+    if (!rawHttp) return error.message;
+  }
+  return fallback;
 }

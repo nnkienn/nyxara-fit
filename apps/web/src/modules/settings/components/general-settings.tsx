@@ -17,7 +17,7 @@ export function GeneralSettings({ model, available }: {
     profile: NonNullable<ReturnType<typeof useFitPage>["profile"]>;
   };
 }) {
-  const { t, error, busy, modeDialog, stage, status } = model;
+  const { t, error, busy, modeDialog, stage, status, simple } = model;
 
   return <>
     {error && <Notice status="alert">{error}</Notice>}
@@ -29,7 +29,8 @@ export function GeneralSettings({ model, available }: {
             <span className="fit-setting-icon" aria-hidden="true"><NavIcon name="system" /></span>
             <span className="fit-setting-copy">
               <strong>{t.settings.appearance}</strong>
-              <small>{t.entry.standard}</small>
+              {/* nnkienn: hiển thị đúng chế độ đang bật theo hồ sơ */}
+              <small>{simple ? t.entry.simple : t.entry.standard}</small>
               {status.recommended_ui_mode === "simple" && <small>{t.entry.recommendedSimple}</small>}
             </span>
           </span>

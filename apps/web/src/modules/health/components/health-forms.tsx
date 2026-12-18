@@ -21,6 +21,14 @@ type Update = () => Promise<void>;
 type EquipmentPlace = "home" | "gym" | "park";
 const equipmentPlaces: readonly EquipmentPlace[] = ["home", "gym", "park"];
 
+// nnkienn: lọc nhóm dụng cụ theo nơi tập để không hiện máy tập phòng gym khi chọn Tại nhà
+function equipmentPlacesFor(setting: ProfileDraft["setting"]): readonly EquipmentPlace[] {
+  if (setting === "home") return ["home"];
+  if (setting === "park") return ["park", "home"];
+  if (setting === "gym") return ["gym", "home"];
+  return equipmentPlaces;
+}
+
 // nnkienn: bản nháp trong tab thuộc đúng hồ sơ, chế độ và luồng thiết lập hoặc chỉnh sửa
 export function profileWizardKey(id: string, simple: boolean, editing: boolean) {
   return `fit-profile-wizard:${id}:${simple}:${editing}`;
@@ -166,7 +174,19 @@ export function ProfileForm({ id, previous, options, today, onSaved, simple }: {
       <fieldset className="wizard-fields" disabled={busy}>
         {group.fields.filter(field => profileFieldVisible(draft, field)).map(field => <ProfileControl key={field} field={field} draft={draft}
           healthOptions={options} invalid={invalid.includes(field)} onChange={value => {
-            setDraft(current => ({ ...current, [field]: value }));
+            setDraft(current => {
+              const next = { ...current, [field]: value };
+              const groups = options?.equipment_groups;
+              if (field === "setting" && typeof value === "string" && groups) {
+                const allowed = new Set(
+                  equipmentPlacesFor(value as ProfileDraft["setting"]).flatMap(
+                    place => groups[place] ?? [],
+                  ),
+                );
+                next.equipment = current.equipment.filter(item => allowed.has(item));
+              }
+              return next;
+            });
             setInvalid(current => current.filter(name => name !== field));
             setError("");
           }} />)}
@@ -214,10 +234,11 @@ function ProfileControl({ field, draft, healthOptions, invalid, onChange }: {
         </label>);
     if (field === "equipment") {
       const groups = healthOptions?.equipment_groups;
+      const visiblePlaces = equipmentPlacesFor(draft.setting);
       return <fieldset className="coach-choice-group">
         <legend>{t.coach.gearDetails}</legend>
         <div className="flow">
-          {equipmentPlaces.map(place => {
+          {visiblePlaces.map(place => {
             const items = groups?.[place] ?? [];
             if (!items.length) return null;
             return <fieldset className="coach-choice-group" key={place}>

@@ -47,6 +47,12 @@ export default function FitPage() {
       ? <PlanSetup step={setupStep[gate]}>{form}</PlanSetup> : form;
   } else if (gate === "starting_goal") {
     body = <StartingGoal simple={simple} editing={false} busy={busy} error={error} onSave={saveStartingGoal} />;
+  } else if (gate !== "ready") {
+    body = <section className="panel setup-card flow">
+      <h1 tabIndex={-1}>{t.home}</h1>
+      <Notice status="alert">{error || t.error}</Notice>
+      <button className="button" onClick={load}>{t.retry}</button>
+    </section>;
   } else if (simple) {
     body = <SimpleHome key={profile.id} profileId={profile.id} health={status} />;
   } else {

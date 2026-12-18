@@ -12,7 +12,7 @@ import { useTodayWorkout } from "@/modules/workout/use-today-workout";
 import { useQuickWater } from "./dashboard";
 import { HabitTreeCard, useHabitTree } from "./habit-tree";
 
-// nnkienn: một lựa chọn, một nút mở và một nút tưới khi đủ việc
+// nnkienn: chế độ Đơn giản giữ đúng 1 việc chính và tối đa 2 nút trên màn Hôm nay, việc khác mở ở bước riêng
 export function SimpleHome({ profileId, health }: { profileId: string; health: components["schemas"]["HealthStatus"] }) {
   const { t, easy, locale } = useFitCopy();
   const router = useRouter();
@@ -24,30 +24,43 @@ export function SimpleHome({ profileId, health }: { profileId: string; health: c
   const habit = useHabitTree(`${today?.status}:${water?.total_ml}:${attempt}`);
   const caution = health.caution_advice;
   const activity = today && todayAction(t, today, true);
-  const choices = { ...simpleTodayChoices(t, easy.settings, !activity && !error ? t.loading : today?.status === "no_plan" ? easy.makePlan : activity?.label),
-    weight: t.dashboard.logWeight };
-  const [choice, setChoice] = useState<keyof typeof choices>("workout");
-  const [step, setStep] = useState<"water" | "activity" | "weight" | "home">("home");
+  const baseChoices = simpleTodayChoices(t, easy.settings, !activity && !error ? t.loading : today?.status === "no_plan" ? easy.makePlan : activity?.label);
+  const moreChoices = {
+    water: baseChoices.water,
+    meal: baseChoices.meal,
+    activity: baseChoices.activity,
+    weight: t.dashboard.logWeight,
+    settings: baseChoices.settings,
+  };
+  const [choice, setChoice] = useState<keyof typeof moreChoices>("water");
+  const [step, setStep] = useState<"water" | "activity" | "weight" | "more" | "home">("home");
   const [saved, setSaved] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, [step]);
 
-  // nnkienn: chỉ mở bước tạo lịch khi người dùng chọn buổi tập
-  function open() {
+  // nnkienn: mở thẳng buổi tập chính từ màn Hôm nay
+  function openPrimary() {
+    setSaved(false);
+    if (activity) router.push(activity.destination === "week" ? "/app/reports" : "/app/workout");
+    else setAttempt(value => value + 1);
+  }
+
+  // nnkienn: mở việc người dùng đã chọn trong màn Chọn việc khác
+  function openMore() {
     setSaved(false);
     if (choice === "water" || choice === "activity" || choice === "weight") setStep(choice);
     else if (choice === "settings") router.push("/account");
     else if (choice === "meal") router.push("/app/journal");
-    else if (activity) router.push(activity.destination === "week" ? "/app/reports" : "/app/workout");
-    else setAttempt(value => value + 1);
   }
 
   const day = today?.day ?? water?.day;
   if (step === "weight" && day) return <WeightJournal day={day} simple onBack={() => setStep("home")} />;
 
+  const title = step === "home" ? easy.home : step === "more" ? easy.otherTasks : moreChoices[step];
+
   return <div className="simple-home">
     <section className="flow simple-home-card">
-      <h1 ref={heading} tabIndex={-1}>{step === "home" ? easy.home : choices[step]}</h1>
+      <h1 ref={heading} tabIndex={-1}>{title}</h1>
       {caution && <Notice status="alert">{caution}</Notice>}
       {step === "activity" && <FreeActivity simple back={() => setStep("home")} onChange={() => {
         habit.retry(); retry(); setSaved(true); setStep("home");
@@ -68,18 +81,27 @@ export function SimpleHome({ profileId, health }: { profileId: string; health: c
         {saved && <Notice>{t.freeActivity.saved}</Notice>}
         {error && <Notice status="alert">{error}</Notice>}
         {activity && <p>{activity.hint}</p>}
-        <fieldset aria-label={easy.home}>
-          {(Object.keys(choices) as (keyof typeof choices)[]).map(key => <label key={key} className="check">
-            <input type="radio" name="task" checked={choice === key} onChange={() => setChoice(key)} />
-            {choices[key]}
-          </label>)}
-        </fieldset>
-        <button className="button" onClick={open} disabled={choice === "weight" ? !day : choice === "workout" && !activity && !error}>
-          {choices[choice]}
+        <button className="button" onClick={openPrimary} disabled={!activity && !error}>
+          {baseChoices.workout}
+        </button>
+        <button className="secondary" type="button" onClick={() => setStep("more")}>
+          {easy.otherTasks}
         </button>
       </>}
+      {step === "more" && <>
+        <fieldset aria-label={easy.otherTasks}>
+          {(Object.keys(moreChoices) as (keyof typeof moreChoices)[]).map(key => <label key={key} className="check">
+            <input type="radio" name="task" checked={choice === key} onChange={() => setChoice(key)} />
+            {moreChoices[key]}
+          </label>)}
+        </fieldset>
+        <button className="button" onClick={openMore} disabled={choice === "weight" && !day}>
+          {moreChoices[choice]}
+        </button>
+        <button className="secondary" type="button" onClick={() => setStep("home")}>{easy.back}</button>
+      </>}
     </section>
-    {step === "home" && <>
+    {step === "more" && <>
       <HabitTreeCard state={habit} active={activity?.active} caution={!!caution || today?.status === "stopped"} simple />
       <section className="simple-home-week">
         <h2>{easy.weekTitle}</h2>

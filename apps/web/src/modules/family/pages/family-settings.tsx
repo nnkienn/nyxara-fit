@@ -259,15 +259,13 @@ export default function FamilySettings() {
             </div>
           </form>
 
+          {/* nnkienn: bỏ nút Thêm hồ sơ trùng lặp trong thẻ trống vì biểu mẫu thêm đã ở ngay phía trên */}
           {members.length === 0 ? <section className="fit-family-empty">
             <div className="fit-family-empty-head">
               <span className="fit-setting-icon" data-tone="water" aria-hidden="true"><NavIcon name="qr" /></span>
               <strong>{t.settings.familyEmpty}</strong>
             </div>
             <p>{t.settings.familyEmptyHelp}</p>
-            <button type="button" className="secondary" onClick={() => nameInput.current?.focus()}>
-              {t.security.addManaged}
-            </button>
           </section> : <div className="fit-setting-group">
             <div className="fit-family-list-head">
               <h2>{t.settings.familyMembers}</h2>
