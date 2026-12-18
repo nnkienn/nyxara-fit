@@ -1,22 +1,24 @@
-import { activityHistory } from "../../../../../../packages/shared/src/copy/workout";
 import { useEffect, useId, useRef, useState } from "react";
 import {
-  activityIntensityOrder, activityKindIcons, activityLevelHint, activityMinutePresets,
-  apiData, simpleActivity, type components,
+  activityHistory, activityKindIcons, activityLevelHint, apiData, simpleActivity, type components,
 } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { useConfirmation } from "@/components/layout/confirm-dialog";
 import { NavIcon, Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 import { ProgressRing } from "@/modules/journal/components/nutrition-summary";
+import { loadActivityReport } from "@/modules/journal/use-activity-report";
 import "../activity-sheet.css";
 
 type Activity = components["schemas"]["ActivityEntry"];
+type ActivityOptions = components["schemas"]["ActivityOptions"];
+type ActivityReport = components["schemas"]["ActivityReport"];
 
-// nnkienn: hiển thị số phút và năng lượng ở đúng ngày của hồ sơ
-export function FreeActivity({ onChange, today, report, simple = false, back }: {
+// nnkienn: hiển thị số phút, lựa chọn vận động từ backend và lịch sử ghép sẵn từ báo cáo
+export function FreeActivity({ onChange, today, report, profileId, simple = false, back }: {
   onChange?: () => void;
-  report?: components["schemas"]["ActivityReport"];
+  report?: ActivityReport;
+  profileId?: string;
   today?: string;
 } & ({ simple: true; back: () => void } | { simple?: false; back?: never })) {
   const { t, easy, locale } = useFitCopy();
@@ -24,6 +26,8 @@ export function FreeActivity({ onChange, today, report, simple = false, back }: 
   const number = new Intl.NumberFormat(locale);
   const fieldId = useId();
   const [entries, setEntries] = useState<Activity[]>();
+  const [reportWithActivities, setReportWithActivities] = useState<ActivityReport>();
+  const [fetchedOptions, setFetchedOptions] = useState<ActivityOptions>();
   const sheet = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(simple);
   const [showAllDays, setShowAllDays] = useState(false);
@@ -41,30 +45,52 @@ export function FreeActivity({ onChange, today, report, simple = false, back }: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const { requestConfirmation, confirmation } = useConfirmation();
-  const { kinds, levels, body } = simpleActivity(t, kind, minutes, intensity, name);
+  const options: ActivityOptions = summary?.options ?? fetchedOptions ?? {};
+  const intensities = options.intensities ?? [];
+  const minutePresets = options.minute_presets ?? [];
+  const minMinutes = options.min_minutes ?? 1;
+  const maxMinutes = options.max_minutes ?? 600;
+  const maxNameLength = options.max_name_length ?? 60;
+  const { kinds, optional, requiresName, levels, body } = simpleActivity(options, kind, minutes, intensity, name);
   const [timerKey, setTimerKey] = useState("");
   const [started, setStarted] = useState(0);
   const [now, setNow] = useState(0);
   const [timed, setTimed] = useState(false);
-  // nnkienn: làm mới tổng sau khi ghi hoặc xóa, không chặn mở biểu mẫu
+
+  // nnkienn: tải tùy chọn vận động từ backend khi chưa có summary.options
+  useEffect(() => {
+    if ((!open && !simple) || summary?.options || fetchedOptions) return;
+    const controller = new AbortController();
+    void browserApi.GET("/activity-logs/options", { signal: controller.signal })
+      .then(apiData).then(result => { if (!controller.signal.aborted) setFetchedOptions(result); })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [fetchedOptions, open, simple, summary?.options]);
+
+  // nnkienn: làm mới tổng ngày hoặc báo cáo kèm danh sách vận động từ backend, không ghép thủ công
   useEffect(() => {
     if (!daily && !report?.current.totals.activity_minutes) return;
     const controller = new AbortController();
     const { signal } = controller;
     setLoadError("");
-    setSummary(undefined);
-    setEntries(undefined);
-    const request = report ? browserApi.GET("/activity-logs", {
-      params: { query: { day: report.current.start_day, through: report.current.through_day } }, signal,
-    }).then(apiData).then(items => { if (!signal.aborted) setEntries(items); })
-      : browserApi.GET("/activity-logs/today", { signal }).then(apiData).then(result => {
+    if (report) {
+      setReportWithActivities(undefined);
+      if (!profileId) return () => controller.abort();
+      void loadActivityReport(profileId, report.period, report.current.through_day, signal, true)
+        .then(result => { if (!signal.aborted) setReportWithActivities(result); })
+        .catch((failure: unknown) => {
+          if (!signal.aborted) setLoadError(errorText(failure, t.error, t.offline));
+        });
+    } else {
+      setSummary(undefined);
+      void browserApi.GET("/activity-logs/today", { signal }).then(apiData).then(result => {
         if (!signal.aborted) setSummary(result);
+      }).catch((failure: unknown) => {
+        if (!signal.aborted) setLoadError(errorText(failure, t.error, t.offline));
       });
-    void request.catch((failure: unknown) => {
-      if (!signal.aborted) setLoadError(errorText(failure, t.error, t.offline));
-    });
+    }
     return () => controller.abort();
-  }, [attempt, daily, today, report, t]);
+  }, [attempt, daily, profileId, today, report, t]);
   const logs = daily ? summary?.entries : entries;
   const seconds = Math.max(0, Math.floor((now - started) / 1000));
   const elapsed = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
@@ -127,8 +153,6 @@ export function FreeActivity({ onChange, today, report, simple = false, back }: 
     }
   }
 
-  const optional = kind === "pickleball" || kind === "other";
-
   // nnkienn: mở danh sách hôm nay hoặc cập nhật sau khi máy chủ xác nhận
   async function update(action: "open" | "save" | Activity) {
     if (busy) return;
@@ -189,10 +213,10 @@ export function FreeActivity({ onChange, today, report, simple = false, back }: 
           </label>)}
         </div>
       </fieldset>
-      {kind === "other" && <label>{copy.name}<input required maxLength={60} value={name}
+      {requiresName && <label>{copy.name}<input required maxLength={maxNameLength} value={name}
         onChange={event => setName(event.target.value)} disabled={busy} /></label>}
       <div className="flow">
-        <label>{copy.duration}<input name="minutes" type="number" inputMode="numeric" min={1} max={600}
+        <label>{copy.duration}<input name="minutes" type="number" inputMode="numeric" min={minMinutes} max={maxMinutes}
           required value={minutes} onChange={event => { setMinutes(event.target.value); setTimed(false); }} disabled={busy || !!started} /></label>
         {(!minutes || !!started) && <button type="button" className="secondary" disabled={busy || !timerKey}
           onClick={toggleTimer}>{started ? elapsed + " · " + copy.stopTimer : copy.startTimer}</button>}
@@ -241,9 +265,9 @@ export function FreeActivity({ onChange, today, report, simple = false, back }: 
           </label>)}
         </div>
       </fieldset>
-      {kind === "other" && <div className="fit-activity-section">
+      {requiresName && <div className="fit-activity-section">
         <label className="fit-activity-label" htmlFor={otherNameId}>{copy.name}</label>
-        <input id={otherNameId} className="fit-activity-text-input" required maxLength={60} value={name}
+        <input id={otherNameId} className="fit-activity-text-input" required maxLength={maxNameLength} value={name}
           onChange={event => setName(event.target.value)} disabled={busy} />
       </div>}
       <div className="fit-activity-section">
@@ -259,7 +283,7 @@ export function FreeActivity({ onChange, today, report, simple = false, back }: 
           </div> : <>
             <div className="fit-activity-time-row">
               <div className="fit-activity-minutes-wrap">
-                <input id={minutesId} name="minutes" type="number" inputMode="numeric" min={1} max={600}
+                <input id={minutesId} name="minutes" type="number" inputMode="numeric" min={minMinutes} max={maxMinutes}
                   required value={minutes}
                   onChange={event => { setMinutes(event.target.value); setTimed(false); }} disabled={busy} />
                 <span aria-hidden="true">{copy.minuteUnit}</span>
@@ -268,7 +292,7 @@ export function FreeActivity({ onChange, today, report, simple = false, back }: 
                 onClick={toggleTimer}><NavIcon name="history" /><span>{copy.startTimer}</span></button>
             </div>
             <div className="fit-activity-presets">
-              {activityMinutePresets.map(preset => {
+              {minutePresets.map(preset => {
                 const active = minutes === String(preset);
                 return <button key={preset} type="button" className="fit-activity-preset"
                   aria-pressed={active} disabled={busy}
@@ -291,7 +315,7 @@ export function FreeActivity({ onChange, today, report, simple = false, back }: 
             disabled={busy} onClick={() => setIntensity(null)}>{copy.clear}</button>}
         </div>
         <div className="fit-activity-levels" role={optional ? "group" : "radiogroup"} aria-labelledby={intensityLabelId}>
-          {activityIntensityOrder.map((level, index) => {
+          {intensities.map((level, index) => {
             const selected = intensity === level;
             const bars = index + 1;
             return <button key={level} type="button" className="fit-activity-level"
@@ -302,16 +326,16 @@ export function FreeActivity({ onChange, today, report, simple = false, back }: 
               disabled={busy}
               onClick={() => setIntensity(optional && selected ? null : level)}
               onKeyDown={event => {
-                if (optional) return;
+                if (optional || !intensities.length) return;
                 if (event.key === "ArrowDown" || event.key === "ArrowRight") {
                   event.preventDefault();
-                  const next = activityIntensityOrder[(index + 1) % activityIntensityOrder.length];
+                  const next = intensities[(index + 1) % intensities.length];
                   setIntensity(next);
-                  (event.currentTarget.parentElement?.children[(index + 1) % activityIntensityOrder.length] as HTMLElement | undefined)?.focus();
+                  (event.currentTarget.parentElement?.children[(index + 1) % intensities.length] as HTMLElement | undefined)?.focus();
                 } else if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
                   event.preventDefault();
-                  const prevIndex = (index - 1 + activityIntensityOrder.length) % activityIntensityOrder.length;
-                  setIntensity(activityIntensityOrder[prevIndex]);
+                  const prevIndex = (index - 1 + intensities.length) % intensities.length;
+                  setIntensity(intensities[prevIndex]);
                   (event.currentTarget.parentElement?.children[prevIndex] as HTMLElement | undefined)?.focus();
                 }
               }}>
@@ -329,7 +353,7 @@ export function FreeActivity({ onChange, today, report, simple = false, back }: 
           })}
         </div>
       </div>
-      {open && !optional && <div className="fit-activity-help">
+      {open && <div className="fit-activity-help">
         <NavIcon name="flame" />
         <p><strong>{copy.aboutEstimate}:</strong> {copy.reference[kind]} {copy.cap}</p>
       </div>}
@@ -358,7 +382,8 @@ export function FreeActivity({ onChange, today, report, simple = false, back }: 
   </dialog> : null;
 
   if (report) {
-    const days = activityHistory(report, entries, t, locale);
+    const loadingActivities = Boolean(report.current.totals.activity_minutes && profileId && !reportWithActivities && !loadError);
+    const days = activityHistory(reportWithActivities ?? report, t, locale);
     const hiddenDays = Math.max(0, days.length - previewLimit);
     const visibleDays = showAllDays || hiddenDays === 0 ? days : days.slice(0, previewLimit);
     return <section className="panel fit-activity-history" aria-busy={busy}>
@@ -375,16 +400,16 @@ export function FreeActivity({ onChange, today, report, simple = false, back }: 
         <button type="button" className="text-button" onClick={() => setAttempt(n => n + 1)}>{t.retry}</button></>}
       {visibleDays.map(({ day, date, workout, minutes, activities }) => {
         const dayExpanded = !!expandedHistoryDays[day];
-        const hiddenEntries = Math.max(0, (activities?.length ?? 0) - previewLimit);
-        const visibleActivities = dayExpanded || hiddenEntries === 0 ? activities : activities?.slice(0, previewLimit);
+        const hiddenEntries = Math.max(0, activities.length - previewLimit);
+        const visibleActivities = dayExpanded || hiddenEntries === 0 ? activities : activities.slice(0, previewLimit);
         return <section key={day}>
           <h3><time dateTime={day}>{date}</time></h3>
           {workout && <div className="fit-history-row"><NavIcon name="workout" />
             <strong>{workout[0]}</strong><b>{workout[1]}</b></div>}
           {minutes && <div className="fit-history-row" data-extra><NavIcon name="history" />
             <strong>{t.workout.weekOther}</strong><b>{minutes}</b></div>}
-          {minutes && !activities && !loadError && <p role="status">{t.loading}</p>}
-          {visibleActivities?.map(({ entry, name, duration, detail }) => <div className="fit-history-entry" key={entry.id}>
+          {minutes && loadingActivities && <p role="status">{t.loading}</p>}
+          {visibleActivities.map(({ entry, name, duration, detail }) => <div className="fit-history-entry" key={entry.id}>
             <div><p>{name} · {duration}</p>{detail && <small>{detail}</small>}</div>
             <button type="button" className="icon-button" disabled={busy} aria-label={t.journal.remove + " " + name + ", " + duration + ", " + date}
               onClick={() => void remove(entry)}><NavIcon name="trash" /></button>
@@ -412,9 +437,9 @@ export function FreeActivity({ onChange, today, report, simple = false, back }: 
         <span className="fit-activity-card-badge" aria-hidden="true"><NavIcon name="activityRunning" /></span>
         <div>
           <h2>{copy.today}</h2>
-          {summary && <p className="fit-activity-goal-line" data-done={summary.progress === 1 || undefined}>
-            {summary.progress === 1 && <NavIcon name="check" />}
-            <span>{summary.progress === 1 ? copy.active : copy.goal.replace("{count}", number.format(summary.goal_minutes))}</span>
+          {summary && <p className="fit-activity-goal-line" data-done={summary.goal_reached || undefined}>
+            {summary.goal_reached && <NavIcon name="check" />}
+            <span>{summary.goal_reached ? copy.active : copy.goal.replace("{count}", number.format(summary.goal_minutes))}</span>
           </p>}
         </div>
       </header>

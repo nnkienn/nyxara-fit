@@ -108,17 +108,19 @@ export function WaterJournal({ day, onChange }: { day: string; onChange: () => v
     trigger.current?.focus();
   }
 
-  // nnkienn: giữ UUID khi thử lại, kể cả khi lần ghi trước đã tới máy chủ
+  const minAmount = data?.min_amount_ml ?? 1;
+  const maxAmount = data?.max_amount_ml ?? 3000;
+
+  // nnkienn: giữ UUID khi thử lại, cập nhật trực tiếp từ day_summary và goal_just_reached backend trả về
   async function save(amount: number, form?: HTMLFormElement, targetId?: string) {
-    if (writing.current || !Number.isFinite(amount) || amount < 1 || amount > 3000) return;
+    if (writing.current || !Number.isFinite(amount) || amount < minAmount || amount > maxAmount) return;
     writing.current = true;
     setBusy(true);
     setError("");
     setMessage("");
-    const reached = !!data && data.remaining_ml <= 0;
     try {
       const entryId = targetId ?? (pendingId.current ??= crypto.randomUUID());
-      apiData(await browserApi.PUT("/water-logs/{entry_id}", {
+      const saved = apiData(await browserApi.PUT("/water-logs/{entry_id}", {
         params: { path: { entry_id: entryId } }, body: { day, amount_ml: amount },
       }));
       if (!targetId) pendingId.current = undefined;
@@ -127,10 +129,9 @@ export function WaterJournal({ day, onChange }: { day: string; onChange: () => v
       form?.reset();
       onChange();
       notifyNotificationsChanged();
-      // nnkienn: chỉ ăn mừng khi lần ghi này đưa tổng nước qua mục tiêu do backend tính
-      const next = await load();
-      const crossed = !reached && !!next && next.remaining_ml <= 0;
-      setMessage(crossed ? journal.waterCelebrate : copy.waterSaved);
+      if (saved.day_summary) setData(saved.day_summary);
+      else await load();
+      setMessage(saved.goal_just_reached ? journal.waterCelebrate : copy.waterSaved);
     } catch (failure) {
       setError(errorText(failure, t.error));
     } finally {
@@ -158,13 +159,10 @@ export function WaterJournal({ day, onChange }: { day: string; onChange: () => v
     }
   }
 
-  const presets = data ? [...new Set([
-    Math.max(50, Math.round(data.glass_ml / 2)),
-    data.glass_ml,
-    Math.min(3000, data.glass_ml * 2),
-  ].filter(value => value >= 1 && value <= 3000))] : [];
-  const doubleGlass = data ? Math.min(3000, data.glass_ml * 2) : 0;
-  const nextGlassIndex = data ? data.glasses_ml.findIndex(ml => ml < data.glass_ml) : -1;
+  const presets = data?.presets_ml ?? [];
+  const cardPresets = data ? presets.filter(amount => amount >= data.glass_ml) : [];
+  const glasses = data?.glasses ?? [];
+  const goalReached = Boolean(data?.goal_reached);
   const quickLabel = data ? copy.waterQuickAdd.replace("{amount}", number.format(data.glass_ml)) : copy.waterAdd;
 
   return <section className="fit-nutrition-water fit-nutrition-card fit-water-card" id="water-entry" tabIndex={-1} aria-labelledby="water-title">
@@ -173,8 +171,8 @@ export function WaterJournal({ day, onChange }: { day: string; onChange: () => v
         <span className="fit-water-badge" aria-hidden="true"><NavIcon name="water" /></span>
         <div>
           <h2 id="water-title">{copy.water}</h2>
-          {data && <p className="fit-water-status" data-reached={data.remaining_ml <= 0 || undefined}>
-            {data.remaining_ml <= 0 ? <><NavIcon name="check" />{copy.waterGoalReached}</>
+          {data && <p className="fit-water-status" data-reached={goalReached || undefined}>
+            {goalReached ? <><NavIcon name="check" />{copy.waterGoalReached}</>
               : copy.waterRemaining.replace("{amount}", number.format(data.remaining_ml))}
           </p>}
         </div>
@@ -191,21 +189,19 @@ export function WaterJournal({ day, onChange }: { day: string; onChange: () => v
 
       {/* nnkienn: hàng ly phẳng đồng bộ nét fitIcons, chạm trực tiếp ly kế tiếp để ghi 1 ly */}
       <div className="fit-water-glasses">
-        {data.glasses_ml.map((ml, index) => <WaterGlass key={index} fill={ml / data.glass_ml}
-          next={index === nextGlassIndex} disabled={busy} label={quickLabel}
-          onAdd={index === nextGlassIndex ? () => void save(data.glass_ml) : undefined} />)}
+        {glasses.map((glass, index) => <WaterGlass key={index} fill={glass.fill}
+          next={glass.is_next} disabled={busy} label={quickLabel}
+          onAdd={glass.is_next ? () => void save(data.glass_ml) : undefined} />)}
       </div>
 
       <div className="fit-water-card-actions">
-        <button className="button fit-water-preset-main" type="button" disabled={busy} aria-disabled={busy || undefined}
-          onClick={() => void save(data.glass_ml)} aria-label={quickLabel}>
-          <NavIcon name="plus" />{copy.waterQuickAmount.replace("{amount}", number.format(data.glass_ml))}
-        </button>
-        {doubleGlass > data.glass_ml && <button className="secondary fit-water-preset" type="button" disabled={busy} aria-disabled={busy || undefined}
-          onClick={() => void save(doubleGlass)}
-          aria-label={copy.waterQuickAdd.replace("{amount}", number.format(doubleGlass))}>
-          <NavIcon name="plus" />{copy.waterQuickAmount.replace("{amount}", number.format(doubleGlass))}
-        </button>}
+        {cardPresets.map(amount => <button key={amount}
+          className={amount === data.glass_ml ? "button fit-water-preset-main" : "secondary fit-water-preset"}
+          type="button" disabled={busy} aria-disabled={busy || undefined}
+          onClick={() => void save(amount)}
+          aria-label={copy.waterQuickAdd.replace("{amount}", number.format(amount))}>
+          <NavIcon name="plus" />{copy.waterQuickAmount.replace("{amount}", number.format(amount))}
+        </button>)}
       </div>
     </>}
 
@@ -249,15 +245,15 @@ export function WaterJournal({ day, onChange }: { day: string; onChange: () => v
                 <strong>{number.format(data.total_ml)}</strong>
                 <span> / {number.format(data.goal_ml)} {copy.milliliter}</span>
               </p>
-              <p className="fit-water-status" data-reached={data.remaining_ml <= 0 || undefined}>
-                {data.remaining_ml <= 0 ? <><NavIcon name="check" />{copy.waterGoalReached}</>
+              <p className="fit-water-status" data-reached={goalReached || undefined}>
+                {goalReached ? <><NavIcon name="check" />{copy.waterGoalReached}</>
                   : copy.waterRemaining.replace("{amount}", number.format(data.remaining_ml))}
               </p>
             </div>
             <div className="fit-water-glasses">
-              {data.glasses_ml.map((ml, index) => <WaterGlass key={index} fill={ml / data.glass_ml}
-                next={index === nextGlassIndex} disabled={busy} label={quickLabel}
-                onAdd={index === nextGlassIndex ? () => void save(data.glass_ml) : undefined} />)}
+              {glasses.map((glass, index) => <WaterGlass key={index} fill={glass.fill}
+                next={glass.is_next} disabled={busy} label={quickLabel}
+                onAdd={glass.is_next ? () => void save(data.glass_ml) : undefined} />)}
             </div>
           </section>
 
@@ -279,7 +275,7 @@ export function WaterJournal({ day, onChange }: { day: string; onChange: () => v
               <div className="fit-water-custom-row">
                 <div className="fit-water-input-wrap">
                   <input id="water-custom-input" name="water" type="number" inputMode="numeric"
-                    min={1} max={3000} required disabled={busy} placeholder={String(data.glass_ml)} />
+                    min={minAmount} max={maxAmount} required disabled={busy} placeholder={String(data.glass_ml)} />
                   <span aria-hidden="true">{copy.milliliter}</span>
                 </div>
                 <button className="button fit-water-submit" disabled={busy}>{copy.waterAdd}</button>
@@ -313,7 +309,7 @@ export function WaterJournal({ day, onChange }: { day: string; onChange: () => v
                       <div className="fit-water-custom-row">
                         <div className="fit-water-input-wrap">
                           <input id={`water-edit-${entry.id}`} name="water" type="number" inputMode="numeric"
-                            min={1} max={3000} required autoFocus disabled={busy} defaultValue={entry.amount_ml} />
+                            min={minAmount} max={maxAmount} required autoFocus disabled={busy} defaultValue={entry.amount_ml} />
                           <span aria-hidden="true">{copy.milliliter}</span>
                         </div>
                         <button className="button fit-water-submit" disabled={busy}>{journal.save}</button>

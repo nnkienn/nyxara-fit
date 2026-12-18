@@ -13,13 +13,13 @@ import { QuantityStepper, ServingOptions, ServingSummary } from "./dish-serving-
 
 export type DishSeed = { id: string; serving?: DishServing };
 
-// nnkienn: chọn cỡ Vừa làm mặc định khi mở món từ tìm kiếm để xem ngay dinh dưỡng 1 khẩu phần
-function defaultPortion(portions: DishServing[], current?: DishServing) {
+// nnkienn: chọn khẩu phần mặc định theo default_portion_index từ backend
+function defaultPortion(dish: Pick<Dish, "portions" | "default_portion_index">, current?: DishServing) {
   if (current) {
-    const matched = portions.find(part => part.unit === current.unit && part.size === current.size);
+    const matched = dish.portions.find(part => part.unit === current.unit && part.size === current.size);
     if (matched) return matched;
   }
-  return portions.find(part => part.size === "medium") ?? portions[0];
+  return dish.portions[dish.default_portion_index ?? 0] ?? dish.portions[0];
 }
 
 // nnkienn: tìm món trong kho và đọc lại khẩu phần khi đổi cách chế biến
@@ -73,7 +73,7 @@ export function DishPicker({ seed, busy, onPick, onManual, initialQuery, catalog
     }).then(apiData).then(result => {
       if (signal.aborted) return;
       setDish(result);
-      setPortion(current => defaultPortion(result.portions, current));
+      setPortion(current => defaultPortion(result, current));
     }).catch(failure => {
       if (!signal.aborted) setError(errorText(failure, t.error, t.offline));
     }).finally(() => { if (!signal.aborted) setLoading(false); });
@@ -119,7 +119,7 @@ export function DishPicker({ seed, busy, onPick, onManual, initialQuery, catalog
         if ("serving" in item) {
           return <RecipePicker key={item.id} recipe={item} busy={busy || loading} onPick={onPick} />;
         }
-        const previewPart = defaultPortion(item.portions);
+        const previewPart = defaultPortion(item);
         return <button key={item.id} className="fit-dish-result" type="button" disabled={busy || loading}
           onClick={() => onDish ? onDish(item.id) : (setPortion(undefined), setOptions([]), setQuantity("1"), setSelected(item.id))}>
           <span className="fit-dish-result-info">

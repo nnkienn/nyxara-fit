@@ -4,8 +4,7 @@ import { useFitCopy } from "@/i18n/copy";
 import { Link } from "@/i18n/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useExerciseHistory } from "../../workout/session-tools";
-import { resultLabel } from "../../../../../../packages/shared/src/copy/workout";
-import { apiData, formatPlanDate, type components } from "@nyxara-fit/shared";
+import { apiData, exerciseGuideCopy, formatPlanDate, resultLabel, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { Loading, NavIcon, Notice, Shell } from "@/components/layout/shell";
 
@@ -45,13 +44,15 @@ export function ExercisePage({ id, fromWorkout }: { id: string; fromWorkout: boo
     return () => { active = false; };
   }, [id, attempt, t.error]);
 
+  const localizedGuide = guide && exerciseGuideCopy(locale, guide);
+
   useEffect(() => {
-    if (!guide) return;
+    if (!localizedGuide) return;
     const previousTitle = document.title;
-    document.title = `${guide.name_vi} | ${t.brand}`;
+    document.title = `${localizedGuide.name} | ${t.brand}`;
     title.current?.focus();
     return () => { document.title = previousTitle; };
-  }, [guide, t.brand]);
+  }, [localizedGuide, t.brand]);
 
   const backHref = fromWorkout ? "/app/workout" : "/app";
 
@@ -63,16 +64,16 @@ export function ExercisePage({ id, fromWorkout }: { id: string; fromWorkout: boo
         <button type="button" className="secondary" onClick={() => setAttempt(current => current + 1)}>{t.retry}</button>
       </div>}
       {!error && !guide && <Loading />}
-      {guide && <article className={open ? "panel" : "panel guide"}>
+      {guide && localizedGuide && <article className={open ? "panel" : "panel guide"}>
         {!open && <div className="guide-image">
-          <img src={`/api${guide.image_url}`} alt={`${t.guide.illustration} ${guide.name_vi}`} loading="lazy" />
+          <img src={`/api${guide.image_url}`} alt={`${t.guide.illustration} ${localizedGuide.name}`} loading="lazy" />
           {guide.image_credit && <small>
             <a href={guide.image_credit.source} target="_blank" rel="noreferrer">{guide.image_credit.author}</a>
             {" "}<a href={guide.image_credit.license_url} target="_blank" rel="noreferrer">{t.guide.license}</a>
           </small>}
         </div>}
         <div className="flow">
-          <h1 ref={title} tabIndex={-1}>{guide.name_vi}</h1>
+          <h1 ref={title} tabIndex={-1}>{localizedGuide.name}</h1>
           {record && <p>{copy.personalRecord} · {resultLabel(t, number, record)} · {formatPlanDate(record.day, locale)}</p>}
           <button className="secondary" aria-expanded={open} onClick={() => history.setOpen(!open)}>
             {open ? t.guide.steps : copy.progressTitle}
@@ -99,8 +100,8 @@ export function ExercisePage({ id, fromWorkout }: { id: string; fromWorkout: boo
               </table>
             </>}
           </section> : <>
-            <section><h2>{t.guide.steps}</h2><ol>{guide.steps.map((step, index) => <li key={index}>{step}</li>)}</ol></section>
-            <section className="notice"><h2>{t.guide.mistake}</h2><p>{guide.common_mistake}</p></section>
+            <section><h2>{t.guide.steps}</h2><ol>{localizedGuide.steps.map((step, index) => <li key={index}>{step}</li>)}</ol></section>
+            <section className="notice"><h2>{t.guide.mistake}</h2><p>{localizedGuide.common_mistake}</p></section>
           </>}
         </div>
       </article>}
@@ -117,10 +118,10 @@ export function ExercisePage({ id, fromWorkout }: { id: string; fromWorkout: boo
         <button type="button" className="secondary" onClick={() => setAttempt(current => current + 1)}>{t.retry}</button>
       </div>}
       {!error && !guide && <Loading />}
-      {guide && <div className="fit-exercise-layout">
+      {guide && localizedGuide && <div className="fit-exercise-layout">
         <aside className="fit-exercise-media">
           <div className="fit-exercise-stage">
-            <img src={`/api${guide.image_url}`} alt={`${t.guide.illustration} ${guide.name_vi}`} loading="lazy" />
+            <img src={`/api${guide.image_url}`} alt={`${t.guide.illustration} ${localizedGuide.name}`} loading="lazy" />
           </div>
           {guide.image_credit && <div className="fit-exercise-credit">
             <a href={guide.image_credit.source} target="_blank" rel="noreferrer">{guide.image_credit.author}</a>
@@ -133,14 +134,14 @@ export function ExercisePage({ id, fromWorkout }: { id: string; fromWorkout: boo
 
         <div className="fit-exercise-content">
           <header className="fit-exercise-header">
-            <h1 ref={title} tabIndex={-1}>{guide.name_vi}</h1>
+            <h1 ref={title} tabIndex={-1}>{localizedGuide.name}</h1>
             {record && <p className="fit-exercise-pr">
               <NavIcon name="flame" />
               <strong>{copy.personalRecord}</strong>
               <span>{resultLabel(t, number, record)}</span>
               <time dateTime={record.day}>· {formatPlanDate(record.day, locale)}</time>
             </p>}
-            <div className="fit-exercise-tabs" role="tablist" aria-label={guide.name_vi}>
+            <div className="fit-exercise-tabs" role="tablist" aria-label={localizedGuide.name}>
               <button type="button" role="tab" className="fit-exercise-tab" aria-selected={!open}
                 onClick={() => history.setOpen(false)}>
                 <NavIcon name="workout" /><span>{t.guide.steps}</span>
@@ -189,10 +190,10 @@ export function ExercisePage({ id, fromWorkout }: { id: string; fromWorkout: boo
             <section className="fit-exercise-card" role="tabpanel">
               <header className="fit-exercise-card-head">
                 <h2>{t.guide.steps}</h2>
-                <span className="fit-exercise-pill">{number.format(guide.steps.length)}</span>
+                <span className="fit-exercise-pill">{number.format(localizedGuide.steps.length)}</span>
               </header>
               <ol className="fit-exercise-steps">
-                {guide.steps.map((step, index) => <li className="fit-exercise-step" key={index}>
+                {localizedGuide.steps.map((step, index) => <li className="fit-exercise-step" key={index}>
                   <span className="fit-exercise-step-num" aria-hidden="true">{number.format(index + 1)}</span>
                   <p>{step}</p>
                 </li>)}
@@ -203,7 +204,7 @@ export function ExercisePage({ id, fromWorkout }: { id: string; fromWorkout: boo
               <span className="fit-exercise-mistake-icon" aria-hidden="true"><NavIcon name="eye" /></span>
               <div>
                 <h2>{t.guide.mistake}</h2>
-                <p>{guide.common_mistake}</p>
+                <p>{localizedGuide.common_mistake}</p>
               </div>
             </section>
 

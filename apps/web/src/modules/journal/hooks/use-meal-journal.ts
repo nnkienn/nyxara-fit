@@ -1,11 +1,10 @@
 "use client";
 
 import { useCallback,useEffect,useEffectEvent,useRef,useState,type FormEvent } from "react";
-import { apiData, type DraftItem, type TodayMeals, type MealItemDisplay, type components } from "@nyxara-fit/shared";
-import { browserApi,errorText } from "@/client/api";
+import { apiData, FitApiError, quotaExceeded, type DraftItem, type TodayMeals, type MealItemDisplay, type components } from "@nyxara-fit/shared";
+import { browserApi, errorText } from "@/client/api";
 import { useConfirmation } from "@/components/layout/confirm-dialog";
 import { useFitCopy } from "@/i18n/copy";
-import { quotaExceeded } from "@/modules/settings/components/billing-plan";
 import { compressMealPhoto, useMealCapture } from "../meal-capture";
 import { useMealActions,type MealType } from "../use-meal-actions";
 
@@ -36,7 +35,6 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
   const [daily, setDaily] = useState<TodayMeals>();
   const [suggestions, setSuggestions] = useState<Suggestion[]>();
   const [photoReviewId, setPhotoReviewId] = useState<string>();
-  const accepted = useRef(new Set<string>());
   const [draft, setDraft] = useState<Meal>();
   const [editing, setEditing] = useState<Meal>();
   const [mealType, setMealType] = useState<MealType>();
@@ -77,21 +75,29 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
     return () => controller.abort();
   }, [load, targetVersion]);
 
-  // nnkienn: cập nhật show khi trở lại web hoặc qua khung giờ của máy chủ
+  // nnkienn: hẹn làm mới đúng mốc refresh_at do backend trả về thay vì polling cố định mỗi phút
   useEffect(() => {
     if (!today || !daily) return;
     const controller = new AbortController();
     const { signal } = controller;
     let reading = false;
+    let timer: number | undefined;
 
     // nnkienn: giữ thẻ theo quyết định của API, chỉ gửi một lượt đọc tại một thời điểm
     async function readRescue() {
       if (reading || document.visibilityState === "hidden") return;
       reading = true;
       setRescueError("");
+      window.clearTimeout(timer);
+      timer = undefined;
       try {
         const state = apiData(await browserApi.GET("/meals/rescue", { signal }));
-        if (!signal.aborted) setRescue(state);
+        if (signal.aborted) return;
+        setRescue(state);
+        if (state.refresh_at) {
+          const delay = Math.min(2_147_483_647, Math.max(1000, Date.parse(state.refresh_at) - Date.now()));
+          if (Number.isFinite(delay)) timer = window.setTimeout(() => void readRescue(), delay);
+        }
       } catch (failure) {
         if (!signal.aborted) {
           setRescue(undefined);
@@ -103,11 +109,10 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
     }
 
     void readRescue();
-    const timer = window.setInterval(readRescue, 60_000);
     window.addEventListener("focus", readRescue);
     return () => {
       controller.abort();
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
       window.removeEventListener("focus", readRescue);
     };
   }, [daily, today, t.error, t.offline]);
@@ -197,13 +202,17 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
       let image: Blob;
       try { image = await compressMealPhoto(file); }
       catch { setError(copy.photoInvalid); return; }
-      const result = await browserApi.POST("/meals/log/photo", {
-        params: { query: { day, meal_type: mealType } },
-        headers: { "Content-Type": image.type }, body: "", bodySerializer: () => image,
-      });
-      if (quotaExceeded(result.error)) { setPhotoQuota(true); return; }
-      if (result.response.status === 429) { setError(t.nutrition.photoLimited); return; }
-      await applyLog(apiData(result));
+      try {
+        const logged = apiData(await browserApi.POST("/meals/log/photo", {
+          params: { query: { day, meal_type: mealType } },
+          headers: { "Content-Type": image.type }, body: "", bodySerializer: () => image,
+        }));
+        await applyLog(logged);
+      } catch (failure) {
+        if (quotaExceeded(failure)) { setPhotoQuota(true); return; }
+        if (failure instanceof FitApiError && failure.status === 429) { setError(t.nutrition.photoLimited); return; }
+        throw failure;
+      }
     }).finally(() => setPhotoWait(false));
   }
 
@@ -220,10 +229,9 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
   // nnkienn: tạo bản nháp từ món và gram đã được người dùng kiểm tra
   function preview(items: DraftItem[], names: readonly MealItemDisplay[], photo_review_id?: string, shared?: string[]) {
     void run(async () => {
-      accepted.current = new Set();
       const body = { day, items, meal_type: mealType, photo_review_id,
         share_corrections: !!shared, photo_item_ids: shared };
-      const created = await meal.write(confirm_unusual => meal.createDraft({ ...body, confirm_unusual }), names, accepted.current);
+      const created = await meal.write(confirm_unusual => meal.createDraft({ ...body, confirm_unusual }), names);
       if (created) setDraft(created);
     });
   }
@@ -242,10 +250,9 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
   function repeat(entry: Meal) {
     if (!composer.current?.open) openComposer(entry.meal_type ?? undefined);
     void run(async () => {
-      accepted.current = new Set();
       const created = await meal.write(async confirm_unusual => apiData(await browserApi.POST("/meals/{meal_id}/repeat", {
         params: { path: { meal_id: entry.id } }, body: { meal_type: entry.meal_type, confirm_unusual },
-      })), entry.items.map(item => ({ name: item.food.name, amount: item.amount, unit: copy.units[item.food.unit] })), accepted.current);
+      })), entry.items.map(item => ({ name: item.food.name, amount: item.amount, unit: copy.units[item.food.unit] })));
       if (created) setDraft(created);
       else setError(t.nutrition.editRepeat);
     });
@@ -264,7 +271,7 @@ export function useMealJournal({ day, today, targetVersion, onLockChange, onChan
     void run(async () => {
       const saved = await meal.write(flag => meal.confirm(entry.id, flag), entry.items.map(item => ({
         name: item.food.name, amount: item.amount, unit: copy.units[item.food.unit],
-      })), accepted.current);
+      })));
       if (!saved) {
         await meal.remove(entry.id);
         setDraft(undefined);

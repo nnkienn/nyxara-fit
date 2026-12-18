@@ -122,11 +122,11 @@ function RecipeForm({ recipe, meal, onSave, cancel }: {
   </div>;
 }
 
-// nnkienn: lưu nhanh ngay sau xác nhận hoặc từ chi tiết bữa
+// nnkienn: lưu nhanh ngay sau xác nhận hoặc từ chi tiết bữa theo cờ can_save_as_recipe từ backend
 export function SaveMealRecipe({ meal }: { meal: components["schemas"]["Meal"] }) {
   const { t } = useFitCopy();
   const [state, setState] = useState<"idle" | "editing" | "saved">("idle");
-  if (meal.items.length < 2) return null;
+  if (!meal.can_save_as_recipe) return null;
   if (state === "saved") return <Notice>{t.recipes.saved}</Notice>;
   return state === "editing" ? <RecipeForm meal={meal} cancel={() => setState("idle")} onSave={() => setState("saved")} />
     : <button className="secondary fit-meal-save-recipe" type="button" onClick={() => setState("editing")}>

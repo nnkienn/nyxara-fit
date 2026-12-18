@@ -1,8 +1,7 @@
 "use client";
 
-import { activityChart, resultLabel } from "../../../../../../packages/shared/src/copy/workout";
 import { useEffect, useRef, useState } from "react";
-import { formatPlanDate, nutritionDayLabel, progressView, shiftCalendarDay, type components } from "@nyxara-fit/shared";
+import { activityChart, exerciseName, formatPlanDate, nutritionDayLabel, progressView, resultLabel, type components } from "@nyxara-fit/shared";
 import { Loading, NavIcon, Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 import { Link, useRouter } from "@/i18n/navigation";
@@ -92,8 +91,8 @@ function ReportPeriod({ report, anchor, select }: {
         onClick={() => open ? close() : setOpen(true)}>
         <span>{period !== "month" && t.journal[period] + " · "}{label}</span><NavIcon name="chevronDown" />
       </button>
-      {!open && current.end_day < today && <button type="button" aria-label={t.journal.nextPeriod}
-        onClick={() => select(period, shiftCalendarDay(current.end_day, 1))}><NavIcon name="forward" /></button>}
+      {!open && report.can_go_next && report.next_day && <button type="button" aria-label={t.journal.nextPeriod}
+        onClick={() => select(period, report.next_day!)}><NavIcon name="forward" /></button>}
     </div>
     {open && <div className="fit-report-calendar">
       <div role="group" aria-label={t.journal.period} className="fit-report-periods">
@@ -166,7 +165,7 @@ function ReportContent({ report, summary, personal }: {
   const number = new Intl.NumberFormat(locale);
   const { current: { totals }, previous, period } = report;
   const view = progressView(report, t, locale, summary);
-  const pain = totals.days_with_pain > 0 || (totals.pain_reports ?? 0) > 0;
+  const pain = Boolean(report.has_pain);
 
   // nnkienn: tách dữ liệu thiếu khỏi số không trong báo cáo
   function value(amount: number | null | undefined, suffix?: string) {
@@ -240,7 +239,7 @@ function ReportContent({ report, summary, personal }: {
     {report.new_records.length > 0 && <section className="panel flow">
       <h2>{t.workout.newRecords}</h2>
       {report.new_records.map(record => <p key={record.exercise_id}>
-        <strong>{record.name_vi}</strong> · {resultLabel(t, number, record)}
+        <strong>{exerciseName(locale, record)}</strong> · {resultLabel(t, number, record)}
       </p>)}
     </section>}
     {personal && pain && <p className="fit-report-pain">
@@ -249,7 +248,7 @@ function ReportContent({ report, summary, personal }: {
       </svg>
       {copy.painDays}: {value(totals.days_with_pain)} · {copy.painReports}: {value(totals.pain_reports)}
     </p>}
-    {personal && period === "day" && <DayNutritionNotice profileId={report.profile_id} day={report.current.through_day} />}
+    {personal && period === "day" && <DayNutritionNotice status={report.day_nutrition_status} />}
     <section className="panel flow fit-report-days">
       <h2>{copy.data}</h2>
       {!report.days.length && <p className="muted">{copy.noValue}</p>}

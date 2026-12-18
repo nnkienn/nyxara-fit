@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { useFitCopy } from "@/i18n/copy";
 import { browserApi, errorText } from "@/client/api";
 import { NavIcon, Notice } from "@/components/layout/shell";
-import { quotaExceeded, QuotaNotice } from "@/modules/settings/components/billing-plan";
+import { QuotaNotice } from "@/modules/settings/components/billing-plan";
 import { compressMealPhoto, mealPhotoCanvas } from "../meal-capture";
-import { apiData, type components, type DraftItem, type MealItemDisplay } from "@nyxara-fit/shared";
+import { apiData, quotaExceeded, type components, type DraftItem, type MealItemDisplay } from "@nyxara-fit/shared";
 
 type Reading = components["schemas"]["LabelPhotoReading"];
 type CameraMode = "barcode" | "label";

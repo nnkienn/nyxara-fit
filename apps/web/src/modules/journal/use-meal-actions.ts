@@ -40,12 +40,12 @@ export function useMealActions(simple = false) {
     finally { writing.current = false; setBusy(false); }
   }
 
-  // nnkienn: hiển thị cảnh báo ghi bữa với hai lựa chọn và giữ đúng payload khi gửi lại
-  function write<T>(action: (confirm?: true) => Promise<T>, items: readonly MealItemDisplay[], accepted?: Set<string>) {
+  // nnkienn: hiển thị cảnh báo ghi bữa với hai lựa chọn, backend tự nhớ xác nhận trên bản nháp
+  function write<T>(action: (confirm?: true) => Promise<T>, items: readonly MealItemDisplay[]) {
     const copy = t.nutrition.warnings;
     return writeMeal(action, warnings => requestConfirmation(copy.title, copy.save, false, {
       description: mealWarningText(warnings, items, t, locale, simple), cancelLabel: copy.edit,
-    }), accepted);
+    }));
   }
 
   // nnkienn: giữ nguyên câu nhập để backend nhận dạng và quyết định có tự lưu

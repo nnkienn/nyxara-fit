@@ -22,7 +22,6 @@ export function SimpleMealJournal() {
   const { recipes, error: recipeError } = useRecipes();
   const [recipeId, setRecipeId] = useState("");
   const recipe = recipes?.find(row => row.id === recipeId);
-  const accepted = useRef(new Set<string>());
   const [step, setStep] = useState<"type" | "method" | "text" | "review" | "confirm" | "saved" | "deleted">("type");
   const [type, setType] = useState<MealType>();
   const [text, setText] = useState("");
@@ -39,13 +38,14 @@ export function SimpleMealJournal() {
   const cancellation = useRef<HTMLDialogElement>(null);
   const suggestion = suggestions[index];
   const choices = suggestion?.candidates ?? [];
-  const reviewable = !!suggestion && (!!suggestion.recipe_id || !!suggestion.dish_id || !!suggestion.food_id || choices.length > 0);
+  const reviewable = Boolean(suggestion?.is_reviewable);
   const currentItem = items[index];
   const chosenDish = currentItem?.source === "dish" ? currentItem : undefined;
   const chosenFood = currentItem?.source === "catalog" ? currentItem : undefined;
   const unit = suggestion?.unit;
-  const initialPortion = suggestion?.portions?.findIndex(part => part.size === (chosenDish?.size ?? suggestion.size)
-    && part.unit === (chosenDish?.unit ?? unit)) ?? -1;
+  const preferredSize = chosenDish?.size ?? suggestion?.size ?? suggestion?.default_size;
+  const initialPortion = suggestion?.portions?.findIndex(part => part.size === preferredSize
+    && (!chosenDish?.unit && !unit ? true : part.unit === (chosenDish?.unit ?? unit))) ?? -1;
   const title = { type: copy.choose, method: easy.mealPhoto.choose, text: copy.describe, review: copy.review, confirm: copy.confirm,
     saved: copy.saved, deleted: copy.deleted }[step];
 
@@ -87,7 +87,7 @@ export function SimpleMealJournal() {
     setPhotoReviewId(undefined);
     if (recipe) {
       meal.setError("");
-      setSuggestions([{ name: recipe.name, recipe_id: recipe.id, quantity: 1 }]);
+      setSuggestions([{ name: recipe.name, recipe_id: recipe.id, quantity: 1, item_kind: "recipe", is_reviewable: true, initial_amount: 1, max_quantity: 20 }]);
       setItems([]);
       setIndex(0);
       setStep("review");
@@ -104,7 +104,6 @@ export function SimpleMealJournal() {
         setStep("saved");
       } else if (result.status === "review") {
         setSuggestions(result.suggestions);
-        accepted.current = new Set();
         setItems([]);
         setIndex(0);
         setStep("review");
@@ -134,7 +133,6 @@ export function SimpleMealJournal() {
     setItems(next);
     if (index + 1 < suggestions.length) { setIndex(index + 1); return; }
     void meal.run(async () => {
-      accepted.current = new Set();
       const kept = next.flatMap((item, position) => item ? [{ item, position }] : []);
       if (!kept.length) { setStep("method"); return; }
       const names = kept.map(({ item, position }) => {
@@ -152,8 +150,7 @@ export function SimpleMealJournal() {
       const pending = await meal.write(confirm_unusual => meal.createDraft({
         share_corrections: share, photo_item_ids: share ? kept.map(({ position }) => suggestions[position].photo!.item_id) : undefined,
         items: kept.map(({ item }) => item), meal_type: type, confirm_unusual, photo_review_id: photoReviewId,
-      }),
-        names, accepted.current);
+      }), names);
       if (!pending) { setIndex(0); return; }
       setDraft(pending);
       setStep("confirm");
@@ -164,7 +161,7 @@ export function SimpleMealJournal() {
   function save() {
     if (!draft) return;
     void meal.run(async () => {
-      const saved = await meal.write(flag => meal.confirm(draft.id, flag), draft.items.map(item => ({ name: item.food.name })), accepted.current);
+      const saved = await meal.write(flag => meal.confirm(draft.id, flag), draft.items.map(item => ({ name: item.food.name })));
       if (!saved) {
         await meal.remove(draft.id);
         setDraft(undefined);
@@ -257,12 +254,12 @@ export function SimpleMealJournal() {
             <option value="" disabled>{t.choose}</option>
             {choices.map(choice => <option key={choice.id} value={choice.id}>{choice.label.name}</option>)}
           </select></label>}
-        <label>{suggestion.recipe_id ? easy.recipes.quantity : copy.amount}<input name="amount" type="number" inputMode="decimal" min="0.01" max={suggestion.recipe_id ? 20 : suggestion.dish_id ? 100 : 3000}
+        <label>{suggestion.recipe_id ? easy.recipes.quantity : copy.amount}<input name="amount" type="number" inputMode="decimal" min="0.01" max={suggestion.max_quantity ?? 3000}
           step="any" required defaultValue={suggestion.recipe_id
-            ? currentItem?.source === "recipe" ? currentItem.quantity : suggestion.quantity ?? undefined
+            ? currentItem?.source === "recipe" ? currentItem.quantity : suggestion.initial_amount ?? undefined
             : suggestion.dish_id
-            ? chosenDish?.quantity ?? (initialPortion >= 0 ? suggestion.quantity ?? undefined : undefined)
-            : chosenFood?.amount ?? suggestion.amount_g ?? undefined} /></label>
+            ? chosenDish?.quantity ?? (initialPortion >= 0 ? suggestion.initial_amount ?? undefined : undefined)
+            : chosenFood?.amount ?? suggestion.initial_amount ?? undefined} /></label>
         <button className="button">{t.coach.continue}</button>
       </form> : <p>{copy.noMatch}</p>)}
       {step === "confirm" && draft && <>
@@ -312,7 +309,7 @@ function SimplePhotoReview({ suggestion, reviewId, meal, onChoose }: {
       if (preview.dish_id) {
         setPreview(apiData(await browserApi.POST("/meals/log/photo/portion", {
           body: { ...address, selection: {
-            dish_id: preview.dish_id, size: "medium", quantity: 1, grams, options: photo.selection?.options,
+            dish_id: preview.dish_id, size: preview.default_size ?? "medium", quantity: 1, grams, options: photo.selection?.options,
           } },
         })));
       } else {
@@ -332,7 +329,7 @@ function SimplePhotoReview({ suggestion, reviewId, meal, onChoose }: {
     void meal.run(async () => {
       setPreview(apiData(await browserApi.POST("/meals/log/photo/portion", {
         body: { photo_review_id: reviewId, photo_item_id: photo.item_id, selection: {
-          dish_id: alternative.id, size: "medium", quantity: preview.quantity ?? 1, portion_factor: 1,
+          dish_id: alternative.id, size: preview.default_size ?? "medium", quantity: preview.quantity ?? 1, portion_factor: 1,
         } },
       })));
       setQuote(undefined);

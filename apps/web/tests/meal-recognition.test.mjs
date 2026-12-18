@@ -22,7 +22,7 @@ test("recognition keeps candidate, estimate and dish portions distinct", () => {
   assert.equal(candidate.item.food_id, "chuoi");
   assert.deepEqual(candidate.display, { name: "Chuối", amount: 150, unit: "g" });
 
-  const item = quotedMealItem({ item: { estimate_id: "estimate-1" } }, 125);
+  const item = quotedMealItem({ draft_source: "ai_estimate", item: { estimate_id: "estimate-1" } }, 125);
   const picked = { item, display: { name: suggestion.name, amount: 125, unit: "g" } };
   assert.deepEqual(recognizedItem({ ...choice, picked }, "g").item,
     { source: "ai_estimate", estimate_id: "estimate-1", amount: 125 });
@@ -50,6 +50,6 @@ test("photo selections keep the server portion and calorie range", () => {
   assert.equal(photoRange(suggestion, {
     nutrition: { photo: { range: "AI ước tính khoảng {range}" } }, plan: { calorieUnit: "kcal" },
   }, "vi"), "AI ước tính khoảng 170–290 kcal");
-  assert.deepEqual(quotedMealItem({ item: {}, photo_estimate_id: "photo-1" }, 120),
+  assert.deepEqual(quotedMealItem({ draft_source: "photo_estimate", item: {}, photo_estimate_id: "photo-1" }, 120),
     { source: "photo_estimate", estimate_id: "photo-1", amount: 120 });
 });

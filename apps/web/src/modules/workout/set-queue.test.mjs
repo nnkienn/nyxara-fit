@@ -10,7 +10,7 @@ const hooks = registerHooks({
       ? name + ".ts" : name, context);
   },
 });
-const { clearLocalWorkout, queuedKeys, sendSet, syncSets } = await import("./set-queue.ts");
+const { clearLocalWorkout, queuedKeys, sendSet, syncSets } = await import("../../../../../packages/shared/src/set-queue.ts");
 hooks.deregister();
 
 // nnkienn: kiểm tra thứ tự, cô lập hồ sơ, UUID, lỗi mạng và xung đột

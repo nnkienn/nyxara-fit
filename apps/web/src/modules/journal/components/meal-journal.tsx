@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { mealArt, mealItemNutrition } from "@nyxara-fit/shared";
+import { useEffect, useState } from "react";
+import { mealArt, mealItemNutrition, type components } from "@nyxara-fit/shared";
 import { NavIcon, Notice } from "@/components/layout/shell";
-import { mealTypes, type MealType } from "../use-meal-actions";
+import type { MealType } from "../use-meal-actions";
 import { NutritionSummary } from "../components/nutrition-summary";
 
 import { useMealJournal, pageSize } from "../hooks/use-meal-journal";
@@ -20,10 +20,11 @@ function MealSlotArt({ type }: { type: MealType | null }) {
   </span>;
 }
 
-// nnkienn: tìm món, đọc bản nháp được tính sẵn và xác nhận trước khi cộng vào ngày
-export function MealJournal({ day, today, targetVersion, onLockChange, onChange }: {
+// nnkienn: tìm món, hiển thị nhóm bữa trực tiếp từ log.meal_slots do backend dựng sẵn
+export function MealJournal({ day, today, targetVersion, onLockChange, onChange, onNutritionStatus }: {
   day: string; today: boolean; targetVersion: number; onLockChange: (state: "busy" | "draft" | undefined) => void;
   onChange: () => void;
+  onNutritionStatus?: (status: components["schemas"]["NutritionDay"]["status"] | null | undefined) => void;
 }) {
   const model = useMealJournal({ day, today, targetVersion, onLockChange, onChange });
   const {
@@ -40,8 +41,11 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
   const suggested = rescue?.show && rescue.day === day ? choices[rescueIndex % choices.length] : undefined;
   const log = daily ?? history;
   const gram = t.plan.gram;
-  const groups = new Map(log?.groups.map(group => [group.meal_type ?? null, group]));
-  const sections: (MealType | null)[] = groups.has(null) ? [...mealTypes, null] : [...mealTypes];
+  const slots = log?.meal_slots ?? [];
+
+  useEffect(() => {
+    onNutritionStatus?.(log?.nutrition_status ?? null);
+  }, [log?.nutrition_status, onNutritionStatus]);
 
   return <>
     <NutritionSummary title={copy.summary} meals={log} compact loading={!log && !loadError}>
@@ -123,12 +127,12 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
       })()}
       {rescueError && <Notice status="alert">{rescueError}</Notice>}
 
-      {/* nnkienn: bốn nhóm bữa minh họa theo tranh dùng chung, chạm thẳng vào thẻ trống để ghi nhanh */}
+      {/* nnkienn: các nhóm bữa dựng sẵn từ log.meal_slots, chạm thẳng vào thẻ trống để ghi nhanh */}
       {log && <div className="fit-meal-groups">
-        {sections.map(type => {
-          const group = groups.get(type);
+        {slots.map(slot => {
+          const type = slot.meal_type;
           const name = type ? copy.mealTypes[type] : copy.unclassifiedMeals;
-          const meals = log.meals.filter(meal => (meal.meal_type ?? null) === type);
+          const meals = slot.meals;
           const logPrompt = copy.logMealType.replace("{meal}", name.toLowerCase());
 
           if (meals.length === 0 && type) {
@@ -152,8 +156,8 @@ export function MealJournal({ day, today, targetVersion, onLockChange, onChange 
               <MealSlotArt type={type} />
               <div className="fit-meal-group-info">
                 <h3>{name}</h3>
-                {group && <span className="fit-meal-group-total">
-                  <strong>{number.format(group.calories)}</strong> <small>{t.plan.calorieUnit}</small>
+                {slot.count > 0 && <span className="fit-meal-group-total">
+                  <strong>{number.format(slot.calories)}</strong> <small>{t.plan.calorieUnit}</small>
                 </span>}
               </div>
               {type && <button type="button" className="icon-button fit-meal-group-add" aria-haspopup="dialog" disabled={busy}

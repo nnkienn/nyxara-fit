@@ -2,11 +2,11 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { sendCoachFeedback, sendCoachMessage, type components } from "@nyxara-fit/shared";
+import { quotaExceeded, sendCoachFeedback, sendCoachMessage, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { NavIcon, Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
-import { QuotaNotice, quotaExceeded } from "@/modules/settings/components/billing-plan";
+import { QuotaNotice } from "@/modules/settings/components/billing-plan";
 import { Link } from "@/i18n/navigation";
 import { FitMascotActivity } from "@/modules/health/components/fit-mascot-activity";
 import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
@@ -81,9 +81,10 @@ function AnswerActions({ answer, decide, busy }: {
   const undo = answer.undo_id;
   if (undo) return <button className="text-button" type="button" disabled={busy}
     onClick={() => decide(t.coach.undoWeight, { id: undo, accept: true })}>{t.coach.undoWeight}</button>;
-  return answer.status === "review" && (answer.pain
+  if (answer.status !== "review" || !answer.review_destination) return false;
+  return answer.review_destination === "workout"
     ? <Link href="/app/workout">{t.coach.openWorkout}</Link>
-    : <Link href="/app/journal">{t.coach.openJournal}</Link>);
+    : <Link href="/app/journal">{t.coach.openJournal}</Link>;
 }
 
 // nnkienn: chat coach dùng /coach/messages: ghi bữa, cân, xem lịch và hỏi bài trong một khung

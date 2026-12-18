@@ -12,11 +12,13 @@ import { QuantityStepper, ServingOptions, ServingSummary } from "./dish-serving-
 
 type Choice = Parameters<typeof recognizedItem>[0];
 
+// nnkienn: chọn khẩu phần ban đầu dựa trên size/default_size do backend cung cấp
 function initialPortion(item: MealSuggestion): DishServing | undefined {
   const portions = item.portions ?? [];
   if (!portions.length) return undefined;
-  return portions.find(part => part.size === item.size && part.unit === item.unit)
-    ?? portions.find(part => part.size === "medium")
+  const preferredSize = item.size ?? item.default_size;
+  return portions.find(part => part.size === preferredSize && (!item.unit || part.unit === item.unit))
+    ?? portions.find(part => part.size === item.default_size)
     ?? portions[0];
 }
 
@@ -34,8 +36,7 @@ export function MealRecognition({ suggestions, busy, onPreview, photoReviewId }:
   const [choices, setChoices] = useState<Choice[]>(() => suggestions.map(item => ({
     suggestion: item,
     id: item.food_id ?? "",
-    amount: String(item.photo?.selection?.quantity ??
-      ((item.dish_id || item.recipe_id ? (item.quantity ?? 1) : item.amount_g) ?? "")),
+    amount: String(item.initial_amount ?? ""),
     portion: initialPortion(item),
   })));
 
@@ -101,7 +102,8 @@ export function MealRecognition({ suggestions, busy, onPreview, photoReviewId }:
       const { suggestion: item, dish, portion, amount, id, picked, skipped } = choice;
       if (skipped) return null;
       const portions = dish?.portions ?? item.portions ?? [];
-      const other = !item.recipe_id && !item.dish_id && !item.food_id;
+      const other = item.item_kind === "unmatched";
+      const defaultSize = item.default_size ?? "medium";
       const photo = item.photo;
       const range = photoRange(item, t, locale);
       const isSwitching = switchingIndex === index;
@@ -146,9 +148,9 @@ export function MealRecognition({ suggestions, busy, onPreview, photoReviewId }:
               aria-pressed={dish?.id === option.id || item.dish_id === option.id}
               onClick={() => {
                 if (photo) {
-                  void revise(index, { dish_id: option.id, size: "medium", quantity: item.quantity ?? 1, portion_factor: 1 });
+                  void revise(index, { dish_id: option.id, size: defaultSize, quantity: item.quantity ?? 1, portion_factor: 1 });
                 } else {
-                  const defaultPart = option.portions.find(part => part.size === "medium") ?? option.portions[0];
+                  const defaultPart = option.portions[option.default_portion_index ?? 0] ?? option.portions[0];
                   choose(index, {
                     dish: option, portion: defaultPart, picked: undefined,
                     amount: other && !dish ? String(item.quantity ?? 1) : (amount || "1"),
@@ -162,7 +164,7 @@ export function MealRecognition({ suggestions, busy, onPreview, photoReviewId }:
           {photo ? <OtherDish name="" busy={busy || adjusting}
             photo={photoReviewId ? { photo_review_id: photoReviewId, photo_item_id: photo.item_id } : undefined}
             onStart={() => choose(index, { id: "" })}
-            onDish={newId => void revise(index, { dish_id: newId, size: "medium", quantity: item.quantity ?? 1, portion_factor: 1 })}
+            onDish={newId => void revise(index, { dish_id: newId, size: defaultSize, quantity: item.quantity ?? 1, portion_factor: 1 })}
             onPick={(pickedItem, display) => {
               choose(index, { picked: { item: pickedItem, display } });
               setSwitchingIndex(undefined);
@@ -187,7 +189,7 @@ export function MealRecognition({ suggestions, busy, onPreview, photoReviewId }:
               {item.alternatives.map(option => <button className="fit-rec-alt-card" key={option.id} type="button"
                 disabled={busy || adjusting}
                 onClick={() => void revise(index, {
-                  dish_id: option.id, size: "medium", quantity: item.quantity ?? 1, portion_factor: 1,
+                  dish_id: option.id, size: defaultSize, quantity: item.quantity ?? 1, portion_factor: 1,
                 })}>
                 <span>{t.nutrition.photo.yes.replace("{name}", option.name_vi)}</span>
                 <NavIcon name="forward" />
@@ -206,7 +208,7 @@ export function MealRecognition({ suggestions, busy, onPreview, photoReviewId }:
             {item.alternatives.map(option => <button className="fit-chip-btn" key={option.id} type="button"
               aria-pressed={dish?.id === option.id} disabled={busy || adjusting}
               onClick={() => {
-                const defaultPart = option.portions.find(part => part.size === "medium") ?? option.portions[0];
+                const defaultPart = option.portions[option.default_portion_index ?? 0] ?? option.portions[0];
                 choose(index, {
                   dish: option, portion: defaultPart, picked: undefined,
                   amount: other && !dish ? String(item.quantity ?? 1) : (amount || "1"),
@@ -268,13 +270,13 @@ export function MealRecognition({ suggestions, busy, onPreview, photoReviewId }:
               <OtherDish name="" busy={busy || adjusting}
                 photo={photoReviewId ? { photo_review_id: photoReviewId, photo_item_id: photo.item_id } : undefined}
                 onStart={() => choose(index, { id: "" })}
-                onDish={newId => void revise(index, { dish_id: newId, size: "medium", quantity: item.quantity ?? 1, portion_factor: 1 })}
+                onDish={newId => void revise(index, { dish_id: newId, size: defaultSize, quantity: item.quantity ?? 1, portion_factor: 1 })}
                 onPick={(pickedItem, display) => choose(index, { picked: { item: pickedItem, display } })} />
             </div>
           </details> : <OtherDish name={item.name} busy={busy || adjusting}
             photo={photoReviewId ? { photo_review_id: photoReviewId, photo_item_id: photo.item_id } : undefined}
             onStart={() => choose(index, { id: "" })}
-            onDish={newId => void revise(index, { dish_id: newId, size: "medium", quantity: item.quantity ?? 1, portion_factor: 1 })}
+            onDish={newId => void revise(index, { dish_id: newId, size: defaultSize, quantity: item.quantity ?? 1, portion_factor: 1 })}
             onPick={(pickedItem, display) => choose(index, { picked: { item: pickedItem, display } })} />)
             : <details className="fit-dish-disclosure" open={!item.candidates?.length}>
               <summary>
@@ -343,7 +345,7 @@ function PhotoPortionControls({ item, quantity, disabled, onQuantity, onChange }
   const validCount = parsedCount > 0 && parsedCount <= 100;
   const activeFactor = selection?.grams == null ? (selection?.portion_factor ?? 1) : undefined;
   const selectedOptions = selection?.options ?? [];
-  const base = { dish_id: dishId, size: "medium" as const, options: selectedOptions };
+  const base = { dish_id: dishId, size: item.default_size ?? "medium", options: selectedOptions };
   const n = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
   const parsedGrams = Number(grams.replace(",", "."));
   const validGrams = parsedGrams > 0 && parsedGrams <= 3000;

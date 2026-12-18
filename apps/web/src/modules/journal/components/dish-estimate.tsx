@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { apiData, mealItemNutrition, quotedMealItem, type DraftItem, type MealItemDisplay, type PhotoReference, type components } from "@nyxara-fit/shared";
+import { apiData, mealItemNutrition, quotaExceeded, quotedMealItem, type DraftItem, type MealItemDisplay, type PhotoReference, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
-import { QuotaNotice, quotaExceeded } from "@/modules/settings/components/billing-plan";
+import { QuotaNotice } from "@/modules/settings/components/billing-plan";
 import { Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 

@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { formatPlanDate, shiftCalendarDay } from "@nyxara-fit/shared";
-import { errorText } from "@/client/api";
+import { apiData, formatPlanDate, shiftCalendarDay, type components } from "@nyxara-fit/shared";
+import { browserApi, errorText } from "@/client/api";
 import { NavIcon, Notice, Shell } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
 import { SimpleMealJournal } from "../components/simple-meal-journal";
@@ -12,23 +12,25 @@ import { WaterJournal } from "../components/water-journal";
 import { WeightJournal } from "../components/weight-journal";
 import { JournalCalendar } from "../components/journal-calendar";
 import { DayNutritionNotice } from "../components/weekly-nutrition";
-import { loadActivityReport } from "../use-activity-report";
-import { useJournalProfile, useJournalToday } from "../use-journal-profile";
+import { useJournalProfile } from "../use-journal-profile";
 import { useMealCapture } from "../meal-capture";
 import { HabitTreeStrip } from "@/modules/today/components/habit-tree";
 import "../nutrition.css";
 
+type NutritionStatus = components["schemas"]["NutritionDay"]["status"] | null | undefined;
+
 // nnkienn: mở nhật ký theo chế độ của hồ sơ đã xác thực
 export function JournalPage() {
-  const { profile, error, retry } = useJournalProfile();
+  const { profile, today, error, retry } = useJournalProfile();
   if (profile?.ui_mode === "simple") return <SimpleMealJournal />;
-  return <StandardJournal profileId={profile?.id} sessionError={error} retry={retry} />;
+  return <StandardJournal profileId={profile?.id} today={today} sessionError={error} retry={retry} />;
 }
 
-// nnkienn: dùng ngày hiện tại do máy chủ xác định theo múi giờ của hồ sơ
-function StandardJournal({ profileId, sessionError, retry }: { profileId?: string; sessionError: string; retry: () => void }) {
+// nnkienn: dùng ngày hiện tại từ /profiles/me và tải dải ngày có log bằng một request /journal-days
+function StandardJournal({ profileId, today, sessionError, retry }: {
+  profileId?: string; today?: string; sessionError: string; retry: () => void;
+}) {
   const { t, locale } = useFitCopy();
-  const { today, error, retry: retryToday } = useJournalToday(profileId);
   const { photo } = useMealCapture();
   const [day, setDay] = useState<string>();
   const [mealLock, setMealLock] = useState<"busy" | "draft">();
@@ -37,6 +39,7 @@ function StandardJournal({ profileId, sessionError, retry }: { profileId?: strin
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [calendarEnd, setCalendarEnd] = useState<string>();
   const [loggedDays, setLoggedDays] = useState<ReadonlySet<string>>(new Set());
+  const [nutritionStatus, setNutritionStatus] = useState<NutritionStatus>();
   const [calendarError, setCalendarError] = useState("");
   const [logVersion, setLogVersion] = useState(0);
   const [entry, setEntry] = useState<"meal-entry" | "water-entry" | "weight-entry">();
@@ -57,19 +60,18 @@ function StandardJournal({ profileId, sessionError, retry }: { profileId?: strin
   // nnkienn: làm mới dấu nhật ký sau khi ghi hoặc xóa bữa ăn hay nước uống
   const refreshCalendar = useCallback(() => setLogVersion(version => version + 1), []);
 
+  useEffect(() => { setNutritionStatus(undefined); }, [selected]);
+
   useEffect(() => {
     if (!profileId || !first || !end) return;
     const controller = new AbortController();
     const { signal } = controller;
     setCalendarError("");
-    void (async () => {
-      const report = await loadActivityReport(profileId, "week", end, signal);
-      const previous = first < report.current.start_day
-        ? await loadActivityReport(profileId, "week", first, signal) : undefined;
-      if (!signal.aborted) setLoggedDays(new Set([...(previous?.days ?? []), ...report.days]
-        .filter(({ nutrition }) => nutrition && ((nutrition.confirmed_meals ?? 0) > 0 || (nutrition.water_entries ?? 0) > 0))
-        .map(item => item.day)));
-    })().catch((failure: unknown) => {
+    void browserApi.GET("/profiles/{profile_id}/journal-days", {
+      params: { path: { profile_id: profileId }, query: { start_day: first, end_day: end } }, signal,
+    }).then(apiData).then(result => {
+      if (!signal.aborted) setLoggedDays(new Set(result.days.filter(item => item.has_logs).map(item => item.day)));
+    }).catch((failure: unknown) => {
       if (!signal.aborted) setCalendarError(errorText(failure, t.journal.calendarLoadError, t.offline));
     });
     return () => controller.abort();
@@ -159,15 +161,15 @@ function StandardJournal({ profileId, sessionError, retry }: { profileId?: strin
       </section>}
       {/* nnkienn: vườn nhỏ — chỉ ngày hôm nay mới chăm cây; tải lại sau mỗi lần ghi hoặc xoá bữa, nước */}
       {selected && selected === today && <HabitTreeStrip version={logVersion} />}
-      {selected && selected !== today && profileId && <DayNutritionNotice key={`${selected}:${logVersion}`} profileId={profileId} day={selected} />}
+      {selected && selected !== today && <DayNutritionNotice status={nutritionStatus} />}
       {calendarError && <div className="actions"><Notice status="alert">{calendarError}</Notice>
         <button className="secondary" onClick={refreshCalendar}>{t.retry}</button></div>}
       {mealLock === "draft" && <Notice>{t.journal.discardMeal}</Notice>}
       {sessionError && <><Notice status="alert">{sessionError}</Notice><button className="secondary" onClick={retry}>{t.retry}</button></>}
-      {error && <><Notice status="alert">{error}</Notice><button className="secondary" onClick={retryToday}>{t.retry}</button></>}
-      {!selected && !error && !sessionError && <NutritionSummary title={t.journal.summary} compact loading /> }
+      {!selected && !sessionError && <NutritionSummary title={t.journal.summary} compact loading />}
       {selected && <div className="fit-nutrition-day-content" key={selected}>
-        <MealJournal day={selected} today={selected === today} targetVersion={targetVersion} onLockChange={setMealLock} onChange={refreshCalendar} />
+        <MealJournal day={selected} today={selected === today} targetVersion={targetVersion}
+          onLockChange={setMealLock} onChange={refreshCalendar} onNutritionStatus={setNutritionStatus} />
         <aside className="fit-nutrition-aside" aria-label={`${t.dashboard.water}, ${t.journal.weight}`}>
           <div className="fit-nutrition-aside-sticky">
             <WaterJournal day={selected} onChange={refreshCalendar} />

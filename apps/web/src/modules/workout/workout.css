@@ -300,6 +300,139 @@
 .fit-session-track { display: grid; gap: .45rem; }
 .fit-session-track-heading { color: var(--fit-muted); font-size: .86rem; font-weight: 700; }
 .fit-session-track ol { display: flex; gap: .3rem; list-style: none; padding: 0; margin: 0; }
+.fit-session-pills {
+  display: flex; flex-wrap: wrap; gap: .4rem;
+}
+.fit-session-pill {
+  display: inline-flex; align-items: center; gap: .4rem; max-width: 100%;
+  min-height: 38px; padding: .32rem .72rem; border-radius: var(--radius-pill);
+  border: 1px solid var(--fit-border); background: var(--fit-surface);
+  color: var(--fit-text); font-size: .84rem; font-weight: 600; cursor: pointer;
+}
+.fit-session-pill[data-state="current"] {
+  background: var(--fit-primary); border-color: var(--fit-primary); color: var(--fit-primaryText); cursor: default; opacity: 1;
+}
+.fit-session-pill[data-state="done"] {
+  background: var(--fit-accent); border-color: var(--fit-accentOutline); color: var(--fit-accentText);
+}
+.fit-session-pill-num {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; border-radius: 50%;
+  background: color-mix(in srgb, currentColor 14%, transparent); font-size: .75rem; font-weight: 700; flex-shrink: 0;
+}
+.fit-session-pill-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 11rem; }
+.fit-session-pill-sets { opacity: .82; font-size: .78rem; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+@media (hover: hover) {
+  .fit-session-pill:not(:disabled):hover { border-color: var(--fit-accentOutline); background: var(--fit-soft); }
+}
+
+/* nnkienn: bố cục tập 1 chạm có ảnh minh họa ngay trong thẻ, nghỉ inline và danh sách bài */
+.fit-session-topbar {
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .5rem;
+}
+.fit-session-topbar > :first-child { justify-self: start; }
+.fit-session-topbar > :last-child { justify-self: end; padding-inline: .5rem; }
+.fit-session-counter { color: var(--fit-muted); font-size: .84rem; font-weight: 700; white-space: nowrap; }
+.fit-session-foot-clean {
+  padding-block-start: .6rem; border-block-start: 1px solid var(--fit-border);
+}
+.fit-session-nav { display: flex; align-items: center; gap: .25rem; }
+.fit-session-nav .fit-session-ghost { gap: .25rem; padding-inline: .6rem; }
+.fit-session-list-btn {
+  display: inline-flex; align-items: center; gap: .3rem; min-height: 36px; padding: .25rem .7rem .25rem .45rem;
+  border-radius: var(--radius-pill); border: 1px solid var(--fit-border); background: var(--fit-surface);
+  color: var(--fit-text); font-size: .84rem; font-weight: 680; cursor: pointer;
+}
+.fit-session-visual {
+  position: relative; display: grid; place-items: center;
+  padding: 10px; border-radius: 20px; background: var(--fit-raised); border: 1px solid var(--fit-border);
+}
+.fit-session-stage { width: min(100%, 248px); aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: var(--fit-surface); }
+.fit-session-stage img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fit-session-visual-tools {
+  position: absolute; top: 10px; right: 10px; display: grid; gap: .4rem;
+}
+.fit-session-visual-tools > :is(a, button) {
+  width: 40px; min-height: 40px; padding: 0; border-radius: 12px;
+  background: var(--fit-surface); border: 1px solid var(--fit-border);
+}
+.fit-inline-rest {
+  display: flex; align-items: center; gap: .6rem; padding: .55rem .85rem;
+  border-radius: 14px; background: var(--fit-waterSurface); border: 1px solid var(--fit-waterSoft);
+  color: var(--fit-waterStrong); font-size: .9rem; font-weight: 680;
+}
+.fit-inline-rest time { font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.fit-inline-rest-skip {
+  margin-inline-start: auto; min-height: 34px; padding: .2rem .75rem; border-radius: var(--radius-pill);
+  border: 1px solid var(--fit-waterSoft); background: var(--fit-surface); color: var(--fit-waterStrong);
+  font-size: .82rem; font-weight: 700; cursor: pointer;
+}
+.fit-session-explain { margin: 0; color: var(--fit-muted); font-size: .9rem; }
+.fit-session-inputs-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.fit-session-target-link { font-size: .84rem; min-height: 32px; padding: .15rem .4rem; }
+.fit-session-extra-set { width: 100%; min-height: 44px; border-radius: var(--radius-pill); }
+.fit-session-guide-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; border-radius: var(--radius-pill); font-size: .92rem; text-decoration: none;
+}
+.fit-workout-exercise-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .45rem; }
+.fit-workout-exercise-start {
+  width: 100%; text-align: left; background: transparent; border: 0; cursor: pointer; font: inherit; color: inherit;
+}
+.fit-workout-info-btn {
+  width: 40px; min-height: 40px; padding: 0; border-radius: 12px;
+}
+
+/* Danh sách bài đang tập có % hoàn thành từng bài */
+.fit-checklist { display: grid; gap: .9rem; }
+.fit-checklist-summary {
+  display: flex; align-items: center; gap: .9rem; padding: 14px 16px;
+  border-radius: 18px; background: var(--fit-raised); border: 1px solid var(--fit-border);
+}
+.fit-checklist-ring {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 56px; height: 56px; border-radius: 50%;
+  border: 3px solid var(--fit-primary); background: var(--fit-surface);
+  color: var(--fit-primaryStrong); font-weight: 800; font-size: .95rem; font-variant-numeric: tabular-nums;
+}
+.fit-checklist-summary-copy { display: grid; gap: .15rem; }
+.fit-checklist-summary-copy p { margin: 0; color: var(--fit-muted); font-size: .88rem; }
+.fit-checklist-items { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
+.fit-checklist-row {
+  width: 100%; display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; align-items: center; gap: .8rem;
+  padding: .65rem .8rem; border-radius: 16px; border: 1px solid var(--fit-border);
+  background: var(--fit-surface); text-align: left; cursor: pointer; font: inherit; color: inherit;
+}
+.fit-checklist-thumb {
+  position: relative; width: 60px; height: 60px; border-radius: 12px; overflow: visible;
+  background: var(--fit-background); border: 1px solid var(--fit-border); flex-shrink: 0;
+}
+.fit-checklist-thumb img {
+  width: 100%; height: 100%; object-fit: cover; border-radius: 11px; display: block;
+}
+.fit-checklist-thumb b {
+  position: absolute; top: -6px; left: -6px; display: grid; place-items: center;
+  min-width: 22px; height: 22px; padding-inline: 4px; border-radius: 99px;
+  background: var(--fit-accent); color: var(--fit-accentText);
+  font-size: .72rem; font-weight: 800; box-shadow: 0 0 0 2px var(--fit-surface);
+}
+.fit-checklist-row[data-current] { border-color: var(--fit-primary); background: var(--fit-soft); }
+.fit-checklist-info { display: grid; gap: .15rem; min-width: 0; }
+.fit-checklist-info strong { font-size: .96rem; }
+.fit-checklist-info small { color: var(--fit-muted); font-size: .84rem; }
+.fit-checklist-pct { font-size: .88rem; font-weight: 750; color: var(--fit-muted); font-variant-numeric: tabular-nums; }
+.fit-checklist-pct[data-started] { color: var(--fit-primaryStrong); }
+.fit-checklist-pct[data-done] { color: var(--fit-waterStrong); }
+.fit-checklist-ring[data-done] {
+  border-color: var(--fit-waterStrong); color: var(--fit-waterStrong);
+}
+.fit-checklist-actions {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; padding-block-start: .25rem;
+}
+.fit-checklist-actions > button { width: 100%; min-height: 48px; border-radius: var(--radius-pill); }
+@media (max-width: 480px) {
+  .fit-checklist-actions { grid-template-columns: 1fr; }
+}
 .fit-session-track li { position: relative; flex: 1; height: 6px; border-radius: 99px; overflow: hidden; background: var(--fit-track); }
 .fit-session-track li::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--fit-primary); scale: 0 1; transform-origin: left; }
 .fit-session-track li[data-state]::after { scale: 1 1; }

@@ -1,17 +1,13 @@
 import { formatPlanDate, nutritionDayLabel, type components } from "@nyxara-fit/shared";
 import { NavIcon, Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
-import { useActivityReport } from "../use-activity-report";
 
 type Summary = components["schemas"]["WeeklySummary"];
 
-// nnkienn: giữ cảnh báo bữa thiếu cho đúng ngày trong nhật ký và báo cáo ngày
-export function DayNutritionNotice({ profileId, day }: { profileId: string; day: string }) {
+// nnkienn: hiển thị cảnh báo bữa thiếu trực tiếp từ nutrition_status do backend trả về
+export function DayNutritionNotice({ status }: { status?: components["schemas"]["NutritionDay"]["status"] | null }) {
   const { t } = useFitCopy();
-  const { summary, error, retry } = useActivityReport(profileId, "weekly-summary", day);
-  if (error) return <><Notice status="alert">{error}</Notice><button className="secondary" onClick={retry}>{t.retry}</button></>;
-  const point = summary?.nutrition?.days.find(entry => entry.day === day);
-  return point?.status === "possibly_underlogged" ? <Notice>{t.nutrition.possibly_underlogged}</Notice> : null;
+  return status === "possibly_underlogged" ? <Notice>{t.nutrition.possibly_underlogged}</Notice> : null;
 }
 
 // nnkienn: cùng chuỗi tuần do máy chủ trả về trên lịch và báo cáo

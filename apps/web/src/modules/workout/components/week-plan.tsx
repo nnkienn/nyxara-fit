@@ -1,8 +1,9 @@
-import { changeLabel, doseLabel, workoutCalendar } from "../../../../../../packages/shared/src/copy/workout";
-import { loadFields, readLoad, type LoadFields } from "../../../../../../packages/shared/src/plan-edits";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { apiData, FitApiError, formatPlanDate, previewPlanChange, savePlanChange,
-  type components, type PlanChange } from "@nyxara-fit/shared";
+import {
+  apiData, changeLabel, doseLabel, exerciseExplanation, exerciseName, FitApiError, formatPlanDate,
+  loadFields, previewPlanChange, readLoad, savePlanChange, workoutCalendar,
+  type components, type LoadFields, type PlanChange,
+} from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { NavIcon, Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
@@ -63,14 +64,12 @@ export function WeekPlan({ plan, profileId, today, initialDay, report, pullForwa
   const trigger = useRef<HTMLButtonElement>(null);
   const section = useRef<HTMLDivElement>(null);
   const number = new Intl.NumberFormat(locale);
-  const { days } = workoutCalendar(plan, today, t, locale, report);
-  const defaultDay = initialDay ?? (plan.sessions.find(item => item.editable) ?? plan.sessions[0])?.day;
+  const { days } = workoutCalendar(plan, t, locale, report);
+  const defaultDay = initialDay ?? plan.default_day ?? days[0]?.day;
   const current = days.find(item => item.day === picked) ?? days.find(item => item.day === defaultDay) ?? days[0];
   const { day: selected, session } = current;
   const [editingId, setEditingId] = useState<string>();
   const editing = session?.editable && editingId === session.id;
-  // nnkienn: chỉ hiển thị số bài được giao
-  const count = (item: Session) => item.items.filter(entry => entry.exercise_id).length;
 
   // nnkienn: trả tiêu điểm về nút đã bấm, nút bên cạnh nếu nó vừa bị khoá, hoặc đầu mục khi bài đã đổi
   useEffect(() => {
@@ -135,7 +134,7 @@ export function WeekPlan({ plan, profileId, today, initialDay, report, pullForwa
 
   const path = (session: Session) => ({ profile_id: profileId, session_id: session.id });
   const revision = plan.revision ?? 0;
-  const name = (item: Item) => item.name_vi ?? t.plan.patterns[item.pattern];
+  const name = (item: Item) => item.name_vi ? exerciseName(locale, item) : t.plan.patterns[item.pattern];
 
   // nnkienn: áp dụng ngay lựa chọn ngày hoặc bài vừa chạm; dời ngày thì dải ngày đi theo buổi
   function choose(value: string) {
@@ -254,7 +253,7 @@ export function WeekPlan({ plan, profileId, today, initialDay, report, pullForwa
           <h3><time dateTime={selected}>{current.heading}</time></h3>
           <p><small className="fit-plan-status" data-status={current.status}>
             <NavIcon name={current.icon} />{current.label}</small>
-            {session && <span>{t.dashboard.exerciseCount.replace("{count}", number.format(count(session)))}</span>}</p>
+            {session && <span>{t.dashboard.exerciseCount.replace("{count}", number.format(session.exercise_count ?? 0))}</span>}</p>
         </div>
         {session?.editable && <button type="button" className={editing ? "button fit-plan-edit-btn" : "secondary fit-plan-edit-btn"} disabled={busy}
           aria-pressed={editing} onClick={() => { setEditingId(editing ? undefined : session.id); setPanel(undefined); }}>
@@ -291,7 +290,7 @@ export function WeekPlan({ plan, profileId, today, initialDay, report, pullForwa
           const emptySlot = !item.exercise_id;
           const text = <span className="fit-plan-text">
             <small>{t.plan.patterns[item.pattern]}</small>
-            <strong>{item.exercise_id ? item.name_vi : item.explanation}</strong>
+            <strong>{item.exercise_id ? exerciseName(locale, item) : exerciseExplanation(locale, item)}</strong>
             {item.exercise_id && <em data-empty={!item.prescription || undefined}>{item.prescription ? doseLabel(t, number, item.prescription) : copy.noLoad}</em>}
           </span>;
           return <li key={item.exercise_id ?? `slot-${item.position}`} className="fit-plan-item"
@@ -371,7 +370,7 @@ export function WeekPlan({ plan, profileId, today, initialDay, report, pullForwa
     {!!plan.load_changes?.length && <section className="panel fit-plan-changes">
       <h3>{t.workout.changes}</h3>
       <ul>{plan.load_changes.map(entry => <li key={entry.exercise_id} data-action={entry.decision.action}>
-        <strong>{entry.name_vi}</strong>
+        <strong>{exerciseName(locale, entry)}</strong>
         <p className="fit-plan-change-dose">{changeLabel(t, number, entry)}</p>
         <p className="fit-plan-hint">{entry.decision.reason}</p>
       </li>)}</ul>

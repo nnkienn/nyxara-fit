@@ -25,26 +25,24 @@ export function NutritionSummary({ title, meals, loading, children, compact }: {
   const number = new Intl.NumberFormat(locale);
   const macroGrams = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
   const daily = meals && "calorie_target" in meals ? meals : undefined;
-  const hasGoal = !!daily && daily.calorie_target > 0;
+  const hasGoal = Boolean(daily && (daily.has_calorie_goal ?? daily.calorie_target > 0));
+  const isOver = Boolean(daily?.is_over_target);
   const macros = [
     ["protein_g", t.plan.protein, "protein"],
     ["carb_g", t.plan.carbs, "carbs"],
     ["fat_g", t.plan.fat, "fat"],
   ] as const;
-  const totalMacroGrams = meals
-    ? macros.reduce((sum, [key]) => sum + Math.max(0, meals.consumed_macros[key] ?? 0), 0)
-    : 0;
 
   return <section className="fit-energy-card" data-compact={compact} aria-labelledby={id}>
     <h2 id={id} className={compact ? "sr-only" : undefined}>{title}</h2>
     {meals && <>
-      {hasGoal ? <div className="fit-energy-row">
-        <dl className="fit-energy-main" data-goal="true" data-over={daily.remaining_calories < 0}>
-          <dt>{compact && `${t.plan.calorieUnit} `}{daily.remaining_calories < 0
+      {hasGoal && daily ? <div className="fit-energy-row">
+        <dl className="fit-energy-main" data-goal="true" data-over={isOver}>
+          <dt>{compact && `${t.plan.calorieUnit} `}{isOver
             ? compact ? t.journal.overCaloriesSmall : t.journal.overCalories
             : compact ? t.journal.remainingSmall : t.journal.remaining}</dt>
           <dd>
-            <ProgressRing fraction={meals.consumed_calories / daily.calorie_target} />
+            <ProgressRing fraction={daily.calorie_progress ?? 0} />
             {number.format(Math.abs(daily.remaining_calories))}
             {!compact && <> <small>{t.plan.calorieUnit}</small></>}
           </dd>
@@ -74,9 +72,7 @@ export function NutritionSummary({ title, meals, loading, children, compact }: {
         {macros.map(([key, label, metric]) => {
           const amount = meals.consumed_macros[key];
           const goal = daily?.macro_targets[key];
-          const fill = amount == null ? undefined
-            : goal != null && goal > 0 ? Math.min(1, amount / goal)
-              : totalMacroGrams > 0 ? Math.min(1, amount / totalMacroGrams) : 0;
+          const fill = amount == null ? undefined : meals.macro_progress?.[key];
           return <div className="fit-macro-tile" data-metric={metric} key={key}>
             <dt><i aria-hidden="true" />{label}</dt>
             <dd>
@@ -92,11 +88,11 @@ export function NutritionSummary({ title, meals, loading, children, compact }: {
         })}
       </dl>
 
-      {"target_status" in meals && <p className="fit-energy-notice" role="status">
+      {meals.goal_paused && <p className="fit-energy-notice" role="status">
         <NavIcon name="weight" />
         <span>{t.nutrition.goalPaused}</span>
       </p>}
-      {daily?.has_workout && daily.protein_shortfall_g != null && <p className="fit-energy-notice">
+      {daily?.show_protein_shortfall && daily.protein_shortfall_g != null && <p className="fit-energy-notice">
         <NavIcon name="flame" />
         <span>{t.nutrition.proteinShortfall.replace("{amount}", number.format(daily.protein_shortfall_g))}</span>
       </p>}

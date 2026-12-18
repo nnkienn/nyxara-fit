@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { apiData, formatPlanDate, weightInput, type components } from "@nyxara-fit/shared";
+import { apiData, FitApiError, formatPlanDate, quotaExceeded, weightInput, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { NavIcon, Notice } from "@/components/layout/shell";
 import { useFitCopy } from "@/i18n/copy";
-import { QuotaNotice, quotaExceeded } from "@/modules/settings/components/billing-plan";
+import { QuotaNotice } from "@/modules/settings/components/billing-plan";
 
 type WeighIn = components["schemas"]["WeighIn"];
 
@@ -111,16 +111,15 @@ export function WeightJournal({ day, onWeightChange, simple = false, onBack }: {
     setFromPhoto(false);
     try {
       const image = await scaleImage(file);
-      const result = await browserApi.POST("/weight-logs/recognition/photo", {
+      const { weight_kg } = apiData(await browserApi.POST("/weight-logs/recognition/photo", {
         headers: { "Content-Type": image.type }, body: "", bodySerializer: () => image,
-      });
-      if (quotaExceeded(result.error)) { setPhotoQuota(true); return; }
-      if (result.response.status === 429) { setError(photo.limited); return; }
-      const { weight_kg } = apiData(result);
+      }));
       if (weight_kg == null) { setError(photo.invalid); return; }
       setWeight(weight_kg.toLocaleString(locale, { maximumFractionDigits: 20 }));
       setFromPhoto(true);
     } catch (failure) {
+      if (quotaExceeded(failure)) { setPhotoQuota(true); return; }
+      if (failure instanceof FitApiError && failure.status === 429) { setError(photo.limited); return; }
       setError(errorText(failure, photo.invalid, t.offline));
     } finally {
       setBusy(false);

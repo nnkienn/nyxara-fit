@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { apiData, FitApiError } from "@nyxara-fit/shared";
+import { apiData, FitApiError, queuedKeys, syncSets, type Pending, type SetStorage } from "@nyxara-fit/shared";
 import { browserApi } from "@/client/api";
-import { queuedKeys, syncSets, type Pending, type SetStorage } from "./set-queue";
 
 export const browserSets: SetStorage = {
   keys: () => Object.keys(localStorage),
