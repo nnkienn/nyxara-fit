@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, useContext, useRef, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
 import { interfaceCopy, type Locale } from "@nyxara-fit/shared";
 import { localizedPaths, type PublicDocPage } from "@/app/localized-paths";
 import { getPathname } from "@/i18n/navigation";
@@ -49,6 +49,18 @@ export function PublicShell({ children, locale, page = "home" }: {
     menu.current.open = false;
     if (restoreFocus) menu.current.querySelector("summary")?.focus({ preventScroll: true });
   }
+
+  // nnkienn: đóng menu di động khi bấm ra ngoài để không che nút Vào ứng dụng
+  useEffect(() => {
+    function handleOutside(event: PointerEvent) {
+      if (!menu.current?.open) return;
+      if (event.target instanceof Node && !menu.current.contains(event.target)) {
+        menu.current.open = false;
+      }
+    }
+    document.addEventListener("pointerdown", handleOutside);
+    return () => document.removeEventListener("pointerdown", handleOutside);
+  }, []);
 
   return <div className="landing" data-public-page={page} onKeyDown={event => {
     if (event.key !== "Escape" || !menu.current?.open) return;

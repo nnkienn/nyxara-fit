@@ -1,5 +1,5 @@
-/* nnkienn: lớp chuyển động của app — thẻ hiện dần, tab nảy, bảng ghi nhanh, ly nước đầy dần.
-   Mọi chuyển động chạy một lần (trừ vòng xoay đang tải), chỉ khi người dùng cho phép; chế độ Đơn giản chỉ giữ hiện dần, không nảy. */
+/* nnkienn: hệ thống chuyển động dàn dựng cho toàn app — bộ chữ hiện sắc nét, vòng tiến độ vẽ mượt, thẻ vào theo nhịp.
+   Dùng fill-mode: backwards để không giữ containing block (translate/scale/clip-path) làm lệch vòng absolute hoặc sticky. */
 
 /* nnkienn: biểu tượng hai lớp — mảng màu nhạt đậm lên khi mục đang chọn */
 .fit-icon-fill { opacity: .2; }
@@ -9,8 +9,8 @@
 /* nnkienn: ly nước đọc phần đầy qua biến số để chuyển mượt khi thêm 250 ml */
 @property --glass-fill { syntax: "<number>"; inherits: true; initial-value: 0; }
 
-@media (width < 60rem) {
-  /* nnkienn: tab đang chọn có viên màu nhạt phía sau biểu tượng */
+@media (width < 48rem) {
+  /* nnkienn: tab đang chọn có viên màu nhạt phía sau biểu tượng trên điện thoại */
   .fit-app-nav > a { position: relative; isolation: isolate; }
   .fit-app-nav > a[aria-current]::before {
     content: ""; position: absolute; z-index: -1; inset-block-start: 5px; inset-inline-start: 50%;
@@ -20,65 +20,179 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* nnkienn: các khối trên Hôm nay, Tập luyện, Dinh dưỡng hiện lần lượt cách nhau 70ms khi mở màn */
-  :is(.dashboard-band, .fit-workout, .fit-nutrition, .fit-nutrition-grid, .fit-nutrition-day-content) > :not(dialog, .fit-nutrition-grid, .fit-nutrition-day-content) {
-    animation: fit-rise 420ms var(--ease-out) calc(min(var(--stagger, 0), 6) * 70ms) both;
+  /* nnkienn: 1. Bộ chữ đầu trang xuất hiện theo tầng: ngày/nhãn phụ -> tiêu đề chính (clip-reveal sắc nét) -> thẻ/nút */
+  :is(.dashboard-date, .fit-settings-heading > p, .setup-heading > p) {
+    animation: fit-text-rise 400ms cubic-bezier(.22, 1, .36, 1) backwards;
   }
-  :is(.dashboard-band, .fit-workout, .fit-nutrition, .fit-nutrition-grid, .fit-nutrition-day-content) > :nth-child(2) { --stagger: 1; }
-  :is(.dashboard-band, .fit-workout, .fit-nutrition, .fit-nutrition-grid, .fit-nutrition-day-content) > :nth-child(3) { --stagger: 2; }
-  :is(.dashboard-band, .fit-workout, .fit-nutrition, .fit-nutrition-grid, .fit-nutrition-day-content) > :nth-child(4) { --stagger: 3; }
-  :is(.dashboard-band, .fit-workout, .fit-nutrition, .fit-nutrition-grid, .fit-nutrition-day-content) > :nth-child(5) { --stagger: 4; }
-  :is(.dashboard-band, .fit-workout, .fit-nutrition, .fit-nutrition-grid, .fit-nutrition-day-content) > :nth-child(n + 6) { --stagger: 5; }
+  :is(.dashboard-heading h1, .fit-settings-heading h1, .fit-workout h1, .fit-nutrition h1, .fit-report h1, .setup-heading h1, .hero-copy h1) {
+    animation: fit-heading-reveal 540ms cubic-bezier(.16, 1, .3, 1) 50ms backwards;
+  }
+  .dashboard-streak {
+    animation: fit-badge-pop 460ms cubic-bezier(.22, 1, .36, 1) 180ms backwards;
+  }
+  .hero-copy .hero-description {
+    animation: fit-text-rise 500ms cubic-bezier(.22, 1, .36, 1) 140ms backwards;
+  }
+  .hero-copy .hero-actions {
+    animation: fit-rise 500ms cubic-bezier(.22, 1, .36, 1) 220ms backwards;
+  }
+  .hero-photo {
+    animation: fit-media-enter 640ms cubic-bezier(.16, 1, .3, 1) 140ms backwards;
+  }
+
+  /* nnkienn: 2. Các khối chính trên mọi màn lên nhịp lần lượt (tránh đặt animation lên vỏ sticky) */
+  :is(
+    .dashboard-band,
+    .dashboard-metrics,
+    .fit-workout,
+    .fit-plan-wrap,
+    .fit-nutrition,
+    .fit-nutrition-grid,
+    .fit-nutrition-day-content,
+    .fit-report,
+    .fit-progress-sections,
+    .fit-settings-main
+  ) > :not(dialog, .fit-nutrition-grid, .fit-nutrition-day-content, .fit-nutrition-aside, .dashboard-heading, .fit-settings-heading) {
+    animation: fit-rise 440ms cubic-bezier(.22, 1, .36, 1) calc(min(var(--stagger, 0), 6) * 65ms + 40ms) backwards;
+  }
+  :is(.dashboard-band, .dashboard-metrics, .fit-workout, .fit-plan-wrap, .fit-nutrition, .fit-nutrition-grid, .fit-nutrition-day-content, .fit-report, .fit-progress-sections, .fit-settings-main) > :nth-child(2) { --stagger: 1; }
+  :is(.dashboard-band, .dashboard-metrics, .fit-workout, .fit-plan-wrap, .fit-nutrition, .fit-nutrition-grid, .fit-nutrition-day-content, .fit-report, .fit-progress-sections, .fit-settings-main) > :nth-child(3) { --stagger: 2; }
+  :is(.dashboard-band, .dashboard-metrics, .fit-workout, .fit-plan-wrap, .fit-nutrition, .fit-nutrition-grid, .fit-nutrition-day-content, .fit-report, .fit-progress-sections, .fit-settings-main) > :nth-child(4) { --stagger: 3; }
+  :is(.dashboard-band, .dashboard-metrics, .fit-workout, .fit-plan-wrap, .fit-nutrition, .fit-nutrition-grid, .fit-nutrition-day-content, .fit-report, .fit-progress-sections, .fit-settings-main) > :nth-child(5) { --stagger: 4; }
+  :is(.dashboard-band, .dashboard-metrics, .fit-workout, .fit-plan-wrap, .fit-nutrition, .fit-nutrition-grid, .fit-nutrition-day-content, .fit-report, .fit-progress-sections, .fit-settings-main) > :nth-child(n + 6) { --stagger: 5; }
+
+  /* nnkienn: 3. Danh sách bài tập, lịch tuần và các bước giới thiệu hiện nối tiếp mượt */
+  :is(.dashboard-exercises, .fit-workout-exercises, .fit-plan-items, .tour-steps, .store-slots) > li {
+    animation: fit-row-in 380ms cubic-bezier(.22, 1, .36, 1) calc(min(var(--row-index, 0), 7) * 55ms + 120ms) backwards;
+  }
+  :is(.dashboard-exercises, .fit-workout-exercises, .fit-plan-items, .tour-steps, .store-slots) > li:nth-child(2) { --row-index: 1; }
+  :is(.dashboard-exercises, .fit-workout-exercises, .fit-plan-items, .tour-steps, .store-slots) > li:nth-child(3) { --row-index: 2; }
+  :is(.dashboard-exercises, .fit-workout-exercises, .fit-plan-items, .tour-steps, .store-slots) > li:nth-child(4) { --row-index: 3; }
+  :is(.dashboard-exercises, .fit-workout-exercises, .fit-plan-items, .tour-steps, .store-slots) > li:nth-child(5) { --row-index: 4; }
+  :is(.dashboard-exercises, .fit-workout-exercises, .fit-plan-items, .tour-steps, .store-slots) > li:nth-child(n + 6) { --row-index: 5; }
+
+  /* nnkienn: 4. Chỉ số calo, ô macro, vòng nhiệm vụ Vườn nhỏ và thanh chấm tuần (không đặt transform lên <dd> chứa vòng absolute) */
+  .fit-energy-values > .fit-energy-stat {
+    animation: fit-row-in 420ms cubic-bezier(.22, 1, .36, 1) calc(var(--stat-index, 0) * 90ms + 180ms) backwards;
+  }
+  .fit-energy-values > .fit-energy-stat:nth-child(2) { --stat-index: 1; }
+
+  .fit-energy-macros > .fit-macro-tile {
+    animation: fit-rise 420ms cubic-bezier(.22, 1, .36, 1) calc(var(--macro-index, 0) * 75ms + 180ms) backwards;
+  }
+  .fit-energy-macros > .fit-macro-tile:nth-child(2) { --macro-index: 1; }
+  .fit-energy-macros > .fit-macro-tile:nth-child(3) { --macro-index: 2; }
+
+  /* Vòng tiến độ của 3 nhiệm vụ chăm cây vẽ nét lần lượt khi vào Hôm nay */
+  .habit-tree-tasks > li:nth-child(2) { --task-index: 1; }
+  .habit-tree-tasks > li:nth-child(3) { --task-index: 2; }
+  .habit-tree-tasks > li {
+    animation: fit-row-in 380ms cubic-bezier(.22, 1, .36, 1) calc(var(--task-index, 0) * 70ms + 160ms) backwards;
+  }
+  .habit-tree-ring .habit-tree-arc {
+    animation: fit-energy-progress 840ms cubic-bezier(.22, 1, .36, 1) calc(var(--task-index, 0) * 95ms + 220ms) backwards;
+  }
+
+  /* Thanh chấm tiến độ tuần kéo dài lần lượt */
+  .fit-workout-week-dots > span {
+    transform-origin: left center;
+    animation: fit-bar-grow 500ms cubic-bezier(.22, 1, .36, 1) calc(var(--dot-index, 0) * 60ms + 220ms) backwards;
+  }
+  .fit-workout-week-dots > span:nth-child(2) { --dot-index: 1; }
+  .fit-workout-week-dots > span:nth-child(3) { --dot-index: 2; }
+  .fit-workout-week-dots > span:nth-child(4) { --dot-index: 3; }
+  .fit-workout-week-dots > span:nth-child(5) { --dot-index: 4; }
+  .fit-workout-week-dots > span:nth-child(6) { --dot-index: 5; }
+  .fit-workout-week-dots > span:nth-child(n + 7) { --dot-index: 6; }
+
+  /* nnkienn: 5. Ly nước rót đầy lần lượt cả ở Hôm nay lẫn Nhật ký */
+  .fit-water-glasses > * {
+    animation: fit-glass-pop 420ms cubic-bezier(.22, 1, .36, 1) calc(min(var(--glass-index, 0), 7) * 45ms + 140ms) backwards;
+    transition: scale var(--dur-micro) var(--ease-out);
+  }
+  .dashboard-glass-row > span {
+    animation: fit-glass-fill 700ms var(--ease-out) calc(var(--glass-index, 0) * 50ms) backwards;
+    transition: --glass-fill 600ms var(--ease-out);
+  }
+  :is(.dashboard-glass-row, .fit-water-glasses) > :nth-child(2) { --glass-index: 1; }
+  :is(.dashboard-glass-row, .fit-water-glasses) > :nth-child(3) { --glass-index: 2; }
+  :is(.dashboard-glass-row, .fit-water-glasses) > :nth-child(4) { --glass-index: 3; }
+  :is(.dashboard-glass-row, .fit-water-glasses) > :nth-child(5) { --glass-index: 4; }
+  :is(.dashboard-glass-row, .fit-water-glasses) > :nth-child(6) { --glass-index: 5; }
+  :is(.dashboard-glass-row, .fit-water-glasses) > :nth-child(7) { --glass-index: 6; }
+  :is(.dashboard-glass-row, .fit-water-glasses) > :nth-child(n + 8) { --glass-index: 7; }
+
+  /* nnkienn: 6. Hộp thoại và bảng trượt mở lên mượt kèm nền mờ hiện dần */
+  .fit-weight-dialog[open],
+  .fit-coach-dialog[open] {
+    animation: fit-dialog-in 260ms cubic-bezier(.22, 1, .36, 1) backwards;
+  }
+  .fit-quick-sheet[open] {
+    animation: fit-sheet-in 240ms cubic-bezier(.22, 1, .36, 1) backwards;
+  }
+  :is(.fit-weight-dialog, .fit-coach-dialog, .fit-quick-sheet)[open]::backdrop {
+    animation: fit-backdrop-in 200ms ease-out backwards;
+  }
 
   /* nnkienn: biểu tượng tab vừa chọn nảy lên, viên nền giãn ra từ giữa */
-  .fit-app-nav > a[aria-current] > .fit-icon { animation: fit-tab-pop 520ms var(--ease-out) both; }
-  .fit-app-nav > a[aria-current]::before { animation: fit-pill 360ms var(--ease-out) both; }
+  .fit-app-nav > a[aria-current] > .fit-icon { animation: fit-tab-pop 520ms var(--ease-out) backwards; }
+  .fit-app-nav > a[aria-current]::before { animation: fit-pill 360ms var(--ease-out) backwards; }
   /* nnkienn: nút + xoay thành dấu × khi bảng ghi nhanh đang mở */
   .fit-nav-plus .fit-icon { transition: rotate var(--dur-medium) var(--ease-out); }
   .app-shell-nav:has(.fit-quick-sheet[open]) .fit-nav-plus .fit-icon { rotate: 135deg; }
 
   /* nnkienn: các dòng trong bảng ghi nhanh trượt lên lần lượt, ô màu nảy nhẹ */
-  .fit-quick-sheet[open] > :is(.fit-quick-action, .fit-quick-capture) { animation: fit-rise 320ms var(--ease-out) calc(var(--stagger, 0) * 45ms + 60ms) both; }
-  .fit-quick-sheet[open] :is(.fit-quick-action > span, .fit-quick-capture label > span) { animation: fit-badge-pop 480ms var(--ease-out) calc(var(--stagger, 0) * 45ms + 100ms) both; }
+  .fit-quick-sheet[open] > :is(.fit-quick-action, .fit-quick-capture) { animation: fit-rise 320ms var(--ease-out) calc(var(--stagger, 0) * 45ms + 60ms) backwards; }
+  .fit-quick-sheet[open] :is(.fit-quick-action > span, .fit-quick-capture label > span) { animation: fit-badge-pop 480ms var(--ease-out) calc(var(--stagger, 0) * 45ms + 100ms) backwards; }
   .fit-quick-sheet > :nth-child(4) { --stagger: 1; }
   .fit-quick-sheet > :nth-child(5) { --stagger: 2; }
   .fit-quick-sheet > :nth-child(6) { --stagger: 3; }
   .fit-quick-sheet > :nth-child(7) { --stagger: 4; }
 
-  /* nnkienn: thẻ và ngày bấm được nhấc nhẹ khi rê chuột, lún khi nhấn */
+  /* nnkienn: 7. Phản hồi chạm/rê chuột gọn gàng cho nút và thẻ tương tác */
   @media (hover: hover) {
-    :is(.fit-nutrition-days button, .fit-quick-action > span) { transition: translate var(--dur-short) var(--ease-out); }
-    .fit-nutrition-days button:not([aria-pressed="true"]):hover { translate: 0 -2px; }
+    :is(.fit-nutrition-days button, .fit-quick-action > span, .fit-plan-row, .fit-workout-exercise, .dashboard-progress-link, .fit-plan-day) {
+      transition: translate var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out), background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .fit-nutrition-days button:not([aria-pressed="true"]):hover,
+    .fit-plan-day:not([aria-pressed="true"]):hover { translate: 0 -2px; }
     .fit-quick-action:hover > span { translate: 0 -2px; }
+    :is(.dashboard-progress-link, .fit-plan-row:is(a), .fit-workout-exercise):hover { translate: 0 -2px; }
   }
-  .fit-nutrition-days button { transition: scale var(--dur-micro) var(--ease-out); }
-  .fit-nutrition-days button:active { scale: .96; }
-  .fit-nutrition-days [aria-pressed="true"] { animation: fit-badge-pop 420ms var(--ease-out); }
-
-  /* nnkienn: ly nước rót đầy từ đáy khi mở màn và khi thêm nước */
-  .dashboard-glass-row > span { animation: fit-glass-fill 700ms var(--ease-out) calc(var(--glass-index, 0) * 50ms) both; transition: --glass-fill 600ms var(--ease-out); }
-  .dashboard-glass-row > :nth-child(2) { --glass-index: 1; }
-  .dashboard-glass-row > :nth-child(3) { --glass-index: 2; }
-  .dashboard-glass-row > :nth-child(4) { --glass-index: 3; }
-  .dashboard-glass-row > :nth-child(5) { --glass-index: 4; }
-  .dashboard-glass-row > :nth-child(6) { --glass-index: 5; }
-  .dashboard-glass-row > :nth-child(n + 7) { --glass-index: 6; }
+  :is(.button, .secondary, .fit-nutrition-days button, .fit-plan-day) {
+    transition: scale var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+  }
+  :is(.button, .secondary, .fit-nutrition-days button, .fit-plan-day):not(:disabled):active { scale: .975; }
+  .fit-nutrition-days [aria-pressed="true"],
+  .fit-plan-day[aria-pressed="true"] { animation: fit-badge-pop 400ms var(--ease-out); }
 
   /* nnkienn: dấu tích của việc đã xong bật ra thay vì hiện tức thì */
-  .habit-tree-ring[data-done] > .fit-icon { animation: fit-check-pop 480ms var(--ease-out) both; }
-  .wizard-choice-indicator .fit-icon { animation: fit-check-pop 360ms var(--ease-out) both; }
+  .habit-tree-ring[data-done] > .fit-icon { animation: fit-check-pop 480ms var(--ease-out) 260ms backwards; }
+  .wizard-choice-indicator .fit-icon { animation: fit-check-pop 360ms var(--ease-out) backwards; }
 
   /* nnkienn: linh vật ở đầu màn Tập luyện vẫy chào một lần */
-  .fit-workout-mascot { transform-origin: 50% 90%; animation: fit-wave 1.4s ease-in-out 400ms both; }
+  .fit-workout-mascot { transform-origin: 50% 90%; animation: fit-wave 1.4s ease-in-out 400ms backwards; }
 
-  /* nnkienn: chế độ Đơn giản chỉ hiện dần, không nảy, không xoay */
-  .simple-mode :is(.fit-icon, .fit-workout-mascot, .fit-nutrition-days button, .wizard-choice-indicator *) { animation: none; }
+  /* nnkienn: chế độ Đơn giản giữ yên tĩnh, không nảy, không xoay, không dịch chuyển mạnh */
+  .simple-mode :is(.fit-icon, .fit-workout-mascot, .fit-nutrition-days button, .wizard-choice-indicator *, h1, .fit-plan-day, .habit-tree-tasks > li) { animation: none; }
 }
 
-@keyframes fit-rise { from { opacity: 0; translate: 0 12px; filter: blur(4px); } }
+@keyframes fit-rise { from { opacity: 0; translate: 0 14px; } }
+@keyframes fit-text-rise { from { opacity: 0; translate: 0 10px; } }
+@keyframes fit-heading-reveal {
+  from { opacity: 0; translate: 0 14px; clip-path: inset(0 0 22% 0); }
+  to { opacity: 1; translate: 0 0; clip-path: inset(0 0 0 0); }
+}
+@keyframes fit-row-in { from { opacity: 0; translate: 0 8px; } }
+@keyframes fit-media-enter { from { opacity: 0; scale: .965; translate: 0 14px; } }
+@keyframes fit-bar-grow { from { opacity: 0; transform: scaleX(0); } }
+@keyframes fit-glass-pop { from { opacity: 0; scale: .84; translate: 0 6px; } }
+@keyframes fit-dialog-in { from { opacity: 0; scale: .96; translate: 0 12px; } }
+@keyframes fit-sheet-in { from { opacity: 0; translate: 0 18px; } }
+@keyframes fit-backdrop-in { from { opacity: 0; } }
 @keyframes fit-tab-pop { 0% { scale: .7; translate: 0 3px; } 55% { scale: 1.14; translate: 0 -2px; } 100% { scale: 1; translate: 0 0; } }
 @keyframes fit-pill { from { opacity: 0; scale: .4 1; } }
-@keyframes fit-badge-pop { 0% { scale: .6; } 60% { scale: 1.08; } 100% { scale: 1; } }
+@keyframes fit-badge-pop { 0% { scale: .72; opacity: 0; } 60% { scale: 1.06; opacity: 1; } 100% { scale: 1; opacity: 1; } }
 @keyframes fit-check-pop { 0% { scale: .3; opacity: 0; rotate: -20deg; } 60% { scale: 1.18; opacity: 1; rotate: 6deg; } 100% { scale: 1; rotate: 0deg; } }
 @keyframes fit-glass-fill { from { --glass-fill: 0; } }
 @keyframes fit-wave { 0%, 100% { rotate: 0deg; } 20% { rotate: -8deg; } 40% { rotate: 7deg; } 60% { rotate: -5deg; } 80% { rotate: 3deg; } }

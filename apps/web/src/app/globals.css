@@ -587,13 +587,13 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
   .landing-nav { display: none; }
   .landing-menu { display: block; }
   .landing-menu summary {
-    display: flex; list-style: none; align-items: center; gap: .5rem; min-height: 44px; padding: .375rem .625rem;
+    position: relative; display: flex; list-style: none; align-items: center; gap: .5rem; min-height: 44px; padding: .375rem .625rem;
     border: 1px solid var(--fit-border); border-radius: 10px; font-size: .875rem; font-weight: 600;
   }
   .landing-menu summary svg { color: var(--fit-primaryStrong); flex: none; }
   .landing-menu[open] summary { background: var(--fit-soft); }
   .landing-menu nav {
-    position: absolute; top: calc(100% + 8px); inset-inline-end: 0; width: min(19rem, 100%); display: grid;
+    position: absolute; top: calc(100% + 8px); inset-inline-end: 0; z-index: 20; width: min(19rem, 100%); display: grid;
     padding: .375rem .75rem; background: var(--fit-surface); border: 1px solid var(--fit-surfaceBorder);
     border-radius: var(--radius-field); box-shadow: var(--shadow-card);
   }
@@ -609,14 +609,17 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
   .nutrition-media { width: min(100%, 33rem); justify-self: center; }
   .landing-footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/* nnkienn: thu gọn nhãn nút Vào ứng dụng trước khi thanh đầu bị chật với nút Menu trên màn nhỏ */
+@media (max-width: 680px) {
+  .landing-login { min-width: 44px; justify-content: center; padding: 0; }
+  .landing-login svg { display: block; width: 18px; height: 18px; }
+  .landing-login span { display: none; }
+}
 @media (max-width: 620px) {
   .landing-menu summary { min-width: 44px; justify-content: center; }
   .landing-menu-label { position: absolute; inset: 0 auto auto 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (max-width: 520px) {
-  .landing-login { min-width: 44px; justify-content: center; padding: 0; }
-  .landing-login svg { display: block; width: 18px; height: 18px; }
-  .landing-login span { display: none; }
   .header-dropdown > summary { gap: .25rem; padding-inline: .375rem; }
   .header-language-icon { display: none; }
   .store-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -802,8 +805,9 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
 .app-shell .bar .secondary { text-align: center; }
 .app-skip { position: absolute; z-index: 11; inset-block-start: .75rem; inset-inline-start: 1rem; background: var(--fit-surface); padding: .65rem 1rem; border-radius: .55rem; }
 .app-skip:not(:focus) { clip-path: inset(50%); }
-.app-shell :is(h1, legend)[tabindex="-1"]:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
-.app-shell :is(h1, legend)[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
+/* nnkienn: tiêu đề focus tự động khi đổi màn vẫn hỗ trợ screen reader nhưng không vẽ khung 3px */
+.app-shell :is(h1, legend)[tabindex="-1"]:focus,
+.app-shell :is(h1, legend)[tabindex="-1"]:focus-visible { outline: none; }
 
 /* nnkienn: tiến độ thiết lập và sân tập đồng hành của Fit */
 .plan-setup {
@@ -892,10 +896,12 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
   display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .4rem .55rem; overflow: clip; padding: 0 .75rem .55rem;
   align-items: start; background: var(--fit-surface);
 }
+/* nnkienn: cho phép bấm xuyên hình minh họa để chọn thẻ mục tiêu */
 .app-shell:not(.simple-mode) .wizard-goal-art {
   position: relative; display: block; grid-column: 1 / -1; margin-inline: -.75rem; height: clamp(88px, 12vw, 128px);
+  pointer-events: none;
 }
-.wizard-goal-art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wizard-goal-art svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .coach-choice[data-custom] { min-height: 62px; background: var(--fit-surface); }
 .coach-choice:has(:checked) { border-color: var(--fit-primary); background: var(--fit-accent); box-shadow: inset 0 0 0 1px var(--fit-primary); }
 .coach-choices:has([name="goal"]) .coach-choice[data-custom] { grid-column: 1 / -1; }
@@ -1160,7 +1166,7 @@ form .check { display: inline-flex; align-items: center; gap: .5rem; min-height:
 .fit-energy-main dt { grid-row: 2; }
 .fit-energy-main[data-goal="true"] dt { justify-self: center; max-inline-size: 88%; font-size: .8125rem; line-height: 1.2; text-wrap: balance; }
 .fit-energy-main dd { overflow-wrap: anywhere; }
-.fit-energy-ring { position: absolute; inset: 0; width: 100%; transform: rotate(-90deg); fill: none; stroke-width: 14; }
+.fit-energy-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); fill: none; stroke-width: 14; }
 .fit-energy-track { stroke: var(--fit-accent); }
 .fit-energy-fill { stroke-linecap: round; }
 .fit-energy-from { stop-color: var(--fit-primaryBright); }
@@ -1241,9 +1247,16 @@ span.fit-metric-meter::after {
 .fit-energy-skeleton > span:nth-child(2) { grid-column: 1 / -1; min-height: 7rem; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .fit-energy-fill { animation: fit-energy-progress var(--dur-progress) var(--ease-out); transition: stroke-dashoffset var(--dur-progress) var(--ease-out); }
-  span.fit-metric-meter::after { animation: fit-macro-progress var(--dur-progress) var(--ease-out); transition: transform var(--dur-progress) var(--ease-out); }
-  :is(.dashboard-progress-link, .fit-quick-action) { transition: scale var(--dur-micro) var(--ease-out); }
+  /* nnkienn: dùng backwards để khi vẽ xong trả về inline style, cập nhật bữa/nước vẫn chuyển mượt */
+  .fit-energy-fill {
+    animation: fit-energy-progress 920ms cubic-bezier(.22, 1, .36, 1) 180ms backwards;
+    transition: stroke-dashoffset var(--dur-progress) var(--ease-out);
+  }
+  span.fit-metric-meter::after {
+    animation: fit-macro-progress 780ms cubic-bezier(.22, 1, .36, 1) calc(240ms + var(--macro-index, 0) * 85ms) backwards;
+    transition: transform var(--dur-progress) var(--ease-out);
+  }
+  :is(.dashboard-progress-link, .fit-quick-action) { transition: scale var(--dur-micro) var(--ease-out), translate var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out); }
   :is(.dashboard-progress-link, .fit-quick-action):active { scale: .985; }
 }
 @keyframes fit-energy-progress { from { stroke-dashoffset: 1; } }
@@ -1490,11 +1503,17 @@ span.fit-metric-meter::after {
   .fit-setting-row:is(a,button):hover { background: var(--fit-soft); }
   .fit-app-settings:hover, .fit-app-nav :is(a:not([aria-current]), button:not(.fit-nav-plus)):hover { background: var(--fit-soft); }
 }
-@media (min-width: 60rem) and (hover: hover) {
+@media (min-width: 48rem) and (hover: hover) {
   .fit-app-nav > .fit-nav-plus:hover { background: var(--fit-primaryStrong); }
 }
-/* nnkienn: trên điện thoại thanh tab nổi dành riêng chỗ cuộn và vùng an toàn */
-@media (width < 60rem) {
+/* nnkienn: tablet dọc (48rem–60rem) dùng thanh điều hướng trên đầu gọn để không đè nội dung dưới đáy */
+@media (48rem <= width < 60rem) {
+  .app-shell-nav .bar { column-gap: .75rem; }
+  .fit-app-nav a, .fit-app-nav > button { padding: .48rem .55rem; font-size: .84rem; }
+  .fit-app-nav > .fit-nav-plus { margin-inline-start: .25rem; padding-inline: .7rem .85rem; }
+}
+/* nnkienn: chỉ điện thoại (< 48rem) mới dùng thanh tab nổi đáy, dành riêng chỗ cuộn và vùng an toàn */
+@media (width < 48rem) {
   .app-shell-nav {
     --fit-tab-bottom: max(14px, env(safe-area-inset-bottom));
     --fit-tab-clearance: calc(80px + var(--fit-tab-bottom));
@@ -1577,10 +1596,8 @@ span.fit-metric-meter::after {
   .fit-coach-fab { transition: translate .18s ease-out; }
   .fit-coach-fab:hover { translate: 0 -3px; }
 }
-/* nnkienn: máy tính: Ghi nhanh là menu thả xuống dưới header, không phải bảng trượt từ đáy; tab AI nhường cho linh vật nổi */
-@media (min-width: 60rem) {
-  .fit-app-nav > .fit-nav-coach { display: none; }
-  .fit-coach-fab { display: grid; }
+/* nnkienn: từ tablet dọc (48rem) trở lên Ghi nhanh là menu thả dưới header; linh vật nổi chỉ hiện từ 82.5rem khi đủ lề phải không đè nút */
+@media (min-width: 48rem) {
   .fit-quick-sheet {
     inset: calc(env(safe-area-inset-top) + 4.6rem) calc((100% - min(1120px, 100% - 2rem)) / 2 + 44px + clamp(1.1rem, 2.8vw, 2.5rem)) auto auto;
     width: 19rem; margin: 0; padding: .45rem; border-color: var(--fit-border); border-radius: 18px;
@@ -1592,6 +1609,10 @@ span.fit-metric-meter::after {
   .fit-quick-action, .fit-quick-capture label { min-height: 48px; gap: .7rem; padding: .35rem .55rem; border-radius: 12px; font-size: .92rem; }
   .fit-quick-action > span, .fit-quick-capture label > span { width: 34px; height: 34px; }
   .fit-quick-sheet svg { width: 18px; height: 18px; }
+}
+@media (min-width: 82.5rem) {
+  .fit-app-nav > .fit-nav-coach { display: none; }
+  .fit-coach-fab { display: grid; }
 }
 @media (max-width: 700px) {
   /* nnkienn: giữ đủ chỗ cho thẻ Vườn nhỏ và tôn trọng vùng an toàn */

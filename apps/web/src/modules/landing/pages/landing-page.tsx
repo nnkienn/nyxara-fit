@@ -50,9 +50,12 @@ export default function LandingPage({ locale }: { locale: Locale }) {
         </ol>
         <Link href={guide} className="landing-text-link">{copy.guide}</Link>
       </div>
+      {/* nnkienn: dùng ảnh minh họa lộ trình đúng ngôn ngữ đang xem */}
       <div className="workout-preview">
-        <Image className="landing-screenshot" src="/images/product-week.webp" alt={copy.screenshots.week}
-          width={780} height={1688} sizes="(max-width: 400px) 76vw, 300px" />
+        <Image className="landing-screenshot"
+          src={locale === "en" ? "/images/product-week-en.webp" : "/images/product-week.webp"}
+          alt={copy.screenshots.week}
+          width={780} height={locale === "en" ? 1387 : 1688} sizes="(max-width: 400px) 76vw, 300px" />
       </div>
     </section>
 
@@ -60,8 +63,11 @@ export default function LandingPage({ locale }: { locale: Locale }) {
       <div className="nutrition-media">
         <Image className="nutrition-bowl" src="/images/nyxara-fit-nutrition-bowl.webp" alt={nutrition.bowlPhoto}
           width={1200} height={1200} sizes="(max-width: 520px) 48vw, (max-width: 900px) 310px, (max-width: 1234px) 27vw, 320px" />
-        <Image className="landing-screenshot" src="/images/product-journal.webp" alt={copy.screenshots.journal}
-          width={780} height={1688} sizes="(max-width: 520px) 44vw, (max-width: 900px) 220px, (max-width: 1234px) 18vw, 220px" />
+        {/* nnkienn: dùng ảnh nhật ký dinh dưỡng đúng ngôn ngữ đang xem */}
+        <Image className="landing-screenshot"
+          src={locale === "en" ? "/images/product-journal-en.webp" : "/images/product-journal.webp"}
+          alt={copy.screenshots.journal}
+          width={780} height={locale === "en" ? 1387 : 1688} sizes="(max-width: 520px) 44vw, (max-width: 900px) 220px, (max-width: 1234px) 18vw, 220px" />
       </div>
       <div className="landing-section-copy">
         <h2 id="nutrition-title" className="landing-section-title">{nutrition.title}</h2>
