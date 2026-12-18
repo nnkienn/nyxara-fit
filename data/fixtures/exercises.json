@@ -1,7 +1,7 @@
 [
   {
     "group": "gym",
-    "met": 5.0,
+    "met": 5,
     "met_code": "02052",
     "exercise": {
       "id": "front-squat",
@@ -19,15 +19,16 @@
       },
       "settings": [
         "gym"
-      ]
+      ],
+      "name_en": "Front squat"
     },
     "guide": {
       "steps": [
-        "Đặt tạ lên phía trước vai trên giá và đứng chắc hai chân.",
-        "Hạ người có kiểm soát trong biên độ thoải mái, giữ gối cùng hướng ngón chân.",
-        "Đứng lên, giữ tạ cân bằng rồi đưa về giá chắc chắn."
+        "Chuẩn bị: đặt thanh tạ lên phần trước vai trên giá, nâng cao hai khuỷu tay song song sàn và đứng chân rộng hơn vai một chút.",
+        "Hạ người (hít vào · 2 giây): gồng bụng giữ ngực dựng thẳng, đưa hông ra sau và hạ sâu tới tầm đùi gần song song sàn, gối mở theo hướng mũi chân.",
+        "Đứng lên (thở ra · 1 giây): đạp đều cả bàn chân xuống sàn, giữ khuỷu tay cao khi đứng thẳng rồi đặt tạ chắc chắn lại lên giá."
       ],
-      "common_mistake": "Khuỷu tay hạ thấp làm thân đổ ra trước.",
+      "common_mistake": "Khuỷu tay hạ thấp làm thanh tạ trượt về trước và thân trên đổ gù.",
       "image_url": "/exercise-images/front-squat.webp",
       "image_credit": {
         "author": "Everkinetic",
@@ -35,7 +36,13 @@
         "license_url": "https://creativecommons.org/licenses/by-sa/3.0/deed.en"
       },
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: rest the barbell across the front of your shoulders on the rack, lift your elbows parallel to the floor, and stand just wider than shoulder width.",
+        "Lower (inhale · 2s): brace your core, keep your chest tall, sit your hips back to near parallel, and track your knees over your toes.",
+        "Stand (exhale · 1s): drive evenly through your whole feet keeping elbows high, then rack the bar securely."
+      ],
+      "common_mistake_en": "Letting your elbows drop, causing the bar to roll forward and your upper back to round."
     }
   },
   {
@@ -58,15 +65,16 @@
       },
       "settings": [
         "gym"
-      ]
+      ],
+      "name_en": "Barbell reverse lunge"
     },
     "guide": {
       "steps": [
-        "Đặt tạ chắc trên phần trên lưng, đứng vững.",
-        "Bước một chân ra sau và hạ người chậm trong tầm thoải mái.",
-        "Ấn bàn chân trước để trở về rồi đổi bên."
+        "Chuẩn bị: đặt thanh tạ chắc lên phần cơ cầu vai sau, giữ ngực mở và đứng vững hai chân rộng bằng hông.",
+        "Hạ người (hít vào): bước một chân dài vừa phải ra sau, hạ gối sau chậm gần chạm sàn trong khi cẳng chân trước giữ gần thẳng đứng.",
+        "Đứng lên (thở ra): đạp mạnh bàn chân trước để kéo chân sau về vị trí ban đầu, cảm nhận đùi trước và mông chân trước rồi đổi bên."
       ],
-      "common_mistake": "Gối chân trước đổ vào trong khi đứng lên.",
+      "common_mistake": "Bước hai chân trên cùng một đường thẳng gây chao đảo hoặc để gối chân trước đổ vào trong.",
       "image_url": "/exercise-images/step-back-lunge.webp",
       "image_credit": {
         "author": "hans",
@@ -74,7 +82,13 @@
         "license_url": "https://creativecommons.org/licenses/by-sa/4.0/deed.en"
       },
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: rest the barbell securely across your upper back, open your chest, and stand hip-width apart.",
+        "Lower (inhale): step one foot back comfortably and lower your back knee toward the floor while keeping your front shin upright.",
+        "Stand (exhale): press through your front foot to bring the back foot home, feeling your front quad and glute, then switch sides."
+      ],
+      "common_mistake_en": "Stepping on a tightrope line (losing balance) or letting the front knee cave inward."
     }
   },
   {
@@ -96,15 +110,16 @@
       },
       "settings": [
         "gym"
-      ]
+      ],
+      "name_en": "Leg press"
     },
     "guide": {
       "steps": [
-        "Tựa lưng vào đệm, đặt cả hai bàn chân chắc trên bàn đạp.",
-        "Nhả chốt theo hướng dẫn của máy rồi hạ có kiểm soát.",
-        "Đẩy trở lên, đặt chốt an toàn trước khi rời máy."
+        "Chuẩn bị: ngồi áp phẳng lưng và hông sát đệm máy, đặt hai bàn chân rộng bằng vai ở giữa bàn đạp, mở chốt an toàn.",
+        "Hạ tạ (hít vào · 2 giây): gập gối hạ bàn đạp chậm về phía ngực tới khi gối gập khoảng 90 độ, giữ mông không nhấc khỏi ghế.",
+        "Đẩy lên (thở ra · 1 giây): đạp đều cả lòng bàn chân đẩy bàn đạp lên gần thẳng gối (không khoá cứng khớp), khoá chốt chắc trước khi rời máy."
       ],
-      "common_mistake": "Đẩy tới mức khóa cứng gối.",
+      "common_mistake": "Đẩy thẳng khóa cứng khớp gối hoặc hạ quá sâu khiến lưng dưới cuộn nhấc khỏi đệm.",
       "image_url": "/exercise-images/leg-press.webp",
       "image_credit": {
         "author": "Everkinetic",
@@ -112,7 +127,13 @@
         "license_url": "https://creativecommons.org/licenses/by-sa/3.0/deed.en"
       },
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: sit with your back and hips flat against the pad, place both feet shoulder-width in the middle of the sled, and release the safety catches.",
+        "Lower (inhale · 2s): bend your knees smoothly to about 90 degrees while keeping your lower back and glutes pressed into the seat.",
+        "Press (exhale · 1s): drive evenly through your feet to just shy of locking your knees, and lock the safety catches before exiting."
+      ],
+      "common_mistake_en": "Locking out your knees hard at the top or lowering so deep your lower back lifts off the pad."
     }
   },
   {
@@ -134,15 +155,16 @@
       },
       "settings": [
         "gym"
-      ]
+      ],
+      "name_en": "Dumbbell lunge"
     },
     "guide": {
       "steps": [
-        "Giữ tạ hai bên, đứng trên mặt sàn ổn định.",
-        "Bước tới và chùng hai chân trong biên độ thoải mái.",
-        "Đứng lên có kiểm soát rồi đổi chân."
+        "Chuẩn bị: hai tay cầm tạ tay buông sát hai bên đùi, mở ngực, giữ vai hạ thấp và mắt nhìn thẳng.",
+        "Hạ người (hít vào): bước một chân về trước đủ rộng, hạ gối sau chậm gần chạm sàn sao cho cả hai gối gập khoảng 90 độ.",
+        "Đứng lên (thở ra): đạp chắc bàn chân trước đẩy người trở về thế đứng thẳng, cảm nhận đùi và mông rồi luân phiên đổi chân."
       ],
-      "common_mistake": "Bước quá hẹp khiến mất thăng bằng.",
+      "common_mistake": "Bước quá ngắn khiến gót chân trước nhấc khỏi sàn hoặc đổ thân người chúi về trước.",
       "image_url": "/exercise-images/dumbbell-lunge.webp",
       "image_credit": {
         "author": "Everkinetic",
@@ -150,12 +172,18 @@
         "license_url": "https://creativecommons.org/licenses/by-sa/3.0/deed.en"
       },
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: hold a dumbbell in each hand at your sides, keep your chest tall, shoulders down, and gaze forward.",
+        "Lower (inhale): take a controlled step forward and lower your back knee toward the floor until both knees bend near 90 degrees.",
+        "Stand (exhale): push firmly through your front foot to return to standing, feeling your quads and glutes, then switch legs."
+      ],
+      "common_mistake_en": "Taking too short a step so the front heel lifts, or leaning your torso far forward."
     }
   },
   {
     "group": "gym",
-    "met": 5.0,
+    "met": 5,
     "met_code": "02052",
     "exercise": {
       "id": "rack-deadlift",
@@ -173,15 +201,16 @@
       },
       "settings": [
         "gym"
-      ]
+      ],
+      "name_en": "Rack pull"
     },
     "guide": {
       "steps": [
-        "Đặt thanh tạ chắc trên hai thanh đỡ đồng độ cao.",
-        "Đưa hông ra sau, nắm thanh và giữ thanh gần người.",
-        "Đứng lên bằng chuyển động hông rồi đặt thanh lại lên giá chậm rãi."
+        "Chuẩn bị: đặt thanh tạ trên hai thanh đỡ ngang dưới gối, đứng sát thanh tạ, đẩy hông ra sau và nắm chắc thanh rộng hơn vai một chút.",
+        "Kéo lên (thở ra): gồng chặt bụng giữ lưng phẳng, đạp sàn và đẩy hông về trước để đứng thẳng, kéo thanh tạ trượt sát đùi.",
+        "Hạ tạ (hít vào · 2 giây): đẩy hông ra sau trước để hạ thanh tạ chậm về hai thanh đỡ, cảm nhận mông và đùi sau."
       ],
-      "common_mistake": "Giật thanh khỏi giá hoặc ngả lưng khi đứng.",
+      "common_mistake": "Giật mạnh thanh tạ làm cong lưng dưới hoặc ngả hẳn lưng ra sau khi đứng lên.",
       "image_url": "/exercise-images/rack-deadlift.webp",
       "image_credit": {
         "author": "Everkinetic",
@@ -189,7 +218,13 @@
         "license_url": "https://creativecommons.org/licenses/by-sa/3.0/deed.en"
       },
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: set the barbell on safety pins just below knee height, stand close to the bar, hinge your hips back, and grip just outside your legs.",
+        "Lift (exhale): brace your core with a flat back, push the floor away, and drive your hips forward as the bar glides along your thighs.",
+        "Lower (inhale · 2s): push your hips back first to lower the bar smoothly onto the pins, feeling your glutes and hamstrings."
+      ],
+      "common_mistake_en": "Jerking the bar off the pins with a rounded lower back or leaning far backward at the top."
     }
   },
   {
@@ -212,15 +247,16 @@
       },
       "settings": [
         "gym"
-      ]
+      ],
+      "name_en": "Barbell good morning"
     },
     "guide": {
       "steps": [
-        "Đứng hai chân vững, đặt tạ chắc trên phần trên lưng.",
-        "Hơi chùng gối và đưa hông ra sau trong tầm thoải mái.",
-        "Đưa hông về vị trí đứng có kiểm soát."
+        "Chuẩn bị: đặt thanh tạ nhẹ chắc lên phần cơ cầu vai sau, đứng chân rộng bằng hông và hơi chùng nhẹ đầu gối.",
+        "Gập hông (hít vào · 2 giây): giữ lưng phẳng và góc gối cố định, đẩy hông thẳng ra sau tới khi thân nghiêng gần song song sàn và thấy đùi sau căng vừa.",
+        "Đứng lên (thở ra · 1 giây): siết mông đẩy hông tiến về trước để dựng thẳng người trở lại."
       ],
-      "common_mistake": "Cố cúi sâu đến mức lưng cong.",
+      "common_mistake": "Cố cúi sâu quá độ dẻo của đùi sau làm lưng dưới cong tròn.",
       "image_url": "/exercise-images/good-morning.webp",
       "image_credit": {
         "author": "Everkinetic",
@@ -228,7 +264,13 @@
         "license_url": "https://creativecommons.org/licenses/by-sa/3.0/deed.en"
       },
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: rest a light barbell securely across your upper back, stand hip-width apart, and keep a slight bend in your knees.",
+        "Hinge (inhale · 2s): keep your spine flat and knee angle fixed as you push your hips straight back until you feel a comfortable hamstring stretch.",
+        "Stand (exhale · 1s): squeeze your glutes and drive your hips forward to return upright."
+      ],
+      "common_mistake_en": "Bending past your hamstring mobility and rounding your lower back."
     }
   },
   {
@@ -250,15 +292,16 @@
       },
       "settings": [
         "gym"
-      ]
+      ],
+      "name_en": "Back extension"
     },
     "guide": {
       "steps": [
-        "Chỉnh đệm tựa dưới hông và cố định chân theo hướng dẫn của ghế.",
-        "Gập từ hông, tay để gần thân và giữ lưng ổn định.",
-        "Trở về đến khi thân thẳng hàng với chân."
+        "Chuẩn bị: chỉnh đệm tì nằm ngay dưới nếp gập hông, cố định chắc cổ chân và khoanh tay trước ngực.",
+        "Hạ thân (hít vào · 2 giây): gập chậm từ khớp hông đưa thân trên xuống thấp trong khi giữ lưng phẳng và cổ thẳng trục.",
+        "Nâng lên (thở ra · 1 giây): siết cơ mông và lưng dưới nâng thân lên vừa thẳng hàng với chân, dừng 1 giây rồi lặp lại."
       ],
-      "common_mistake": "Ngửa thân qua đường thẳng của chân.",
+      "common_mistake": "Ưỡn ngửa thân vượt quá đường thẳng của chân gây ép mạnh vùng thắt lưng.",
       "image_url": "/exercise-images/back-extension.webp",
       "image_credit": {
         "author": "Everkinetic",
@@ -266,12 +309,18 @@
         "license_url": "https://creativecommons.org/licenses/by-sa/3.0/deed.en"
       },
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: adjust the pad just below your hip crease, secure your ankles, and cross your arms over your chest.",
+        "Lower (inhale · 2s): hinge smoothly from the hips to lower your torso while keeping your spine flat and neck neutral.",
+        "Raise (exhale · 1s): squeeze your glutes and lower back to lift until your body forms a straight line with your legs, pause 1s, and repeat."
+      ],
+      "common_mistake_en": "Hyperextending past a straight line, compressing your lower back."
     }
   },
   {
     "group": "gym",
-    "met": 5.0,
+    "met": 5,
     "met_code": "02052",
     "exercise": {
       "id": "dumbbell-rdl",
@@ -289,19 +338,26 @@
       "settings": [
         "gym",
         "home"
-      ]
+      ],
+      "name_en": "Dumbbell Romanian deadlift"
     },
     "guide": {
       "steps": [
-        "Đứng vững với tạ tay phía trước đùi và hơi chùng gối.",
-        "Đưa hông ra sau, hạ tạ sát chân trong tầm giữ lưng ổn định.",
-        "Đẩy bàn chân xuống sàn và trở về tư thế đứng."
+        "Chuẩn bị: đứng chân rộng bằng hông, cầm hai tạ tay sát trước đùi, vai kéo gọn ra sau và đầu gối hơi chùng mềm.",
+        "Hạ tạ (hít vào · 2 giây): đẩy hông thẳng ra sau, trượt hai tạ sát mặt trước đùi tới ngang dưới gối khi thấy đùi sau căng êm.",
+        "Đứng lên (thở ra · 1 giây): đạp gót và siết mông đẩy hông về trước để đứng thẳng, không nhún vai."
       ],
-      "common_mistake": "Hạ tạ bằng cách cuộn lưng thay vì gập hông.",
+      "common_mistake": "Để tạ trôi xa khỏi chân và gù lưng thay vì đẩy hông lùi ra sau.",
       "image_url": "/exercise-images/dumbbell-rdl.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: stand hip-width apart holding dumbbells in front of your thighs, pull shoulders back, and keep a soft bend in your knees.",
+        "Lower (inhale · 2s): push your hips straight back while sliding the dumbbells close to your legs until just below your knees with a gentle hamstring stretch.",
+        "Stand (exhale · 1s): drive through your heels and squeeze your glutes forward to stand tall without shrugging."
+      ],
+      "common_mistake_en": "Letting the dumbbells drift away from your legs and rounding your back instead of hinging at the hips."
     }
   },
   {
@@ -324,15 +380,16 @@
       },
       "settings": [
         "gym"
-      ]
+      ],
+      "name_en": "Dumbbell bench press"
     },
     "guide": {
       "steps": [
-        "Nằm vững trên ghế, đặt chân chắc và giữ tạ ngang ngực.",
-        "Đẩy tạ lên có kiểm soát, giữ cổ tay thẳng.",
-        "Hạ từng tạ về vị trí ban đầu trong tầm thoải mái."
+        "Chuẩn bị: nằm ngửa vững trên ghế phẳng, hai bàn chân đạp chắc sàn, giữ hai tạ tay ngang ngực với khuỷu tay mở góc khoảng 45 độ.",
+        "Đẩy lên (thở ra · 1 giây): giữ cổ tay thẳng và ép nhẹ bả vai xuống ghế, đẩy hai tạ thẳng lên phía trên ngực tới gần thẳng tay.",
+        "Hạ xuống (hít vào · 2 giây): hạ tạ chậm có kiểm soát về ngang ngực, cảm nhận cơ ngực giãn nhẹ rồi đẩy tiếp."
       ],
-      "common_mistake": "Để khuỷu tay xoè ngang hoàn toàn khi hạ.",
+      "common_mistake": "Mở choãi khuỷu tay ngang 90 độ với vai hoặc để cổ tay gập ngửa ra sau.",
       "image_url": "/exercise-images/dumbbell-bench.webp",
       "image_credit": {
         "author": "Everkinetic",
@@ -340,7 +397,13 @@
         "license_url": "https://creativecommons.org/licenses/by-sa/3.0/deed.en"
       },
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: lie flat on a bench with feet planted, hold dumbbells at chest level, and angle your elbows roughly 45 degrees from your torso.",
+        "Press (exhale · 1s): keep wrists straight and shoulder blades gently set against the bench as you press both dumbbells up over your chest.",
+        "Lower (inhale · 2s): lower with control back to chest level, feeling a mild chest stretch before the next rep."
+      ],
+      "common_mistake_en": "Flaring your elbows straight out to 90 degrees or letting your wrists bend backward."
     }
   },
   {
@@ -364,15 +427,16 @@
       },
       "settings": [
         "gym"
-      ]
+      ],
+      "name_en": "Barbell bench press"
     },
     "guide": {
       "steps": [
-        "Chỉnh giá và thanh đỡ an toàn, đặt chân chắc rồi nắm thanh.",
-        "Đưa thanh ra khỏi giá có kiểm soát, hạ tới tầm thoải mái trước ngực.",
-        "Đẩy thanh trở lên và đặt chắc lại hai móc giá."
+        "Chuẩn bị: chỉnh thanh đỡ an toàn, nằm ngửa sao cho mắt dưới thanh tạ, đạp chắc hai chân và nắm thanh rộng hơn vai một chút.",
+        "Hạ tạ (hít vào · 2 giây): nhấc tạ khỏi giá rồi hạ chậm về ngang giữa ngực, giữ khuỷu tay chếch khoảng 45 độ sát thân.",
+        "Đẩy lên (thở ra · 1 giây): đạp chân giữ thân vững, đẩy thanh tạ thẳng lên có kiểm soát và đặt chắc lại hai móc giá khi xong hiệp."
       ],
-      "common_mistake": "Nảy thanh trên ngực hoặc tập khi thiếu thanh đỡ phù hợp.",
+      "common_mistake": "Thả thanh nảy mạnh trên ngực, nhấc mông khỏi ghế hoặc tập nặng thiếu thanh đỡ an toàn.",
       "image_url": "/exercise-images/barbell-bench.webp",
       "image_credit": {
         "author": "Everkinetic",
@@ -380,7 +444,13 @@
         "license_url": "https://creativecommons.org/licenses/by-sa/3.0/deed.en"
       },
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: set safety bars, lie with eyes under the bar, plant your feet firmly, and grip just wider than shoulder width.",
+        "Lower (inhale · 2s): unrack smoothly and lower the bar with control to mid-chest with elbows angled about 45 degrees.",
+        "Press (exhale · 1s): stay grounded through your feet, press the bar straight up, and rerack securely onto both hooks when done."
+      ],
+      "common_mistake_en": "Bouncing the bar off your chest, lifting your hips off the bench, or lifting heavy without safety catches."
     }
   },
   {
@@ -403,15 +473,16 @@
       },
       "settings": [
         "gym"
-      ]
+      ],
+      "name_en": "Incline dumbbell press"
     },
     "guide": {
       "steps": [
-        "Chỉnh ghế dốc vừa phải, ngồi chắc rồi tựa lưng.",
-        "Đẩy tạ lên trên với cổ tay thẳng và bàn chân cố định.",
-        "Hạ tạ đều hai bên trong tầm kiểm soát."
+        "Chuẩn bị: chỉnh ghế dốc khoảng 30–45 độ, tựa lưng vững, đặt chân chắc sàn và giữ hai tạ ngang ngực trên.",
+        "Đẩy lên (thở ra · 1 giây): đẩy hai tạ đi lên theo trục thẳng phía trên ngực trên, giữ cổ tay thẳng và vai hạ thấp.",
+        "Hạ xuống (hít vào · 2 giây): hạ đều hai tạ chậm về ngang ngực trên, cảm nhận vùng ngực trên và vai trước."
       ],
-      "common_mistake": "Nhún vai lên sát tai khi đẩy.",
+      "common_mistake": "Nhún vai lên sát tai khi đẩy hoặc chỉnh ghế quá dốc biến thành bài đẩy vai.",
       "image_url": "/exercise-images/incline-dumbbell-press.webp",
       "image_credit": {
         "author": "Everkinetic",
@@ -419,7 +490,13 @@
         "license_url": "https://creativecommons.org/licenses/by-sa/3.0/deed.en"
       },
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: set the bench to 30–45 degrees, plant your feet, keep your back against the pad, and hold dumbbells at upper-chest height.",
+        "Press (exhale · 1s): press both dumbbells straight up over your upper chest with neutral wrists and relaxed shoulders.",
+        "Lower (inhale · 2s): lower evenly with control to upper-chest level, focusing on your upper chest and front shoulders."
+      ],
+      "common_mistake_en": "Shrugging your shoulders up toward your ears or setting the bench too steep."
     }
   },
   {
@@ -441,15 +518,16 @@
       },
       "settings": [
         "gym"
-      ]
+      ],
+      "name_en": "Machine shoulder press"
     },
     "guide": {
       "steps": [
-        "Chỉnh ghế để cầm tay nắm trong tư thế vai thoải mái.",
-        "Tựa lưng và đẩy tay nắm lên chậm.",
-        "Trở về đều, tránh để chồng tạ rơi."
+        "Chuẩn bị: chỉnh ghế sao cho tay nắm nằm ngang tầm vai, ngồi áp sát lưng vào tựa và đặt chân chắc trên sàn.",
+        "Đẩy lên (thở ra · 1 giây): đẩy tay nắm thẳng lên trên đầu tới gần thẳng tay mà không khóa cứng khuỷu tay.",
+        "Hạ xuống (hít vào · 2 giây): hạ chậm về ngang vai có kiểm soát, không để chồng tạ rơi đập mạnh."
       ],
-      "common_mistake": "Ưỡn lưng để đẩy nặng hơn.",
+      "common_mistake": "Ưỡn cong lưng dưới tách khỏi đệm ghế để cố đẩy mức tạ nặng.",
       "image_url": "/exercise-images/machine-shoulder-press.webp",
       "image_credit": {
         "author": "wger.de",
@@ -457,7 +535,13 @@
         "license_url": "https://creativecommons.org/licenses/by-sa/3.0/deed.en"
       },
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: adjust the seat so the handles sit at shoulder level, keep your back against the pad, and plant your feet.",
+        "Press (exhale · 1s): press the handles smoothly overhead until arms are nearly straight without locking the elbows.",
+        "Lower (inhale · 2s): lower steadily back to shoulder level without letting the weight stack slam."
+      ],
+      "common_mistake_en": "Arching your lower back away from the pad to push heavier weight."
     }
   },
   {
@@ -481,15 +565,16 @@
       "settings": [
         "gym",
         "home"
-      ]
+      ],
+      "name_en": "Seated dumbbell shoulder press"
     },
     "guide": {
       "steps": [
-        "Ngồi vững, đặt hai chân chắc và đưa tạ ngang vai.",
-        "Đẩy tạ lên theo đường thoải mái, giữ cổ ổn định.",
-        "Hạ hai tạ về ngang vai chậm rãi."
+        "Chuẩn bị: ngồi thẳng trên ghế có tựa lưng, đặt hai chân vững và nâng hai tạ tay ngang vai, khuỷu tay hơi hướng về trước.",
+        "Đẩy lên (thở ra · 1 giây): gồng nhẹ bụng giữ lưng sát tựa, đẩy hai tạ lên trên đầu tới gần chạm nhẹ nhau.",
+        "Hạ xuống (hít vào · 2 giây): hạ tạ chậm về ngang tai/vai, cảm nhận rõ cơ vai giữa và vai trước."
       ],
-      "common_mistake": "Đẩy lên bằng cách hất lưng hoặc nhún vai.",
+      "common_mistake": "Hất lưng ngả ra sau lấy đà hoặc nhún cầu vai sát cổ.",
       "image_url": "/exercise-images/seated-dumbbell-press.webp",
       "image_credit": {
         "author": "Everkinetic",
@@ -497,7 +582,13 @@
         "license_url": "https://creativecommons.org/licenses/by-sa/3.0/deed.en"
       },
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: sit tall with back support, feet planted, and dumbbells held at shoulder height with elbows slightly forward.",
+        "Press (exhale · 1s): brace your core against the backrest and press both dumbbells overhead until they nearly meet.",
+        "Lower (inhale · 2s): lower smoothly back to shoulder height, feeling your side and front shoulders work."
+      ],
+      "common_mistake_en": "Leaning back with an arched lower back or shrugging your traps toward your neck."
     }
   },
   {
@@ -519,15 +610,16 @@
       },
       "settings": [
         "gym"
-      ]
+      ],
+      "name_en": "Machine chest press"
     },
     "guide": {
       "steps": [
-        "Chỉnh ghế và tựa lưng để tay nắm phù hợp tầm ngực.",
-        "Đẩy hai tay ra xa, vẫn giữ lưng trên tựa.",
-        "Từ từ đưa tay về trong tầm thoải mái."
+        "Chuẩn bị: chỉnh ghế sao cho tay nắm ngang giữa ngực, ngồi tựa phẳng lưng và ép nhẹ hai bả vai xuống đệm.",
+        "Đẩy ra (thở ra · 1 giây): đẩy hai tay nắm thẳng về trước, tập trung siết cơ ngực mà không rướn vai rời đệm.",
+        "Thu về (hít vào · 2 giây): trả tay nắm chậm về ngang ngực, dừng nhẹ trước khi chồng tạ chạm nhau."
       ],
-      "common_mistake": "Rướn người khỏi tựa hoặc để tạ rơi mạnh.",
+      "common_mistake": "Rướn cả vai và lưng rời khỏi tựa ghế hoặc thả tạ giật ngược vai ra sau.",
       "image_url": "/exercise-images/machine-chest-press.webp",
       "image_credit": {
         "author": "hans",
@@ -535,7 +627,13 @@
         "license_url": "https://creativecommons.org/licenses/by-sa/4.0/deed.en"
       },
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: adjust the seat so the handles align with mid-chest, keep your back flat, and set your shoulder blades gently into the pad.",
+        "Press (exhale · 1s): push the handles forward smoothly, squeezing your chest without rolling your shoulders off the pad.",
+        "Return (inhale · 2s): bring the handles back with control, pausing just before the stack touches."
+      ],
+      "common_mistake_en": "Lifting your shoulders and upper back off the backrest or letting the weight yank your arms back."
     }
   },
   {
@@ -557,15 +655,16 @@
       },
       "settings": [
         "gym"
-      ]
+      ],
+      "name_en": "Barbell bent-over row"
     },
     "guide": {
       "steps": [
-        "Gập từ hông và hơi chùng gối, giữ thanh tạ ổn định.",
-        "Kéo thanh gần thân bằng chuyển động khuỷu tay.",
-        "Hạ thanh chậm, giữ góc thân ổn định."
+        "Chuẩn bị: đứng chân rộng bằng hông, nắm thanh tạ rộng hơn vai một chút, chùng nhẹ gối và gập hông nghiêng thân khoảng 45 độ, lưng giữ phẳng.",
+        "Kéo lên (thở ra · 1 giây): dẫn hai khuỷu tay đi sát thân kéo thanh tạ về phía bụng dưới, ép chặt hai bả vai vào nhau.",
+        "Hạ xuống (hít vào · 2 giây): thả thanh tạ chậm về thẳng tay trong khi giữ nguyên góc nghiêng của lưng."
       ],
-      "common_mistake": "Giật thân để lấy đà kéo thanh.",
+      "common_mistake": "Đứng bật thân lên để giật tạ hoặc để lưng dưới cong gù.",
       "image_url": "/exercise-images/barbell-row.webp",
       "image_credit": {
         "author": "Everkinetic",
@@ -573,7 +672,13 @@
         "license_url": "https://creativecommons.org/licenses/by-sa/3.0/deed.en"
       },
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: stand hip-width apart gripping the bar just outside shoulder width, soften your knees, and hinge to about 45 degrees with a flat back.",
+        "Row (exhale · 1s): drive your elbows back close to your torso, pulling the bar toward your lower ribs while squeezing your shoulder blades.",
+        "Lower (inhale · 2s): lower the bar smoothly to straight arms while holding your torso angle steady."
+      ],
+      "common_mistake_en": "Jerking your torso upright for momentum or letting your lower back round."
     }
   },
   {
@@ -596,15 +701,16 @@
       },
       "settings": [
         "gym"
-      ]
+      ],
+      "name_en": "Chest-supported dumbbell row"
     },
     "guide": {
       "steps": [
-        "Đặt ngực chắc lên ghế dốc và để hai tay cầm tạ buông tự nhiên.",
-        "Kéo khuỷu tay về hai bên thân.",
-        "Hạ tạ có kiểm soát, giữ ngực trên đệm."
+        "Chuẩn bị: chỉnh ghế dốc khoảng 30–45 độ, nằm úp ngực chắc lên đệm ghế, hai tay cầm tạ buông thẳng dưới vai.",
+        "Kéo lên (thở ra · 1 giây): kéo hai khuỷu tay đi chếch ra sau sát hai bên hông, ép bả vai và dừng 1 giây ở đỉnh.",
+        "Hạ xuống (hít vào · 2 giây): hạ tạ chậm về thẳng tay, luôn giữ ngực áp sát đệm ghế."
       ],
-      "common_mistake": "Nhấc ngực khỏi ghế để kéo cao hơn.",
+      "common_mistake": "Nhấc ngực rời khỏi ghế hoặc nhún vai sát tai thay vì dùng cơ lưng giữa.",
       "image_url": "/exercise-images/supported-dumbbell-row.webp",
       "image_credit": {
         "author": "carlos3c",
@@ -612,7 +718,13 @@
         "license_url": "https://creativecommons.org/licenses/by-sa/4.0/deed.en"
       },
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: set a bench to 30–45 degrees, lie chest-down firmly on the pad, and let your arms hang straight under your shoulders.",
+        "Row (exhale · 1s): pull your elbows back along your sides toward your hips, squeezing your shoulder blades for 1s at the top.",
+        "Lower (inhale · 2s): lower the dumbbells smoothly to full hang while keeping your chest planted on the pad."
+      ],
+      "common_mistake_en": "Lifting your chest off the bench or shrugging your shoulders up toward your ears."
     }
   },
   {
@@ -634,15 +746,16 @@
       },
       "settings": [
         "gym"
-      ]
+      ],
+      "name_en": "Seated cable row"
     },
     "guide": {
       "steps": [
-        "Ngồi vững, đặt chân lên chỗ tựa và nắm tay cáp.",
-        "Kéo tay nắm về thân với khuỷu tay đi ra sau.",
-        "Đưa tay ra trước có kiểm soát, thân giữ ổn định."
+        "Chuẩn bị: ngồi thẳng trên ghế máy cáp thấp, đặt chân vững lên bàn đạp, gối hơi mềm và hai tay nắm chắc tay kéo.",
+        "Kéo về (thở ra · 1 giây): giữ thân thẳng ổn định, kéo tay nắm về ngang rốn bằng cách dẫn khuỷu tay thẳng ra sau và ép bả vai.",
+        "Trả tay (hít vào · 2 giây): duỗi tay chậm về trước có kiểm soát, không để tạ kéo gù tròn lưng."
       ],
-      "common_mistake": "Ngả người mạnh ra sau để kéo.",
+      "common_mistake": "Ngả hẳn thân người ra sau để kéo bằng sức nặng cơ thể thay vì cơ lưng.",
       "image_url": "/exercise-images/seated-cable-row.webp",
       "image_credit": {
         "author": "Everkinetic",
@@ -650,7 +763,13 @@
         "license_url": "https://creativecommons.org/licenses/by-sa/3.0/deed.en"
       },
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: sit tall at the low cable machine with feet braced, knees slightly bent, and a firm grip on the handle.",
+        "Row (exhale · 1s): keep your torso steady as you pull the handle to your belly, driving your elbows straight back and pinching your shoulder blades.",
+        "Return (inhale · 2s): extend your arms forward with control without letting the weight round your spine."
+      ],
+      "common_mistake_en": "Swinging your torso far backward to pull with body weight instead of your back muscles."
     }
   },
   {
@@ -672,15 +791,16 @@
       },
       "settings": [
         "gym"
-      ]
+      ],
+      "name_en": "Seated machine row"
     },
     "guide": {
       "steps": [
-        "Chỉnh ghế và đệm trước ngực theo hướng dẫn của máy.",
-        "Nắm tay kéo và đưa khuỷu tay ra sau.",
-        "Trả tay nắm chậm, không nhấc ngực khỏi đệm."
+        "Chuẩn bị: chỉnh ghế và đệm ngực sao cho tay nắm ngang ngực dưới, ngồi áp ngực sát đệm và thả lỏng cổ.",
+        "Kéo về (thở ra · 1 giây): kéo hai khuỷu tay thẳng ra sau, siết chặt phần lưng giữa 1 giây ở cuối động tác.",
+        "Trả tay (hít vào · 2 giây): thả tay nắm chậm về trước, vẫn giữ ngực tựa đều lên đệm."
       ],
-      "common_mistake": "Gồng cổ và nhún vai khi kéo.",
+      "common_mistake": "Gồng cứng cổ và nhún vai lên cao hoặc nhấc ngực khỏi đệm khi kéo.",
       "image_url": "/exercise-images/machine-row.webp",
       "image_credit": {
         "author": "barry",
@@ -688,7 +808,13 @@
         "license_url": "https://creativecommons.org/licenses/by-sa/4.0/deed.en"
       },
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: adjust the seat and chest pad so handles line up with your lower chest, keep your chest pressed in, and relax your neck.",
+        "Row (exhale · 1s): pull your elbows straight back and squeeze your mid-back for 1s at the end of the pull.",
+        "Return (inhale · 2s): extend forward slowly while keeping steady contact against the chest pad."
+      ],
+      "common_mistake_en": "Tensing your neck, shrugging your shoulders, or pulling your chest off the pad."
     }
   },
   {
@@ -710,15 +836,16 @@
       },
       "settings": [
         "gym"
-      ]
+      ],
+      "name_en": "Chin-up"
     },
     "guide": {
       "steps": [
-        "Nắm thanh xà chắc bằng tay ngửa và để người ổn định.",
-        "Kéo thân lên trong tầm kiểm soát, không vung chân.",
-        "Hạ chậm về vị trí ban đầu."
+        "Chuẩn bị: nắm thanh xà rộng bằng vai với lòng bàn tay hướng về mặt, treo người ổn định và hạ nhẹ bả vai xuống.",
+        "Kéo lên (thở ra): gồng bụng giữ chân yên, kéo ngực hướng lên thanh xà tới khi cằm vượt ngang xà.",
+        "Hạ xuống (hít vào · 2 giây): hạ người chậm có kiểm soát tới thẳng tay, cảm nhận cơ xô và tay trước."
       ],
-      "common_mistake": "Đung đưa người để lấy đà.",
+      "common_mistake": "Vung chân đung đưa lấy đà mạnh hoặc thả rơi người đột ngột lúc hạ xuống.",
       "image_url": "/exercise-images/chin-up.webp",
       "image_credit": {
         "author": "Everkinetic",
@@ -726,7 +853,13 @@
         "license_url": "https://creativecommons.org/licenses/by-sa/3.0/deed.en"
       },
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: grip the pull-up bar shoulder-width with palms facing you, hang steadily, and gently pull your shoulder blades down.",
+        "Pull (exhale): brace your core to keep your legs still and pull your chest toward the bar until your chin clears it.",
+        "Lower (inhale · 2s): lower slowly with control back to straight arms, feeling your lats and biceps work."
+      ],
+      "common_mistake_en": "Kipping or swinging your legs for momentum, or dropping quickly at the bottom."
     }
   },
   {
@@ -748,15 +881,16 @@
       },
       "settings": [
         "gym"
-      ]
+      ],
+      "name_en": "Straight-arm cable pulldown"
     },
     "guide": {
       "steps": [
-        "Đứng vững trước cáp cao, hơi gập hông và giữ khuỷu tay mềm.",
-        "Dẫn tay nắm xuống gần đùi bằng vai, giữ thân ổn định.",
-        "Trả tay lên chậm trong tầm thoải mái."
+        "Chuẩn bị: đứng đối diện máy cáp cao, nắm thanh ngang rộng bằng vai, hơi gập hông về trước với khuỷu tay hơi cong nhẹ cố định.",
+        "Kéo xuống (thở ra · 1 giây): giữ thẳng cánh tay và kéo thanh cáp theo đường vòng cung xuống chạm đùi, ép mạnh hai bên cơ xô.",
+        "Trả lên (hít vào · 2 giây): đưa thanh cáp chậm lên ngang tầm mắt, giữ lưng phẳng ổn định."
       ],
-      "common_mistake": "Ưỡn lưng hoặc biến bài thành gập khuỷu tay.",
+      "common_mistake": "Gập duỗi khuỷu tay như bài đẩy tay sau hoặc ưỡn võng lưng dưới.",
       "image_url": "/exercise-images/straight-arm-pulldown.webp",
       "image_credit": {
         "author": "barry",
@@ -764,7 +898,13 @@
         "license_url": "https://creativecommons.org/licenses/by-sa/4.0/deed.en"
       },
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: face a high cable holding the bar shoulder-width, hinge slightly at the hips, and keep a slight fixed bend in your elbows.",
+        "Pull (exhale · 1s): sweep the bar down in an arc to your thighs with straight arms, squeezing your lats tightly.",
+        "Return (inhale · 2s): raise the bar smoothly back to eye level while keeping your back flat and steady."
+      ],
+      "common_mistake_en": "Bending and extending your elbows like a tricep pushdown, or overarching your lower back."
     }
   },
   {
@@ -787,15 +927,16 @@
       "settings": [
         "gym",
         "home"
-      ]
+      ],
+      "name_en": "Dumbbell bicep curl"
     },
     "guide": {
       "steps": [
-        "Đứng hoặc ngồi vững và giữ khuỷu tay sát thân.",
-        "Gập khuỷu tay để đưa tạ lên trong tầm thoải mái.",
-        "Hạ tạ từ từ về vị trí bắt đầu."
+        "Chuẩn bị: đứng hoặc ngồi thẳng, cầm hai tạ tay buông hai bên với lòng bàn tay hướng ra trước, ép khuỷu tay sát sườn.",
+        "Cuốn lên (thở ra · 1 giây): giữ bắp tay cố định và gập khuỷu tay đưa tạ lên phía vai, siết nhẹ bắp tay trước ở đỉnh.",
+        "Hạ xuống (hít vào · 2 giây): hạ tạ chậm tới gần thẳng tay, không thả rơi tự do."
       ],
-      "common_mistake": "Vung cả vai hoặc thân người để nâng tạ.",
+      "common_mistake": "Lắc lưng lấy đà hoặc đẩy khuỷu tay trượt lên phía trước khi nâng tạ.",
       "image_url": "/exercise-images/dumbbell-curl.webp",
       "image_credit": {
         "author": "Everkinetic",
@@ -803,7 +944,13 @@
         "license_url": "https://creativecommons.org/licenses/by-sa/3.0/deed.en"
       },
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: stand or sit tall holding dumbbells at your sides with palms facing forward and elbows tucked close to your ribs.",
+        "Curl (exhale · 1s): keep your upper arms still and bend at the elbows to curl the weights toward your shoulders, squeezing at the top.",
+        "Lower (inhale · 2s): lower slowly to nearly straight arms without dropping the weights."
+      ],
+      "common_mistake_en": "Swinging your torso for momentum or letting your elbows drift far forward."
     }
   },
   {
@@ -826,15 +973,16 @@
       "settings": [
         "gym",
         "home"
-      ]
+      ],
+      "name_en": "Dumbbell hammer curl"
     },
     "guide": {
       "steps": [
-        "Cầm tạ để hai lòng bàn tay hướng vào nhau.",
-        "Giữ khuỷu tay gần thân và nâng chậm một hoặc hai tay.",
-        "Hạ tạ đều, giữ hướng lòng bàn tay."
+        "Chuẩn bị: đứng thẳng cầm hai tạ tay hai bên đùi sao cho hai lòng bàn tay hướng vào nhau (kiểu cầm búa).",
+        "Cuốn lên (thở ra · 1 giây): giữ khuỷu tay sát thân và cổ tay thẳng, nâng tạ chậm lên ngang ngực/vai.",
+        "Hạ xuống (hít vào · 2 giây): hạ tạ chậm về vị trí ban đầu, cảm nhận bắp tay trước và cẳng tay."
       ],
-      "common_mistake": "Đu đưa người hoặc gập cổ tay.",
+      "common_mistake": "Đung đưa thân người để hất tạ lên hoặc bẻ gập cổ tay.",
       "image_url": "/exercise-images/hammer-curl.webp",
       "image_credit": {
         "author": "Everkinetic",
@@ -842,7 +990,13 @@
         "license_url": "https://creativecommons.org/licenses/by-sa/3.0/deed.en"
       },
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: stand tall holding dumbbells at your sides with palms facing each other (neutral hammer grip).",
+        "Curl (exhale · 1s): keep elbows close to your body and wrists straight as you curl the dumbbells smoothly up.",
+        "Lower (inhale · 2s): lower steadily back down, feeling both your biceps and forearms engage."
+      ],
+      "common_mistake_en": "Rocking your body to swing the weight up or bending your wrists."
     }
   },
   {
@@ -864,15 +1018,16 @@
       },
       "settings": [
         "gym"
-      ]
+      ],
+      "name_en": "Incline crunch"
     },
     "guide": {
       "steps": [
-        "Cố định chân trên ghế đúng cách và đặt tay trước ngực.",
-        "Cuộn thân trên nhẹ trong tầm thoải mái.",
-        "Hạ chậm và giữ đầu theo hướng thân."
+        "Chuẩn bị: cố định cổ chân chắc trên ghế dốc bụng, nằm tựa lưng, đan nhẹ tay trước ngực và thu cằm tự nhiên.",
+        "Cuộn lên (thở ra · 1 giây): gồng cơ bụng cuộn nhẹ vai và lưng trên rời ghế một biên độ vừa phải, không cần ngồi bật thẳng dậy.",
+        "Hạ xuống (hít vào · 2 giây): hạ chậm từng đốt lưng xuống ghế, giữ cơ bụng vẫn căng nhẹ."
       ],
-      "common_mistake": "Kéo cổ hoặc bật người lên.",
+      "common_mistake": "Dùng tay kéo mạnh sau gáy làm đau cổ hoặc bật người lên bằng đà.",
       "image_url": "/exercise-images/incline-crunch.webp",
       "image_credit": {
         "author": "Everkinetic",
@@ -880,7 +1035,13 @@
         "license_url": "https://creativecommons.org/licenses/by-sa/3.0/deed.en"
       },
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: hook your ankles securely on the decline bench, lie back, cross your arms over your chest, and keep your chin gently tucked.",
+        "Crunch (exhale · 1s): tighten your abs to curl your shoulders and upper back smoothly off the pad—no need to sit all the way upright.",
+        "Lower (inhale · 2s): roll slowly back down while keeping light tension in your core."
+      ],
+      "common_mistake_en": "Pulling your neck forward with your hands or jerking up with momentum."
     }
   },
   {
@@ -903,15 +1064,16 @@
       "settings": [
         "gym",
         "home"
-      ]
+      ],
+      "name_en": "Lying leg raise"
     },
     "guide": {
       "steps": [
-        "Nằm ngửa, giữ tay sát thân và cổ thư giãn.",
-        "Nâng chân có kiểm soát với gối mềm nếu cần.",
-        "Hạ trong tầm giữ được lưng ổn định."
+        "Chuẩn bị: nằm ngửa trên thảm, đặt hai tay úp sát hai bên hông (hoặc lót nhẹ dưới mông) và ép sát thắt lưng xuống sàn.",
+        "Nâng chân (thở ra): giữ hai chân khép (có thể hơi mềm gối) rồi nâng chậm lên gần vuông góc với sàn.",
+        "Hạ chân (hít vào · 2 giây): hạ chân chậm xuống tới mức thấp nhất mà lưng dưới vẫn ép sát sàn, rồi nâng nhịp tiếp theo."
       ],
-      "common_mistake": "Hạ quá sâu khiến lưng dưới nhấc khỏi sàn.",
+      "common_mistake": "Hạ chân quá sát sàn làm lưng dưới cong võng hở hẳn khỏi thảm.",
       "image_url": "/exercise-images/lying-leg-raise.webp",
       "image_credit": {
         "author": "Everkinetic",
@@ -919,7 +1081,13 @@
         "license_url": "https://creativecommons.org/licenses/by-sa/3.0/deed.en"
       },
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: lie flat on a mat with hands beside your hips (or slightly under your glutes) and press your lower back firmly into the floor.",
+        "Lift (exhale): keep your legs together (soft knees if needed) and raise them smoothly toward vertical.",
+        "Lower (inhale · 2s): lower only as far as your lower back stays flat on the mat, then lift into the next rep."
+      ],
+      "common_mistake_en": "Lowering your legs so low that your lower back arches off the mat."
     }
   },
   {
@@ -942,15 +1110,16 @@
       "settings": [
         "gym",
         "home"
-      ]
+      ],
+      "name_en": "Cross-body crunch"
     },
     "guide": {
       "steps": [
-        "Nằm ngửa, chùng gối và đặt chân chắc.",
-        "Cuộn một bên vai nhẹ về phía đối diện.",
-        "Hạ chậm rồi đổi bên trong tầm thoải mái."
+        "Chuẩn bị: nằm ngửa trên thảm, gập hai gối đặt bàn chân vững trên sàn, đặt nhẹ đầu ngón tay sau tai.",
+        "Cuộn chéo (thở ra · 1 giây): gồng bụng nhấc một bên vai hướng chéo về phía đầu gối đối diện, dừng 1 giây cảm nhận bụng chéo.",
+        "Hạ xuống (hít vào · 2 giây): hạ vai chậm xuống thảm rồi đổi sang bên còn lại."
       ],
-      "common_mistake": "Kéo đầu bằng tay hoặc xoay giật.",
+      "common_mistake": "Kéo gập cổ bằng tay hoặc chỉ xoay khuỷu tay mà vai không nhấc khỏi sàn.",
       "image_url": "/exercise-images/side-crunch.webp",
       "image_credit": {
         "author": "Everkinetic",
@@ -958,12 +1127,18 @@
         "license_url": "https://creativecommons.org/licenses/by-sa/3.0/deed.en"
       },
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: lie on a mat with knees bent, feet flat on the floor, and fingertips resting lightly behind your ears.",
+        "Crunch (exhale · 1s): brace your core and curl one shoulder across toward the opposite knee, pausing 1s to feel your obliques.",
+        "Lower (inhale · 2s): lower your shoulder slowly to the mat and switch sides."
+      ],
+      "common_mistake_en": "Pulling your head with your hands or twisting only your elbow without lifting your shoulder."
     }
   },
   {
     "group": "home",
-    "met": 3.0,
+    "met": 3,
     "met_code": "02056",
     "exercise": {
       "id": "bodyweight-squat",
@@ -979,19 +1154,26 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Bodyweight squat"
     },
     "guide": {
       "steps": [
-        "Đứng vững, chân rộng vừa phải.",
-        "Đưa hông ra sau và chùng gối trong tầm thoải mái.",
-        "Đứng lên chậm, giữ bàn chân áp sàn."
+        "Chuẩn bị: đứng chân rộng hơn vai một chút, mũi chân mở nhẹ sang hai bên, mắt nhìn thẳng và giữ ngực mở.",
+        "Hạ người (hít vào · 2 giây): đẩy hông ra sau như đang ngồi xuống ghế, chùng gối theo đúng hướng mũi chân và đưa hai tay ra trước ngang vai giữ thăng bằng.",
+        "Đứng lên (thở ra · 1 giây): đạp đều cả bàn chân và gót xuống sàn, siết nhẹ mông và đùi trước để đứng thẳng trở lại."
       ],
-      "common_mistake": "Gối đổ vào trong hoặc gót nhấc lên.",
+      "common_mistake": "Hai đầu gối đổ chụm vào trong, nhấc gót khỏi sàn hoặc gù lưng trên về trước.",
       "image_url": "/exercise-images/bodyweight-squat.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: stand slightly wider than shoulder-width, toes turned slightly out, chest tall and gaze forward.",
+        "Lower (inhale · 2s): push your hips back as if sitting into a chair, bend your knees in line with your toes, and extend both arms forward at shoulder height for balance.",
+        "Stand (exhale · 1s): press evenly through your whole feet and heels, squeezing your quads and glutes to return upright."
+      ],
+      "common_mistake_en": "Letting your knees cave inward, lifting your heels off the floor, or rounding your upper back."
     }
   },
   {
@@ -1014,24 +1196,31 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Chair squat (sit-to-stand)"
     },
     "guide": {
       "steps": [
-        "Kê ghế chắc và đứng quay lưng về phía ghế.",
-        "Đưa hông về sau tới khi chạm ghế nhẹ.",
-        "Ấn chân xuống sàn rồi đứng thẳng có kiểm soát."
+        "Chuẩn bị: đặt một chiếc ghế thật chắc phía sau, đứng quay lưng lại ghế với hai chân rộng bằng vai và tay duỗi nhẹ trước ngực.",
+        "Hạ người (hít vào · 2 giây): đẩy hông ra sau và chùng gối hạ chậm cho tới khi mông vừa chạm nhẹ mặt ghế (không ngồi buông hẳn).",
+        "Đứng lên (thở ra · 1 giây): đạp đều hai bàn chân đứng thẳng dậy, cảm nhận đùi trước và mông."
       ],
-      "common_mistake": "Thả rơi toàn bộ trọng lượng xuống ghế.",
+      "common_mistake": "Thả rơi mạnh trọng lượng xuống ghế hoặc chụm hai đầu gối vào nhau khi đứng lên.",
       "image_url": "/exercise-images/chair-squat.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: place a sturdy chair behind you, stand facing away with feet shoulder-width apart and arms relaxed in front.",
+        "Lower (inhale · 2s): push your hips back and bend your knees slowly until you lightly tap the seat (without plopping down).",
+        "Stand (exhale · 1s): press evenly through both feet to stand tall, feeling your thighs and glutes."
+      ],
+      "common_mistake_en": "Dropping your full weight onto the chair or letting your knees knock together as you rise."
     }
   },
   {
     "group": "home",
-    "met": 3.0,
+    "met": 3,
     "met_code": "02056",
     "exercise": {
       "id": "shallow-split-squat",
@@ -1049,24 +1238,31 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Supported shallow split squat"
     },
     "guide": {
       "steps": [
-        "Đứng tách chân trước sau, có ghế chắc bên cạnh để vịn.",
-        "Chùng hai gối một đoạn ngắn trong tầm thoải mái.",
-        "Đứng lên có kiểm soát và đổi bên."
+        "Chuẩn bị: đứng tách chân trước sau rộng vừa phải, đặt ghế chắc bên cạnh để vịn nhẹ giữ thăng bằng, thân giữ thẳng.",
+        "Hạ người (hít vào): gập nhẹ cả hai gối hạ thẳng thân xuống một khoảng ngắn trong tầm gối thoải mái.",
+        "Đứng lên (thở ra): đạp bàn chân trước để đứng thẳng lên, hoàn thành đủ lượt rồi đổi chân."
       ],
-      "common_mistake": "Để gối trước xoay vào trong.",
+      "common_mistake": "Để gối chân trước xoay đổ vào trong hoặc dồn toàn bộ người chúi về trước.",
       "image_url": "/exercise-images/shallow-split-squat.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: stand in a comfortable staggered stance with a sturdy chair beside you for light hand support, torso upright.",
+        "Lower (inhale): bend both knees slightly to lower straight down within a comfortable, pain-free range.",
+        "Stand (exhale): drive through your front foot to stand back up, complete your reps, then switch sides."
+      ],
+      "common_mistake_en": "Letting the front knee collapse inward or leaning your whole torso forward."
     }
   },
   {
     "group": "home",
-    "met": 3.0,
+    "met": 3,
     "met_code": "02056",
     "exercise": {
       "id": "bodyweight-hinge",
@@ -1082,24 +1278,31 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Bodyweight hip hinge"
     },
     "guide": {
       "steps": [
-        "Đặt tay ngang hông, hơi chùng gối.",
-        "Đưa hông ra sau và nghiêng thân từ khớp hông.",
-        "Ấn chân xuống sàn và trở về tư thế đứng."
+        "Chuẩn bị: đứng chân rộng bằng hông, đặt hai tay lên nếp hông, mở ngực và hơi chùng nhẹ đầu gối.",
+        "Gập hông (hít vào · 2 giây): giữ lưng phẳng hoàn toàn, đẩy hông thẳng ra sau khiến thân trên nghiêng về trước tới khi đùi sau căng nhẹ.",
+        "Đứng lên (thở ra · 1 giây): đạp gót và siết mông đẩy hông về giữa để đứng thẳng trở lại."
       ],
-      "common_mistake": "Gập lưng hoặc biến động tác thành ngồi xổm sâu.",
+      "common_mistake": "Gù tròn lưng dưới hoặc chùng gối quá sâu biến động tác thành ngồi xổm.",
       "image_url": "/exercise-images/bodyweight-hinge.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: stand hip-width apart with hands at your hip crease, chest open, and knees slightly soft.",
+        "Hinge (inhale · 2s): keep your spine completely flat as you push your hips straight back until you feel a light hamstring stretch.",
+        "Stand (exhale · 1s): press through your heels and squeeze your glutes to return upright."
+      ],
+      "common_mistake_en": "Rounding your lower back or bending your knees too deeply into a squat."
     }
   },
   {
     "group": "home",
-    "met": 3.0,
+    "met": 3,
     "met_code": "02056",
     "exercise": {
       "id": "glute-bridge",
@@ -1117,24 +1320,31 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Glute bridge"
     },
     "guide": {
       "steps": [
-        "Nằm ngửa, chùng gối và đặt chân áp sàn.",
-        "Nâng hông chậm tới khi thân và đùi gần thẳng hàng.",
-        "Hạ hông nhẹ về sàn."
+        "Chuẩn bị: nằm ngửa trên thảm, gập hai gối đặt bàn chân áp sàn cách mông khoảng một gang tay, hai tay buông xuôi úp xuống thảm.",
+        "Nâng hông (thở ra · 1 giây): siết cơ mông và đạp hai gót để đẩy hông lên tạo thành đường thẳng từ vai qua hông tới gối, giữ 1 giây.",
+        "Hạ hông (hít vào · 2 giây): hạ hông chậm về chạm nhẹ thảm rồi đẩy nhịp tiếp theo."
       ],
-      "common_mistake": "Ưỡn mạnh lưng dưới để nâng hông cao hơn.",
+      "common_mistake": "Ưỡn quá cao làm võng thắt lưng hoặc đặt chân quá xa khiến mỏi đùi sau thay vì vào mông.",
       "image_url": "/exercise-images/glute-bridge.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: lie on a mat with knees bent, feet flat about a hand-length from your glutes, and arms resting palms-down at your sides.",
+        "Lift (exhale · 1s): squeeze your glutes and drive through your heels to lift your hips into a straight line from shoulders to knees; hold 1s.",
+        "Lower (inhale · 2s): lower your hips slowly to lightly tap the mat before the next rep."
+      ],
+      "common_mistake_en": "Overarching your lower back at the top or placing feet too far away so hamstrings cramp instead of glutes working."
     }
   },
   {
     "group": "home",
-    "met": 3.0,
+    "met": 3,
     "met_code": "02056",
     "exercise": {
       "id": "hip-hinge-wall",
@@ -1152,24 +1362,31 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Wall hip hinge"
     },
     "guide": {
       "steps": [
-        "Quay lưng về phía tường, đứng cách một khoảng ngắn.",
-        "Hơi chùng gối và đẩy hông ra sau tới gần tường.",
-        "Đứng lên bằng cách đưa hông về giữa hai bàn chân."
+        "Chuẩn bị: đứng quay lưng về phía tường cách khoảng 15–20 cm, chân rộng bằng hông và gối hơi chùng mềm.",
+        "Đẩy hông (hít vào · 2 giây): giữ lưng thẳng, đẩy hông lùi ngang ra sau tới khi mông chạm nhẹ vào tường và cảm nhận đùi sau căng êm.",
+        "Đứng lên (thở ra · 1 giây): siết mông đẩy hông trở về giữa hai bàn chân để đứng thẳng."
       ],
-      "common_mistake": "Đưa cả người ngã ra sau thay vì gập hông.",
+      "common_mistake": "Ngả cả thân trên về sau thay vì gập từ khớp hông.",
       "image_url": "/exercise-images/hip-hinge-wall.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: stand facing away from a wall about 15–20 cm out, feet hip-width apart and knees slightly soft.",
+        "Hinge (inhale · 2s): keep a flat back and push your hips straight back until your glutes lightly tap the wall with a gentle hamstring stretch.",
+        "Stand (exhale · 1s): squeeze your glutes and bring your hips back over your feet to stand tall."
+      ],
+      "common_mistake_en": "Leaning your whole body backward instead of folding from the hips."
     }
   },
   {
     "group": "home",
-    "met": 3.0,
+    "met": 3,
     "met_code": "02056",
     "exercise": {
       "id": "wall-push-up",
@@ -1187,24 +1404,31 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Wall push-up"
     },
     "guide": {
       "steps": [
-        "Đặt hai tay vào tường chắc ngang ngực.",
-        "Gập khuỷu tay và đưa thân về gần tường.",
-        "Đẩy người trở lại vị trí thẳng."
+        "Chuẩn bị: đứng đối diện tường cách khoảng một sải tay, chống hai bàn tay phẳng lên tường ngang ngực, rộng hơn vai một chút.",
+        "Hạ người (hít vào · 2 giây): giữ thân thành một đường thẳng từ vai tới gót, gập khuỷu tay (hơi khép góc 45 độ) đưa ngực tiến gần tường.",
+        "Đẩy ra (thở ra · 1 giây): ấn lòng bàn tay đẩy người về thế đứng thẳng, cảm nhận cơ ngực và tay sau."
       ],
-      "common_mistake": "Võng lưng hoặc để vai nhô lên sát tai.",
+      "common_mistake": "Võng bụng về phía tường hoặc nhô vai sát tai khi đẩy.",
       "image_url": "/exercise-images/wall-push-up.webp",
       "image_credit": null,
       "video_url": "https://www.nhs.uk/live-well/exercise/strength-and-flex-exercise-plan-how-to-videos/",
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: stand an arm’s length from a sturdy wall and place both hands flat at chest height, slightly wider than shoulders.",
+        "Lower (inhale · 2s): keep your body straight from head to heels as you bend your elbows (~45° angle) and bring your chest toward the wall.",
+        "Press (exhale · 1s): push smoothly back to straight arms, feeling your chest and triceps work."
+      ],
+      "common_mistake_en": "Sagging your hips toward the wall or shrugging your shoulders up to your ears."
     }
   },
   {
     "group": "home",
-    "met": 3.0,
+    "met": 3,
     "met_code": "02056",
     "exercise": {
       "id": "incline-push-up",
@@ -1222,24 +1446,31 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Incline push-up"
     },
     "guide": {
       "steps": [
-        "Đặt tay lên mặt bàn cố định, chống trượt.",
-        "Đưa ngực về gần bàn, giữ thân thành một đường.",
-        "Đẩy ra từ từ đến vị trí ban đầu."
+        "Chuẩn bị: chống hai tay chắc lên mép bàn/quầy cố định không xê dịch, lùi chân ra sau sao cho thân tạo thành một đường thẳng nghiêng.",
+        "Hạ người (hít vào · 2 giây): gồng bụng và gập khuỷu tay hạ ngực tiến gần mép bàn, khuỷu tay hơi chếch về sau.",
+        "Đẩy lên (thở ra · 1 giây): đẩy mạnh lòng bàn tay về thẳng tay, giữ vai và hông di chuyển đồng bộ."
       ],
-      "common_mistake": "Tì lên mặt bàn có thể xê dịch.",
+      "common_mistake": "Tì lên mặt bàn trơn/dễ xê dịch hoặc để hông xệ xuống làm võng lưng.",
       "image_url": "/exercise-images/incline-push-up.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: place both hands firmly on a fixed, non-slip counter or sturdy table and step back into a straight diagonal plank.",
+        "Lower (inhale · 2s): brace your core and bend your elbows slightly angled back to lower your chest toward the edge.",
+        "Press (exhale · 1s): press back to straight arms, keeping your shoulders and hips moving together."
+      ],
+      "common_mistake_en": "Using a surface that can slide, or letting your hips sag into a lower-back arch."
     }
   },
   {
     "group": "home",
-    "met": 3.0,
+    "met": 3,
     "met_code": "02056",
     "exercise": {
       "id": "kneeling-push-up",
@@ -1257,24 +1488,31 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Kneeling push-up"
     },
     "guide": {
       "steps": [
-        "Đặt tay và gối trên thảm chắc, chân sau thả thoải mái.",
-        "Giữ vai và hông cùng đường khi hạ ngực.",
-        "Đẩy lên có kiểm soát, nhìn xuống thảm."
+        "Chuẩn bị: quỳ hai gối trên thảm êm, chống hai tay rộng hơn vai một chút sao cho vai, hông và gối nằm trên một đường thẳng nghiêng.",
+        "Hạ người (hít vào · 2 giây): siết bụng, gập khuỷu tay góc khoảng 45 độ hạ ngực chậm gần chạm thảm, mắt nhìn xuống sàn.",
+        "Đẩy lên (thở ra · 1 giây): đẩy lòng bàn tay nâng cả thân lên thẳng tay, cảm nhận ngực, vai trước và tay sau."
       ],
-      "common_mistake": "Đưa hông ra sau thay vì hạ thân.",
+      "common_mistake": "Chổng mông lùi ra sau làm lưng gãy khúc thay vì hạ cả thân cùng lúc.",
       "image_url": "/exercise-images/kneeling-push-up.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: kneel on a mat with hands slightly wider than shoulders so your shoulders, hips, and knees form a straight diagonal line.",
+        "Lower (inhale · 2s): brace your core, bend elbows at about 45 degrees, and lower your chest smoothly near the mat while looking down.",
+        "Press (exhale · 1s): push through your palms to lift your body as one unit back to straight arms."
+      ],
+      "common_mistake_en": "Leaving your hips stuck back over your knees instead of lowering your whole torso together."
     }
   },
   {
     "group": "home",
-    "met": 3.0,
+    "met": 3,
     "met_code": "02056",
     "exercise": {
       "id": "floor-push-up",
@@ -1290,19 +1528,26 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Floor push-up"
     },
     "guide": {
       "steps": [
-        "Chống tay và mũi chân chắc trên sàn.",
-        "Hạ ngực trong tầm kiểm soát, giữ thân thẳng.",
-        "Đẩy lên từ từ, vai và hông nâng cùng nhau."
+        "Chuẩn bị: chống hai tay trên sàn rộng hơn vai một chút và trụ mũi chân, siết bụng cùng mông giữ thân thành đường thẳng.",
+        "Hạ người (hít vào · 2 giây): gập khuỷu tay chếch khoảng 45 độ ra sau, hạ ngực chậm xuống cách sàn vài cm.",
+        "Đẩy lên (thở ra · 1 giây): đẩy mạnh sàn đưa vai và hông lên cùng lúc tới thẳng tay."
       ],
-      "common_mistake": "Để hông sụp xuống khi đẩy.",
+      "common_mistake": "Để bụng sụp xuống sàn trước hoặc mở khuỷu tay ngang 90 độ làm căng vai.",
       "image_url": "/exercise-images/floor-push-up.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: place hands slightly wider than shoulders and balance on your toes, bracing your core and glutes into a straight line.",
+        "Lower (inhale · 2s): bend your elbows back at roughly 45 degrees and lower your chest smoothly to a few centimeters above the floor.",
+        "Press (exhale · 1s): press firmly into the floor so shoulders and hips rise together to straight arms."
+      ],
+      "common_mistake_en": "Letting your hips sag first or flaring your elbows out to 90 degrees."
     }
   },
   {
@@ -1326,19 +1571,26 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Single-arm backpack row"
     },
     "guide": {
       "steps": [
-        "Chống một tay lên bề mặt chắc, tay kia giữ quai ba lô đã đóng.",
-        "Kéo khuỷu tay về sát bên thân mà không xoay hông.",
-        "Hạ chậm rồi đổi bên."
+        "Chuẩn bị: đóng kín quai ba lô, chống một tay lên mặt bàn/ghế chắc, đứng chân tách vững, giữ lưng phẳng và tay kia cầm quai ba lô.",
+        "Kéo lên (thở ra · 1 giây): kéo khuỷu tay đi dọc sát thân hướng về phía hông, ép bả vai và dừng 1 giây ở đỉnh.",
+        "Hạ xuống (hít vào · 2 giây): hạ ba lô chậm về thẳng tay, hoàn thành đủ lượt rồi đổi bên."
       ],
-      "common_mistake": "Xoay thân hoặc giật quai ba lô.",
+      "common_mistake": "Xoay vặn cả thân người để giật ba lô lên thay vì kéo bằng cơ lưng.",
       "image_url": "/exercise-images/backpack-row.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: zip the backpack shut, brace one hand on a sturdy counter or chair, take a stable split stance with a flat back, and grip the handle with your free hand.",
+        "Row (exhale · 1s): pull your elbow close along your side toward your hip, squeezing your shoulder blade for 1s at the top.",
+        "Lower (inhale · 2s): lower the backpack slowly to straight arm, finish your reps, then switch sides."
+      ],
+      "common_mistake_en": "Twisting your torso to yank the backpack up instead of pulling with your back."
     }
   },
   {
@@ -1362,19 +1614,26 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Seated resistance band row"
     },
     "guide": {
       "steps": [
-        "Ngồi chắc trên ghế, chọn điểm neo dây cố định ngang thân.",
-        "Nắm hai đầu dây và kéo khuỷu tay ra sau.",
-        "Thả lực từ từ để dây không bật ngược."
+        "Chuẩn bị: ngồi thẳng trên ghế chắc, móc dây đàn hồi vào điểm cố định ngang bụng (hoặc vòng qua lòng bàn chân khi duỗi chân), hai tay nắm hai đầu dây.",
+        "Kéo về (thở ra · 1 giây): hạ thấp vai, kéo hai khuỷu tay thẳng ra sau sát sườn và ép chặt hai bả vai vào nhau.",
+        "Thả dây (hít vào · 2 giây): trả tay về trước chậm có kiểm soát để dây không bật ngược."
       ],
-      "common_mistake": "Dùng dây bị rạn hoặc điểm neo dễ tuột.",
+      "common_mistake": "Buộc dây vào điểm dễ tuột, dùng dây bị rạn hoặc gù lưng khi kéo.",
       "image_url": "/exercise-images/seated-band-row.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: sit tall on a sturdy chair with the band securely anchored at belly height (or looped around your feet), gripping both ends.",
+        "Row (exhale · 1s): keep shoulders down, pull your elbows straight back beside your ribs, and squeeze your shoulder blades together.",
+        "Return (inhale · 2s): release slowly forward with control so the band never snaps back."
+      ],
+      "common_mistake_en": "Using a frayed band or unstable anchor, or rounding your upper back."
     }
   },
   {
@@ -1397,19 +1656,26 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Standing band bicep curl"
     },
     "guide": {
       "steps": [
-        "Đứng giữ chắc phần giữa dây dưới chân và nắm hai đầu.",
-        "Gập khuỷu tay sát thân mà không nâng vai.",
-        "Hạ tay đều, luôn giữ dây trong tầm kiểm soát."
+        "Chuẩn bị: đứng hai chân giẫm chắc lên phần giữa dây đàn hồi, hai tay nắm hai đầu dây với lòng bàn tay hướng ra trước.",
+        "Cuốn lên (thở ra · 1 giây): ép khuỷu tay sát hai bên sườn và gập cẳng tay kéo dây lên về phía vai.",
+        "Hạ xuống (hít vào · 2 giây): hạ tay chậm có kiểm soát, luôn giữ dây căng nhẹ dưới chân."
       ],
-      "common_mistake": "Giật dây hoặc để dây trượt khỏi chân.",
+      "common_mistake": "Vung khuỷu tay ra trước lấy đà hoặc đặt dây quá sát mũi chân dễ trượt bật.",
       "image_url": "/exercise-images/standing-band-curl.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: stand firmly on the center of the resistance band with both feet and hold the ends with palms facing forward.",
+        "Curl (exhale · 1s): keep your elbows tucked at your sides and curl your hands smoothly toward your shoulders.",
+        "Lower (inhale · 2s): lower slowly with control while keeping steady tension under your feet."
+      ],
+      "common_mistake_en": "Swinging your elbows forward for momentum or letting the band slip from under your shoes."
     }
   },
   {
@@ -1432,19 +1698,26 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Dead bug"
     },
     "guide": {
       "steps": [
-        "Nằm ngửa, nâng tay và gập gối nhẹ trên hông.",
-        "Hạ tay và chân đối bên trong tầm lưng vẫn ổn định.",
-        "Trở về rồi đổi bên từ từ."
+        "Chuẩn bị: nằm ngửa trên thảm, ép phẳng thắt lưng xuống sàn, nâng hai tay thẳng hướng trần và gập hai gối vuông góc ngay trên hông.",
+        "Duỗi đối bên (thở ra · 2 giây): từ từ hạ một tay qua đầu đồng thời duỗi thẳng chân đối diện cách sàn vài cm, giữ thắt lưng dán chặt thảm.",
+        "Thu về (hít vào · 1 giây): đưa tay chân về vị trí cũ rồi đổi bên luân phiên chậm rãi."
       ],
-      "common_mistake": "Duỗi quá xa làm lưng dưới cong khỏi thảm.",
+      "common_mistake": "Hạ chân quá sâu khiến lưng dưới cong hở khỏi thảm.",
       "image_url": "/exercise-images/dead-bug.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: lie on your back on a mat, press your lower back flat, reach both arms straight up, and bend your knees 90 degrees over your hips.",
+        "Extend (exhale · 2s): slowly lower one arm overhead and straighten the opposite leg a few centimeters above the floor while keeping your lower back glued down.",
+        "Return (inhale · 1s): bring both back to center and alternate sides slowly."
+      ],
+      "common_mistake_en": "Lowering your leg so far that your lower back arches off the mat."
     }
   },
   {
@@ -1467,19 +1740,26 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Bird-dog"
     },
     "guide": {
       "steps": [
-        "Chống hai tay và gối trên thảm chắc.",
-        "Vươn một tay và chân đối bên trong tầm giữ thân vững.",
-        "Thu tay chân về chậm rồi đổi bên."
+        "Chuẩn bị: quỳ chống hai tay ngay dưới vai và hai gối ngay dưới hông trên thảm, giữ lưng phẳng và mắt nhìn xuống sàn.",
+        "Vươn đối bên (thở ra · 2 giây): gồng nhẹ bụng rồi duỗi thẳng một tay về trước và chân đối diện ra sau ngang tầm hông, dừng 1 giây.",
+        "Thu về (hít vào · 1 giây): hạ tay và gối về vị trí ban đầu thật êm rồi đổi bên."
       ],
-      "common_mistake": "Nghiêng hông hoặc ngửa lưng để nâng chân cao.",
+      "common_mistake": "Đá chân lên quá cao làm võng thắt lưng hoặc nghiêng lệch hông sang một bên.",
       "image_url": "/exercise-images/bird-dog.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: start on hands and knees on a mat with hands under shoulders, knees under hips, spine flat, and gaze down.",
+        "Reach (exhale · 2s): brace your core and extend one arm forward and the opposite leg straight back to hip height; pause 1s.",
+        "Return (inhale · 1s): lower smoothly back to hands and knees and switch sides."
+      ],
+      "common_mistake_en": "Kicking the back leg too high (arching your lower back) or tilting your hips to one side."
     }
   },
   {
@@ -1503,19 +1783,26 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Forearm plank"
     },
     "guide": {
       "steps": [
-        "Đặt khuỷu tay dưới vai và chống mũi chân chắc.",
-        "Giữ thân thẳng trong thời gian thoải mái, thở đều.",
-        "Hạ gối xuống thảm trước khi nghỉ."
+        "Chuẩn bị: chống hai khuỷu tay ngay dưới vai, hai cẳng tay song song trên thảm và chống mũi chân nâng thân lên.",
+        "Giữ tư thế (thở đều): siết nhẹ bụng và mông để đầu, vai, hông và gót tạo thành một đường thẳng, mắt nhìn xuống giữa hai tay.",
+        "Kết thúc: hạ nhẹ hai gối xuống thảm khi hết thời gian mục tiêu hoặc khi thấy lưng bắt đầu mỏi sụp."
       ],
-      "common_mistake": "Nín thở hoặc để lưng sụp.",
+      "common_mistake": "Nín thở, để hông sụp xuống làm đau thắt lưng hoặc đẩy mông lên quá cao.",
       "image_url": "/exercise-images/forearm-plank.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: place forearms parallel on a mat with elbows directly under shoulders and lift onto your toes.",
+        "Hold (breathe steadily): gently brace your abs and glutes so head, shoulders, hips, and heels form a straight line; look down between your hands.",
+        "Finish: lower your knees gently to the mat when time is up or before your lower back sags."
+      ],
+      "common_mistake_en": "Holding your breath, letting your hips sag toward the floor, or piking your hips too high."
     }
   },
   {
@@ -1539,19 +1826,26 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Modified side plank (knees)"
     },
     "guide": {
       "steps": [
-        "Nằm nghiêng, gập gối và chống khuỷu dưới vai.",
-        "Nâng hông nhẹ để vai, hông và đầu gối gần thẳng hàng.",
-        "Hạ hông có kiểm soát rồi đổi bên."
+        "Chuẩn bị: nằm nghiêng trên thảm, đặt khuỷu tay trụ ngay dưới vai, gập hai gối khoảng 90 độ xếp chồng lên nhau.",
+        "Nâng hông (thở đều): đẩy nhẹ cẳng tay nâng hông rời thảm sao cho vai, hông và đầu gối nằm trên một đường thẳng nghiêng.",
+        "Kết thúc: giữ ổn định đủ thời gian, hạ hông xuống chậm rồi đổi sang bên còn lại."
       ],
-      "common_mistake": "Tỳ khuỷu quá xa vai và xoay người về trước.",
+      "common_mistake": "Đặt khuỷu tay quá xa vai hoặc xoay ngực úp về phía thảm.",
       "image_url": "/exercise-images/side-plank-knees.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: lie on your side on a mat with your supporting elbow directly under your shoulder and knees bent 90 degrees stacked together.",
+        "Lift (breathe steadily): press through your forearm to lift your hips so shoulders, hips, and knees align smoothly.",
+        "Finish: hold for your target time, lower slowly, then switch sides."
+      ],
+      "common_mistake_en": "Placing your elbow too far from your shoulder or rolling your chest forward toward the mat."
     }
   },
   {
@@ -1573,19 +1867,26 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Marching in place"
     },
     "guide": {
       "steps": [
-        "Đứng vững trên mặt sàn thoáng.",
-        "Nhấc từng bàn chân một khoảng nhỏ và đặt xuống nhẹ.",
-        "Đổi chân trong nhịp dễ nói chuyện."
+        "Chuẩn bị: đứng thẳng thoải mái trên mặt sàn thoáng, hai tay thả lỏng tự nhiên hai bên thân.",
+        "Thực hiện (thở đều): luân phiên nhấc từng bàn chân lên khỏi sàn một khoảng vừa phải, kết hợp đánh tay nhẹ nhàng theo nhịp bước.",
+        "Duy trì: giữ nhịp độ vừa sức sao cho vẫn nói chuyện bình thường được và tiếp đất êm nhẹ."
       ],
-      "common_mistake": "Nhấc gối quá cao hoặc dậm mạnh.",
+      "common_mistake": "Nhấc gối quá cao làm ngả lưng ra sau hoặc dậm gót mạnh xuống sàn.",
       "image_url": "/exercise-images/stationary-march.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: stand tall on a clear, flat floor with your arms relaxed naturally at your sides.",
+        "March (breathe steadily): lift one foot gently off the floor at a comfortable height and swing your arms naturally in rhythm.",
+        "Maintain: keep an easy, conversational pace and land softly on each step."
+      ],
+      "common_mistake_en": "Lifting knees so high you lean backward, or stomping heavily on your heels."
     }
   },
   {
@@ -1606,19 +1907,26 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Short side steps"
     },
     "guide": {
       "steps": [
-        "Đứng thẳng ở nơi sàn ngang và thoáng.",
-        "Bước ngắn sang một bên, đưa chân kia về gần.",
-        "Đổi hướng chậm, nhìn về trước."
+        "Chuẩn bị: đứng thẳng tại chỗ sàn phẳng rộng rãi, gối hơi mềm và mắt nhìn thẳng phía trước.",
+        "Bước ngang (thở đều): bước một chân sang ngang một đoạn ngắn rồi thu chân còn lại khép về cạnh.",
+        "Đổi hướng: bước lặp lại sang chiều ngược lại với nhịp đều và thân giữ thẳng."
       ],
-      "common_mistake": "Bắt chéo chân hoặc bước quá rộng.",
+      "common_mistake": "Bắt chéo hai chân vào nhau dễ vấp hoặc bước quá rộng làm mất thăng bằng.",
       "image_url": "/exercise-images/lateral-step.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: stand tall in a clear space with soft knees and gaze straight ahead.",
+        "Step (breathe steadily): take a short, controlled step out to one side, then bring the other foot in to meet it.",
+        "Reverse: step back in the opposite direction at a steady pace with an upright torso."
+      ],
+      "common_mistake_en": "Crossing one foot over the other (trip risk) or stepping too wide and losing balance."
     }
   },
   {
@@ -1641,19 +1949,26 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Open-book thoracic rotation"
     },
     "guide": {
       "steps": [
-        "Nằm nghiêng với gối chùng và hai tay phía trước.",
-        "Mở tay trên sang bên trong tầm thư giãn, giữ gối ổn định.",
-        "Đưa tay về và đổi bên từ từ."
+        "Chuẩn bị: nằm nghiêng trên thảm, gập hai gối đặt chồng lên nhau ngang hông, hai tay duỗi thẳng chập vào nhau trước ngực.",
+        "Mở ngực (thở ra · 2 giây): giữ nguyên hai gối áp sát thảm, xoay từ từ cánh tay trên mở rộng sang phía đối diện và đưa mắt nhìn theo tay.",
+        "Đóng lại (hít vào · 2 giây): khép tay trên chậm về vị trí cũ, lặp lại rồi đổi bên nằm nghiêng."
       ],
-      "common_mistake": "Ép tay chạm sàn khi vai hoặc lưng khó chịu.",
+      "common_mistake": "Để gối trên nhấc tách khỏi thảm hoặc cố ép tay chạm sàn khi vai thấy căng rát.",
       "image_url": "/exercise-images/open-book.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: lie on your side on a mat with knees bent and stacked at hip height, arms extended together in front of your chest.",
+        "Open (exhale · 2s): keep your knees resting together on the mat as you sweep your top arm open toward the opposite side, following your hand with your eyes.",
+        "Close (inhale · 2s): bring your top arm smoothly back to start, repeat, then switch sides."
+      ],
+      "common_mistake_en": "Letting your top knee lift off the mat or forcing your shoulder to the floor despite discomfort."
     }
   },
   {
@@ -1674,19 +1989,26 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Supported weight shift"
     },
     "guide": {
       "steps": [
-        "Đứng cạnh mặt tựa cố định, đặt hai chân vững.",
-        "Giữ tay trên chỗ tựa và chuyển nhẹ trọng lượng sang một bên.",
-        "Trở về giữa rồi đổi bên khi vẫn đứng vững."
+        "Chuẩn bị: đứng cạnh mặt bàn hoặc thanh vịn cố định, đặt hai tay tựa chắc và đứng chân rộng bằng hông.",
+        "Chuyển trọng tâm (thở đều): từ từ dồn trọng lượng thân người sang một bên chân, giữ cả hai bàn chân vẫn áp sàn và thân thẳng.",
+        "Đổi bên: giữ 2–3 giây rồi chuyển êm về giữa và lặp lại sang bên còn lại."
       ],
-      "common_mistake": "Nhấc chân khỏi sàn hoặc bỏ chỗ vịn.",
+      "common_mistake": "Bỏ tay khỏi chỗ vịn sớm hoặc nghiêng gập thân sang bên thay vì dịch chuyển hông.",
       "image_url": "/exercise-images/supported-weight-shift.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: stand beside a fixed counter or rail, rest both hands lightly for support, and place feet hip-width apart.",
+        "Shift (breathe steadily): smoothly transfer your weight onto one leg while keeping both feet flat and your torso upright.",
+        "Switch: pause 2–3s, glide back to center, and repeat toward the other side."
+      ],
+      "common_mistake_en": "Letting go of support too early or leaning your torso sideways instead of shifting your hips."
     }
   },
   {
@@ -1708,19 +2030,26 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Supported single-leg stand"
     },
     "guide": {
       "steps": [
-        "Đứng cạnh mặt tựa cố định và giữ tay trên chỗ tựa.",
-        "Nhấc một chân vừa khỏi mặt sàn trong tầm giữ thăng bằng.",
-        "Đặt chân xuống nhẹ rồi đổi bên."
+        "Chuẩn bị: đứng cạnh điểm tựa cố định ngang hông, đặt chắc một hoặc hai tay lên chỗ vịn và nhìn thẳng về một điểm cố định.",
+        "Giữ thăng bằng (thở đều): giữ gối chân trụ hơi mềm và nhấc nhẹ bàn chân còn lại rời sàn vài cm trong thời gian mục tiêu.",
+        "Đổi bên: đặt chân xuống thật êm, lấy lại thăng bằng rồi đổi sang chân kia."
       ],
-      "common_mistake": "Cố đứng khi chao đảo hoặc gập gối trụ quá sâu.",
+      "common_mistake": "Khóa cứng khớp gối chân trụ hoặc cố đứng khi người đang chao đảo mạnh.",
       "image_url": "/exercise-images/supported-single-leg.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: stand next to a sturdy waist-high support with one or both hands resting securely and gaze fixed on a point ahead.",
+        "Balance (breathe steadily): keep your standing knee slightly soft and lift the other foot a few centimeters off the floor for your target time.",
+        "Switch: lower your foot gently, steady yourself, then switch legs."
+      ],
+      "common_mistake_en": "Locking out your standing knee or forcing the hold while unsteady."
     }
   },
   {
@@ -1742,19 +2071,26 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Supported semi-tandem stand"
     },
     "guide": {
       "steps": [
-        "Đứng cạnh mặt tựa chắc, đặt hai chân hơi so le.",
-        "Giữ mắt nhìn phía trước, tay vẫn vịn.",
-        "Đưa chân về thế thường rồi đổi vị trí."
+        "Chuẩn bị: đứng cạnh mặt bàn/thanh vịn chắc chắn, đặt tay vịn nhẹ và đưa một bàn chân lên trước hơi lệch sang ngang so với chân sau.",
+        "Giữ thăng bằng (thở đều): chia đều trọng lượng trên cả hai bàn chân, giữ mắt nhìn thẳng phía trước và thả lỏng vai.",
+        "Đổi chân: thu chân về thế đứng rộng thoải mái rồi đổi chân trước – sau."
       ],
-      "common_mistake": "Đặt hai chân sát nhau quá mức khi thấy chao đảo.",
+      "common_mistake": "Xếp hai chân thẳng hàng sát nhau quá mức khi mới tập gây chao đảo.",
       "image_url": "/exercise-images/semi-tandem.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: stand beside a sturdy counter with your hand resting on it and place one foot slightly forward and slightly out to the side of the other.",
+        "Balance (breathe steadily): distribute your weight evenly across both feet, look straight ahead, and relax your shoulders.",
+        "Switch: step back to a comfortable stance, then swap which foot is in front."
+      ],
+      "common_mistake_en": "Placing feet directly in one tight line before feeling stable."
     }
   },
   {
@@ -1775,19 +2111,26 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Supported heel-to-toe walk"
     },
     "guide": {
       "steps": [
-        "Đứng dọc theo mặt tựa cố định rồi đặt tay lên.",
-        "Bước ngắn, đưa gót chân trước về gần mũi chân sau.",
-        "Giữ nhịp chậm và trở về thế hai chân vững khi cần."
+        "Chuẩn bị: đứng dọc theo tường hoặc mặt bàn cố định, đặt một tay trượt theo mặt tựa để luôn có điểm vịn.",
+        "Bước chậm (thở đều): bước ngắn về trước sao cho gót chân trước đặt gần mũi chân sau, giữ mắt nhìn thẳng phía trước.",
+        "Kết thúc: đi chậm từng bước có kiểm soát và đứng vững lại bằng hai chân bất cứ khi nào cần."
       ],
-      "common_mistake": "Nhìn quanh hoặc bỏ tay vịn.",
+      "common_mistake": "Cúi nhìn sát xuống chân liên tục hoặc bỏ tay khỏi điểm vịn.",
       "image_url": "/exercise-images/supported-heel-toe.webp",
       "image_credit": null,
       "video_url": "https://www.youtube.com/watch?v=4YOBIEOobCE",
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: stand alongside a wall or long sturdy counter with one hand gliding along it for continuous support.",
+        "Walk (breathe steadily): take short slow steps placing the heel of your front foot near the toes of your back foot while looking ahead.",
+        "Finish: move smoothly at a slow pace and pause on both feet whenever needed."
+      ],
+      "common_mistake_en": "Staring straight down at your feet or taking your hand off the support."
     }
   },
   {
@@ -1808,19 +2151,26 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Supported heel raise"
     },
     "guide": {
       "steps": [
-        "Đặt hai tay lên mặt tựa chắc và đứng hai chân vững.",
-        "Nhấc hai gót một đoạn nhỏ, giữ thân thẳng.",
-        "Hạ hai gót chậm về sàn."
+        "Chuẩn bị: đứng đối diện ghế chắc hoặc mặt bàn cố định, đặt hai tay tựa nhẹ và đứng chân rộng bằng hông.",
+        "Nhón gót (thở ra · 1 giây): từ từ nhấc đều hai gót chân lên cao vừa sức, giữ thân dựng thẳng và dừng 1 giây ở đỉnh.",
+        "Hạ gót (hít vào · 2 giây): hạ hai gót xuống sàn thật chậm để cảm nhận bắp chân làm việc đều."
       ],
-      "common_mistake": "Nhún bật mạnh hoặc nghiêng cả thân về trước.",
+      "common_mistake": "Nhún bật quá nhanh hoặc đổ cả người chúi về trước khi nhón gót.",
       "image_url": "/exercise-images/heel-raise-support.webp",
       "image_credit": null,
       "video_url": "https://www.nhs.uk/live-well/exercise/strength-and-flex-exercise-plan-how-to-videos/",
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: face a sturdy chair back or counter, rest both hands lightly on it, and stand hip-width apart.",
+        "Raise (exhale · 1s): smoothly lift both heels to a comfortable height while staying tall; pause 1s at the top.",
+        "Lower (inhale · 2s): lower your heels slowly back to the floor so your calves work evenly."
+      ],
+      "common_mistake_en": "Bouncing rapidly up and down or leaning your whole body forward."
     }
   },
   {
@@ -1841,19 +2191,26 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Supported backward leg lift"
     },
     "guide": {
       "steps": [
-        "Đứng cạnh điểm tựa chắc, chân trụ hơi mềm.",
-        "Đưa chân kia ra sau một đoạn ngắn, giữ hông hướng trước.",
-        "Đặt chân xuống chậm và đổi bên."
+        "Chuẩn bị: đứng đối diện mặt tựa cố định, hai tay vịn chắc và giữ chân trụ hơi mềm gối.",
+        "Đưa chân ra sau (thở ra · 1 giây): giữ thân thẳng và hông hướng về trước, đưa thẳng chân còn lại ra sau một đoạn vừa phải, siết nhẹ mông.",
+        "Thu về (hít vào · 2 giây): hạ chân chậm về cạnh chân trụ rồi đổi bên."
       ],
-      "common_mistake": "Ngả hoặc ưỡn lưng để đưa chân xa hơn.",
+      "common_mistake": "Đổ gập thân về trước hoặc ưỡn võng lưng dưới để cố đá chân ra sau thật cao.",
       "image_url": "/exercise-images/backward-leg-support.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: face a fixed support with both hands resting securely and keep a soft bend in your standing knee.",
+        "Lift (exhale · 1s): keep your torso upright and hips square as you extend one leg straight back a short distance, squeezing your glute.",
+        "Return (inhale · 2s): lower slowly beside your standing foot, then switch sides."
+      ],
+      "common_mistake_en": "Leaning forward or arching your lower back to swing the leg higher."
     }
   },
   {
@@ -1874,19 +2231,26 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Supported side leg lift"
     },
     "guide": {
       "steps": [
-        "Đứng cạnh mặt tựa cố định và giữ thân thẳng.",
-        "Đưa một chân sang bên trong tầm thoải mái, mũi chân hướng trước.",
-        "Khép chân chậm rồi đổi bên."
+        "Chuẩn bị: đứng đối diện điểm tựa chắc chắn, hai tay đặt nhẹ giữ thăng bằng và giữ thân dựng thẳng.",
+        "Mở chân (thở ra · 1 giây): giữ mũi chân hướng thẳng về trước, nhấc một chân mở sang ngang một góc thoải mái, cảm nhận mặt ngoài hông.",
+        "Khép về (hít vào · 2 giây): hạ chân chậm về sát chân trụ rồi đổi bên."
       ],
-      "common_mistake": "Nghiêng người để nhấc chân cao hơn.",
+      "common_mistake": "Nghiêng hẳn thân người sang bên trụ để cố nâng chân cao hơn.",
       "image_url": "/exercise-images/side-leg-support.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: face a sturdy support with both hands resting lightly and stand tall.",
+        "Lift (exhale · 1s): keep your toes pointing forward as you lift one leg smoothly out to the side, feeling your outer hip.",
+        "Return (inhale · 2s): bring the leg slowly back to center, then switch sides."
+      ],
+      "common_mistake_en": "Tilting your torso sideways over the standing leg to lift higher."
     }
   },
   {
@@ -1908,19 +2272,26 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Easy walk"
     },
     "guide": {
       "steps": [
-        "Chọn đoạn đường bằng phẳng, thoáng và đủ sáng.",
-        "Đi bước ngắn ở nhịp thoải mái.",
-        "Dừng lại ở nơi vững nếu thấy khó chịu."
+        "Chuẩn bị: chọn lối đi bằng phẳng, thoáng, đủ sáng và mang giày dép bám chắc chân.",
+        "Đi bộ (thở đều): bước đều với sải chân tự nhiên ở nhịp thong thả, thả lỏng vai và đánh tay nhẹ nhàng.",
+        "Kết thúc: đi chậm dần trước khi dừng hẳn; ngồi nghỉ ngay nếu thấy mệt hoặc choáng."
       ],
-      "common_mistake": "Vội tăng tốc khi đang mệt hoặc mất vững.",
+      "common_mistake": "Vội tăng tốc quá nhanh ngay từ đầu hoặc bước quá dài khi thấy hụt hơi.",
       "image_url": "/exercise-images/easy-walk.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: choose a flat, well-lit, clutter-free path and wear supportive, non-slip footwear.",
+        "Walk (breathe steadily): walk with natural, unhurried strides, relaxed shoulders, and a gentle arm swing.",
+        "Finish: slow down gradually before stopping; sit and rest if you feel fatigued or lightheaded."
+      ],
+      "common_mistake_en": "Speeding up too quickly or overstriding when feeling short of breath."
     }
   },
   {
@@ -1944,20 +2315,26 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Seated march"
     },
     "guide": {
       "steps": [
-        "Ngồi thẳng trên ghế chắc, hai bàn chân đặt sàn.",
-        "Nhấc một chân thấp rồi đặt xuống nhẹ.",
-        "Đổi chân ở nhịp thoải mái.",
-        "Dừng nếu đau hoặc mất vững."
+        "Chuẩn bị: ngồi thẳng lưng trên ghế chắc không bánh xe, hai bàn chân áp sàn rộng bằng hông và tay đặt nhẹ hai bên mép ghế.",
+        "Nâng chân (thở đều): luân phiên nhấc từng đầu gối lên thấp vừa thoải mái rồi đặt bàn chân xuống sàn thật êm.",
+        "Duy trì: giữ lưng thẳng ổn định suốt thời gian tập, dừng nghỉ ngay nếu thấy khó chịu."
       ],
-      "common_mistake": "Nhấc chân quá cao làm người ngửa ra.",
+      "common_mistake": "Ngả lưng ra sau ghế để cố nhấc gối lên thật cao.",
       "image_url": "/exercise-images/seated-march.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: sit tall on a sturdy non-rolling chair with feet flat hip-width apart and hands resting on the seat edges.",
+        "March (breathe steadily): alternate lifting one knee a comfortable height off the floor and setting it down softly.",
+        "Maintain: keep your torso upright throughout and pause immediately if anything feels uncomfortable."
+      ],
+      "common_mistake_en": "Leaning back into the backrest to lift your knees higher."
     }
   },
   {
@@ -1980,19 +2357,26 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Seated ankle pump"
     },
     "guide": {
       "steps": [
-        "Ngồi trên ghế chắc và để bàn chân chạm sàn.",
-        "Giữ gót chạm sàn, nâng mũi chân trong tầm thoải mái.",
-        "Hạ mũi chân nhẹ và tiếp tục thở đều."
+        "Chuẩn bị: ngồi thẳng thoải mái trên ghế chắc, hai bàn chân đặt phẳng hoàn toàn trên sàn.",
+        "Nâng mũi chân (thở đều): giữ hai gót chạm sàn, nhấc mũi bàn chân lên cao trong tầm cổ chân thoải mái và dừng 1 giây.",
+        "Hạ xuống: đặt nhẹ mũi chân trở lại sàn rồi lặp lại nhịp đều cho cả hai chân."
       ],
-      "common_mistake": "Dồn lực lên gối hoặc nhấc cả bàn chân để lấy đà.",
+      "common_mistake": "Nhấc cả gót và đầu gối lên lấy đà thay vì chỉ gập cổ chân.",
       "image_url": "/exercise-images/seated-ankle-pump.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: sit comfortably tall on a sturdy chair with both feet resting flat on the floor.",
+        "Lift (breathe steadily): keep your heels grounded and lift your toes smoothly within a comfortable ankle range; pause 1s.",
+        "Lower: set your toes down gently and repeat at a steady rhythm."
+      ],
+      "common_mistake_en": "Lifting your whole foot or knees off the floor for momentum."
     }
   },
   {
@@ -2013,19 +2397,26 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Supported ankle rock"
     },
     "guide": {
       "steps": [
-        "Đứng cạnh mặt tựa cố định với hai chân song song.",
-        "Dịch nhẹ trọng lượng về phía mũi chân rồi về gót, tay vẫn vịn.",
-        "Trở về giữa với hai bàn chân đứng chắc."
+        "Chuẩn bị: đứng cạnh điểm tựa chắc ngang hông, tay luôn vịn và đặt hai bàn chân song song rộng bằng hông.",
+        "Chuyển trọng tâm (thở đều): nghiêng nhẹ trọng lượng về phía mũi bàn chân rồi chuyển êm về phía gót chân, giữ bàn chân áp sàn.",
+        "Kết thúc: dừng lại ở thế cân bằng giữa hai bàn chân trước khi buông tay vịn."
       ],
-      "common_mistake": "Dịch quá xa đến mức phải nhấc chân để lấy thăng bằng.",
+      "common_mistake": "Dịch trọng tâm quá xa tới mức phải nhấc chân lên mới khỏi mất thăng bằng.",
       "image_url": "/exercise-images/standing-ankle-rock.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: stand beside a waist-high sturdy support with hands resting on it and feet parallel hip-width apart.",
+        "Rock (breathe steadily): gently shift your weight slightly forward toward the balls of your feet, then smoothly back toward your heels without lifting your feet.",
+        "Finish: settle evenly across both feet before releasing support."
+      ],
+      "common_mistake_en": "Rocking so far forward or back that your toes or heels lift and throw off balance."
     }
   },
   {
@@ -2046,19 +2437,26 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Gentle shoulder rolls"
     },
     "guide": {
       "steps": [
-        "Đứng hoặc ngồi thẳng, thả tay hai bên.",
-        "Xoay vai thành vòng nhỏ, chậm và thoải mái.",
-        "Dừng hoặc đổi hướng khi vẫn thấy dễ chịu."
+        "Chuẩn bị: ngồi hoặc đứng thẳng lưng, thả lỏng hai cánh tay tự nhiên hai bên thân và giữ cổ thoải mái.",
+        "Xoay vai (thở đều): nâng nhẹ hai vai rồi xoay tròn chậm rãi ra sau và hạ xuống thấp, cảm nhận vùng cổ vai được thả lỏng.",
+        "Đổi chiều: thực hiện vài vòng chậm về sau rồi đổi chiều xoay nhẹ về trước."
       ],
-      "common_mistake": "Nhấc cao vai hoặc nín thở.",
+      "common_mistake": "Gồng cứng cổ, xoay quá nhanh hoặc nín thở khi xoay vai.",
       "image_url": "/exercise-images/shoulder-rolls.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: sit or stand tall with your arms relaxed at your sides and neck comfortable.",
+        "Roll (breathe steadily): gently lift your shoulders, roll them smoothly backward, and drop them down to release upper-back tension.",
+        "Reverse: perform several slow backward circles, then gently switch direction."
+      ],
+      "common_mistake_en": "Tensing your neck, rushing the circles, or holding your breath."
     }
   },
   {
@@ -2081,19 +2479,26 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Seated gentle neck turn"
     },
     "guide": {
       "steps": [
-        "Ngồi vững với mắt nhìn trước và vai thả lỏng.",
-        "Quay đầu nhẹ sang một bên trong tầm thoải mái.",
-        "Trở về giữa rồi đổi bên, dừng nếu chóng mặt."
+        "Chuẩn bị: ngồi thẳng trên ghế chắc, thả lỏng hai vai xuống thấp và nhìn thẳng phía trước.",
+        "Quay cổ (thở ra · 2 giây): từ từ xoay đầu sang một bên trong tầm cổ thoải mái (giữ cằm ngang, không ngửa cổ), dừng 1 giây.",
+        "Trở về (hít vào · 2 giây): đưa đầu chậm về giữa rồi đổi sang bên còn lại; dừng ngay nếu thấy chóng mặt."
       ],
-      "common_mistake": "Ép cổ quay xa hoặc xoay giật.",
+      "common_mistake": "Xoay cổ giật nhanh hoặc cố ép quay quá tầm gây căng đau gáy.",
       "image_url": "/exercise-images/seated-neck-turn.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: sit tall on a sturdy chair, drop your shoulders comfortably, and look straight ahead.",
+        "Turn (exhale · 2s): slowly turn your head to one side within a comfortable range (keep chin level); pause 1s.",
+        "Return (inhale · 2s): guide your head slowly back to center and switch sides; stop if you feel dizzy."
+      ],
+      "common_mistake_en": "Turning briskly or forcing your neck past a comfortable stretch."
     }
   },
   {
@@ -2114,19 +2519,26 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Standing chest opener"
     },
     "guide": {
       "steps": [
-        "Đứng vững, thả vai và giữ khuỷu tay gần thân.",
-        "Hướng lòng bàn tay ra trước, mở cánh tay nhẹ sang hai bên.",
-        "Thu tay về từ từ và giữ nhịp thở thoải mái."
+        "Chuẩn bị: đứng hoặc ngồi thẳng vững, hạ thấp hai vai, gập nhẹ khuỷu tay sát hai bên thân với lòng bàn tay hướng lên hoặc ra trước.",
+        "Mở ngực (hít vào · 2 giây): mở rộng nhẹ hai cánh tay sang hai bên và hơi ép hai bả vai ra sau cho tới khi ngực căng êm.",
+        "Thu về (thở ra · 2 giây): khép tay chậm về trước thân và lặp lại nhịp nhẹ nhàng."
       ],
-      "common_mistake": "Ưỡn lưng hoặc ép cánh tay ra sau khi khó chịu.",
+      "common_mistake": "Ưỡn võng lưng dưới hoặc ép mạnh tay ra sau quá tầm khớp vai.",
       "image_url": "/exercise-images/chest-opening.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: stand or sit tall with shoulders relaxed and elbows gently bent at your sides, palms facing forward or up.",
+        "Open (inhale · 2s): smoothly open both arms outward and gently draw your shoulder blades together for a mild chest stretch.",
+        "Return (exhale · 2s): bring your arms slowly back to center at a relaxed pace."
+      ],
+      "common_mistake_en": "Arching your lower back or forcing your arms back into shoulder discomfort."
     }
   },
   {
@@ -2149,19 +2561,26 @@
       "settings": [
         "home",
         "gym"
-      ]
+      ],
+      "name_en": "Seated heel/toe slide"
     },
     "guide": {
       "steps": [
-        "Ngồi ghế chắc, bàn chân đặt trên sàn phẳng.",
-        "Trượt một chân nhẹ về trước với bàn chân vẫn chạm sàn.",
-        "Kéo chân về và đổi bên chậm."
+        "Chuẩn bị: ngồi thẳng ở phần trước ghế chắc, đặt hai bàn chân phẳng trên sàn trơn vừa phải.",
+        "Trượt chân (thở đều): giữ gót hoặc bàn chân chạm nhẹ mặt sàn, trượt một chân thẳng về trước trong tầm gối thoải mái.",
+        "Thu về: kéo êm bàn chân trở lại vị trí ban đầu rồi luân phiên đổi chân."
       ],
-      "common_mistake": "Nghiêng thân để cố trượt xa hơn.",
+      "common_mistake": "Ngả hoặc nghiêng thân người để cố trượt chân đi xa hơn.",
       "image_url": "/exercise-images/seated-toe-slide.webp",
       "image_credit": null,
       "video_url": null,
-      "video_verified": false
+      "video_verified": false,
+      "steps_en": [
+        "Setup: sit tall near the front half of a sturdy chair with both feet flat on a smooth floor.",
+        "Slide (breathe steadily): keeping light contact with the floor, slide one foot gently forward within a comfortable knee range.",
+        "Return: glide the foot smoothly back under your knee and alternate sides."
+      ],
+      "common_mistake_en": "Slouching or leaning your torso to push the foot farther out."
     }
   }
 ]
