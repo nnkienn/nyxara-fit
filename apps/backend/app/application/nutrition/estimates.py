@@ -32,6 +32,20 @@ class NutritionQuote:
     estimate: DishEstimate | None = None
     message: str | None = None
     photo_estimate_id: UUID | None = None
+    draft_source: Literal["photo_estimate", "ai_estimate", "barcode", "manual"] | None = None
+
+    def __post_init__(self) -> None:
+        if self.draft_source is not None:
+            return
+        if self.photo_estimate_id is not None:
+            source: Literal["photo_estimate", "ai_estimate", "barcode", "manual"] = "photo_estimate"
+        elif self.estimate is not None:
+            source = "ai_estimate"
+        elif self.item is not None and self.item.food.barcode:
+            source = "barcode"
+        else:
+            source = "manual"
+        object.__setattr__(self, "draft_source", source)
 
 
 # nnkienn: cho model ước lượng gram, cấm mọi trường calo và macro

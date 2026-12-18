@@ -34,6 +34,7 @@ class DishServing:
     unit: str
     size: DishSize
     item: MealItem
+    is_default: bool = False
 
 
 # nnkienn: công thức dự án biên tập cùng nguyên liệu, khẩu phần và nguồn
@@ -48,6 +49,15 @@ class Dish:
     suggestible: bool
     steps: tuple[str, ...]
     source: str
+    default_portion_index: int = 0
+
+    def __post_init__(self) -> None:
+        if not self.portions:
+            return
+        idx = next((i for i, p in enumerate(self.portions) if p.is_default), None)
+        if idx is None:
+            idx = next((i for i, p in enumerate(self.portions) if p.size == "medium"), 0)
+        object.__setattr__(self, "default_portion_index", idx)
 
 
 # nnkienn: gói tải xuống có phiên bản nội dung và mọi khẩu phần đã tính
@@ -91,7 +101,7 @@ def dish_serving(
     label: FoodLabel, unit: str, grams: float | Decimal, size: DishSize,
 ) -> DishServing:
     amount = round_half_up(Decimal(str(grams)) * SIZE_FACTORS[size], 2)
-    return DishServing(unit, size, meal_item(label, amount))
+    return DishServing(unit, size, meal_item(label, amount), is_default=(size == "medium"))
 
 
 # nnkienn: cộng thay đổi do cách nấu và ăn kèm, kiểm số gram từng nguyên liệu

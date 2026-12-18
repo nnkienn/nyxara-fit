@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from datetime import date, time
+from datetime import UTC, date, datetime, time, timedelta
 
 from app.domain.nutrition.dishes import Dish, DishServing
 from app.domain.nutrition.meals import MealType
@@ -52,6 +52,24 @@ class MealRescue:
     show: bool = False
     suggestions: tuple[RescueDish, ...] = ()
     windows: tuple[RescueWindow, ...] = WINDOWS
+    refresh_at: datetime | None = None
+
+
+# nnkienn: tính mốc UTC tiếp theo khi trạng thái khung gợi ý đổi để FE không phải poll 60 giây
+def next_rescue_change(local: datetime) -> datetime:
+    tz = local.tzinfo
+    day = local.date()
+    candidates: list[datetime] = []
+    for window in WINDOWS:
+        start_dt = datetime.combine(day, window.start, tzinfo=tz)
+        end_dt = datetime.combine(day, window.end, tzinfo=tz) + timedelta(minutes=1)
+        if start_dt > local:
+            candidates.append(start_dt)
+        if end_dt > local:
+            candidates.append(end_dt)
+    if not candidates:
+        candidates.append(datetime.combine(day + timedelta(days=1), WINDOWS[0].start, tzinfo=tz))
+    return min(candidates).astimezone(UTC)
 
 
 # nnkienn: tìm khung hiện tại trong giờ địa phương, gồm hai mốc đầu và cuối

@@ -12,6 +12,10 @@ MealUnit = Literal["g", "ml", "serving"]
 # nnkienn: nguồn số dinh dưỡng của từng món, giao diện chỉ hiển thị theo giá trị này
 NutritionSource = Literal["dish_catalog", "usda", "barcode", "ai_estimate", "manual"]
 MealType = Literal["breakfast", "lunch", "dinner", "snack"]
+MEAL_TYPE_ORDER: tuple[MealType, ...] = ("breakfast", "lunch", "dinner", "snack")
+DayNutritionStatus = Literal[
+    "unlogged", "within_target", "outside_target", "possibly_underlogged", "unsafe_goal",
+]
 
 
 # nnkienn: tách giá trị chưa biết khỏi lượng dinh dưỡng bằng 0
@@ -81,6 +85,11 @@ class Meal:
     meal_type: MealType | None = None
     photo_first_changed: bool | None = None
     is_favorite: bool = False
+    can_save_as_recipe: bool = False
+    confirmed_unusual: bool = False
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "can_save_as_recipe", len(self.items) >= 2)
 
 
 # nnkienn: chỉ công bố tên món chuẩn hóa và số đếm cho quản trị
@@ -100,6 +109,68 @@ class MealGroup:
     count: int
 
 
+# nnkienn: khung bữa đã xếp thứ tự sẵn kèm danh sách bữa thuộc khung đó
+@dataclass(frozen=True)
+class MealSlot:
+    meal_type: MealType | None
+    calories: int
+    count: int
+    meals: tuple[Meal, ...]
+
+
+# nnkienn: tỷ lệ thanh tiến độ từng macro (0..1) do backend tính sẵn
+@dataclass(frozen=True)
+class MacroProgress:
+    protein_g: float = 0.0
+    fat_g: float = 0.0
+    carb_g: float = 0.0
+
+
+# nnkienn: gom danh sách bữa theo đúng thứ tự khung bữa chuẩn + nhóm chưa phân loại nếu có
+def build_meal_slots(
+    groups: tuple[MealGroup, ...], meals: tuple[Meal, ...],
+) -> tuple[MealSlot, ...]:
+    group_map = {group.meal_type: group for group in groups}
+    by_type: dict[MealType | None, list[Meal]] = {}
+    for meal in meals:
+        by_type.setdefault(meal.meal_type, []).append(meal)
+    order: list[MealType | None] = list(MEAL_TYPE_ORDER)
+    if None in group_map or None in by_type:
+        order.append(None)
+    return tuple(
+        MealSlot(
+            slot_type,
+            group_map[slot_type].calories if slot_type in group_map else 0,
+            group_map[slot_type].count
+            if slot_type in group_map
+            else len(by_type.get(slot_type, ())),
+            tuple(by_type.get(slot_type, ())),
+        )
+        for slot_type in order
+    )
+
+
+# nnkienn: tính tỷ lệ thanh macro theo mục tiêu hoặc tỷ trọng tổng gram khi không có mục tiêu
+def compute_macro_progress(
+    consumed: MealMacros, targets: MealMacros | None = None,
+) -> MacroProgress:
+    protein = max(0.0, consumed.protein_g or 0.0)
+    fat = max(0.0, consumed.fat_g or 0.0)
+    carb = max(0.0, consumed.carb_g or 0.0)
+    total = protein + fat + carb
+
+    def ratio(value: float, goal: float | None) -> float:
+        if goal is not None and goal > 0:
+            return min(1.0, value / goal)
+        return min(1.0, value / total) if total > 0 else 0.0
+
+    return MacroProgress(
+        protein_g=ratio(protein, targets.protein_g if targets else None),
+        fat_g=ratio(fat, targets.fat_g if targets else None),
+        carb_g=ratio(carb, targets.carb_g if targets else None),
+    )
+
+
 # nnkienn: tổng ngày độc lập với số dòng được trả về
 @dataclass(frozen=True)
 class DailyMeals:
@@ -116,6 +187,34 @@ class DailyMeals:
     expended_calories: int
     has_workout: bool
     protein_shortfall_g: float | None
+    calorie_progress: float = 0.0
+    is_over_target: bool = False
+    has_calorie_goal: bool = True
+    goal_paused: bool = False
+    show_protein_shortfall: bool = False
+    macro_progress: MacroProgress = MacroProgress()
+    meal_slots: tuple[MealSlot, ...] = ()
+    nutrition_status: DayNutritionStatus | None = None
+
+    def __post_init__(self) -> None:
+        has_goal = self.calorie_target > 0
+        object.__setattr__(self, "has_calorie_goal", has_goal)
+        object.__setattr__(
+            self, "calorie_progress",
+            min(1.0, max(0.0, self.consumed_calories / self.calorie_target)) if has_goal else 0.0,
+        )
+        object.__setattr__(self, "is_over_target", self.remaining_calories < 0)
+        object.__setattr__(
+            self, "show_protein_shortfall",
+            self.has_workout and self.protein_shortfall_g is not None,
+        )
+        if self.macro_progress == MacroProgress():
+            object.__setattr__(
+                self, "macro_progress",
+                compute_macro_progress(self.consumed_macros, self.macro_targets),
+            )
+        if not self.meal_slots:
+            object.__setattr__(self, "meal_slots", build_meal_slots(self.groups, self.meals))
 
 
 # nnkienn: lịch sử chỉ trả lượng thực tế đã ghi ở ngày được chọn
@@ -127,12 +226,26 @@ class MealHistoryDay:
     meals: tuple[Meal, ...]
     consumed_macros: MealMacros
     groups: tuple[MealGroup, ...]
+    goal_paused: bool = False
+    macro_progress: MacroProgress = MacroProgress()
+    meal_slots: tuple[MealSlot, ...] = ()
+    nutrition_status: DayNutritionStatus | None = None
+
+    def __post_init__(self) -> None:
+        if self.macro_progress == MacroProgress():
+            object.__setattr__(self, "macro_progress", compute_macro_progress(self.consumed_macros))
+        if not self.meal_slots:
+            object.__setattr__(self, "meal_slots", build_meal_slots(self.groups, self.meals))
 
 
 # nnkienn: trả nhật ký thực tế mà không phát hành chỉ tiêu không an toàn
 @dataclass(frozen=True)
 class MealsWithoutTarget(MealHistoryDay):
-    target_status: Literal["unsafe_goal"]
+    target_status: Literal["unsafe_goal"] = "unsafe_goal"
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        object.__setattr__(self, "goal_paused", True)
 
 
 # nnkienn: số còn lại giữ nguyên dấu và thiếu dữ liệu khi tổng nạp chưa đủ
@@ -197,6 +310,7 @@ class MealWarning:
     value: float
     minimum: float | None = None
     maximum: float | None = None
+    direction: Literal["low", "high"] = "high"
 
 
 # nnkienn: kiểm khẩu phần và calo từ mọi nguồn theo cùng phép tính
@@ -206,14 +320,20 @@ def meal_warnings(items: tuple[MealItem, ...], prior_calories: int) -> tuple[Mea
         standard = item.standard_amount or item.food.reference_amount
         quantity = Decimal(str(item.amount)) / Decimal(str(standard))
         if not Decimal("0.25") <= quantity <= 4:
+            val = float(round_half_up(quantity, 3))
             result.append(MealWarning(
-                "portion_out_of_range", index, float(round_half_up(quantity, 3)), 0.25, 4,
+                "portion_out_of_range", index, val, 0.25, 4,
+                direction="low" if val < 0.25 else "high",
             ))
         if item.calories > 2000:
-            result.append(MealWarning("item_over_2000", index, item.calories, maximum=2000))
+            result.append(
+                MealWarning("item_over_2000", index, item.calories, maximum=2000, direction="high")
+            )
     total = prior_calories + sum(item.calories for item in items)
     if total > 5000:
-        result.append(MealWarning("day_over_5000", None, total, maximum=5000))
+        result.append(
+            MealWarning("day_over_5000", None, total, maximum=5000, direction="high")
+        )
     return tuple(result)
 
 

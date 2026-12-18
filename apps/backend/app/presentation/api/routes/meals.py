@@ -48,6 +48,7 @@ from app.domain.nutrition.meals import (
     MealsWithoutTarget,
     MealType,
     MealUnit,
+    MealWarning,
     meal_item,
     normalize_barcode,
 )
@@ -59,6 +60,21 @@ router = APIRouter(tags=["Nhật ký bữa ăn"])
 Barcode = Annotated[str, AfterValidator(normalize_barcode)]
 Amount = Annotated[float, Field(gt=0, le=3000, allow_inf_nan=False, strict=True)]
 MacroAmount = Annotated[float, Field(ge=0, le=3000, allow_inf_nan=False, strict=True)]
+
+
+# nnkienn: hợp đồng phản hồi 409 khi lượng ăn hoặc calo vượt ngưỡng cần xác nhận
+class MealConfirmationResponse(BaseModel):
+    detail: str
+    code: Literal["meal_confirmation_required"]
+    warnings: tuple[MealWarning, ...]
+
+
+MEAL_CONFIRMATION_RESPONSES = {
+    409: {
+        "model": MealConfirmationResponse,
+        "description": "Khẩu phần hoặc tổng calo vượt ngưỡng thường gặp, cần người dùng xác nhận.",
+    },
+}
 
 
 # nnkienn: cho nhập từng macro nếu nhãn có số liệu
@@ -376,6 +392,7 @@ class RepeatMealInput(BaseModel):
 
     client_id: UUID | None = None
     confirm_unusual: StrictBool = False
+    confirm: StrictBool = False
 
     day: date | None = None
     meal_type: MealType | None = None
@@ -390,7 +407,8 @@ class MealSelectionInput(RepeatMealInput):
 
 
 # nnkienn: chỉ lưu món sau khi người dùng chọn mã và cỡ
-@router.post("/meals/log/selection", operation_id="logMealSelection")
+@router.post("/meals/log/selection", operation_id="logMealSelection",
+             responses=MEAL_CONFIRMATION_RESPONSES)
 async def log_meal_selection(
     payload: MealSelectionInput, actor: CurrentActor, service: Meals, response: Response,
 ) -> MealLog:
@@ -407,8 +425,9 @@ async def log_meal_selection(
     )
 
 
-# nnkienn: lấy lại khẩu phần bữa đã ghi của chính hồ sơ làm bản nháp
-@router.post("/meals/{meal_id}/repeat", status_code=201, operation_id="repeatMeal")
+# nnkienn: lấy lại khẩu phần bữa đã ghi của chính hồ sơ làm bản nháp hoặc xác nhận ngay
+@router.post("/meals/{meal_id}/repeat", status_code=201, operation_id="repeatMeal",
+             responses=MEAL_CONFIRMATION_RESPONSES)
 async def repeat_meal(
     meal_id: UUID, payload: RepeatMealInput, actor: CurrentActor,
     service: Meals, response: Response,
@@ -416,7 +435,7 @@ async def repeat_meal(
     response.headers["Cache-Control"] = "no-store"
     return await service.repeat(
         actor, meal_id, payload.day, payload.meal_type, payload.client_id,
-        confirm_unusual=payload.confirm_unusual,
+        confirm_unusual=payload.confirm_unusual, confirm=payload.confirm,
     )
 
 
@@ -452,7 +471,8 @@ async def barcode_product(
 
 
 # nnkienn: hiện thành phần và kcal đợi xác nhận
-@router.post("/meals/drafts", status_code=201, operation_id="createMealDraft")
+@router.post("/meals/drafts", status_code=201, operation_id="createMealDraft",
+             responses=MEAL_CONFIRMATION_RESPONSES)
 async def draft_meal(
     payload: DraftInput, actor: CurrentActor, service: Meals, response: Response,
 ) -> Meal:
@@ -467,7 +487,8 @@ async def draft_meal(
 
 
 # nnkienn: xác nhận idempotent, không nhận lại giá trị calo từ client
-@router.put("/meals/{meal_id}/confirmation", operation_id="confirmMeal")
+@router.put("/meals/{meal_id}/confirmation", operation_id="confirmMeal",
+            responses=MEAL_CONFIRMATION_RESPONSES)
 async def confirm_meal(
     meal_id: UUID, actor: CurrentActor, service: Meals, response: Response,
     confirm_unusual: bool = False,
@@ -570,7 +591,8 @@ async def get_meal(meal_id: UUID, actor: CurrentActor, service: Meals, response:
 
 
 # nnkienn: cập nhật lượng thực tế và tính lại theo nhãn có sẵn
-@router.put("/meals/{meal_id}/portions", operation_id="updateMealPortions")
+@router.put("/meals/{meal_id}/portions", operation_id="updateMealPortions",
+            responses=MEAL_CONFIRMATION_RESPONSES)
 async def update_meal_portions(
     meal_id: UUID, payload: MealPortionsInput, actor: CurrentActor,
     service: Meals, response: Response,

@@ -37,6 +37,7 @@ meal_logs = Table(
     Column("meal_type", Text),
     Column("client_id", Uuid),
     Column("photo_first_changed", Boolean),
+    Column("confirmed_unusual", Boolean, nullable=False, server_default=text("false")),
     UniqueConstraint("profile_id", "client_id", name="uq_meal_logs_profile_client_id"),
     CheckConstraint("calories >= 0", name="ck_meal_logs_calories"),
     CheckConstraint(

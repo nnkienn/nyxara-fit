@@ -64,7 +64,7 @@ from app.domain.nutrition.dishes import (
     dish_serving,
     recipe_label,
 )
-from app.domain.nutrition.energy import workout_energy
+from app.domain.nutrition.energy import nutrition_day, workout_energy
 from app.domain.nutrition.estimates import (
     CalorieRange,
     DishCandidate,
@@ -75,6 +75,7 @@ from app.domain.nutrition.estimates import (
 from app.domain.nutrition.meal_rescue import (
     MealRescue,
     RescuePreference,
+    next_rescue_change,
     rescue_suggestions,
     rescue_window,
 )
@@ -186,6 +187,46 @@ class MealSuggestion:
     alternatives: tuple[Dish, ...] = ()
     recipe_id: UUID | None = None
     photo: PhotoPreview | None = None
+    item_kind: Literal["recipe", "dish", "catalog", "unmatched"] = "unmatched"
+    is_reviewable: bool = False
+    initial_amount: float | None = None
+    max_quantity: float = 3000.0
+    default_size: DishSize = "medium"
+
+    def __post_init__(self) -> None:
+        if self.recipe_id is not None:
+            kind: Literal["recipe", "dish", "catalog", "unmatched"] = "recipe"
+            limit = 20.0
+            initial = self.quantity or 1.0
+        elif self.dish_id is not None:
+            kind = "dish"
+            limit = 100.0
+            initial = (
+                self.photo.selection.quantity
+                if self.photo and self.photo.selection
+                else (self.quantity or 1.0)
+            )
+        elif self.food_id is not None:
+            kind = "catalog"
+            limit = 3000.0
+            initial = self.amount_g if self.amount_g is not None else self.quantity
+        else:
+            kind = "unmatched"
+            limit = 3000.0
+            initial = self.amount_g if self.amount_g is not None else self.quantity
+        reviewable = (
+            kind != "unmatched" or bool(self.alternatives) or bool(self.candidates)
+        )
+        default_size: DishSize = self.size or (
+            "medium"
+            if any(p.size == "medium" for p in self.portions)
+            else (self.portions[0].size if self.portions else "medium")
+        )
+        object.__setattr__(self, "item_kind", kind)
+        object.__setattr__(self, "is_reviewable", reviewable)
+        object.__setattr__(self, "initial_amount", initial)
+        object.__setattr__(self, "max_quantity", limit)
+        object.__setattr__(self, "default_size", default_size)
 
 
 # nnkienn: kết quả ghi bữa: đã lưu (kèm calo còn lại hôm nay) hoặc cần người dùng chọn lại
@@ -1434,7 +1475,7 @@ class MealService:
             meal = Meal(
                 uuid4(), day, now, items, total_meal_calories(items),
                 macros=sum_macros(item.macros for item in items), meal_type=meal_type,
-                photo_first_changed=photo_first_changed,
+                photo_first_changed=photo_first_changed, confirmed_unusual=confirm_unusual,
             )
             await self.meals.add(profile_id, meal, client_id, corrections)
             return (
@@ -1442,22 +1483,26 @@ class MealService:
                 if confirm else meal
             )
 
-    # nnkienn: ăn lại bữa đã xác nhận của chính hồ sơ, giữ số liệu của lần ghi trước
+    # nnkienn: ăn lại bữa đã xác nhận của chính hồ sơ, hỗ trợ xác nhận nguyên tử khi đồng bộ offline
     async def repeat(self, actor: Actor, meal_id: UUID, day: date | None,
                      meal_type: MealType | None, client_id: UUID | None = None, *,
-                     confirm_unusual: bool = False) -> Meal:
+                     confirm_unusual: bool = False, confirm: bool = False) -> Meal:
         await self.require_recognition(actor)
         async with self.meals.transaction():
             if client_id is not None:
                 existing = await self.meals.by_client_id(actor.profile_id, client_id)
                 if existing is not None:
+                    if confirm and existing.confirmed_at is None:
+                        return await self._confirm_locked(
+                            actor.profile_id, existing.id, datetime.now(UTC), confirm_unusual,
+                        )
                     return existing
             previous = await self.meals.get(actor.profile_id, meal_id)
         if previous.confirmed_at is None:
             raise HealthConflict("Chỉ ăn lại bữa đã xác nhận.")
         return await self._save_draft(
             actor, previous.items, day, meal_type or previous.meal_type, client_id,
-            confirm_unusual=confirm_unusual,
+            confirm=confirm, confirm_unusual=confirm_unusual,
         )
 
     # nnkienn: đọc chi tiết bữa theo phiên để chỉnh sửa hoặc xem lại
@@ -1524,7 +1569,7 @@ class MealService:
         if previous.confirmed_at is not None:
             return previous
         await self._check_amounts(
-            profile_id, previous.day, previous.items, confirm_unusual,
+            profile_id, previous.day, previous.items, confirm_unusual or previous.confirmed_unusual,
         )
         meal = await self.meals.confirm(profile_id, meal_id, now)
         await self.meals.remember_portions(profile_id, spoken_portions(meal), now)
@@ -1583,7 +1628,9 @@ class MealService:
             profile_id, day, limit, offset,
         )
         if targets is None:
-            return MealsWithoutTarget(day, calories, count, meals, macros, groups, "unsafe_goal")
+            return MealsWithoutTarget(
+                day, calories, count, meals, macros, groups, target_status="unsafe_goal",
+            )
 
         goal = targets.calories
         workouts = await self.tracking.workouts_between(profile_id, day, day)
@@ -1615,7 +1662,9 @@ class MealService:
             window = rescue_window(local.time())
             state, mode = await self.meals.rescue_state(profile_id)
             preferences = RescuePreference(state.enabled, state.hidden_on == day)
-            result = MealRescue(day, profile.timezone, preferences, window)
+            result = MealRescue(
+                day, profile.timezone, preferences, window, refresh_at=next_rescue_change(local),
+            )
             if window is None or mode == "simple" or not state.enabled or preferences.hidden_today:
                 return result
             daily = await self._daily_locked(profile_id, profile, revision, day, 0, 0)
@@ -1688,15 +1737,29 @@ class MealService:
             distinct.setdefault(tuple((item.food.name, item.amount) for item in meal.items), meal)
         return tuple(distinct.values())[:limit]
 
-    # nnkienn: trả lịch sử bữa đã xác nhận theo ngày địa phương và phân trang
+    # nnkienn: trả lịch sử bữa đã xác nhận theo ngày địa phương kèm phân loại đủ/thiếu nhật ký
     async def history(self, actor: Actor, day: date, limit: int, offset: int) -> MealHistoryDay:
         profile_id = actor.profile_id
         authorize(actor, "read", profile_id)
         async with self.meals.transaction():
             await self.health.lock_profile(profile_id)
-            profile, _ = await require_health(self.health, profile_id)
-            tracking_day(day, datetime.now(ZoneInfo(profile.timezone)).date())
+            profile, revision = await require_health(self.health, profile_id)
+            today = datetime.now(ZoneInfo(profile.timezone)).date()
+            tracking_day(day, today)
             calories, macros, count, meals, groups = await self.meals.confirmed(
                 profile_id, day, limit, offset,
             )
-        return MealHistoryDay(day, calories, count, meals, macros, groups)
+            status = "unlogged"
+            if count > 0:
+                targets, body = await effective_nutrition(
+                    self.health, profile_id, profile, revision, day,
+                )
+                workouts = await self.tracking.workouts_between(profile_id, day, day)
+                activities = await self.tracking.activities_between(profile_id, day, day)
+                expended, _ = workout_energy(
+                    body, workouts.get(day, ()), self.exercise_met, activities.get(day, ()),
+                )
+                status = nutrition_day(
+                    day, targets.calories if targets else None, calories, expended, today=today,
+                ).status
+        return MealHistoryDay(day, calories, count, meals, macros, groups, nutrition_status=status)

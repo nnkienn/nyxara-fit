@@ -73,7 +73,7 @@ class SQLMealStore:
         self, profile_id: UUID, meal: Meal, client_id: UUID | None = None,
         corrections: tuple[PhotoCorrection, ...] = (),
     ) -> None:
-        values = meal_schema.dump_python(meal, exclude={"is_favorite"})
+        values = meal_schema.dump_python(meal, exclude={"is_favorite", "can_save_as_recipe"})
         values.update(meal_schema.dump_python(meal, mode="json", include={"items", "macros"}))
         await self.db.execute(insert(meal_logs).values(
             profile_id=profile_id, client_id=client_id, **values,
