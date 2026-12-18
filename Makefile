@@ -33,7 +33,7 @@ audit:
 	$(COMPOSE) run --build --rm --no-deps api sh -ec 'pip freeze --exclude nyxara-fit > /tmp/requirements-audit.txt && pip-audit --strict --disable-pip --no-deps -r /tmp/requirements-audit.txt'
 	pnpm audit --audit-level high
 
-.PHONY: openapi web-dev web-compose-dev web-build web-test mobile-dev mobile-export typecheck
+.PHONY: openapi api-compose-dev web-dev web-compose-dev web-build web-test mobile-dev mobile-export typecheck
 
 openapi:
 	$(COMPOSE) build api
@@ -43,6 +43,10 @@ openapi:
 
 web-dev:
 	pnpm --filter @nyxara-fit/web dev $(ARGS)
+
+# nnkienn: chạy backend với tự tải lại khi sửa code Python, giữ nguyên Postgres/Redis
+api-compose-dev:
+	$(COMPOSE) -f compose.yml -f compose.api-dev.yml up -d --force-recreate --no-deps api worker beat
 
 # nnkienn: chạy web với Fast Refresh trên cổng 3105, dùng lại API đang chạy
 web-compose-dev:

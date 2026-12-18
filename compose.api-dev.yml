@@ -1,0 +1,33 @@
+# nnkienn: gắn source backend và bật tự tải lại khi sửa code trong lúc dev
+services:
+  api:
+    environment:
+      PYTHONPATH: /workspace/apps/backend
+    volumes:
+      - ./apps/backend/app:/workspace/apps/backend/app:ro,z
+      - ./apps/backend/tests:/workspace/apps/backend/tests:ro,z
+      - ./data/fixtures:/workspace/data/fixtures:ro,z
+    command:
+      - uvicorn
+      - app.presentation.api.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --reload
+      - --reload-dir
+      - /workspace/apps/backend/app
+      - --no-access-log
+      - --proxy-headers
+      - --forwarded-allow-ips
+      - "${FORWARDED_ALLOW_IPS:-127.0.0.1,::1}"
+  worker:
+    environment:
+      PYTHONPATH: /workspace/apps/backend
+    volumes:
+      - ./apps/backend/app:/workspace/apps/backend/app:ro,z
+  beat:
+    environment:
+      PYTHONPATH: /workspace/apps/backend
+    volumes:
+      - ./apps/backend/app:/workspace/apps/backend/app:ro,z
