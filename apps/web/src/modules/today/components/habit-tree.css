@@ -12,60 +12,180 @@
 .habit-tree-loading .habit-tree-title { justify-self: start; }
 .habit-tree-skeleton { height: 260px; border-radius: var(--tree-tile); }
 
-/* Cảnh: trời bình minh, mặt trời, đồi hồng; tiêu đề → sân khấu cây → thẻ truyện rộng thoáng */
+/* nnkienn: cảnh Vườn nhỏ đổi màu bầu trời theo giờ thực (độc lập sáng/tối giao diện) với ánh đèn ấm nổi bật */
 .habit-tree-scene {
+  --sky-top: #9ad8ff;
+  --sky-mid: #d7efff;
+  --sky-bottom: #fff1dc;
+  --hill-color: #f9d4be;
+  --pill-bg: rgba(255, 255, 255, .86);
+  --pill-ink: #8e3814;
+  --pill-border: rgba(255, 255, 255, .65);
+  --bubble-bg: rgba(255, 253, 249, .95);
+  --bubble-border: rgba(255, 255, 255, .85);
+  --bubble-ink: #1e2433;
+  --bubble-muted: #58637a;
+  --bubble-title: #175c88;
+  --bubble-tag-bg: #fff0e6;
+  --bubble-tag-ink: #b9421c;
   position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: stretch; gap: 12px;
   min-height: 0; padding: 16px; overflow: hidden;
   background:
-    radial-gradient(120% 70px at 50% 100%, color-mix(in srgb, var(--fit-pink) 45%, var(--fit-dawnFrom)) 98%, transparent 100%),
-    linear-gradient(180deg, var(--fit-dawnTo), var(--fit-dawnMid) 62%, var(--fit-dawnFrom));
+    radial-gradient(125% 78px at 50% 100%, var(--hill-color) 97%, transparent 100%),
+    linear-gradient(180deg, var(--sky-top), var(--sky-mid) 58%, var(--sky-bottom));
+}
+.habit-tree-scene[data-period="dawn"] {
+  --sky-top: #7fa2e8;
+  --sky-mid: #f4bfd2;
+  --sky-bottom: #ffe2be;
+  --hill-color: #f4b7a4;
+  --pill-ink: #8b331d;
+  --bubble-title: #8b3b62;
+}
+.habit-tree-scene[data-period="morning"] {
+  --sky-top: #6ec4f8;
+  --sky-mid: #bee7ff;
+  --sky-bottom: #fff4de;
+  --hill-color: #f8d4bd;
+  --pill-ink: #923a12;
+  --bubble-title: #156393;
+}
+.habit-tree-scene[data-period="afternoon"] {
+  --sky-top: #7ab8f2;
+  --sky-mid: #cde6fa;
+  --sky-bottom: #ffe6bc;
+  --hill-color: #f2c4a2;
+  --pill-ink: #8f3c11;
+  --bubble-title: #185d87;
+}
+.habit-tree-scene[data-period="sunset"] {
+  --sky-top: #4b4384;
+  --sky-mid: #cf6e78;
+  --sky-bottom: #ffbe85;
+  --hill-color: #b45b68;
+  --pill-bg: rgba(34, 24, 52, .68);
+  --pill-ink: #ffe4c2;
+  --pill-border: rgba(255, 214, 170, .38);
+  --bubble-bg: rgba(255, 249, 243, .95);
+  --bubble-border: rgba(255, 224, 194, .85);
+  --bubble-title: #9e3d28;
+  --bubble-tag-bg: #ffe7d6;
+  --bubble-tag-ink: #9c3818;
+}
+.habit-tree-scene[data-period="night"] {
+  --sky-top: #142048;
+  --sky-mid: #20346e;
+  --sky-bottom: #334982;
+  --hill-color: #2f3b68;
+  --pill-bg: rgba(16, 26, 56, .76);
+  --pill-ink: #ffe5a6;
+  --pill-border: rgba(255, 232, 168, .32);
+  --bubble-bg: rgba(22, 34, 68, .92);
+  --bubble-border: rgba(255, 229, 163, .36);
+  --bubble-ink: #f4f7ff;
+  --bubble-muted: #c2d0ee;
+  --bubble-title: #ffd982;
+  --bubble-tag-bg: rgba(255, 217, 130, .2);
+  --bubble-tag-ink: #ffe7a8;
+}
+.habit-tree-sky {
+  position: absolute; inset: 0; z-index: 0; pointer-events: none;
+}
+.habit-tree-sky-svg {
+  display: block; width: 100%; height: 100%;
+}
+.habit-tree-scene-bar {
+  position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
 }
 /* .habit-tree đứng trước để thắng cỡ chữ h2 chung của trang */
 .habit-tree .habit-tree-title {
   align-self: flex-start; margin: 0; padding: 5px 13px; border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--fit-surface) 90%, transparent);
-  color: var(--fit-streak); font: 700 .875rem/1.3 var(--font-body); letter-spacing: 0;
+  background: var(--pill-bg); border: 1px solid var(--pill-border);
+  color: var(--pill-ink); font: 700 .875rem/1.3 var(--font-body); letter-spacing: 0;
+  backdrop-filter: blur(8px);
 }
+.habit-tree-time-badge {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border-radius: var(--radius-pill);
+  background: var(--pill-bg); border: 1px solid var(--pill-border);
+  color: var(--pill-ink); font-size: .78rem; font-weight: 700; line-height: 1.3;
+  font-variant-numeric: tabular-nums; backdrop-filter: blur(8px);
+}
+.habit-tree-time-badge time { opacity: .88; font-weight: 640; }
 .habit-tree-stage-art {
-  position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 10px;
+  position: relative; z-index: 2; display: flex; align-items: flex-end; justify-content: center; gap: 10px;
   padding-inline: 8px;
 }
-.habit-tree-art { flex: none; height: 152px; width: auto; overflow: visible; }
+.habit-tree-stage-trigger {
+  position: relative; display: inline-flex; align-items: flex-end; justify-content: center; gap: 10px;
+  padding: 4px 10px 2px; border: 0; border-radius: 20px; background: transparent; color: inherit; cursor: pointer;
+}
+.habit-tree-stage-trigger:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.habit-tree-art {
+  flex: none; height: 158px; width: auto; overflow: visible;
+  filter: drop-shadow(0 8px 14px rgba(15, 23, 42, .22));
+}
 .habit-tree-plant { transform-box: fill-box; transform-origin: 50% 100%; }
 .habit-tree-fit {
-  width: 52px; height: auto; margin-bottom: 4px;
+  width: 56px; height: auto; margin-bottom: 4px;
   transform-origin: 50% 100%; pointer-events: none;
+  filter: drop-shadow(0 6px 10px rgba(15, 23, 42, .26));
 }
+.habit-tree-poke-sparkles {
+  position: absolute; inset: 14px 18px auto auto; display: flex; gap: 6px; pointer-events: none;
+}
+.habit-tree-poke-sparkles i {
+  display: block; width: 7px; height: 7px; border-radius: 50%; background: #ffe483;
+  box-shadow: 0 0 8px #ffd166;
+}
+.habit-tree-poke-sparkles i:nth-child(2) { width: 5px; height: 5px; background: #ff9cb5; margin-top: -8px; }
+.habit-tree-poke-sparkles i:nth-child(3) { width: 6px; height: 6px; background: #8be7d0; margin-top: 4px; }
 .habit-tree-bubble {
-  display: grid; gap: 8px; width: 100%; margin: 0; padding: 14px 16px; border-radius: 20px;
-  background: color-mix(in srgb, var(--fit-surface) 95%, transparent); color: var(--fit-text);
-  text-wrap: pretty;
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--fit-ink) 8%, transparent), 0 8px 20px -14px color-mix(in srgb, var(--fit-ink) 35%, transparent);
+  position: relative; z-index: 2; display: grid; gap: 8px; width: 100%; margin: 4px 0 0; padding: 14px 16px; border-radius: 20px;
+  background: var(--bubble-bg); border: 1px solid var(--bubble-border); color: var(--bubble-ink);
+  text-wrap: pretty; backdrop-filter: blur(10px);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, .12), 0 12px 26px -14px rgba(15, 23, 42, .42);
 }
+/* Mũi thoại nhỏ hướng về Fit hoặc chậu cây */
+.habit-tree-bubble::before {
+  content: ""; position: absolute; top: -6px; left: 50%; width: 12px; height: 12px;
+  background: var(--bubble-bg); border-top: 1px solid var(--bubble-border); border-left: 1px solid var(--bubble-border);
+  transform: translateX(-50%) rotate(45deg);
+}
+.habit-tree-bubble[data-speaker="fit"]::before { left: 66%; }
+.habit-tree-bubble[data-speaker="tree"]::before { left: 42%; }
 .habit-tree-bubble-head {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
 }
 .habit-tree-bubble-head strong {
-  font-size: .88rem; font-weight: 760; color: var(--fit-waterStrong); letter-spacing: -.005em;
+  font-size: .9rem; font-weight: 760; color: var(--bubble-title); letter-spacing: -.005em;
 }
 .habit-tree-speaker {
-  padding: 2px 9px; border-radius: var(--radius-pill);
-  background: var(--fit-accent); color: var(--fit-accentText);
+  padding: 2px 10px; border-radius: var(--radius-pill);
+  background: var(--bubble-tag-bg); color: var(--bubble-tag-ink);
   font-size: .74rem; font-weight: 720; flex: none;
 }
-.habit-tree-lines { display: grid; gap: 8px; }
+.habit-tree-lines { display: grid; gap: 7px; }
 .habit-tree-line {
-  margin: 0; font-size: .94rem; font-weight: 480; line-height: 1.55; color: var(--fit-text);
+  margin: 0; font-size: .94rem; font-weight: 500; line-height: 1.55; color: var(--bubble-ink);
+}
+.habit-tree-ambient {
+  margin: 0; padding-top: 6px; border-top: 1px dashed color-mix(in srgb, var(--bubble-muted) 28%, transparent);
+  font-size: .82rem; font-style: italic; line-height: 1.45; color: var(--bubble-muted);
+}
+.habit-tree-reaction {
+  margin: 0; padding: 7px 10px; border-radius: 12px;
+  background: var(--bubble-tag-bg); color: var(--bubble-tag-ink);
+  font-size: .85rem; font-weight: 600; line-height: 1.45;
 }
 .habit-tree-returning {
   margin: 0; padding: 8px 11px; border-radius: 12px;
-  background: var(--fit-soft); color: var(--fit-muted);
+  background: var(--bubble-tag-bg); color: var(--bubble-tag-ink);
   font-size: .84rem; font-weight: 550; line-height: 1.45;
 }
 .habit-tree-speaker-inline {
   display: inline-block; margin-inline-end: 6px; padding: 1px 7px; border-radius: var(--radius-pill);
-  background: var(--fit-background); border: 1px solid var(--fit-border);
-  color: var(--fit-text); font-size: .76rem; font-weight: 720; vertical-align: 1px;
+  background: var(--bubble-tag-bg); border: 1px solid var(--bubble-border);
+  color: var(--bubble-tag-ink); font-size: .76rem; font-weight: 720; vertical-align: 1px;
 }
 .habit-tree[data-quiet] :is(.habit-tree-scene, .habit-tree-body) * { animation: none; transition: none; }
 
@@ -217,7 +337,19 @@
   .habit-tree-quick { padding-inline: 12px; }
 }
 
-/* nnkienn: chữ và màu tương phản cao theo chế độ Đơn giản */
+/* nnkienn: chế độ Đơn giản giữ tương phản >= 7:1 trên thẻ thoại bất kể khung giờ */
+.habit-tree[data-simple] .habit-tree-scene {
+  --pill-bg: var(--fit-surface);
+  --pill-ink: var(--fit-text);
+  --pill-border: var(--fit-border);
+  --bubble-bg: var(--fit-surface);
+  --bubble-border: var(--fit-border);
+  --bubble-ink: var(--fit-text);
+  --bubble-muted: var(--fit-text);
+  --bubble-title: var(--fit-text);
+  --bubble-tag-bg: var(--fit-soft);
+  --bubble-tag-ink: var(--fit-text);
+}
 .habit-tree[data-simple] :is(.habit-tree-title, .habit-tree-stage, .habit-tree-bubble strong, .habit-tree-returning) { color: var(--fit-text); }
 .habit-tree[data-simple] .habit-tree-art { height: 210px; }
 .habit-tree[data-simple] .habit-tree-water { background-image: none; }
@@ -228,7 +360,7 @@
 .habit-tree[data-simple] .habit-tree-headline { font-size: 1.1em; }
 .habit-tree[data-simple] .habit-tree-water { min-height: 72px; font-size: 1em; }
 
-/* nnkienn: vườn nhỏ — dải cây ở trang Dinh dưỡng: chậu nhỏ, một dòng trạng thái, một lối về thẻ cây */
+/* nnkienn: vườn nhỏ — dải cây ở trang Dinh dưỡng đổi sắc bầu trời theo thời gian thực */
 .habit-strip {
   display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; grid-template-areas: "art title link" "art line line";
   align-items: center; gap: 2px 12px; padding: 10px 12px 12px 10px;
@@ -236,6 +368,19 @@
   background: linear-gradient(135deg, var(--fit-dawnTo), var(--fit-dawnMid) 55%, var(--fit-dawnFrom));
   box-shadow: 0 0 0 1px var(--panel-edge);
 }
+.habit-strip[data-period="sunset"] {
+  background: linear-gradient(135deg, #514789, #c86d78 55%, #f7b884);
+  --strip-ink: #fff8f0;
+  --strip-muted: #ffe4d1;
+}
+.habit-strip[data-period="night"] {
+  background: linear-gradient(135deg, #16234e, #243975 55%, #344a84);
+  --strip-ink: #f4f7ff;
+  --strip-muted: #c7d6f5;
+}
+.habit-strip:is([data-period="sunset"], [data-period="night"]) .habit-strip-text h2 { color: #ffe39a; }
+.habit-strip:is([data-period="sunset"], [data-period="night"]) h2 span { color: var(--strip-muted); }
+.habit-strip:is([data-period="sunset"], [data-period="night"]) p:not(.sr-only) { color: var(--strip-ink); }
 .habit-strip-art { grid-area: art; width: 48px; height: auto; }
 .habit-strip-text { display: contents; }
 .habit-strip .habit-strip-text h2 { grid-area: title; margin: 0; font: 700 .9375rem/1.3 var(--font-body); letter-spacing: 0; color: var(--fit-streak); }
@@ -246,15 +391,25 @@
 .habit-strip-link.button { min-height: 44px; padding-inline: 16px; background-image: var(--gradient-energy); }
 .habit-strip-link > svg { width: 18px; height: 18px; }
 
-/* nnkienn: chuyển động ngắn khi thiết bị cho phép */
+/* nnkienn: chuyển động sống động theo bầu trời thời gian thực khi thiết bị cho phép */
 @media (prefers-reduced-motion: no-preference) {
+  .habit-tree-plant { animation: habit-breathe 4.6s ease-in-out infinite; }
   .habit-tree-can { transform-box: fill-box; transform-origin: 100% 50%; animation: habit-can 1200ms cubic-bezier(.2, 0, 0, 1) both; }
   .habit-tree-drops circle { animation: habit-drop 500ms ease-in 300ms 3 both; }
   .habit-tree-drops circle:nth-child(2) { animation-delay: 420ms; }
   .habit-tree-drops circle:nth-child(3) { animation-delay: 540ms; }
-  .habit-tree-fit { animation: fit-hop 650ms var(--ease-out) 300ms both, habit-fit-idle 2.8s ease-in-out 1s; }
+  .habit-tree-fit { animation: fit-hop 650ms var(--ease-out) 250ms both, habit-fit-idle 3.6s ease-in-out 1s infinite; }
+  .habit-tree-fit[data-poked] { animation: habit-fit-poke 520ms var(--ease-out) both, habit-fit-idle 3.6s ease-in-out 650ms infinite; }
+  .habit-tree-poke-sparkles i { animation: habit-spark 650ms var(--ease-out) both; }
+  .habit-tree-poke-sparkles i:nth-child(2) { animation-delay: 70ms; }
+  .habit-tree-poke-sparkles i:nth-child(3) { animation-delay: 140ms; }
+  .habit-tree-cloud-a { animation: habit-cloud-a 26s ease-in-out infinite alternate; }
+  .habit-tree-cloud-b { animation: habit-cloud-b 34s ease-in-out infinite alternate; }
+  .habit-tree-stars circle { animation: habit-twinkle 3.4s ease-in-out var(--twinkle-delay, 0s) infinite; }
+  .habit-tree-firefly { animation: habit-firefly 6.8s ease-in-out var(--fly-delay, 0s) infinite; }
+  .habit-tree-sun { animation: habit-sun-pulse 6s ease-in-out infinite; }
   .habit-strip p:not(.sr-only) { animation: habit-pop 320ms var(--ease-out) both; transform-origin: 0 50%; }
-  .habit-tree-bubble { animation: habit-pop 320ms var(--ease-out) 150ms both; transform-origin: 0 100%; }
+  .habit-tree-bubble { animation: habit-pop 320ms var(--ease-out) 120ms both; transform-origin: 50% 0; }
   .habit-tree-arc { transition: stroke-dashoffset 600ms var(--ease-out); }
   .habit-tree-tasks li { transition: background-color 300ms var(--ease-out); }
   .habit-tree-journey-meta svg { transition: rotate var(--dur-micro) var(--ease-out); }
@@ -262,12 +417,20 @@
   .habit-tree-burst > g { animation: habit-burst 900ms cubic-bezier(.2, 0, 0, 1) 200ms both; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .habit-tree-burst, .habit-tree-can { display: none; }
+  .habit-tree-burst, .habit-tree-can, .habit-tree-poke-sparkles { display: none; }
 }
-@keyframes habit-pop { from { opacity: 0; scale: .9; } }
+@keyframes habit-pop { from { opacity: 0; scale: .94; } }
+@keyframes habit-breathe { 0%, 100% { transform: rotate(0deg) scaleY(1); } 50% { transform: rotate(1.1deg) scaleY(1.018); } }
 @keyframes habit-sway { from { rotate: -1.5deg; } to { rotate: 1.5deg; } }
 @keyframes habit-grow { from { scale: .82; opacity: 0; } }
 @keyframes habit-can { 0% { opacity: 0; translate: 12px -8px; } 25% { opacity: 1; translate: 0 0; rotate: 0deg; } 45%, 85% { rotate: -24deg; } 100% { opacity: 0; rotate: 0deg; } }
 @keyframes habit-drop { from { opacity: 1; translate: 0 0; } to { opacity: 0; translate: -6px 70px; } }
-@keyframes habit-fit-idle { 0%, 50%, 100% { translate: 0 0; rotate: 0deg; } 25% { translate: 0 -6px; rotate: -4deg; } 75% { translate: 0 -6px; rotate: 4deg; } }
+@keyframes habit-fit-idle { 0%, 60%, 100% { translate: 0 0; rotate: 0deg; } 30% { translate: 0 -4px; rotate: -2.5deg; } 80% { translate: 0 -2px; rotate: 2deg; } }
+@keyframes habit-fit-poke { 0% { translate: 0 0; scale: 1; } 35% { translate: 0 -13px; scale: 1.08; rotate: -6deg; } 70% { translate: 0 -3px; rotate: 4deg; } 100% { translate: 0 0; scale: 1; rotate: 0deg; } }
+@keyframes habit-spark { 0% { opacity: 0; translate: 0 6px; scale: .4; } 45% { opacity: 1; scale: 1.1; } 100% { opacity: 0; translate: 4px -16px; scale: .5; } }
+@keyframes habit-cloud-a { from { translate: -14px 0; } to { translate: 22px 0; } }
+@keyframes habit-cloud-b { from { translate: 16px 0; } to { translate: -20px 0; } }
+@keyframes habit-twinkle { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+@keyframes habit-firefly { 0%, 100% { translate: 0 0; opacity: .35; } 33% { translate: 10px -10px; opacity: 1; } 66% { translate: -8px -4px; opacity: .65; } }
+@keyframes habit-sun-pulse { 0%, 100% { opacity: .92; } 50% { opacity: 1; } }
 @keyframes habit-burst { from { opacity: 1; translate: 0 0; scale: .6; } to { opacity: 0; translate: var(--dx) var(--dy); scale: 1; rotate: 120deg; } }
