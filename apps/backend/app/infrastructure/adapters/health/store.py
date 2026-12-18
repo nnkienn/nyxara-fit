@@ -360,6 +360,7 @@ class SQLHealthStore:
                     plan_items.c.pattern,
                     plan_items.c.exercise_id,
                     exercises.c.name_vi,
+                    exercises.c.name_en,
                     exercises.c.timed,
                     plan_items.c.explanation,
                     plan_items.c.prescription,
@@ -381,7 +382,7 @@ class SQLHealthStore:
                     dose = INITIAL_HOLD
                 items.append(PlanItem(
                     row.pattern, row.exercise_id, row.name_vi, row.explanation, row.position,
-                    dose, row.load_reason,
+                    dose, row.load_reason, name_en=row.name_en,
                 ))
         return Plan(
             plan_id,

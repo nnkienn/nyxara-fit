@@ -8,14 +8,24 @@ from uuid import UUID
 from app.domain.errors import HealthConflict
 from app.domain.health.profile import Setting
 from app.domain.numbers import round_half_up
-from app.domain.training.catalog import ImageCredit
+from app.domain.training.catalog import ImageCredit, translate_explanation
 from app.domain.training.exercises import Joint, Pattern
 from app.domain.training.progression import Prescription, SetLog
 
 Effort = Literal[1, 2, 3]
 Pain = Literal["urgent", "ongoing", "knee", "back", "shoulder"]
 PrimaryAction = Literal["start", "record_set", "resume", "next", "finish"]
-Action = Literal[PrimaryAction, "end_early", "report_pain", "swap_exercise"]
+Action = Literal[
+    PrimaryAction,
+    "end_early",
+    "report_pain",
+    "swap_exercise",
+    "select_exercise",
+    "delete_set",
+    "update_set",
+    "add_exercise",
+    "remove_exercise",
+]
 Phase = Literal[
     "no_plan", "rest_day", "no_exercises", "ready", "exercise", "rest", "effort", "complete",
     "ended", "skipped", "stopped",
@@ -37,6 +47,17 @@ class WorkoutExercise:
     load_reason: str | None = None
     previous_sets: tuple[SetLog, ...] = ()
     needs_initial_load: bool = False
+    name_en: str | None = None
+    explanation_en: str | None = None
+    image_url: str | None = None
+    steps: tuple[str, ...] = ()
+    steps_en: tuple[str, ...] = ()
+    common_mistake: str | None = None
+    common_mistake_en: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.explanation_en is None:
+            object.__setattr__(self, "explanation_en", translate_explanation(self.explanation))
 
 
 # nnkienn: nhật ký buổi tập có revision để chặn thao tác trùng lặp từ nhiều thiết bị
@@ -115,6 +136,7 @@ class PersonalRecord:
     reps: int
     weight_kg: float | None
     seconds: int | None = None
+    name_en: str | None = None
 
     # nnkienn: ưu tiên hiệp có tạ, bài không dùng tạ chỉ so số lần
     def score(self) -> tuple[bool, bool, Decimal]:
@@ -129,7 +151,8 @@ def performances(day: date, workout: Workout) -> Iterable[PersonalRecord]:
         for entry in item.sets:
             if entry.reps or entry.seconds:
                 yield PersonalRecord(
-                    item.exercise_id, item.name_vi, day, entry.reps, entry.weight_kg, entry.seconds,
+                    item.exercise_id, item.name_vi, day, entry.reps, entry.weight_kg,
+                    entry.seconds, item.name_en,
                 )
 
 
@@ -223,6 +246,7 @@ class WorkoutPreviewExercise:
     prescription: Prescription | None
     image_url: str | None
     image_credit: ImageCredit | None
+    name_en: str | None = None
 
 
 # nnkienn: thông tin hiển thị trước khi bắt đầu buổi tập
@@ -250,6 +274,7 @@ class WorkoutHighlight:
     previous_day: date | None = None
     previous_sets: tuple[SetLog, ...] = ()
     sets: tuple[SetLog, ...] = ()
+    name_en: str | None = None
 
 
 # nnkienn: tổng kết tách số liệu thực tế khỏi lịch dự kiến
@@ -312,8 +337,10 @@ def workout_highlight(
         day, old = previous[item.exercise_id]
         if beat_previous(item, old):
             return WorkoutHighlight("beat_previous", item.exercise_id, item.name_vi,
-                                    day, old.sets, item.sets)
-        highlight = WorkoutHighlight("returned_exercise", item.exercise_id, item.name_vi, day)
+                                    day, old.sets, item.sets, item.name_en)
+        highlight = WorkoutHighlight(
+            "returned_exercise", item.exercise_id, item.name_vi, day, name_en=item.name_en,
+        )
     return highlight
 
 
@@ -342,6 +369,61 @@ def workout_completion(
     )
 
 
+# nnkienn: tóm tắt từng bài trong buổi để người tập chuyển nhanh giữa các bài
+@dataclass(frozen=True)
+class SessionExercise:
+    exercise_id: str
+    name_vi: str
+    sets_completed: int
+    target_sets: int | None = None
+    name_en: str | None = None
+    progress_pct: int = 0
+
+
+# nnkienn: tiến độ tổng hợp của buổi tập do backend tính sẵn
+@dataclass(frozen=True)
+class SessionProgress:
+    completed_sets: int
+    target_sets: int
+    progress_pct: int
+    all_done: bool
+
+
+WorkoutCtaKind = Literal[
+    "create_plan", "no_exercises", "skipped", "rest_day",
+    "start", "continue", "done", "ended", "stopped",
+]
+
+
+# nnkienn: hành động và đích điều hướng màn Hôm nay do backend quyết định
+@dataclass(frozen=True)
+class WorkoutCta:
+    active: bool
+    destination: Literal["workout", "week"]
+    kind: WorkoutCtaKind
+
+
+# nnkienn: ánh xạ trạng thái buổi tập sang hành động và đích điều hướng chuẩn
+def workout_cta(status: Phase) -> WorkoutCta:
+    if status == "no_plan":
+        return WorkoutCta(False, "workout", "create_plan")
+    if status == "no_exercises":
+        return WorkoutCta(False, "week", "no_exercises")
+    if status == "skipped":
+        return WorkoutCta(False, "week", "skipped")
+    if status == "rest_day":
+        return WorkoutCta(False, "week", "rest_day")
+    if status == "ready":
+        return WorkoutCta(False, "workout", "start")
+    if status in ("exercise", "rest", "effort"):
+        return WorkoutCta(True, "workout", "continue")
+    if status == "ended":
+        return WorkoutCta(False, "workout", "ended")
+    if status == "stopped":
+        return WorkoutCta(False, "workout", "stopped")
+    return WorkoutCta(False, "workout", "done")
+
+
 # nnkienn: hợp đồng trả trạng thái hiện tại và bản xem trước khi được yêu cầu
 @dataclass(frozen=True)
 class TodayWorkout:
@@ -365,6 +447,26 @@ class TodayWorkout:
     remaining_sets: int | None = None
     untrained_count: int = 0
     completion: WorkoutCompletion | None = None
+    session_exercises: tuple[SessionExercise, ...] = ()
+    session_progress: SessionProgress | None = None
+    cta: WorkoutCta | None = None
+    is_last_exercise: bool = False
+    can_clear_stop: bool = False
+    is_emergency: bool = False
+    requires_effort: bool = False
+    confirm_advance: bool = False
+    server_now: datetime | None = None
+
+    def __post_init__(self) -> None:
+        if self.cta is None:
+            object.__setattr__(self, "cta", workout_cta(self.status))
+        object.__setattr__(
+            self, "can_clear_stop", self.status == "stopped" and self.stopped != "screening",
+        )
+        object.__setattr__(self, "is_emergency", self.stopped == "urgent")
+        object.__setattr__(
+            self, "requires_effort", self.status == "effort" and self.completed_sets > 0,
+        )
 
 
 # nnkienn: lựa chọn thay cùng nhóm động tác để frontend hiện danh sách đã lọc
@@ -375,6 +477,7 @@ class ExerciseAlternative:
     pattern: Pattern
     equipment: tuple[str, ...]
     prescription: Prescription | None = None
+    name_en: str | None = None
 
 
 # nnkienn: mang theo phiên bản để chỉ áp dụng lựa chọn cho đúng bài đã xem
@@ -408,11 +511,43 @@ def workout_view(day: date, plan_id: UUID, state: Workout) -> TodayWorkout:
         primary = "start"
     elif status == "effort":
         primary = "finish"
+    session_exercises = tuple(
+        SessionExercise(
+            item.exercise_id,
+            item.name_vi,
+            item.sets_completed,
+            item.prescription.sets if item.prescription else None,
+            item.name_en,
+            min(100, int(round_half_up(
+                Decimal(item.sets_completed) * 100
+                / Decimal(item.prescription.sets if item.prescription
+                          else (item.sets_completed if item.sets_completed > 0 else 1))
+            ))),
+        )
+        for item in state.items
+    ) if status in ("exercise", "rest", "effort") else ()
+    session_progress = None
+    if session_exercises:
+        done_sets = sum(item.sets_completed for item in session_exercises)
+        target_sets = sum(
+            max(item.target_sets or 1, item.sets_completed) for item in session_exercises
+        )
+        overall_pct = (
+            min(100, int(round_half_up(Decimal(done_sets) * 100 / Decimal(target_sets))))
+            if target_sets else 0
+        )
+        session_progress = SessionProgress(
+            done_sets, target_sets, overall_pct, overall_pct >= 100 and done_sets > 0,
+        )
+    is_last = bool(exercise) and state.position + 1 == len(state.items)
+    untrained = state.untrained_count()
     return TodayWorkout(
         day, status, plan_id, state.initial_plan_revision + state.revision, exercise,
         state.position + 1 if exercise else 0, len(state.items), state.completed_sets(),
         state.rest_started_at, state.effort, state.stopped, state.swapped, state.skipped,
-        primary_action=primary, remaining_sets=remaining, untrained_count=state.untrained_count(),
+        primary_action=primary, remaining_sets=remaining, untrained_count=untrained,
+        session_exercises=session_exercises, session_progress=session_progress,
+        is_last_exercise=is_last, confirm_advance=is_last and untrained > 0,
     )
 
 
@@ -420,6 +555,7 @@ def workout_view(day: date, plan_id: UUID, state: Workout) -> TodayWorkout:
 def advance_workout(
     workout: Workout, action: Action, now: datetime, effort: Effort | None,
     set_log: SetLog | None = None, initial_load: Prescription | None = None,
+    position: int | None = None, set_index: int | None = None,
 ) -> Workout:
     phase = workout.phase()
     # Nút kết thúc ở bài cuối vẫn đi qua bước đánh giá mức mệt.
@@ -430,7 +566,7 @@ def advance_workout(
         case "start", _ if phase == "ready" or workout.can_restart():
             return replace(workout, position=0, started_at=now, exercise_started_at=now,
                            rest_started_at=None, effort=None, finished_at=None, ended_early=False)
-        case "record_set", "exercise":
+        case "record_set", "exercise" | "rest":
             item = workout.items[workout.position]
             if initial_load is not None and (item.prescription or item.sets_completed):
                 raise HealthConflict("Chỉ đặt mức tập ban đầu ở hiệp đầu của bài chưa có mức.")
@@ -460,6 +596,78 @@ def advance_workout(
             return replace(
                 workout, position=workout.position + 1,
                 rest_started_at=None, exercise_started_at=now,
+            )
+        case "select_exercise", "ready" | "exercise" | "rest" | "effort":
+            if position is None or not 0 <= position < len(workout.items):
+                raise HealthConflict("Không tìm thấy bài tập cần chuyển.")
+            return replace(
+                workout,
+                position=position,
+                started_at=workout.started_at or now,
+                rest_started_at=None,
+                exercise_started_at=now,
+                finished_at=None,
+                ended_early=False,
+            )
+        case "delete_set", "exercise" | "rest":
+            item = workout.items[workout.position]
+            if item.sets_completed <= 0:
+                raise HealthConflict("Chưa có hiệp nào để xóa.")
+            if item.sets:
+                idx = len(item.sets) - 1 if set_index is None else set_index
+                if not 0 <= idx < len(item.sets):
+                    raise HealthConflict("Không tìm thấy hiệp cần xóa.")
+                new_sets = item.sets[:idx] + item.sets[idx + 1:]
+            else:
+                new_sets = ()
+            new_count = max(0, item.sets_completed - 1)
+            updated = replace(item, sets_completed=new_count, sets=new_sets)
+            items = list(workout.items)
+            items[workout.position] = updated
+            return replace(
+                workout,
+                items=tuple(items),
+                rest_started_at=None if new_count == 0 else workout.rest_started_at,
+                exercise_started_at=now if new_count == 0 else workout.exercise_started_at,
+            )
+        case "update_set", "exercise" | "rest":
+            item = workout.items[workout.position]
+            if set_index is None or set_log is None or not 0 <= set_index < len(item.sets):
+                raise HealthConflict("Không tìm thấy hiệp cần sửa.")
+            timed = bool(item.prescription and item.prescription.hold_seconds)
+            if timed != bool(set_log.seconds):
+                raise HealthConflict("Hãy ghi đúng đơn vị của bài tập.")
+            old_set = item.sets[set_index]
+            edited = replace(set_log, client_id=old_set.client_id)
+            new_sets = item.sets[:set_index] + (edited,) + item.sets[set_index + 1:]
+            updated = replace(item, sets=new_sets)
+            items = list(workout.items)
+            items[workout.position] = updated
+            return replace(workout, items=tuple(items))
+        case "remove_exercise", "ready" | "exercise" | "rest" | "effort":
+            if position is None or not 0 <= position < len(workout.items):
+                raise HealthConflict("Không tìm thấy bài tập cần xóa.")
+            if len(workout.items) <= 1:
+                raise HealthConflict("Buổi tập cần giữ lại ít nhất một bài.")
+            removed = workout.items[position]
+            remaining = workout.items[:position] + workout.items[position + 1:]
+            past = workout.past_exercises + ((removed,) if removed.sets_completed else ())
+            prev_sets = workout.previous_sets + removed.sets_completed
+            if position < workout.position:
+                new_pos = workout.position - 1
+            elif position == workout.position:
+                new_pos = min(position, len(remaining) - 1)
+            else:
+                new_pos = workout.position
+            same_current = position != workout.position
+            return replace(
+                workout,
+                items=remaining,
+                past_exercises=past,
+                previous_sets=prev_sets,
+                position=new_pos,
+                rest_started_at=workout.rest_started_at if same_current else None,
+                exercise_started_at=workout.exercise_started_at if same_current else now,
             )
         case "finish", "effort":
             if effort is not None or workout.completed_sets() == 0:

@@ -44,6 +44,17 @@ ADDED_EXPLANATION = "Bài bạn tự thêm, đã lọc theo hồ sơ, sàng lọ
 MAX_SESSION_ITEMS = 8
 
 SessionStatus = Literal["done", "ended", "skipped", "missed", "today", "upcoming"]
+CalendarDayStatus = Literal["done", "ended", "skipped", "missed", "today", "upcoming", "rest"]
+
+
+# nnkienn: một ô trên lịch tuần 7 ngày gồm cả ngày nghỉ do backend tổng hợp sẵn
+@dataclass(frozen=True)
+class CalendarDay:
+    day: date
+    status: CalendarDayStatus
+    is_today: bool
+    session_id: UUID | None = None
+    exercise_count: int = 0
 
 
 # nnkienn: chỉ gắn trạng thái khi đã biết ngày địa phương và nhật ký của hồ sơ
@@ -52,6 +63,7 @@ class PlanSession(StoredSession):
     status: SessionStatus
     can_reschedule: bool
     can_undo_skip: bool
+    exercise_count: int = 0
 
 
 # nnkienn: bắt buộc trạng thái trong cả lịch tuần và buổi hôm nay trả cho ứng dụng
@@ -61,6 +73,8 @@ class Plan(StoredPlan):
     sessions: tuple[PlanSession, ...]
     today_session: PlanSession | None = None
     load_changes: tuple[LoadChange, ...] = ()
+    calendar_days: tuple[CalendarDay, ...] = ()
+    default_day: date | None = None
 
     # nnkienn: chỉ kéo buổi chưa tập về ngày trống hoặc ngày vừa chủ động chọn nghỉ
     def can_pull_forward(self, session: PlanSession, today: date) -> bool:
@@ -110,6 +124,7 @@ async def with_today(
             status="skipped" if skipped_on else session_status(
                 item.day, today, "complete" in phases, "ended" in phases,
             ),
+            exercise_count=sum(entry.exercise_id is not None for entry in item.items),
         ))
     session = next((session for session in sessions if session.day == today), None)
     if session is not None:
@@ -128,9 +143,28 @@ async def with_today(
             or (change.decision.action == "swap"
                 and change.previous_day >= start - timedelta(days=7))
         )
+    by_day = {item.day: item for item in sessions}
+    calendar = tuple(
+        CalendarDay(
+            day=cal_day,
+            status=by_day[cal_day].status if cal_day in by_day else "rest",
+            is_today=(
+                cal_day == today or (cal_day in by_day and by_day[cal_day].status == "today")
+            ),
+            session_id=by_day[cal_day].id if cal_day in by_day else None,
+            exercise_count=by_day[cal_day].exercise_count if cal_day in by_day else 0,
+        )
+        for offset in range(7)
+        for cal_day in (start + timedelta(days=offset),)
+    )
+    default_session = next((item for item in sessions if item.editable), None) or (
+        sessions[0] if sessions else None
+    )
     return Plan(plan.id, start, plan.screening, sessions=tuple(sessions), today_session=session,
                 load_changes=changes,
-                revision=plan.revision, available_days=available)
+                revision=plan.revision, available_days=available,
+                calendar_days=calendar,
+                default_day=default_session.day if default_session else None)
 
 
 # nnkienn: dùng cùng hồ sơ, sàng lọc và tuần địa phương cho lộ trình và nhật ký
@@ -245,7 +279,7 @@ class TrainingPlanService:
                 dose = load.next if load else initial
                 items.append(PlanItem(
                     slot.slot.pattern, exercise.id, exercise.name_vi, explanation, position,
-                    dose, load.reason if load else None,
+                    dose, load.reason if load else None, name_en=exercise.name_en,
                 ))
             day = today + timedelta(days=index * remaining // len(slots))
             sessions.append(StoredSession(day, tuple(items), uuid4()))
@@ -421,8 +455,9 @@ class TrainingPlanService:
             if choice is None:
                 raise HealthConflict("Bài thay thế không còn phù hợp với buổi tập.")
             updated = replace(current, exercise_id=choice.exercise_id, name_vi=choice.name_vi,
-                              explanation=CHANGE_EXPLANATION, prescription=choice.prescription,
-                              load_reason=None)
+                              name_en=choice.name_en,
+                              explanation=CHANGE_EXPLANATION, explanation_en=None,
+                              prescription=choice.prescription, load_reason=None)
             return tuple(updated if item.position == position else item for item in session.items)
 
         return await self._edit_items(actor, profile_id, session_id, revision, edit)
@@ -507,7 +542,7 @@ class TrainingPlanService:
                 raise HealthConflict("Bài này không còn phù hợp để thêm vào buổi tập.")
             return (*session.items, PlanItem(
                 choice.pattern, choice.exercise_id, choice.name_vi, ADDED_EXPLANATION,
-                len(session.items), choice.prescription,
+                len(session.items), choice.prescription, name_en=choice.name_en,
             ))
 
         return await self._edit_items(actor, profile_id, session_id, revision, edit)

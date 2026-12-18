@@ -32,7 +32,7 @@ def exercise_alternatives(
     result = select_exercises(library, constraints, (Slot(pattern),))[0]
     return tuple(ExerciseAlternative(
         item.id, item.name_vi, item.pattern, tuple(sorted(item.equipment)),
-        result.initial_load(item.id),
+        result.initial_load(item.id), item.name_en,
     ) for item in result.candidates)
 
 
@@ -40,7 +40,7 @@ def exercise_alternatives(
 def swap_current_exercise(workout: Workout, choice: ExerciseAlternative) -> Workout:
     current = workout.items[workout.position]
     item = WorkoutExercise(choice.pattern, choice.exercise_id, choice.name_vi, CHANGE_EXPLANATION,
-                           prescription=choice.prescription)
+                           prescription=choice.prescription, name_en=choice.name_en)
     items = workout.items[:workout.position] + (item,) + workout.items[workout.position + 1:]
     return replace(
         workout, items=items, previous_sets=workout.previous_sets + current.sets_completed,
@@ -99,6 +99,7 @@ def replace_painful_exercises(
                 substitute.pattern, substitute.id, substitute.name_vi,
                 "Bài thay thế có mức tải thấp lên vùng vừa báo đau theo kho bài tập.",
                 prescription=result.initial_load(substitute.id),
+                name_en=substitute.name_en,
             ))
             excluded |= {substitute.id}
         if index == workout.position:
@@ -120,12 +121,13 @@ class LoadChange:
     previous_day: date
     previous: Prescription
     decision: LoadDecision
+    name_en: str | None = None
 
 
 # nnkienn: lấy tối đa hai buổi đủ dữ liệu của từng bài để tính mức tập tuần kế tiếp
 def training_progress(workouts: list[tuple[date, Workout]]) -> dict[str, LoadChange]:
     records: dict[str, list[SessionLog]] = {}
-    previous: dict[str, tuple[str, Prescription]] = {}
+    previous: dict[str, tuple[str, Prescription, str | None]] = {}
     for day, workout in workouts:
         if workout.effort is None:
             continue
@@ -143,8 +145,10 @@ def training_progress(workouts: list[tuple[date, Workout]]) -> dict[str, LoadCha
                 day, item.sets, workout.effort, item.exercise_id in workout.pain_exercise_ids,
             ))
             del history[:-2]
-            previous[item.exercise_id] = item.name_vi, item.prescription
+            previous[item.exercise_id] = item.name_vi, item.prescription, item.name_en
     return {
-        key: LoadChange(key, name, records[key][-1].day, dose, next_load(dose, records[key]))
-        for key, (name, dose) in previous.items()
+        key: LoadChange(
+            key, name, records[key][-1].day, dose, next_load(dose, records[key]), name_en,
+        )
+        for key, (name, dose, name_en) in previous.items()
     }

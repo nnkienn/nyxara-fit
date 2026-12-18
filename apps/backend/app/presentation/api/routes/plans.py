@@ -59,8 +59,12 @@ async def current_plan(
 
 # nnkienn: sinh lộ trình từ hồ sơ và kết quả sàng lọc hiện hành
 @router.post("/plans/{profile_id}", operation_id="createPlan")
-async def create_plan(profile_id: UUID, actor: CurrentActor, service: TrainingPlans) -> Plan:
-    return await service.create_plan(actor, profile_id)
+async def create_plan(
+    profile_id: UUID, actor: CurrentActor, service: TrainingPlans, response: Response,
+) -> Plan:
+    plan = await service.create_plan(actor, profile_id)
+    response.headers["X-Reminders-Refresh"] = "1"
+    return plan
 
 
 # nnkienn: lựa chọn nghỉ hoặc hoàn tác trên lịch đã xem
@@ -75,11 +79,13 @@ class SessionRestInput(BaseModel):
 @router.put("/plans/{profile_id}/sessions/{session_id}/rest", operation_id="setSessionRest")
 async def set_session_rest(
     profile_id: UUID, session_id: UUID, payload: SessionRestInput,
-    actor: CurrentActor, service: TrainingPlans,
+    actor: CurrentActor, service: TrainingPlans, response: Response,
 ) -> Plan:
-    return await service.set_session_rest(
+    plan = await service.set_session_rest(
         actor, profile_id, session_id, payload.revision, payload.skipped,
     )
+    response.headers["X-Reminders-Refresh"] = "1"
+    return plan
 
 
 # nnkienn: trả các ngày có thể dời buổi theo dữ liệu backend
@@ -99,6 +105,7 @@ async def reschedule_session(
     actor: CurrentActor, service: TrainingPlans, response: Response,
 ) -> Plan:
     response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Reminders-Refresh"] = "1"
     return await service.reschedule_session(
         actor, profile_id, session_id, payload.revision, payload.day,
     )
