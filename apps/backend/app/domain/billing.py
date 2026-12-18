@@ -33,6 +33,11 @@ class Quota:
     limit: int
     used: int
     remaining: int
+    remaining_ratio: float = 0.0
+
+    def __post_init__(self) -> None:
+        ratio = min(1.0, max(0.0, self.remaining / self.limit)) if self.limit > 0 else 0.0
+        object.__setattr__(self, "remaining_ratio", ratio)
 
 
 # nnkienn: liệt kê rõ ba trường bắt buộc cho client sinh từ OpenAPI
@@ -54,3 +59,4 @@ class BillingPlan:
     invite_url: str
     rewarded_invites: int
     max_invites: int
+    upgrade_available: bool = False

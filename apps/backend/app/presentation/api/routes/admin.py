@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Request, Response
@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, StrictBool
 from app.application.auth.authorization import authorize
 from app.domain.nutrition.estimates import DishCandidate, PhotoQuality
 from app.domain.nutrition.meals import MissingDish
+from app.domain.text import terms
 from app.domain.tracking import ProductMetrics
 from app.domain.training.catalog import CatalogExercise
 from app.infrastructure.adapters.llm.metrics import AIMetric, dashboard, prometheus_text
@@ -38,21 +39,28 @@ async def ai_usage(actor: CurrentActor, request: Request, response: Response) ->
         return await dashboard(db, request.app.state.settings)
 
 
-# nnkienn: chỉ trả danh mục biên tập, không đưa dữ liệu sức khỏe vào trang quản trị
+# nnkienn: chỉ trả danh mục biên tập kèm trạng thái duyệt từ backend
 class VideoReview(BaseModel):
     id: str
     name_vi: str
     video_url: str | None
     approved: bool
+    status: Literal["published", "pending", "missing"] = "missing"
 
     # nnkienn: trả liên kết đang chờ duyệt cho quản trị viên
     @classmethod
     def from_catalog(cls, entry: CatalogExercise) -> "VideoReview":
+        approved = entry.guide.video_verified
+        url = entry.guide.video_url
+        state: Literal["published", "pending", "missing"] = (
+            "published" if approved else "pending" if url else "missing"
+        )
         return cls(
             id=entry.exercise.id,
             name_vi=entry.exercise.name_vi,
-            video_url=entry.guide.video_url,
-            approved=entry.guide.video_verified,
+            video_url=url,
+            approved=approved,
+            status=state,
         )
 
 
@@ -62,13 +70,20 @@ class VideoReviewInput(BaseModel):
     approved: StrictBool
 
 
-# nnkienn: lấy hàng đợi duyệt sau kiểm quyền ở use case
+# nnkienn: lấy hàng đợi duyệt sau kiểm quyền ở use case, hỗ trợ lọc tên trên máy chủ
 @router.get("/videos", operation_id="listVideoReviews")
 async def list_videos(
-    response: Response, actor: CurrentActor, service: VideoReviews
+    response: Response, actor: CurrentActor, service: VideoReviews,
+    q: Annotated[str | None, Query(max_length=120)] = None,
 ) -> list[VideoReview]:
     response.headers["Cache-Control"] = "no-store"
-    return [VideoReview.from_catalog(entry) for entry in await service.review_catalog(actor)]
+    items = [VideoReview.from_catalog(entry) for entry in await service.review_catalog(actor)]
+    if q and (needle := terms(q)):
+        items = [
+            item for item in items
+            if all(any(token in word for word in terms(item.name_vi)) for token in needle)
+        ]
+    return items
 
 
 # nnkienn: lưu kết quả duyệt vào kho video của bài tập

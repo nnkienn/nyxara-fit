@@ -279,6 +279,13 @@ class CoachAnswer:
     confirmation_id: UUID | None = None
     undo_id: UUID | None = None
     call_id: UUID | None = None
+    review_destination: Literal["workout", "journal"] | None = None
+
+    def __post_init__(self) -> None:
+        if self.review_destination is None and self.status == "review":
+            object.__setattr__(
+                self, "review_destination", "workout" if self.pain is not None else "journal",
+            )
 
 
 # nnkienn: các service theo phiên mà công cụ của agent được phép dùng
