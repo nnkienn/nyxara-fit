@@ -101,12 +101,10 @@ async function transport(request: Request, profileId?: string): Promise<Response
     headers.set("Authorization", `Bearer ${renewed.access_token}`);
     response = await fetchAuthenticated(new Request(retry, { headers }));
   }
-  if (response.ok && request.method !== "GET") {
-    const path = new URL(request.url).pathname;
-    if (path.endsWith("/withdraw-consent")) {
+  if (response.ok) {
+    if (response.headers.get("X-Reminders-Clear") === "1") {
       await forgetReminders().catch(() => console.warn("reminder_cleanup_failed"));
-    } else if (path.includes("/plans/") || path.endsWith("/screening") || path.endsWith("/health") ||
-      path.endsWith("/habit-tree/water")) {
+    } else if (response.headers.get("X-Reminders-Refresh") === "1") {
       void import("@/modules/notifications/services/sync").then(module => module.refreshReminders());
     }
   }

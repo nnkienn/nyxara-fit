@@ -106,14 +106,16 @@ export function CoachConsent({ id, version, simple, onSaved }: SaveProps & { ver
   </CoachWizard>;
 }
 
-// nnkienn: nhập hồ sơ theo sáu nhóm, giữ bản nháp khi lùi bước
-export function CoachProfile({ id, previous, simple, onSaved }: SaveProps & { previous?: Status["health"] }) {
+// nnkienn: nhập hồ sơ theo sáu nhóm, dùng tùy chọn và ngày máy chủ từ backend
+export function CoachProfile({ id, previous, options, today, simple, onSaved }: SaveProps & {
+  previous?: Status["health"]; options?: Status["options"]; today?: string;
+}) {
   const coach = useThemeStyle(createCoach);
   const styles = useFitStyles();
   const { t } = useLanguage();
   const { announce } = useAnnounce();
   const [step, setStep] = useState(0);
-  const [draft, setDraft] = useState(() => profileDraft(previous));
+  const [draft, setDraft] = useState(() => profileDraft(previous, options));
   const [invalid, setInvalid] = useState<ProfileField[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -133,7 +135,7 @@ export function CoachProfile({ id, previous, simple, onSaved }: SaveProps & { pr
   // nnkienn: lưu một lần sau bước cuối và báo lỗi ngay dưới trường đang nhập
   async function advance() {
     if (busy) return;
-    const invalidFields = invalidProfileFields(draft, group.fields);
+    const invalidFields = invalidProfileFields(draft, group.fields, options, today);
     setInvalid(invalidFields);
     setError("");
     if (invalidFields.length) {
@@ -167,7 +169,7 @@ export function CoachProfile({ id, previous, simple, onSaved }: SaveProps & { pr
       {!singleField && <Text style={simple ? styles.simpleBody : styles.muted}>{copy.hint}</Text>}
     </View>
     {group.fields.filter(field => profileFieldVisible(draft, field)).map(field =>
-      <CoachField key={field} field={field} draft={draft} simple={simple} busy={busy}
+      <CoachField key={field} field={field} draft={draft} options={options} simple={simple} busy={busy}
           invalid={invalid.includes(field)} onChange={value => {
             setDraft(current => ({ ...current, [field]: value }));
             setInvalid(current => current.filter(name => name !== field));
@@ -220,8 +222,8 @@ function CoachOption({ label, hint, selected, multiple = false, custom = false, 
 }
 
 // nnkienn: dùng nhãn và quy tắc kiểm tra chung cho các trường native
-function CoachField({ field, draft, invalid, simple, busy, onChange }: {
-  field: ProfileField; draft: ProfileDraft; invalid: boolean; simple: boolean; busy: boolean;
+function CoachField({ field, draft, options: fieldOptions, invalid, simple, busy, onChange }: {
+  field: ProfileField; draft: ProfileDraft; options?: Status["options"]; invalid: boolean; simple: boolean; busy: boolean;
   onChange: (value: string | string[]) => void;
 }) {
   const { theme } = useFitAppearance();
@@ -230,7 +232,7 @@ function CoachField({ field, draft, invalid, simple, busy, onChange }: {
   const { t } = useLanguage();
   const [expanded, setExpanded] = useState(false);
   const label = t.profileForm[profileFieldLabels[field]];
-  const choices = profileChoices(t, field);
+  const choices = profileChoices(t, field, fieldOptions);
   const hints: Record<string, string> | undefined = field === "goal" ? t.profileForm.goalHints
     : field === "setting" ? t.profileForm.settingHints : undefined;
   const value = draft[field];
@@ -272,8 +274,10 @@ function CoachField({ field, draft, invalid, simple, busy, onChange }: {
   </View>;
 }
 
-// nnkienn: một danh sách chọn nhiều, có xác nhận khi đổi kết quả ở chế độ Đơn giản
-export function CoachScreening({ id, simple, onSaved, confirmChange }: SaveProps & { confirmChange: boolean }) {
+// nnkienn: danh sách câu sàng lọc đọc từ cấu hình backend, có xác nhận khi đổi kết quả ở Đơn giản
+export function CoachScreening({ id, questions, simple, onSaved, confirmChange }: SaveProps & {
+  questions?: NonNullable<Status["options"]>["screening_questions"]; confirmChange: boolean;
+}) {
   const coach = useThemeStyle(createCoach);
   const styles = useFitStyles();
   const { t } = useLanguage();
@@ -281,7 +285,9 @@ export function CoachScreening({ id, simple, onSaved, confirmChange }: SaveProps
   const [selected, setSelected] = useState<Partial<Screening>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const entries = Object.entries(t.screening.questions) as [keyof Screening, string][];
+  const questionKeys: readonly (keyof Screening)[] = questions?.length
+    ? questions : (Object.keys(t.screening.questions) as (keyof Screening)[]);
+  const entries = questionKeys.map(key => [key, t.screening.questions[key]] as [keyof Screening, string]);
   const action = Object.values(selected).some(Boolean) ? t.screening.action : t.screening.none;
 
   // nnkienn: gửi đủ chín giá trị khi xác nhận, không phân loại trên máy

@@ -59,7 +59,7 @@ function TreeArt({ tree, label, watering = false, height, quiet }: {
   const [pour] = useState(() => new Animated.Value(0));
   const shown = useRef(tree.stage_index);
   const { background, plant, pot } = treeArt(tree.stage_index, "mood" in tree ? tree.mood : "happy",
-    tree.mature_tree_count, tree.story_key, quiet ? { scene: tree.scene } : tree);
+    tree.mature_tree_count, tree.scene, quiet ? undefined : tree.props);
   useEffect(() => {
     if (shown.current === tree.stage_index) return;
     shown.current = tree.stage_index;
@@ -128,9 +128,16 @@ function TaskRing({ progress, done, color, icon }: { progress: number; done: boo
   </View>;
 }
 
+export type HabitTreeState = {
+  tree?: HabitTree;
+  setTree: (next: HabitTree) => void;
+  error: string;
+  retry: () => void;
+};
+
 // nnkienn: vườn nhỏ — cảnh cây, ba việc làm ngay tại chỗ, hành trình 6 mốc gấp lại; Đơn giản chỉ giữ truyện và một nút
 export function HabitTreeCard({ state, simple = false, active = false, caution = false, quickWater }: {
-  state: ReturnType<typeof useHabitTree>; simple?: boolean; active?: boolean; caution?: boolean; quickWater?: QuickWater;
+  state: HabitTreeState; simple?: boolean; active?: boolean; caution?: boolean; quickWater?: QuickWater;
 }) {
   const { t, locale } = useLanguage();
   const copy = t.habitTree;
@@ -226,7 +233,7 @@ export function HabitTreeCard({ state, simple = false, active = false, caution =
   </View>;
   // nnkienn: chỉ xuống hai hàng khi cỡ chữ hệ thống rất lớn để giữ trọn đường tiến độ 6 mốc
   const wrapPath = largeText;
-  const pathRatio = Math.min(1, tree.stage_index / Math.max(1, view.path.length - 1));
+  const pathRatio = Math.min(1, view.stageProgress);
   const path = <View style={[ui.path, wrapPath && ui.pathWrap]} accessibilityRole="list" accessibilityLabel={copy.pathLabel}>
     {!wrapPath && <View style={ui.pathLine}>
       <View style={[ui.pathFill, { width: `${pathRatio * 100}%` }]} />

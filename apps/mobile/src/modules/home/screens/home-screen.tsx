@@ -40,7 +40,7 @@ export default function Home({ workout }: { workout?: ReactNode }) {
   if (view === "report" || view === "recap") {
     if (!simple) return <Screen><Progress key={id} profileId={id}
       initialDay={view === "recap" ? week.report?.weekly_recap_day : undefined} /></Screen>;
-    const goal = status.health?.sessions_per_week;
+    const goal = week.report?.planned_workouts || undefined;
     const n = new Intl.NumberFormat(model.locale);
     return <Screen>
       {week.error ? <><Notice text={week.error} alert large /><Button title={t.retry} large onPress={week.retry} /></>
@@ -52,7 +52,9 @@ export default function Home({ workout }: { workout?: ReactNode }) {
 
   if (view !== "home" && !edit) return <HomeSettings model={{ ...model, id, status }} />;
 
-  if (status.stage === "verify_email") return <Screen>
+  // nnkienn: điều hướng các cổng khởi tạo theo active_gate / workout_gate do backend tính sẵn
+  const gate = workout ? (status.workout_gate ?? "ready") : (status.active_gate ?? "ready");
+  if (gate === "verify_email") return <Screen>
     {verify ? <SignInForm initialMode="register" onSignedIn={finishSetup} checkingSession={busy} sessionError={error} />
       : <View style={styles.panel}>
         <CoachHeader title={t.verify} hint={t.coach.checkEmail} simple={simple} />
@@ -60,15 +62,16 @@ export default function Home({ workout }: { workout?: ReactNode }) {
       </View>}
   </Screen>;
 
-  if (status.stage === "consent")
+  if (gate === "consent")
     return <CoachConsent id={id} version={status.consent_version} simple={simple} onSaved={finishSetup} />;
-  if (edit === "profile" || status.stage === "profile")
-    return <CoachProfile id={id} previous={status.health} simple={simple} onSaved={finishSetup} />;
-  if (edit === "screening" || (workout && status.plan_status === "needs_screening"))
-    return <CoachScreening id={id} simple={simple} onSaved={finishSetup}
-      confirmChange={simple && status.plan_status !== "needs_screening"} />;
+  if (edit === "profile" || gate === "profile")
+    return <CoachProfile id={id} previous={status.health} options={status.options} today={model.profileToday}
+      simple={simple} onSaved={finishSetup} />;
+  if (edit === "screening" || gate === "screening")
+    return <CoachScreening id={id} questions={status.options?.screening_questions} simple={simple} onSaved={finishSetup}
+      confirmChange={simple && status.workout_gate !== "screening"} />;
 
-  if (choosingGoal) {
+  if (choosingGoal || gate === "starting_goal") {
     const labels = simple ? easy.startingGoal : t.startingGoal;
     return <Screen>
       <View style={styles.panel}>
@@ -82,9 +85,9 @@ export default function Home({ workout }: { workout?: ReactNode }) {
 
   if (!workout) return <HomeOverview model={{ ...model, id, status }} />;
 
-  if (status.plan_status === "stopped") return <Screen><View style={styles.panel}>
+  if (gate === "stopped") return <Screen><View style={styles.panel}>
     <Text accessibilityRole="header" style={styles.title}>{t.plan.stopped}</Text>
-    {status.screening && <Notice text={status.screening.advice} alert large={simple} />}
+    {!!status.caution_advice && <Notice text={status.caution_advice} alert large={simple} />}
     <Button title={t.screening.repeat} large={simple} onPress={() => setEdit("screening")} />
   </View></Screen>;
 
@@ -97,7 +100,7 @@ export default function Home({ workout }: { workout?: ReactNode }) {
   if (creating || (planReady && plan)) {
     return <PlanBuildStatus simple={simple} onOpen={plan ? () => setPlanReady(false) : undefined} />;
   }
-  if (!plan) return <PlanReview status={status} simple={simple} error={error} busy={busy}
+  if (gate === "needs_plan" || !plan) return <PlanReview status={status} simple={simple} error={error} busy={busy}
     onCreate={() => generate(id)} onEdit={() => setEdit("profile")} />;
   return workout;
 }

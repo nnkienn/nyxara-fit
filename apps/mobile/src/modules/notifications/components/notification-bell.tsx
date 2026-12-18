@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import { router } from "expo-router";
-import * as SecureStore from "expo-secure-store";
 import { AppState, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { apiData, type FitTheme, type InboxItem, type ReminderView } from "@nyxara-fit/shared";
 import { nativeApi } from "@/client/api";
@@ -9,26 +8,6 @@ import { useFitAppearance, useThemeStyle } from "@/components/ui/appearance";
 import { Button, ButtonSurface, Icon, useFitStyles } from "@/components/ui/primitives";
 import { fitDisplayFont, Text } from "@/components/ui/typography";
 import { subscribeReminderView } from "../services/sync";
-
-const readKey = "fit.notifications.inbox-read";
-
-async function loadSeen(): Promise<Set<string>> {
-  try {
-    const raw = await SecureStore.getItemAsync(readKey);
-    const parsed: unknown = raw ? JSON.parse(raw) : [];
-    return new Set(Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : []);
-  } catch {
-    return new Set();
-  }
-}
-
-async function saveSeen(ids: Set<string>) {
-  try {
-    await SecureStore.setItemAsync(readKey, JSON.stringify([...ids].slice(-40)));
-  } catch {
-    // Bỏ qua khi không ghi được bộ nhớ cục bộ.
-  }
-}
 
 function formatClock(iso: string, locale: string, timeZone: string): string {
   return new Intl.DateTimeFormat(locale, {
@@ -107,7 +86,6 @@ export function NotificationBell() {
   const bell = useThemeStyle(createBellStyles);
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<ReminderView>();
-  const [seen, setSeen] = useState<Set<string>>(() => new Set());
 
   const load = useCallback(async () => {
     try {
@@ -119,7 +97,6 @@ export function NotificationBell() {
   }, []);
 
   useEffect(() => {
-    void loadSeen().then(setSeen);
     void load();
     const unsub = subscribeReminderView(next => { if (next) setView(next); });
     const appSub = AppState.addEventListener("change", state => {
@@ -129,18 +106,22 @@ export function NotificationBell() {
   }, [load]);
 
   const items = view?.inbox ?? [];
-  const unreadCount = items.filter(item => !seen.has(item.id)).length;
+  const unreadCount = view?.unread_count ?? 0;
 
-  function markRead(id?: string) {
-    const next = new Set(seen);
-    if (id) next.add(id);
-    else items.forEach(item => next.add(item.id));
-    setSeen(next);
-    void saveSeen(next);
+  // nnkienn: đánh dấu đã đọc qua backend và cập nhật lại hộp thông báo từ phản hồi
+  async function markRead(id?: string) {
+    try {
+      const next = apiData(await nativeApi.POST("/me/notifications/read", {
+        body: id ? { item_ids: [id] } : { all: true },
+      }));
+      setView(next);
+    } catch {
+      // Bỏ qua khi ngoại tuyến; đồng bộ lại khi mở lại hộp thông báo.
+    }
   }
 
   function openDestination(item: InboxItem) {
-    markRead(item.id);
+    if (!item.is_read) void markRead(item.id);
     setOpen(false);
     if (item.destination === "workout") router.navigate("/workout");
     else if (item.destination === "journal_water") router.navigate({ pathname: "/journal", params: { entry: "water" } });
@@ -166,7 +147,7 @@ export function NotificationBell() {
           <View style={bell.head}>
             <Text accessibilityRole="header" style={bell.headTitle}>{copy.inboxTitle}</Text>
             <View style={bell.headActions}>
-              {unreadCount > 0 && <ButtonSurface style={bell.markRead} onPress={() => markRead()}>
+              {unreadCount > 0 && <ButtonSurface style={bell.markRead} onPress={() => void markRead()}>
                 <Text style={bell.markReadText}>{copy.inboxMarkRead}</Text>
               </ButtonSurface>}
               <ButtonSurface accessibilityLabel={t.journal.cancel} onPress={() => setOpen(false)} style={styles.iconButton}>
@@ -184,7 +165,7 @@ export function NotificationBell() {
 
           {items.length > 0 ? <ScrollView style={bell.list}>
             {items.map(item => {
-              const unread = !seen.has(item.id);
+              const unread = !item.is_read;
               const isWater = item.missing === "water";
               const iconName = item.kind === "workout" ? "workout" : isWater ? "water" : "meal";
               const iconColor = item.kind === "workout" ? theme.primaryStrong : isWater ? theme.waterStrong : theme.carbs;

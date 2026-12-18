@@ -14,10 +14,10 @@ import type { useHome } from "../hooks/use-home";
 import { createSettingsStyles } from "./home-styles";
 import { nativeApi, nativeApiForProfile, nativeError } from "@/client/api";
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";
-import { authorize, availableProviders, type Provider } from "@/modules/auth/services/provider-login";
+import { authorize, type Provider } from "@/modules/auth/services/provider-login";
 import { useNutritionQueue } from "@/modules/journal/hooks/use-nutrition-queue";
 import { resumeQueuedPhotos } from "@/modules/journal/services/nutrition-sync";
-import { publicDocUrl, type PublicDocKey } from "@/modules/health/components/legal-links";
+import { publicDocUrl, usePublicUrls, type PublicDocKey } from "@/modules/health/components/legal-links";
 import { RescuePreference } from "./rescue-preference";
 import { UserMemorySettings } from "./user-memory";
 
@@ -55,10 +55,11 @@ export function HomeSettings({ model }: { model: ReturnType<typeof useHome> & { 
   } = model;
   const simple = mode === "simple";
   const [billing, setBilling] = useState(false);
+  const docUrls = usePublicUrls(model.publicUrls);
   const canChangeGoal = status.stage === "ready" && !status.choose_starting_goal;
   const goalLabels = simple ? easy.startingGoal : t.startingGoal;
   const openPublicDoc = (page: PublicDocKey) => {
-    const url = publicDocUrl(page, locale);
+    const url = publicDocUrl(page, locale, docUrls);
     if (!url) return;
     setError("");
     void Linking.openURL(url).catch(() => setError(t.error));
@@ -133,7 +134,7 @@ export function HomeSettings({ model }: { model: ReturnType<typeof useHome> & { 
             <SettingRow divided icon="close" tone="danger" title={t.logout} detail={t.settings.logoutHint} onPress={confirmSignOut} disabled={busy} />
           </View>
         </View>
-        {publicDocUrl("privacy", locale) && <View style={settingsStyles.group}>
+        {publicDocUrl("privacy", locale, docUrls) && <View style={settingsStyles.group}>
           <Text accessibilityRole="header" style={styles.header}>{t.settings.help}</Text>
           <View style={[styles.panel, settingsStyles.list]}>
             {helpDocs.map((doc, index) => (
@@ -181,7 +182,7 @@ export function HomeSettings({ model }: { model: ReturnType<typeof useHome> & { 
       ...(canChangeGoal ? [{ title: goalLabels.title, open: () => setView("goal") }] : []),
       { title: t.entry.changeMode, open: () => changeMode(id) },
       { title: t.security.title, open: () => setView("account") },
-      ...(publicDocUrl("privacy", locale) ? helpDocs.map(doc => ({ title: doc.title, open: () => openPublicDoc(doc.key) })) : []),
+      ...(publicDocUrl("privacy", locale, docUrls) ? helpDocs.map(doc => ({ title: doc.title, open: () => openPublicDoc(doc.key) })) : []),
       { title: `${t.settings.language}: ${languageNames[nextLanguage]}`, open: async () => {
         const result = await askConfirmation({
           title: t.settings.language, detail: languageNames[nextLanguage], large: true,
@@ -231,21 +232,18 @@ function MyData({ id, simple, withdraw, onWithdraw, onSaved }: {
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [methods, setMethods] = useState<components["schemas"]["SignInMethods"]>();
-  const [factor, setFactor] = useState(false);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const body = simple ? styles.simpleBody : styles.body;
+  const factor = Boolean(methods?.two_factor_enabled);
+  const reauthProviders = methods?.reauth_providers ?? [];
 
   useEffect(() => {
     if (!withdraw) return;
     const controller = new AbortController();
     const { signal } = controller;
-    void Promise.all([nativeApi.GET("/auth/methods", { signal }), nativeApi.GET("/auth/2fa", { signal }),
-      availableProviders()]).then(([credentials, mfa, options]) => {
-      if (signal.aborted) return;
-      const stored = apiData(credentials);
-      setFactor(apiData(mfa).enabled);
-      setMethods({ ...stored, providers: options.filter(value => stored.providers.includes(value)) });
+    void nativeApi.GET("/auth/methods", { signal }).then(apiData).then(stored => {
+      if (!signal.aborted) setMethods(stored);
     }).catch(failure => { if (!signal.aborted) setError(nativeError(failure, t)); });
     return () => controller.abort();
   }, [withdraw, t]);
@@ -300,9 +298,9 @@ function MyData({ id, simple, withdraw, onWithdraw, onSaved }: {
     ...(methods?.managed || methods?.password ? [{
       title: copy.withdraw, open: () => submit(), disabled: methods.password && !password,
     }] : []),
-    ...(methods?.providers.map(provider => ({
+    ...reauthProviders.map(provider => ({
       title: t.security.continueWith + " " + t.security[provider], open: () => submit(provider), disabled: false,
-    })) ?? []),
+    })),
   ];
   const label = methods?.managed ? t.security.managedCode : t.security.twoFactorCode;
   const input = [styles.input, simple && styles.simpleInput];
@@ -326,7 +324,7 @@ function MyData({ id, simple, withdraw, onWithdraw, onSaved }: {
           <TextInput style={input} autoComplete="one-time-code" autoCapitalize="none" autoCorrect={false}
             keyboardType={methods?.managed ? "number-pad" : "default"} maxLength={methods?.managed ? 6 : 16}
             accessibilityLabel={label} value={code} onChangeText={setCode} editable={!busy} /></>}
-        {!methods ? !error && <Notice text={t.loading} large={simple} /> : !actions.length
+        {!methods ? !error && <Notice text={t.loading} large={simple} /> : (methods.can_reauthenticate === false || !actions.length)
           ? <Notice text={copy.unavailable} large={simple} />
           : simple && actions.length > 1 ? <SimpleSettings title={copy.withdraw} choices={actions} busy={busy || (factor && code.trim().length < 6)} />
           : actions.map(item => <Button key={item.title} title={item.title} large={simple}

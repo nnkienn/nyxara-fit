@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { Text } from "@/components/ui/typography";
 import { ButtonSurface } from "@/components/ui/primitives";
 import { interfaceCopy, languageNames, type Locale } from "@nyxara-fit/shared";
+import { apiUrl, nativeApi, storedSession } from "@/client/api";
 import { useFitAppearance } from "@/components/ui/appearance";
 
 const preference = "nyxara-fit.language";
@@ -24,7 +25,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     return () => { active = false; };
   }, []);
 
-  // nnkienn: lưu lựa chọn theo thứ tự và báo lỗi nếu thiết bị không ghi được
+  // nnkienn: lưu lựa chọn trên thiết bị và đồng bộ ngôn ngữ hồ sơ lên backend khi đã đăng nhập
   async function changeLanguage(next: Locale) {
     if (next === locale || saving.current) return;
     saving.current = true;
@@ -32,6 +33,15 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     try {
       await SecureStore.setItemAsync(preference, next);
       setLocale(next);
+      if (apiUrl) {
+        void storedSession().then(session => {
+          if (!session) return;
+          return nativeApi.PATCH("/profiles/{profile_id}", {
+            params: { path: { profile_id: session.profile_id } },
+            body: { locale: next },
+          });
+        }).catch(() => undefined);
+      }
     } catch {
       setLanguageError(true);
     } finally {

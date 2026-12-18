@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { AppState, Linking, StyleSheet, Switch, View } from "react-native";
 import {
-  apiData, checkinInQuietHours, checkinQuickTimes, reminderActions, reminderForm,
-  reminderFormChanged, reminderInQuietHours, reminderQuickTimes, reminderSummary, validReminder,
+  apiData, checkinQuickTimes, reminderActions, reminderForm,
+  reminderFormChanged, reminderQuickTimes, reminderSummary, validReminder,
   type FitTheme, type ReminderAction, type ReminderForm, type ReminderView,
 } from "@nyxara-fit/shared";
 import { nativeApi, nativeApiForProfile, nativeError } from "@/client/api";
@@ -216,10 +216,18 @@ export default function ReminderSettings() {
     setForm({ ...form, weekdays: next });
   }
 
+  const defaults = view?.defaults;
+  const defaultQuietStart = defaults?.quiet_start ?? "22:00";
+  const defaultQuietEnd = defaults?.quiet_end ?? "07:00";
+  const defaultCheckinTime = defaults?.daily_checkin_time ?? "20:30";
+  const defaultPreferredTime = defaults?.preferred_time ?? "18:00";
+
   // nnkienn: dùng hộp thoại chọn giờ 24h thay vì gõ tay trên Expo
   function clock(key: "preferred_time" | "daily_checkin_time" | "quiet_start" | "quiet_end", label: string, compact = false) {
     if (!form) return null;
-    const fallback = key === "quiet_start" ? "22:00" : key === "quiet_end" ? "07:00" : key === "daily_checkin_time" ? "20:30" : "18:00";
+    const fallback = key === "quiet_start" ? defaultQuietStart
+      : key === "quiet_end" ? defaultQuietEnd
+      : key === "daily_checkin_time" ? defaultCheckinTime : defaultPreferredTime;
     return <View style={{ gap: 6 }}>
       <Text style={compact ? rStyles.fieldLabel : body}>{label}</Text>
       <TimePicker label={label} value={form[key] ?? ""} fallback={fallback}
@@ -275,7 +283,7 @@ export default function ReminderSettings() {
           <View style={styles.row}>
             <Text style={body}>{copy.quiet}</Text>
             <Switch accessibilityLabel={copy.quiet} value={form.quiet_start !== null} disabled={busy}
-              onValueChange={quiet => setForm({ ...form, quiet_start: quiet ? "22:00" : null, quiet_end: quiet ? "07:00" : null })} />
+              onValueChange={quiet => setForm({ ...form, quiet_start: quiet ? defaultQuietStart : null, quiet_end: quiet ? defaultQuietEnd : null })} />
           </View>
           {form.quiet_start !== null && <>{clock("quiet_start", copy.from)}{clock("quiet_end", copy.to)}</>}
         </View>
@@ -293,11 +301,7 @@ export default function ReminderSettings() {
     </Screen>;
   }
 
-  const heroState = !view ? "off"
-    : blocked ? "attention"
-    : !view.enabled ? "off"
-    : view.paused_until ? "paused"
-    : view.this_device ? "active" : "other";
+  const heroState = !view ? "off" : blocked ? "attention" : (view.status_state ?? "off");
   const badgeLabel = heroState === "active" ? copy.stateActive
     : heroState === "attention" ? copy.stateReconnect
     : heroState === "paused" ? copy.statePaused
@@ -308,8 +312,8 @@ export default function ReminderSettings() {
       : copy.status[view.reason])
     : "";
   const dirty = Boolean(view && form && reminderFormChanged(view, form));
-  const quietConflict = Boolean(form && reminderInQuietHours(form));
-  const checkinQuietConflict = Boolean(form && checkinInQuietHours(form));
+  const quietConflict = Boolean(view?.workout_in_quiet);
+  const checkinQuietConflict = Boolean(view?.checkin_in_quiet);
   const primaryAction: ReminderAction | undefined = actions.includes("enable") ? "enable"
     : actions.includes("save") ? "save" : undefined;
   const primaryTitle = !primaryAction || !view ? ""
@@ -453,11 +457,11 @@ export default function ReminderSettings() {
               <Text style={rStyles.fieldLabel}>{copy.checkinTime}</Text>
               <Text style={rStyles.tzLabel}>{view.timezone}</Text>
             </View>
-            <TimePicker label={copy.checkinTime} value={form.daily_checkin_time ?? "20:30"} fallback="20:30"
+            <TimePicker label={copy.checkinTime} value={form.daily_checkin_time ?? defaultCheckinTime} fallback={defaultCheckinTime}
               disabled={busy} onChange={daily_checkin_time => setForm({ ...form, daily_checkin_time })} />
             <View style={rStyles.chipRow}>
               {checkinQuickTimes.map(preset => {
-                const active = (form.daily_checkin_time ?? "20:30") === preset;
+                const active = (form.daily_checkin_time ?? defaultCheckinTime) === preset;
                 return <ButtonSurface key={preset} accessibilityLabel={preset} accessibilityState={{ selected: active }}
                   disabled={busy} style={[rStyles.presetChip, active && rStyles.presetChipSelected]}
                   onPress={() => setForm({ ...form, daily_checkin_time: preset })}>
@@ -491,7 +495,7 @@ export default function ReminderSettings() {
               <Text style={styles.muted}>{copy.quietHint}</Text>
             </View>
             <Switch accessibilityLabel={copy.quiet} value={form.quiet_start !== null} disabled={busy}
-              onValueChange={quiet => setForm({ ...form, quiet_start: quiet ? "22:00" : null, quiet_end: quiet ? "07:00" : null })} />
+              onValueChange={quiet => setForm({ ...form, quiet_start: quiet ? defaultQuietStart : null, quiet_end: quiet ? defaultQuietEnd : null })} />
           </View>
           {form.quiet_start !== null && <View style={{ gap: 10 }}>
             <View style={rStyles.quietGrid}>

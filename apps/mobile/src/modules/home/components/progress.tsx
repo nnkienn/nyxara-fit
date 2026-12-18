@@ -2,7 +2,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import Svg, { Circle, Polyline } from "react-native-svg";
-import { apiData, nutritionDayLabel, progressView, shiftCalendarDay, type components, type FitIconName } from "@nyxara-fit/shared";
+import { apiData, nutritionDayLabel, progressView, type components, type FitIconName } from "@nyxara-fit/shared";
 import { nativeApi, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
 import { useFitAppearance } from "@/components/ui/appearance";
@@ -66,7 +66,7 @@ export function Progress({ profileId, initialDay }: { profileId: string; initial
   if (error) return <><Notice text={error} alert /><Button title={t.retry} onPress={() => setAttempt(value => value + 1)} /></>;
   if (!data) return <Notice text={t.loading} />;
   const { report, summary } = data;
-  const { current, previous, today } = report;
+  const { current, previous } = report;
   const view = progressView(report, t, locale, summary);
   const date = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   const range = date.format(new Date(current.start_day)) + (period === "day" ? "" : " – " + date.format(new Date(current.end_day)));
@@ -84,11 +84,11 @@ export function Progress({ profileId, initialDay }: { profileId: string; initial
           <Icon name="back" color={theme.primaryStrong} />
         </ButtonSurface>
         <Text style={[styles.body, { flex: 1, textAlign: "center", fontWeight: "700" }]}>{range}</Text>
-        {current.end_day < today ? <ButtonSurface accessibilityLabel={t.journal.nextPeriod} style={styles.iconButton}
-          onPress={() => setDay(shiftCalendarDay(current.end_day, 1))}><Icon name="forward" color={theme.primaryStrong} /></ButtonSurface>
+        {report.can_go_next && report.next_day ? <ButtonSurface accessibilityLabel={t.journal.nextPeriod} style={styles.iconButton}
+          onPress={() => setDay(report.next_day ?? undefined)}><Icon name="forward" color={theme.primaryStrong} /></ButtonSurface>
           : <View style={{ width: 44 }} />}
       </View>
-      {current.end_day < today && <Button title={t.dashboard.today} variant="secondary" onPress={() => setDay(undefined)} />}
+      {report.can_go_next && <Button title={t.dashboard.today} variant="secondary" onPress={() => setDay(undefined)} />}
     </View>
     {summary && <WeeklyGarden summary={summary} />}
     {view.empty ? <Text style={styles.body}>{t.journal.emptyReport}</Text> : <>

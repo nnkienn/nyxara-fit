@@ -5,7 +5,7 @@ import { router,useFocusEffect,useLocalSearchParams,useNavigation } from "expo-r
 import { useCallback,useEffect,useLayoutEffect,useRef,useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text } from "@/components/ui/typography";
-import { apiData,FitApiError,waterProgressData,type TodayMeals,type components } from "@nyxara-fit/shared";
+import { apiData, FitApiError, type TodayMeals, type components } from "@nyxara-fit/shared";
 import { useFitAppearance,useThemeStyle } from "@/components/ui/appearance";
 import { apiUrl,nativeApi,nativeError,storedSession } from "@/client/api";
 import { logout } from "@/modules/auth/services/auth";
@@ -14,16 +14,20 @@ import { useLocalLock } from "@/modules/auth/components/local-lock";
 import { ButtonSurface,useFitStyles } from "@/components/ui/primitives";
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";
 import { parseStringParam } from "@/components/navigation/route-param";
+import { setPublicUrls } from "@/modules/health/components/legal-links";
 
 import { readOfflineProfile, saveOfflineProfile } from "@/modules/journal/services/offline-store";
 import { useNutritionQueue } from "@/modules/journal/hooks/use-nutrition-queue";
-import { useWorkoutWeek } from "@/modules/workout/components/week-progress";
+import { usePendingSets } from "@/modules/workout/hooks/use-pending-sets";
 
 import { createOverviewStyles,createSettingsStyles } from "../components/home-styles";
-import { useHabitTree } from "../components/habit-tree";
+import type { HabitTreeState } from "../components/habit-tree";
 
 type Mode = components["schemas"]["ProfileResponse"]["ui_mode"];
 type Status = components["schemas"]["HealthStatus"];
+type HabitTree = components["schemas"]["HabitTree"];
+type Report = components["schemas"]["ActivityReport"];
+type PublicUrls = components["schemas"]["PublicUrlsByLocale"];
 export type Plan = components["schemas"]["Plan"];
 type Overview = {
   profile: string;
@@ -49,6 +53,9 @@ export function useHome(training: boolean) {
   const [askConfirmation, dialog] = useConfirmDialog();
   const [view, setView] = useState<"home" | "settings" | "general" | "account" | "device" | "report" | "recap" | "data" | "withdraw" | "memory" | "goal">("home");
   const [id, setId] = useState<string>();
+  const [profileToday, setProfileToday] = useState<string>();
+  const [profileTimezone, setProfileTimezone] = useState<string>();
+  const [publicUrls, setProfilePublicUrls] = useState<PublicUrls>();
   const [status, setStatus] = useState<Status>();
   const [plan, setPlan] = useState<Plan | null>(null);
   const [planReadFailed, setPlanReadFailed] = useState(false);
@@ -62,6 +69,8 @@ export function useHome(training: boolean) {
   const [error, setError] = useState("");
   const [managed, setManaged] = useState(false);
   const [overview, setOverview] = useState<Overview>();
+  const [habitState, setHabitState] = useState<{ profile: string; tree?: HabitTree; error: string }>();
+  const [weekState, setWeekState] = useState<{ profile: string; report?: Report; error: string }>();
   const [refreshing, setRefreshing] = useState(false);
   const [waterSaving, setWaterSaving] = useState(false);
   const [waterError, setWaterError] = useState("");
@@ -69,11 +78,52 @@ export function useHome(training: boolean) {
   const writingGlass = useRef(false);
   const { online, clearProfile } = useNutritionQueue();
   const [offlineHome, setOfflineHome] = useState(false);
-  // nnkienn: vườn nhỏ — tải lại cây mỗi lần Tổng quan tải lại hoặc ghi nước
-  const habit = useHabitTree(overview);
-  const choosingGoal = !training && status?.choose_starting_goal === true;
-  const overviewReady = !training && status?.stage === "ready" && !choosingGoal;
-  const week = useWorkoutWeek(overviewReady ? id : undefined, plan?.revision);
+  const choosingGoal = !training && status?.active_gate === "starting_goal";
+  const overviewReady = !training && status?.active_gate === "ready";
+
+  // nnkienn: tải lại riêng cây thói quen khi vừa ghi nước hoặc vận động tự do
+  const reloadHabit = useCallback(() => {
+    if (!id) return;
+    setHabitState(current => ({ profile: id, tree: current?.profile === id ? current.tree : undefined, error: "" }));
+    void nativeApi.GET("/habit-tree").then(apiData).then(tree => {
+      setHabitState({ profile: id, tree, error: "" });
+    }).catch((failure: unknown) => {
+      setHabitState(current => ({
+        profile: id,
+        tree: current?.profile === id ? current.tree : undefined,
+        error: nativeError(failure, { sessionExpired: t.sessionExpired, error: t.habitTree.loadError }),
+      }));
+    });
+  }, [id, t]);
+
+  // nnkienn: tải lại báo cáo tuần khi cần làm mới riêng sau ghi vận động tự do
+  const reloadWeek = useCallback(() => {
+    if (!id) return;
+    setWeekState(current => ({ profile: id, report: current?.profile === id ? current.report : undefined, error: "" }));
+    void nativeApi.GET("/profiles/{profile_id}/reports", {
+      params: { path: { profile_id: id }, query: { period: "week" } },
+    }).then(apiData).then(report => {
+      setWeekState({ profile: id, report, error: "" });
+    }).catch((failure: unknown) => {
+      setWeekState(current => ({
+        profile: id,
+        report: current?.profile === id ? current.report : undefined,
+        error: nativeError(failure, { sessionExpired: t.sessionExpired, error: t.journal.reportLoadError }),
+      }));
+    });
+  }, [id, t]);
+
+  const habit: HabitTreeState = {
+    tree: id && habitState?.profile === id ? habitState.tree : undefined,
+    setTree: (tree: HabitTree) => { if (id) setHabitState({ profile: id, tree, error: "" }); },
+    error: id && habitState?.profile === id ? habitState.error : "",
+    retry: reloadHabit,
+  };
+  const week = {
+    report: id && weekState?.profile === id ? weekState.report : undefined,
+    error: id && weekState?.profile === id ? weekState.error : undefined,
+    retry: reloadWeek,
+  };
   useEffect(() => {
     if (!settingsShortcut || !id || !status) return;
     setView("settings");
@@ -107,8 +157,7 @@ export function useHome(training: boolean) {
       const health = apiData(await nativeApi.GET("/profiles/{profile_id}/health", { params }));
       let current = null;
       let failed = false;
-      if (health.stage === "ready" && health.plan_status === "ready" &&
-        (training || !health.choose_starting_goal)) {
+      if (health.workout_gate === "ready" && (training || health.active_gate === "ready")) {
         try {
           current = apiData(await nativeApi.GET("/plans/{profile_id}", { params }));
         } catch (failure) {
@@ -118,13 +167,18 @@ export function useHome(training: boolean) {
         }
       }
       setId(me.id);
+      setProfileToday(me.today);
+      setProfileTimezone(me.timezone);
+      setProfilePublicUrls(me.public_urls);
+      setPublicUrls(me.public_urls);
       setMode(me.ui_mode);
       setStatus(health);
       setPlan(current);
       setPlanReadFailed(failed);
-      if (health.stage === "ready" && health.health?.timezone) {
+      const timezone = me.timezone ?? health.health?.timezone;
+      if (health.stage === "ready" && timezone) {
         try {
-          await saveOfflineProfile(me.id, { ui_mode: me.ui_mode, timezone: health.health.timezone });
+          await saveOfflineProfile(me.id, { ui_mode: me.ui_mode, timezone });
         } catch {
           setError(t.error);
         }
@@ -176,7 +230,7 @@ export function useHome(training: boolean) {
         params: { path: { profile_id: id } },
         body: { goal },
       }));
-      setStatus(current => current && { ...current, starting_goal: saved.goal, choose_starting_goal: false });
+      setStatus(current => current && { ...current, starting_goal: saved.goal, choose_starting_goal: false, active_gate: "ready" });
       if (view === "goal") setView("settings");
       else if (saved.destination === "meal_entry") router.navigate({ pathname: "/journal", params: { entry: "meal" } });
       else router.navigate("/workout");
@@ -188,7 +242,7 @@ export function useHome(training: boolean) {
     }
   }
 
-  // nnkienn: tích một ly trên Tổng quan và dùng lại mã nếu lần ghi chưa được xác nhận
+  // nnkienn: tích một ly trên Tổng quan và dùng thẳng day_summary từ PUT /water-logs/{entry_id}
   async function logGlass() {
     const water = overview?.profile === id ? overview?.water : undefined;
     if (!id || !water || writingGlass.current) return;
@@ -199,14 +253,15 @@ export function useHome(training: boolean) {
       const entry = pendingGlass.current?.profile === id ? pendingGlass.current
         : { id: randomUUID(), day: water.day, profile: id };
       pendingGlass.current = entry;
-      apiData(await nativeApi.PUT("/water-logs/{entry_id}", {
+      const saved = apiData(await nativeApi.PUT("/water-logs/{entry_id}", {
         params: { path: { entry_id: entry.id } }, body: { day: entry.day, amount_ml: water.glass_ml },
       }));
       void impactAsync(ImpactFeedbackStyle.Light);
-      const result = await nativeApi.GET("/water-logs", { params: { query: { limit: 1 } } });
-      const updated = waterProgressData(result, t.dashboard.waterProgressError);
       pendingGlass.current = undefined;
-      setOverview(current => current?.profile === id ? { ...current, water: updated } : current);
+      if (saved.day_summary) {
+        setOverview(current => current?.profile === id ? { ...current, water: saved.day_summary ?? current.water } : current);
+      }
+      reloadHabit();
       refreshReminders();
     } catch (failure) {
       setWaterError(nativeError(failure, t));
@@ -221,34 +276,40 @@ export function useHome(training: boolean) {
     else if (!apiUrl) setBusy(false);
   }, [load]));
 
-  // nnkienn: dùng cùng luồng tải khi quay lại màn hình và kéo để làm mới
+  // nnkienn: tải trọn gói Tổng quan trong một lần gọi GET /profiles/me/home
   const loadOverview = useCallback((signal?: AbortSignal) => {
     if (!id || !overviewReady || view !== "home") return;
     const standard = mode === "standard";
-    return Promise.allSettled([
-      nativeApi.GET("/workouts/today", { params: { query: { preview: standard } }, signal }).then(apiData),
-      standard ? nativeApi.GET("/meals/today", { params: { query: { limit: 1 } }, signal }).then(apiData) : undefined,
-      nativeApi.GET("/water-logs", { params: { query: { limit: 1 } }, signal })
-        .then(result => waterProgressData(result, t.dashboard.waterProgressError)),
-      standard ? nativeApi.GET("/profiles/me/today", { signal }).then(apiData) : undefined,
-    ]).then(([workout, meals, water, brief]) => {
+    return nativeApi.GET("/profiles/me/home", {
+      params: { query: { preview: standard } }, signal,
+    }).then(apiData).then(snapshot => {
       if (signal?.aborted) return;
-      const errors: string[] = [];
-      if (workout.status === "rejected") errors.push(t.dashboard.workoutLoadError);
-      if (meals.status === "rejected") errors.push(t.setup.targetError);
-      if (water.status === "rejected") errors.push(nativeError(water.reason, {
-        sessionExpired: t.sessionExpired, error: t.dashboard.waterLoadError,
-      }));
-      if (brief.status === "rejected") errors.push(nativeError(brief.reason, t));
       setOverview({
-        profile: id, errors,
-        workout: workout.status === "fulfilled" ? workout.value : undefined,
-        meals: meals.status === "fulfilled" ? meals.value : undefined,
-        water: water.status === "fulfilled" ? water.value : undefined,
-        brief: brief.status === "fulfilled" ? brief.value : undefined,
+        profile: id,
+        workout: snapshot.workout,
+        meals: standard ? snapshot.meals : undefined,
+        water: snapshot.water,
+        brief: standard ? snapshot.brief : undefined,
+        errors: [],
       });
+      setHabitState({ profile: id, tree: snapshot.habit_tree, error: "" });
+      setWeekState({ profile: id, report: snapshot.week_report, error: "" });
+    }).catch((failure: unknown) => {
+      if (signal?.aborted) return;
+      const message = nativeError(failure, t);
+      setOverview(current => current?.profile === id ? { ...current, errors: [message] } : { profile: id, errors: [message] });
+      setHabitState(current => current?.profile === id ? current : { profile: id, error: message });
+      setWeekState(current => current?.profile === id ? current : { profile: id, error: message });
     });
   }, [id, mode, overviewReady, plan?.id, plan?.revision, t, view]);
+
+  usePendingSets(overviewReady ? id : undefined,
+    useCallback(() => { void loadOverview(); }, [loadOverview]),
+    useCallback((failure: unknown) => {
+      if (id) setWeekState(current => ({
+        profile: id, report: current?.profile === id ? current.report : undefined, error: nativeError(failure, t),
+      }));
+    }, [id, t]));
 
   useFocusEffect(useCallback(() => {
     const controller = new AbortController();
@@ -256,11 +317,10 @@ export function useHome(training: boolean) {
     return () => controller.abort();
   }, [loadOverview]));
 
-  // nnkienn: giữ thẻ dữ liệu trên màn hình khi làm mới thủ công
+  // nnkienn: giữ thẻ dữ liệu trên màn hình khi làm mới thủ công bằng một yêu cầu home duy nhất
   async function refreshOverview() {
     if (refreshing || waterSaving) return;
     setRefreshing(true);
-    week.retry();
     try { await loadOverview(); } finally { setRefreshing(false); }
   }
 
@@ -364,7 +424,7 @@ export function useHome(training: boolean) {
 
   return {
     offlineHome,
-    t, id, status, busy, error, load, mode, view, styles, week, plan, edit, verify, finishSetup, setVerify, setEdit,
+    t, id, profileToday, profileTimezone, publicUrls, status, busy, error, load, mode, view, styles, week, plan, edit, verify, finishSetup, setVerify, setEdit,
     planReadFailed, creating, planReady, setPlanReady, generate, easy, dialog, settingsStyles,
     changeMode, setView, finishWithdrawal, confirmSignOut, lock, setError, managed, locale, askConfirmation, changeLanguage,
     overviewStyles, overview, habit, refreshOverview, refreshing, top, theme,

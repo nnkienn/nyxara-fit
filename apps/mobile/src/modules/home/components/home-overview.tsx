@@ -5,7 +5,7 @@ import Svg, { Path } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useReduceMotion } from "@/components/a11y/system";
 import { Text } from "@/components/ui/typography";
-import { formatPlanDate, restDayArt, simpleTodayChoices, todayAction, todayBriefText } from "@nyxara-fit/shared";
+import { exerciseName, formatPlanDate, restDayArt, simpleTodayChoices, todayAction, todayBriefText } from "@nyxara-fit/shared";
 import { ButtonSurface,Button,Icon,Notice,Screen } from "@/components/ui/primitives";
 import { FitTabBar } from "@/components/navigation/fit-tab-bar";
 import { FitTopBar } from "@/components/navigation/fit-top-bar";
@@ -117,15 +117,16 @@ export function HomeOverview({ model }: { model: ReturnType<typeof useHome> & { 
   const { workout, meals, water, brief } = current ?? {};
   const text = brief && todayBriefText(t, brief, locale);
   const preview = workout?.preview;
-  const activity = workout && todayAction(t, workout.status, simple);
+  const activity = workout && todayAction(t, workout, simple);
   const restDay = workout?.status === "rest_day";
   const day = workout?.day ?? meals?.day ?? water?.day;
   const number = new Intl.NumberFormat(locale);
-  const goal = status.health?.sessions_per_week;
+  const goal = week.report?.planned_workouts || undefined;
   const done = week.report?.current.totals.completed_workouts;
   const values = done !== undefined && goal !== undefined
     ? { done: number.format(done), planned: number.format(goal) } : undefined;
-  const caution = status.screening && status.screening.result !== "ok" && <Notice alert={status.plan_status === "stopped"} text={status.screening.advice} large={simple} />;
+  const quiet = Boolean(status.caution_advice || habit.tree?.is_quiet);
+  const caution = status.caution_advice ? <Notice alert={status.workout_gate === "stopped"} text={status.caution_advice} large={simple} /> : null;
   const overviewErrors = current?.errors.length ? <>
     {current.errors.map(message => <Notice key={message} text={message} alert large={simple} />)}
     <Button title={t.retry} variant="secondary" onPress={refreshOverview} busy={refreshing} large={simple} />
@@ -183,7 +184,7 @@ export function HomeOverview({ model }: { model: ReturnType<typeof useHome> & { 
       <Button large minimumHeight={72} title={choices[choice]}
         disabled={choice === "workout" && !current} onPress={open} />
     </View>
-    <HabitTreeCard state={habit} active={activity?.active} caution={!!caution || workout?.status === "stopped"} simple />
+    <HabitTreeCard state={habit} active={activity?.active} caution={quiet} simple />
     <View style={ui.simpleWeek}>
       <Text style={styles.simpleBody}>{easy.weekTitle}</Text>
       {values ? <Text style={ui.simpleWeekNumber}>{easy.weekTotal.replace("{done}", values.done).replace("{planned}", values.planned)}</Text>
@@ -206,7 +207,7 @@ export function HomeOverview({ model }: { model: ReturnType<typeof useHome> & { 
           </View>
         </View>
         {caution}
-        <HabitTreeCard state={habit} active={activity?.active} caution={!!caution || workout?.status === "stopped"} quickWater={water && { amount: water.glass_ml, busy: waterSaving, error: waterError, onAdd: logGlass }} />
+        <HabitTreeCard state={habit} active={activity?.active} caution={quiet} quickWater={water && { amount: water.glass_ml, busy: waterSaving, error: waterError, onAdd: logGlass }} />
         <View style={[styles.panel, ui.session, restDay && ui.restDay]}>
           {preview && <View style={ui.tagRow}>
             <Text style={ui.tag}>{t.workout.sessionPosition.replace("{number}", number.format(preview.session_number))
@@ -225,12 +226,12 @@ export function HomeOverview({ model }: { model: ReturnType<typeof useHome> & { 
           {preview?.exercises.length ? <View accessibilityLabel={t.workout.title}>
             {preview.exercises.slice(0, previewCount).map((item, index) => <View key={item.exercise_id + ":" + index} style={ui.exerciseRow}>
               <Text style={[ui.tag, ui.exerciseNumber]}>{number.format(index + 1)}</Text>
-              <Text style={ui.exerciseName}>{item.name_vi}</Text>
+              <Text style={ui.exerciseName}>{exerciseName(locale, item)}</Text>
             </View>)}
             {preview.exercises.length > previewCount && <Text style={styles.muted}>
               {t.dashboard.moreExercises.replace("{count}", number.format(preview.exercises.length - previewCount))}</Text>}
           </View> : !restDay && activity && <>
-            {workout.exercise && <Text style={ui.exerciseName}>{workout.exercise.name_vi}</Text>}
+            {workout.exercise && <Text style={ui.exerciseName}>{exerciseName(locale, workout.exercise)}</Text>}
             <Text style={styles.body}>{activity.hint}</Text>
             {workout.status === "complete" && workout.completed_sets !== undefined && <Text style={styles.muted}>
               {t.workout.completedSets.replace("{count}", number.format(workout.completed_sets))}

@@ -8,7 +8,7 @@ import { nativeApi, nativeError } from "@/client/api";
 import { deleteAccount } from "@/modules/auth/services/auth";
 import { Button, Notice, Screen, useFitStyles } from "@/components/ui/primitives";
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";
-import { availableProviders, deleteWithProvider, usesNativeApple, type Provider } from "@/modules/auth/services/provider-login";
+import { deleteWithProvider, usesNativeApple, type Provider } from "@/modules/auth/services/provider-login";
 
 // nnkienn: mở luồng xóa và xác thực lại ngay trong ứng dụng
 export default function DeleteAccountScreen() {
@@ -17,24 +17,18 @@ export default function DeleteAccountScreen() {
   const [askConfirmation, dialog] = useConfirmDialog();
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
-  const [requiresCode, setRequiresCode] = useState<boolean>();
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState("");
   const [methods, setMethods] = useState<components["schemas"]["SignInMethods"]>();
-  const [providers, setProviders] = useState<Provider[]>([]);
+  const requiresCode = methods ? Boolean(methods.two_factor_enabled) : undefined;
+  const providers = methods?.reauth_providers ?? [];
 
-  // nnkienn: cho phép tải lại yêu cầu xác thực nếu mất mạng khi mở màn hình
+  // nnkienn: tải trọn yêu cầu xác thực lại từ một lệnh GET /auth/methods
   async function loadRequirements() {
     setError("");
     try {
-      const [factor, credentials, options] = await Promise.all([
-        nativeApi.GET("/auth/2fa"), nativeApi.GET("/auth/methods"), availableProviders(),
-      ]);
-      setRequiresCode(apiData(factor).enabled);
-      const stored = apiData(credentials);
-      setMethods(stored);
-      setProviders(options.filter((provider) => stored.providers.includes(provider)));
+      setMethods(apiData(await nativeApi.GET("/auth/methods")));
     } catch (failure) {
       setError(nativeError(failure, t));
     }
@@ -95,6 +89,7 @@ export default function DeleteAccountScreen() {
         {error ? <Notice text={error} alert /> : null}
         {requiresCode === undefined ? error
           ? <Button title={t.retry} onPress={loadRequirements} /> : <Notice text={t.loading} />
+          : methods?.can_reauthenticate === false ? <Notice text={t.myData.unavailable} />
           : <>
             {methods?.password && <Button title={busy ? t.loading : t.security.deleteAccount} variant="destructive"
               onPress={() => confirm()} disabled={busy || !password || (requiresCode && code.trim().length < 6)} />}
