@@ -346,3 +346,4 @@ async def complete_delete(
     )
     clear_session(response)
     response.delete_cookie(DEVICE_COOKIE, path="/", secure=True, httponly=True, samesite="lax")
+    response.headers["X-Reminders-Clear"] = "1"

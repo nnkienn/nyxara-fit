@@ -1,4 +1,5 @@
 import secrets
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID
@@ -272,6 +273,7 @@ def clear_session(response: Response) -> None:
 async def logout(response: Response, service: Auth, actor: CurrentActor) -> None:
     await service.revoke_session(actor, actor.session_id)
     clear_session(response)
+    response.headers["X-Reminders-Clear"] = "1"
 
 
 # nnkienn: cho chính chủ xem các phiên của tài khoản
@@ -290,11 +292,26 @@ async def list_events(response: Response, service: Auth, actor: CurrentActor) ->
     return await service.events(actor)
 
 
-# nnkienn: báo các phương thức có thể dùng khi người dùng cần xác thực lại
+# nnkienn: báo các phương thức có thể dùng khi người dùng cần xác thực lại theo kênh hiện tại
 @router.get("/methods")
-async def sign_in_methods(response: Response, service: Auth, actor: CurrentActor) -> SignInMethods:
+async def sign_in_methods(
+    request: Request, response: Response, service: Auth, actor: CurrentActor,
+) -> SignInMethods:
     response.headers["Cache-Control"] = "no-store"
-    return await service.sign_in_methods(actor)
+    methods = await service.sign_in_methods(actor)
+    options = request.app.state.oauth.options()
+    mobile = is_mobile(request)
+    enabled = {
+        "google": options.google,
+        "apple": (options.apple or options.apple_native) if mobile else options.apple,
+        "facebook": options.facebook,
+    }
+    reauth = [provider for provider in methods.providers if enabled.get(provider)]
+    return replace(
+        methods,
+        reauth_providers=reauth,
+        can_reauthenticate=methods.password or methods.managed or bool(reauth),
+    )
 
 
 # nnkienn: danh sách hồ sơ được quản lý trong hộ đã xác minh
@@ -435,6 +452,7 @@ async def delete_account(
     )
     clear_session(response)
     response.delete_cookie(DEVICE_COOKIE, path="/", secure=True, httponly=True, samesite="lax")
+    response.headers["X-Reminders-Clear"] = "1"
 
 
 # nnkienn: gửi hướng dẫn với cùng phản hồi cho mọi email

@@ -22,6 +22,7 @@ AuthEventKind = Literal[
     "provider_unlinked",
 ]
 UIMode = Literal["simple", "standard"]
+Locale = Literal["vi", "en"]
 
 
 # nnkienn: thông tin tài khoản dùng trong luồng xác thực
@@ -129,13 +130,14 @@ class TotpStatus:
     required: bool
 
 
-# nnkienn: định danh và chế độ giao diện của hồ sơ
+# nnkienn: định danh, chế độ giao diện và ngôn ngữ của hồ sơ
 @dataclass
 class Profile:
     id: UUID
     user_id: UUID
     ui_mode: UIMode = "standard"
     display_name: str | None = None
+    locale: Locale = "vi"
 
 
 # nnkienn: danh tính và trạng thái chờ chính chủ đồng ý trên màn gia đình

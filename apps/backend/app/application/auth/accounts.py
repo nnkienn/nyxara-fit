@@ -16,6 +16,7 @@ from app.domain.auth.accounts import (
     AuthEventKind,
     AuthSession,
     Challenge,
+    Locale,
     ManagedInvitation,
     ManagedProfile,
     MfaLogin,
@@ -440,6 +441,7 @@ class AuthService:
             raise InvalidAuthInput("Phương thức đăng nhập này đã được liên kết.")
 
     # nnkienn: cho giao diện tự chọn đúng loại xác thực lại của tài khoản
+    # nnkienn: trả phương thức đăng nhập, cờ 2FA và quyền gỡ liên kết do backend xác định
     async def sign_in_methods(self, actor: Actor) -> SignInMethods:
         authorize(actor, "session", actor.profile_id)
         async with self.store.transaction():
@@ -448,10 +450,18 @@ class AuthService:
             if account is None:
                 raise Unauthenticated(INVALID_SESSION)
             identities = await self.store.identities(account.id)
+            factor = await self.store.totp_factor(account.id)
+            providers = [identity.provider for identity in identities]
+            has_password = account.password_hash is not None
+            managed = account.email is None
             return SignInMethods(
-                account.password_hash is not None,
-                account.email is None,
-                [identity.provider for identity in identities],
+                has_password,
+                managed,
+                providers,
+                can_unlink_provider=has_password or len(providers) > 1,
+                two_factor_enabled=bool(factor and factor.last_step is not None),
+                reauth_providers=list(providers),
+                can_reauthenticate=has_password or managed or bool(providers),
             )
 
     # nnkienn: hoàn tất đăng nhập hai bước đúng một lần dưới khóa tài khoản
@@ -1100,12 +1110,18 @@ class AuthService:
         async with self.store.transaction():
             return await self._profile(profile_id)
 
-    # nnkienn: đổi chế độ giao diện của hồ sơ trong phạm vi đã cấp quyền
-    async def update_profile(self, actor: Actor, profile_id: UUID, ui_mode: UIMode) -> Profile:
+    # nnkienn: đổi chế độ giao diện hoặc ngôn ngữ của hồ sơ trong phạm vi đã cấp quyền
+    async def update_profile(
+        self, actor: Actor, profile_id: UUID, ui_mode: UIMode | None = None,
+        locale: Locale | None = None,
+    ) -> Profile:
         authorize(actor, "update", profile_id)
         async with self.store.transaction():
             profile = await self._profile(profile_id)
-            profile.ui_mode = ui_mode
+            if ui_mode is not None:
+                profile.ui_mode = ui_mode
+            if locale is not None:
+                profile.locale = locale
             return profile
 
     # nnkienn: trả hồ sơ hoặc báo cùng mã 404 khi hồ sơ không tồn tại

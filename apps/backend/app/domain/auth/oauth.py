@@ -20,11 +20,16 @@ class ExternalIdentity:
 
 
 # nnkienn: đọc phương thức xác thực để chọn đúng hình thức xác nhận lại
+# nnkienn: phương thức đăng nhập, quyền gỡ liên kết và lựa chọn xác thực lại từ backend
 @dataclass(frozen=True)
 class SignInMethods:
     password: bool
     managed: bool
     providers: list[Provider]
+    can_unlink_provider: bool = False
+    two_factor_enabled: bool = False
+    reauth_providers: list[Provider] = field(default_factory=list)
+    can_reauthenticate: bool = True
 
 
 # nnkienn: sự kiện máy chủ từ Apple để đồng bộ trạng thái thu hồi quyền hoặc xóa Apple ID

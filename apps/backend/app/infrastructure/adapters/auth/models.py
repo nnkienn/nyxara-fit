@@ -61,7 +61,9 @@ profiles = Table(
     Column("user_id", ForeignKey(users.c.id, ondelete="CASCADE"), nullable=False, unique=True),
     Column("ui_mode", String, nullable=False),
     Column("display_name", String(80)),
+    Column("locale", String(8), nullable=False, server_default="vi"),
     CheckConstraint("ui_mode IN ('simple', 'standard')", name="ck_profiles_ui_mode"),
+    CheckConstraint("locale IN ('vi', 'en')", name="ck_profiles_locale"),
 )
 
 households = Table(
