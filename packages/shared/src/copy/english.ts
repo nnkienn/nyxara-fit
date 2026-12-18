@@ -453,6 +453,13 @@ const english: InterfaceCopy = {
     askHint: "Hi! Tell me what you just ate, today's weight, or ask how to do an exercise.",
     subtitle: "Log meals and weight, ask about training and food",
     undone: "Undone.", openJournal: "Open journal", openWorkout: "Open workout",
+    // nnkienn: nhãn tiếng Anh cho danh sách món gợi ý dưới bong bóng chat coach
+    mealSuggestions: "Items Fit found",
+    suggestionKcal: "{kcal} kcal",
+    suggestionGrams: "{grams} g",
+    suggestionMissingAmount: "Amount needed",
+    suggestionNotInCatalog: "Not in catalog",
+    suggestionClosest: "Closest: {names}",
     chatPlaceholder: "Write a message…",
     shortcut: "AI coach", tab: "AI",
     closeChat: "Close AI coach",

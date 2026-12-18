@@ -1399,8 +1399,25 @@ span.fit-metric-meter::after {
 .fit-coach-error { background: var(--fit-dangerSurface); color: var(--fit-danger); }
 .fit-coach-stack > .text-button { min-height: 32px; padding-inline: .15rem; font-size: .86rem; }
 .fit-coach-actions:empty { display: none; }
-.fit-coach-actions { display: flex; flex-wrap: wrap; gap: .15rem .65rem; }
+.fit-coach-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .65rem; }
 .fit-coach-actions .text-button { min-height: 32px; font-size: .86rem; }
+/* nnkienn: danh sách món gọn dưới bong bóng chat coach */
+.fit-coach-meals {
+  display: grid; gap: .3rem; width: 100%; max-width: 100%; margin: 0; padding: .5rem .7rem;
+  list-style: none; border-radius: 12px; background: var(--fit-surface);
+  border: 1px solid var(--fit-border); font-size: .875rem; line-height: 1.4;
+}
+.fit-coach-meal-item { display: grid; gap: .15rem; }
+.fit-coach-meal-item + .fit-coach-meal-item {
+  padding-top: .3rem; border-block-start: 1px solid var(--fit-surfaceBorder);
+}
+.fit-coach-meal-row {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem .6rem;
+}
+.fit-coach-meal-name { font-weight: 600; color: var(--fit-text); }
+.fit-coach-meal-kcal { font-weight: 650; color: var(--fit-primaryStrong); white-space: nowrap; }
+.fit-coach-meal-pending { color: var(--fit-muted); font-size: .84rem; }
+.fit-coach-meal-candidates { color: var(--fit-muted); font-size: .81rem; }
 .fit-coach-message .fit-coach-source {
   padding-top: .45rem; margin-top: .55rem; border-block-start: 1px solid var(--fit-border);
 }

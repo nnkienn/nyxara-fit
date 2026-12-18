@@ -12,6 +12,7 @@ import { Text, TextInput } from "@/components/ui/typography";
 import { fitMascot, FitMascotActivity } from "@/modules/health/components/fit-mascot-activity";
 
 type Answer = components["schemas"]["CoachAnswer"];
+type Suggestion = components["schemas"]["MealSuggestion"];
 type Decision = { id: string; accept: boolean };
 type Turn = {
   id: string; question: string; decision?: Decision; partial?: string; answer?: Answer;
@@ -74,7 +75,52 @@ const createChatStyles = (theme: FitTheme) => StyleSheet.create({
   send: { width: 36, height: 36, minHeight: 36, alignItems: "center", justifyContent: "center", borderRadius: 18 },
   sendIdle: { backgroundColor: "transparent" },
   retry: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center", paddingHorizontal: 6 },
+  // nnkienn: danh sách món gọn dưới bong bóng chat trên Expo
+  meals: { alignSelf: "stretch", paddingHorizontal: 10, paddingVertical: 8, borderRadius: 12,
+    backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 6 },
+  mealItem: { gap: 2 },
+  mealDivider: { paddingTop: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.surfaceBorder },
+  mealRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 6 },
+  mealName: { fontWeight: "600", color: theme.text, flexShrink: 1 },
+  mealKcal: { fontWeight: "600", color: theme.primaryStrong },
 });
+
+// nnkienn: hiển thị danh sách món backend nhận diện dưới bong bóng chat, không tự tính số
+function MealSuggestions({ suggestions }: { suggestions?: Suggestion[] }) {
+  const styles = useFitStyles();
+  const ui = useThemeStyle(createChatStyles);
+  const { t } = useLanguage();
+  if (!suggestions?.length) return null;
+  return <View style={ui.meals} accessibilityLabel={t.coach.mealSuggestions}>
+    {suggestions.map((item, index) => {
+      const label = item.food?.name ?? item.name;
+      const amount = item.portion_text ?? (item.amount_g != null
+        ? t.coach.suggestionGrams.replace("{grams}", String(item.amount_g))
+        : null);
+      const unmatched = item.item_kind === "unmatched";
+      const status = item.calories != null
+        ? t.coach.suggestionKcal.replace("{kcal}", String(item.calories))
+        : unmatched
+          ? t.coach.suggestionNotInCatalog
+          : t.coach.suggestionMissingAmount;
+      const closest = item.calories == null && item.candidates?.length
+        ? t.coach.suggestionClosest.replace(
+          "{names}", item.candidates.slice(0, 3).map(candidate => candidate.label.name).join(", "),
+        )
+        : null;
+      return <View key={`${item.food_id ?? item.name}-${index}`}
+        style={[ui.mealItem, index > 0 ? ui.mealDivider : undefined]}>
+        <View style={ui.mealRow}>
+          <Text style={[styles.body, ui.mealName]}>{label}{amount ? ` · ${amount}` : ""}</Text>
+          <Text style={item.calories != null ? [styles.body, ui.mealKcal] : styles.muted}>
+            {status}
+          </Text>
+        </View>
+        {closest && <Text style={styles.muted}>{closest}</Text>}
+      </View>;
+    })}
+  </View>;
+}
 
 // nnkienn: dẫn nguồn cho từng lượt trả lời, giữ link mở bài tập
 function ExerciseSources({ sources, exerciseId }: { sources: Answer["sources"]; exerciseId?: string }) {
@@ -139,17 +185,21 @@ function AnswerFeedback({ callId, question }: { callId: string; question: string
   </View>;
 }
 
-// nnkienn: xác nhận đề xuất và hoàn tác cân theo mã phiên do backend cấp
+// nnkienn: xác nhận đề xuất, hoàn tác cân và mở Nhật ký khi còn món chưa đủ thông tin
 function AnswerActions({ answer, decide, busy }: {
   answer: Answer; decide: (label: string, decision: Decision) => void; busy: boolean;
 }) {
   const { t } = useLanguage();
   const id = answer.confirmation_id;
+  const needsJournal = answer.review_destination === "journal"
+    && !!answer.suggestions?.some(item => item.calories == null);
   if (id) return <>
     <Button title={t.coach.confirmAction} disabled={busy}
       onPress={() => decide(t.coach.confirmAction, { id, accept: true })} />
     <Button title={t.coach.cancelAction} variant="secondary" disabled={busy}
       onPress={() => decide(t.coach.cancelAction, { id, accept: false })} />
+    {needsJournal && <Button variant="secondary" title={t.coach.openJournal}
+      onPress={() => router.push("/journal")} />}
   </>;
   const undo = answer.undo_id;
   if (undo) return <Button title={t.coach.undoWeight} variant="secondary" disabled={busy}
@@ -183,6 +233,7 @@ export function ExerciseQuestions({ exerciseId }: { exerciseId?: string }) {
     {latest?.limited ? <QuotaNotice /> : latest?.error && <Notice text={latest.error} alert />}
     {latest?.answer && <>
       <Notice text={latest.answer.message} alert={latest.answer.status === "urgent"} />
+      <MealSuggestions suggestions={latest.answer.suggestions} />
       <ExerciseSources exerciseId={exerciseId} sources={latest.answer.sources} />
       {latest.answer.call_id && <AnswerFeedback key={latest.answer.call_id} callId={latest.answer.call_id} question={latest.question} />}
       <AnswerActions answer={latest.answer} busy={busy} decide={(label, decision) => ask(label, undefined, decision)} />
@@ -227,6 +278,7 @@ export function ExerciseChat({ thread }: { thread: ReturnType<typeof useExercise
                 style={styles.body}>{turn.answer.message}</Text>
               <ExerciseSources sources={turn.answer.sources} />
             </View>
+            <MealSuggestions suggestions={turn.answer.suggestions} />
             {!turns.some(item => item.answer && item.decision?.id &&
               (item.decision.id === turn.answer?.confirmation_id || item.decision.id === turn.answer?.undo_id)) &&
               <AnswerActions answer={turn.answer} busy={busy} decide={(label, decision) => ask(label, undefined, decision)} /> }

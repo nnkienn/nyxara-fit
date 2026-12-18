@@ -12,11 +12,46 @@ import { FitMascotActivity } from "@/modules/health/components/fit-mascot-activi
 import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
 
 type Answer = components["schemas"]["CoachAnswer"];
+type Suggestion = components["schemas"]["MealSuggestion"];
 type Decision = { id: string; accept: boolean };
 type Turn = {
   id: string; question: string; decision?: Decision; partial?: string; answer?: Answer;
   error?: string; limited?: boolean;
 };
+
+// nnkienn: hiển thị gọn danh sách món backend nhận diện dưới bong bóng chat, không tự tính số
+function MealSuggestions({ suggestions }: { suggestions?: Suggestion[] }) {
+  const { t } = useFitCopy();
+  if (!suggestions?.length) return null;
+  return <ul className="fit-coach-meals" aria-label={t.coach.mealSuggestions}>
+    {suggestions.map((item, index) => {
+      const label = item.food?.name ?? item.name;
+      const amount = item.portion_text ?? (item.amount_g != null
+        ? t.coach.suggestionGrams.replace("{grams}", String(item.amount_g))
+        : null);
+      const unmatched = item.item_kind === "unmatched";
+      const status = item.calories != null
+        ? t.coach.suggestionKcal.replace("{kcal}", String(item.calories))
+        : unmatched
+          ? t.coach.suggestionNotInCatalog
+          : t.coach.suggestionMissingAmount;
+      const closest = item.calories == null && item.candidates?.length
+        ? t.coach.suggestionClosest.replace(
+          "{names}", item.candidates.slice(0, 3).map(candidate => candidate.label.name).join(", "),
+        )
+        : null;
+      return <li className="fit-coach-meal-item" key={`${item.food_id ?? item.name}-${index}`}>
+        <div className="fit-coach-meal-row">
+          <span className="fit-coach-meal-name">{label}{amount ? ` · ${amount}` : ""}</span>
+          <span className={item.calories != null ? "fit-coach-meal-kcal" : "fit-coach-meal-pending"}>
+            {status}
+          </span>
+        </div>
+        {closest && <small className="fit-coach-meal-candidates">{closest}</small>}
+      </li>;
+    })}
+  </ul>;
+}
 
 // nnkienn: giữ đoạn dẫn và đường dẫn bài tập của từng câu trả lời
 function QuestionSources({ sources }: { sources: Answer["sources"] }) {
@@ -66,17 +101,20 @@ function AnswerFeedback({ callId, question }: { callId: string; question: string
   </div>;
 }
 
-// nnkienn: xác nhận đề xuất và hoàn tác cân theo mã phiên do backend cấp
+// nnkienn: xác nhận đề xuất, hoàn tác cân và mở Nhật ký khi còn món chưa đủ thông tin
 function AnswerActions({ answer, decide, busy }: {
   answer: Answer; decide: (label: string, decision: Decision) => void; busy: boolean;
 }) {
   const { t } = useFitCopy();
   const id = answer.confirmation_id;
+  const needsJournal = answer.review_destination === "journal"
+    && !!answer.suggestions?.some(item => item.calories == null);
   if (id) return <>
     <button className="text-button" type="button" disabled={busy}
       onClick={() => decide(t.coach.confirmAction, { id, accept: true })}>{t.coach.confirmAction}</button>
     <button className="text-button" type="button" disabled={busy}
       onClick={() => decide(t.coach.cancelAction, { id, accept: false })}>{t.coach.cancelAction}</button>
+    {needsJournal && <Link href="/app/journal">{t.coach.openJournal}</Link>}
   </>;
   const undo = answer.undo_id;
   if (undo) return <button className="text-button" type="button" disabled={busy}
@@ -148,6 +186,7 @@ export function ExerciseQuestions({ exerciseId, embedded = false, suggestions }:
     {latest?.answer && <div className="fit-exercise-answer" data-urgent={latest.answer.status === "urgent" || undefined}
       role={latest.answer.status === "urgent" ? "alert" : "status"}>
       <p>{latest.answer.message}</p>
+      <MealSuggestions suggestions={latest.answer.suggestions} />
       <QuestionSources sources={latest.answer.sources} />
       {latest.answer.call_id && <AnswerFeedback key={latest.answer.call_id} callId={latest.answer.call_id} question={latest.question} />}
       <AnswerActions answer={latest.answer} busy={busy} decide={(label, decision) => ask(label, undefined, decision)} />
@@ -176,6 +215,7 @@ export function ExerciseQuestions({ exerciseId, embedded = false, suggestions }:
                 <p><span className="sr-only">{t.coach.name}. </span>{turn.answer.message}</p>
                 <QuestionSources sources={turn.answer.sources} />
               </div>
+              <MealSuggestions suggestions={turn.answer.suggestions} />
               {!turns.some(item => item.answer && item.decision?.id &&
                 (item.decision.id === turn.answer?.confirmation_id || item.decision.id === turn.answer?.undo_id)) &&
                 <div className="fit-coach-actions">

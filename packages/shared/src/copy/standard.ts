@@ -923,6 +923,13 @@ export const standard = {
     // nnkienn: hoàn tác bữa/cân chat vừa tự ghi và lối mở màn cần xác nhận
     subtitle: "Ghi bữa, cân nặng, hỏi tập luyện và ăn uống",
     undone: "Đã hoàn tác.", openJournal: "Mở Nhật ký", openWorkout: "Mở buổi tập",
+    // nnkienn: nhãn danh sách món gợi ý hiển thị dưới bong bóng chat coach
+    mealSuggestions: "Món ăn Fit nhận được",
+    suggestionKcal: "{kcal} kcal",
+    suggestionGrams: "{grams} g",
+    suggestionMissingAmount: "Chưa rõ lượng",
+    suggestionNotInCatalog: "Chưa có trong kho",
+    suggestionClosest: "Gần nhất: {names}",
     chatPlaceholder: "Nhập tin nhắn…",
     shortcut: "Trợ lý AI",
     tab: "AI",
