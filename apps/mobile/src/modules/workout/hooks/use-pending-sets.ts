@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 import { AppState } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { nativeApiForProfile, storedSession } from "@/client/api";
-import { queuedKeys, syncSets, type Pending, type SetStorage } from "../../../../../web/src/modules/workout/set-queue";
+import { queuedKeys, syncSets, type Pending, type SetStorage } from "@nyxara-fit/shared";
 
 export const mobileSets: SetStorage = {
   keys: () => Storage.getAllKeysSync(),

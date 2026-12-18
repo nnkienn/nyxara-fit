@@ -82,7 +82,10 @@ export function DishPicker({ seed, offline, busy, onPick, onEstimate, onManual }
       setCached(fromCache);
       setDish(result);
       if (!result) setError(copy.catalogUnavailable);
-      setPortion(current => result?.portions.find(part => part.unit === current?.unit && part.size === current.size));
+      setPortion(current =>
+        result?.portions.find(part => part.unit === current?.unit && part.size === current.size)
+        ?? result?.portions[result.default_portion_index ?? 0],
+      );
     }).catch(failure => {
       if (!signal.aborted) setError(nativeError(failure, t));
     }).finally(() => { if (!signal.aborted) setLoading(false); });

@@ -6,7 +6,7 @@ import { router,useFocusEffect,useNavigation } from "expo-router";
 import { useCallback,useEffect,useEffectEvent,useLayoutEffect,useRef,useState,type ComponentRef } from "react";
 import { Linking,ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { apiData, quotedMealItem, recognizedItem, mealWarningText, writeMeal, type MealItemDisplay, type MealWarning, type DishItem, type DishServing, type DraftItem, type components } from "@nyxara-fit/shared";
+import { apiData, mealWarningText, quotaExceeded, quotedMealItem, recognizedItem, writeMeal, type MealItemDisplay, type MealWarning, type DishItem, type DishServing, type DraftItem, type components } from "@nyxara-fit/shared";
 import { nativeApi, nativeApiForProfile, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
 import { useFitStyles } from "@/components/ui/primitives";
@@ -15,7 +15,6 @@ import { useConfirmDialog } from "@/components/ui/confirm-dialog";
 import { refreshReminders } from "@/modules/notifications/services/sync";
 import { useNutritionStyles } from "../components/nutrition-summary";
 import { deletePhoto, readCatalog, type QueueEntry } from "../services/offline-store";
-import { quotaExceeded } from "@/modules/journal/services/quota";
 import { queuedPhotoLimit, sendMealPhoto } from "../services/nutrition-sync";
 import { useJournalData } from "./use-journal-data";
 import { useNutritionQueue } from "./use-nutrition-queue";
@@ -29,7 +28,6 @@ type Preview = Extract<QueueEntry["data"], { kind: "meal" | "repeat" }>;
 export type DishSeed = { id: string; serving?: DishServing };
 export type Section = "meal" | "water" | "weight";
 export type MealType = NonNullable<Meal["meal_type"]>;
-export const mealTypes = ["breakfast", "lunch", "dinner", "snack"] as const satisfies readonly MealType[];
 
 // nnkienn: bảng dinh dưỡng trên Expo, ghi theo ngày hồ sơ và đọc lại số tổng từ API
 export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?: Section }) {
@@ -49,7 +47,6 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
   const [foods, setFoods] = useState<FoodChoice[]>();
   const [draft, setDraft] = useState<Meal>();
   const [photoReviewId, setPhotoReviewId] = useState<string>();
-  const accepted = useRef(new Set<string>());
   const [camera, setCamera] = useState<CameraKind>();
   const [section, setSection] = useState<"meal" | "water">("meal");
   const [composer, setComposer] = useState<Section>();
@@ -192,11 +189,16 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
       if (result.meal_type) setMealType(result.meal_type);
       setDishSeed(undefined);
       setFoods(result.suggestions.map(suggestion => {
-        const portion = suggestion.portions?.find(part => part.size === suggestion.size && part.unit === suggestion.unit);
-        return { suggestion, portion, id: suggestion.food_id ?? "",
-          amount: String(suggestion.photo?.selection?.quantity ??
-            ((suggestion.recipe_id || suggestion.dish_id || (simple && suggestion.alternatives?.length)
-              ? suggestion.unit === "g" ? undefined : suggestion.quantity : suggestion.amount_g) ?? "")) };
+        const size = suggestion.size ?? suggestion.default_size;
+        const portion = suggestion.portions?.find(part => part.size === size && (!suggestion.unit || part.unit === suggestion.unit))
+          ?? suggestion.portions?.find(part => part.size === size);
+        const initial = suggestion.initial_amount ?? suggestion.photo?.selection?.quantity;
+        return {
+          suggestion,
+          portion,
+          id: suggestion.food_id ?? "",
+          amount: initial != null ? String(initial) : "",
+        };
       }));
       return;
     }
@@ -408,14 +410,16 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
     }));
   }
 
-  // nnkienn: chuyển đúng lựa chọn ảnh hoặc chữ sang mã bản nháp
+  // nnkienn: chuyển đúng lựa chọn ảnh hoặc chữ sang mã bản nháp theo item_kind từ backend
   function selectionForFood(food: FoodChoice) {
-    const { recipe_id, name } = food.suggestion;
-    if (!recipe_id) return recognizedItem(food, t.plan.gram);
-    const quantity = Number(food.amount.replace(",", "."));
-    if (!(quantity > 0 && quantity <= 20)) return;
-    return { item: { source: "recipe" as const, recipe_id, quantity },
-      display: { name, amount: quantity, unit: copy.units.serving } };
+    const { recipe_id, name, item_kind, max_quantity } = food.suggestion;
+    if (item_kind === "recipe" && recipe_id) {
+      const quantity = Number(food.amount.replace(",", "."));
+      if (!(quantity > 0 && quantity <= (max_quantity ?? 20))) return;
+      return { item: { source: "recipe" as const, recipe_id, quantity },
+        display: { name, amount: quantity, unit: copy.units.serving } };
+    }
+    return recognizedItem(food, t.plan.gram);
   }
   const selectedFoods = foods?.filter(food => !food.skipped).map(selectionForFood);
 
@@ -440,11 +444,10 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
       const body = { day: logDay, meal_type: mealType, items, photo_review_id, share_corrections: share,
         photo_item_ids: share ? foods?.filter((food, index) => !food.skipped && index !== skipIndex)
           .map(food => food.suggestion.photo!.item_id) : undefined };
-      accepted.current = new Set();
       pendingDraft.current = undefined;
-      const created = await writeMeal(async confirm_unusual => apiData(await nativeApi.POST("/meals/drafts", {
+      const created = await writeMeal<Meal>(async confirm_unusual => apiData(await nativeApi.POST("/meals/drafts", {
         body: { ...body, confirm_unusual },
-      })), warnings => checkWarnings(warnings, names ?? []), accepted.current);
+      })), warnings => checkWarnings(warnings, names ?? []));
       if (created) setDraft(created);
     });
   }
@@ -457,17 +460,16 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
     entry.data.body = { ...entry.data.body, client_id: id };
     void run(async () => {
       pendingDraft.current = entry;
-      accepted.current = new Set();
       if (!offline) {
         try {
-          const created = await writeMeal(async confirm_unusual => {
+          const created = await writeMeal<Meal>(async confirm_unusual => {
             if (data.kind === "repeat") {
               return apiData(await nativeApi.POST("/meals/{meal_id}/repeat", {
                 params: { path: { meal_id: data.meal.id } }, body: { ...data.body, confirm_unusual },
               }));
             }
             return apiData(await nativeApi.POST("/meals/drafts", { body: { ...data.body, confirm_unusual } }));
-          }, warnings => checkWarnings(warnings, names), accepted.current);
+          }, warnings => checkWarnings(warnings, names));
           if (created) setDraft(created);
           else {
             pendingDraft.current = undefined;
@@ -585,9 +587,9 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
       if (confirm) {
         let saved: Meal | undefined;
         try {
-          saved = await writeMeal(async confirm_unusual => apiData(await nativeApi.PUT("/meals/{meal_id}/confirmation", {
+          saved = await writeMeal<Meal>(async confirm_unusual => apiData(await nativeApi.PUT("/meals/{meal_id}/confirmation", {
             params: { ...params, query: { confirm_unusual } },
-          })), warnings => checkWarnings(warnings, mealNames(meal)), accepted.current);
+          })), warnings => checkWarnings(warnings, mealNames(meal)));
         } catch (failure) {
           if (!(failure instanceof TypeError) || !pendingDraft.current) throw failure;
           await savePending(pendingDraft.current);
@@ -691,17 +693,21 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
   }
 
 
+  const mealSlotTypes: MealType[] = meals?.meal_slots?.length
+    ? meals.meal_slots.map(slot => slot.meal_type).filter((type): type is MealType => type !== null)
+    : (Object.keys(copy.mealTypes) as MealType[]);
+
   return {
     photoQuota, setPhotoQuota, queuedLimit, simple, top, loadError, t, load, foods, foodIndex, setError, draft, cancelSimpleDraft, setFoodIndex, setFoods,
     describeMeal, message, undoable, setDescribeMeal, easy, dialog, styles, error, copy, busy, finishMeal, undo,
-    changeFood, preview, selectedFoods, mealText, setMealText, ui, analyze, mealType, setMealType, weights, day, section, composer,
+    changeFood, preview, selectedFoods, mealText, setMealText, ui, analyze, mealType, setMealType, mealSlotTypes, weights, day, section, composer,
     photoReviewId, revisePhoto, quotePhoto,
     meals, setCamera, setComposer, openMeal, number, setOpenMeal, theme, time, grams, editingMeal, setEditingMeal,
     savePortions, confirmRemove, refreshing, refreshDay, today, selectDay, days, locale, weekday, entry, setSection,
     water, closeComposer, camera, recognizePhoto, readLabel, openCamera, mealLimit, setMealLimit, saveWater, setEditingWater,
     setWaterAmount, waterAmount, editingWater, waterLimit, setWaterLimit, weightFromPhoto, weightAmount,
     editWeight, weightConfirmation, saveWeight, weightHistory, setWeightHistory,
-    underlogged: day === data.classified?.day && data.classified?.status === "possibly_underlogged",
+    underlogged: meals?.nutrition_status === "possibly_underlogged",
     profileId, offline, catalogError: data.catalogError, entries, syncing, queueError, reviewPhoto, discard,
     pending, setPending, savePending: () => pending && run(() => savePending(pending)), repeat, toggleFavorite, previewDish,
     discardEntry, confirmQueued, queueEdit, setQueueEdit, saveQueuedAmount, validQueuedAmount, review, dishSeed, setDishSeed, rescue: data.rescue, rescueIndex, setRescueIndex, dismissRescue,

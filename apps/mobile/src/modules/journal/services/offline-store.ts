@@ -1,8 +1,7 @@
 import { mobileSets } from "@/modules/workout/hooks/use-pending-sets";
-import { clearLocalWorkout } from "../../../../../web/src/modules/workout/set-queue";
 import { Directory, File, Paths } from "expo-file-system";
 import { openDatabaseAsync, type SQLiteDatabase } from "expo-sqlite";
-import { shiftCalendarDay, type Dish, type DraftItem, type MealWarning, type MealDay, type components } from "@nyxara-fit/shared";
+import { clearLocalWorkout, shiftCalendarDay, type Dish, type DraftItem, type MealWarning, type MealDay, type components } from "@nyxara-fit/shared";
 
 import { photosToRemove } from "./photo-retention";
 

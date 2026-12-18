@@ -1,8 +1,7 @@
 import { QuotaNotice } from "@/modules/home/components/home-settings";
-import { quotaExceeded } from "@/modules/journal/services/quota";
 import { useState } from "react";
 import { View } from "react-native";
-import { apiData, mealItemNutrition, quotedMealItem, type DraftItem, type MealItemDisplay, type PhotoReference, type components } from "@nyxara-fit/shared";
+import { apiData, mealItemNutrition, quotaExceeded, quotedMealItem, type DraftItem, type MealItemDisplay, type PhotoReference, type components } from "@nyxara-fit/shared";
 import { nativeApi, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
 import { Button, Notice, useFitStyles } from "@/components/ui/primitives";

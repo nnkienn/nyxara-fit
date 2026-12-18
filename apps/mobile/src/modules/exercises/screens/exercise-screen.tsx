@@ -5,9 +5,8 @@ import { Image, Linking, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text } from "@/components/ui/typography";
 import Svg, { Circle, Line, Polyline } from "react-native-svg";
-import { resultLabel } from "../../../../../../packages/shared/src/copy/workout";
-import { useExerciseHistory } from "../../../../../web/src/modules/workout/session-tools";
-import { apiData, FitApiError, formatPlanDate, type components } from "@nyxara-fit/shared";
+import { useExerciseHistory } from "@/modules/workout/hooks/use-session-tools";
+import { apiData, exerciseGuideCopy, FitApiError, formatPlanDate, resultLabel, type components } from "@nyxara-fit/shared";
 import { useFitAppearance } from "@/components/ui/appearance";
 import { apiUrl, nativeApi, nativeError } from "@/client/api";
 import { ExerciseQuestions } from "../components/exercise-questions";
@@ -63,6 +62,7 @@ function ExerciseDetail({ exerciseId }: { exerciseId: string }) {
   }, [navigation, simpleMode]);
 
   const body = simpleMode ? styles.simpleBody : styles.body;
+  const localizedGuide = guide && exerciseGuideCopy(locale, guide);
 
   // nnkienn: chỉ mở liên kết theo thao tác của người dùng, không nhúng video
   async function openLink(url: string) {
@@ -74,8 +74,8 @@ function ExerciseDetail({ exerciseId }: { exerciseId: string }) {
     return <Screen>
       {error ? <Notice text={error} alert /> : null}
       {!guide && !error && <Notice text={t.loading} />}
-      {guide && apiUrl && <View style={[styles.panel, { marginTop: top }]}>
-        <Text accessibilityRole="header" style={styles.title}>{guide.name_vi}</Text>
+      {guide && localizedGuide && apiUrl && <View style={[styles.panel, { marginTop: top }]}>
+        <Text accessibilityRole="header" style={styles.title}>{localizedGuide.name}</Text>
         {record && <Text style={body}>{copy.personalRecord} · {resultLabel(t, number, record)} · {formatPlanDate(record.day, locale)}</Text>}
         <Button variant="secondary" large title={open ? t.guide.steps : copy.progressTitle} onPress={() => history.setOpen(!open)} />
         {open ? <>
@@ -99,7 +99,7 @@ function ExerciseDetail({ exerciseId }: { exerciseId: string }) {
           </>}
         </> : <>
           <Image
-            accessible accessibilityLabel={`${t.guide.illustration} ${guide.name_vi}`}
+            accessible accessibilityLabel={`${t.guide.illustration} ${localizedGuide.name}`}
             source={{ uri: apiUrl + guide.image_url }}
             resizeMode="contain"
             style={{ width: "100%", height: 270, borderRadius: theme.radius, backgroundColor: theme.background }}
@@ -113,10 +113,10 @@ function ExerciseDetail({ exerciseId }: { exerciseId: string }) {
             </ButtonSurface>
           </View>}
           <Text accessibilityRole="header" style={styles.title}>{t.guide.steps}</Text>
-          {guide.steps.map((step, index) => <Text key={index} style={styles.simpleBody}>{index + 1}. {step}</Text>)}
+          {localizedGuide.steps.map((step, index) => <Text key={index} style={styles.simpleBody}>{index + 1}. {step}</Text>)}
           <View style={[styles.notice, styles.row]}>
             <Text accessibilityRole="header" style={styles.title}>{t.guide.mistake}</Text>
-            <Text style={styles.simpleBody}>{guide.common_mistake}</Text>
+            <Text style={styles.simpleBody}>{localizedGuide.common_mistake}</Text>
           </View>
         </>}
         <Button title={t.back} large variant="secondary" onPress={() => {
@@ -131,11 +131,11 @@ function ExerciseDetail({ exerciseId }: { exerciseId: string }) {
   return <Screen>
     {error ? <Notice text={error} alert /> : null}
     {!guide && !error && <Notice text={t.loading} />}
-    {guide && apiUrl && <View style={{ gap: 14 }}>
+    {guide && localizedGuide && apiUrl && <View style={{ gap: 14 }}>
       <View style={[styles.panel, { gap: 12 }]}>
         <View style={{ padding: 10, borderRadius: 18, backgroundColor: theme.background, borderWidth: 1, borderColor: theme.border }}>
           <Image
-            accessible accessibilityLabel={`${t.guide.illustration} ${guide.name_vi}`}
+            accessible accessibilityLabel={`${t.guide.illustration} ${localizedGuide.name}`}
             source={{ uri: apiUrl + guide.image_url }}
             resizeMode="contain"
             style={{ width: "100%", height: 240, borderRadius: 12 }}
@@ -156,7 +156,7 @@ function ExerciseDetail({ exerciseId }: { exerciseId: string }) {
       </View>
 
       <View style={{ gap: 10 }}>
-        <Text accessibilityRole="header" style={styles.title}>{guide.name_vi}</Text>
+        <Text accessibilityRole="header" style={styles.title}>{localizedGuide.name}</Text>
         {record && <View style={{
           alignSelf: "flex-start", flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6,
           paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999,
@@ -248,10 +248,10 @@ function ExerciseDetail({ exerciseId }: { exerciseId: string }) {
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
             <Text accessibilityRole="header" style={styles.header}>{t.guide.steps}</Text>
             <View style={{ paddingHorizontal: 9, paddingVertical: 2, borderRadius: 999, backgroundColor: theme.background, borderWidth: 1, borderColor: theme.border }}>
-              <Text style={{ color: theme.muted, fontSize: 12.5, fontWeight: "700" }}>{number.format(guide.steps.length)}</Text>
+              <Text style={{ color: theme.muted, fontSize: 12.5, fontWeight: "700" }}>{number.format(localizedGuide.steps.length)}</Text>
             </View>
           </View>
-          {guide.steps.map((step, index) => <View key={index} style={[
+          {localizedGuide.steps.map((step, index) => <View key={index} style={[
             { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingVertical: 10 },
             index > 0 && { borderTopWidth: 1, borderTopColor: theme.border },
           ]}>
@@ -281,7 +281,7 @@ function ExerciseDetail({ exerciseId }: { exerciseId: string }) {
             <Text accessibilityRole="header" style={{ color: theme.accentText, fontSize: 15, fontWeight: "700" }}>
               {t.guide.mistake}
             </Text>
-            <Text style={[styles.body, { lineHeight: 22 }]}>{guide.common_mistake}</Text>
+            <Text style={[styles.body, { lineHeight: 22 }]}>{localizedGuide.common_mistake}</Text>
           </View>
         </View>
 

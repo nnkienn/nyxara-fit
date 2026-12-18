@@ -1,9 +1,8 @@
-import { doseLabel } from "../../../../../../packages/shared/src/copy/workout";
 import { useState, type ReactNode } from "react";
 import { router } from "expo-router";
 import { impactAsync, ImpactFeedbackStyle } from "expo-haptics";
 import { Image, View } from "react-native";
-import { formatPlanDate, workoutDose, type components } from "@nyxara-fit/shared";
+import { doseLabel, exerciseName, formatPlanDate, workoutDose, type components } from "@nyxara-fit/shared";
 import { apiUrl } from "@/client/api";
 import { FitTabBar } from "@/components/navigation/fit-tab-bar";
 import { FitTopBar } from "@/components/navigation/fit-top-bar";
@@ -102,10 +101,10 @@ export function WorkoutOverview({ model, workout, updateWeekPlan, completionDeta
         </View>}
         {week && !!weekChangeError && <Notice text={weekChangeError} alert />}
         {week ? <>
-          <WorkoutWeekSummary week={progress} goal={plan?.sessions.length} />
+          <WorkoutWeekSummary week={progress} />
           {weekError ? <><Notice text={weekError} alert /><Button title={t.retry} variant="secondary" onPress={loadWeek} /></>
           : plan && profileId ? <WeekPlan key={plan.id} plan={plan} profileId={profileId} today={workout.day}
-            initialDay={initialDay ?? workout.day} report={progress.report} pullForwardId={idle ? workout.pull_forward_session_id : null} onToday={() => selectWeek(false)}
+            initialDay={initialDay} report={progress.report} pullForwardId={idle ? workout.pull_forward_session_id : null} onToday={() => selectWeek(false)}
             onChange={updateWeekPlan} />
           : plan === null ? <View style={styles.panel}><Text style={styles.body}>{t.plan.empty}</Text>
             <Button title={t.plan.create} onPress={() => router.dismissTo("/")} /></View> : <Notice text={t.loading} />}
@@ -123,20 +122,23 @@ export function WorkoutOverview({ model, workout, updateWeekPlan, completionDeta
             </View>
             <View style={ui.queueList}>
               {ready.exercises.map((item, index) =>
-                <ButtonSurface key={`${item.exercise_id}-${index}`} accessibilityRole="link"
+                <ButtonSurface key={`${item.exercise_id}-${index}`} accessibilityRole="button"
                   style={[ui.exerciseRow, index > 0 && ui.queueRowDivider]}
                   pressedStyle={ui.exercisePressed}
-                  onPress={() => router.push({ pathname: "/exercise/[exerciseId]", params: { exerciseId: item.exercise_id } })}>
+                  onPress={() => {
+                    void impactAsync(ImpactFeedbackStyle.Medium).catch(() => undefined);
+                    void send({ action: "select_exercise", position: index });
+                  }}>
                   <View style={ui.thumbnail}>
                     {item.image_url && apiUrl ? <Image source={{ uri: apiUrl + item.image_url }} style={ui.thumbnailImage} accessible={false} />
                       : <Icon name="workout" color={theme.primaryStrong} />}
                     <View style={ui.badge}><Text style={ui.badgeText}>{number.format(index + 1)}</Text></View>
                   </View>
                   <View style={{ flex: 1, gap: 6, alignItems: "flex-start" }}>
-                    <Text style={ui.exerciseName}>{item.name_vi}</Text>
+                    <Text style={ui.exerciseName}>{exerciseName(locale, item)}</Text>
                     {renderDose(item.prescription)}
                   </View>
-                  <Icon name="forward" size={18} color={theme.muted} />
+                  <Icon name="play" size={18} color={theme.primaryStrong} />
                 </ButtonSurface>)}
             </View>
           </View>}

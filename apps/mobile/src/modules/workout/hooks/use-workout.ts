@@ -1,12 +1,11 @@
 import { refreshReminders } from "@/modules/notifications/services/sync";
 import { randomUUID } from "expo-crypto";
 import { mobileSets, usePendingSets } from "./use-pending-sets";
-import { queuedKeys, sendSet } from "../../../../../web/src/modules/workout/set-queue";
 import { router,useFocusEffect,useLocalSearchParams,useNavigation } from "expo-router";
 import { useCallback,useEffect,useRef,useState } from "react";
 import { useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { apiData,FitApiError,previewWorkoutSwap,type components } from "@nyxara-fit/shared";
+import { apiData, FitApiError, previewWorkoutSwap, queuedKeys, sendSet, type components, type WorkoutCommand } from "@nyxara-fit/shared";
 import { useFitAppearance,useThemeStyle } from "@/components/ui/appearance";
 import { nativeApi,nativeApiForProfile,nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
@@ -15,7 +14,6 @@ import { useFitStyles } from "@/components/ui/primitives";
 import { useWorkoutWeek } from "../components/week-progress";
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";
 
-import type { WorkoutCommand } from "../../../../../../packages/shared/src/workout-clock";
 import { createUi } from "../components/workout-styles";
 
 type Workout = components["schemas"]["TodayWorkout"];
@@ -50,7 +48,6 @@ export function useWorkout() {
   const [effort, setEffort] = useState<Effort>();
   const [urgent, setUrgent] = useState(false);
   const [now, setNow] = useState(Date.now);
-  const [steps, setSteps] = useState<string[]>();
   const [alternatives, setAlternatives] = useState<components["schemas"]["ExerciseAlternatives"]>();
   const [askConfirmation, dialog] = useConfirmDialog();
   const sending = useRef(false);
@@ -124,16 +121,10 @@ export function useWorkout() {
     return () => clearInterval(timer);
   }, [resting]);
 
-  const activeExercise = workout?.exercise?.exercise_id;
-  useEffect(() => {
-    setSteps(undefined);
-    if (!simple || !activeExercise) return;
-    let active = true;
-    void nativeApi.GET("/exercises/{exercise_id}", { params: { path: { exercise_id: activeExercise } } })
-      .then(apiData).then((guide) => { if (active) setSteps(guide.steps); })
-      .catch((failure: unknown) => { if (active) setError(nativeError(failure, t)); });
-    return () => { active = false; };
-  }, [activeExercise, simple, t]);
+  // nnkienn: đọc thẳng các bước hướng dẫn từ TodayWorkout.exercise mà không gọi thêm GET /exercises/{id}
+  const steps = workout?.exercise
+    ? (locale === "en" && workout.exercise.steps_en?.length ? workout.exercise.steps_en : workout.exercise.steps)
+    : undefined;
 
   // nnkienn: xem bài do backend lọc cho tiến độ hiện hành của buổi tập
   async function openSwap() {
@@ -197,9 +188,66 @@ export function useWorkout() {
     }
   }
 
+  // nnkienn: mở lại buổi tập trong ngày khi người tập xác nhận đã bấm nhầm báo đau
+  async function clearStop() {
+    if (sending.current) return;
+    if (await askConfirmation({
+      title: copy.clearStopTitle, detail: copy.clearStopDetail,
+      actionLabel: copy.clearStopConfirm, cancelLabel: t.back, large: simple,
+    }) !== "confirmed") return;
+    if (status !== "stopped") {
+      setUrgent(false);
+      setError("");
+      setNotice("");
+      return;
+    }
+    sending.current = true;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const next = apiData(await nativeApi.POST("/workouts/today/clear-stop", {
+        params: { query: { preview: !simple } }, body: { confirmed_no_symptoms: true },
+      }));
+      setUrgent(false);
+      setWorkout(next);
+      setPainStep(undefined);
+      setPain(undefined);
+    } catch (failure) {
+      setError(failure instanceof FitApiError ? nativeError(failure, t) : copy.retrySave);
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  }
+
+  // nnkienn: mở lại buổi tập đã kết thúc trong ngày, giữ nguyên các hiệp đã ghi
+  async function reopenWorkout() {
+    if (sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const next = apiData(await nativeApi.POST("/workouts/today/reopen", {
+        params: { query: { preview: !simple } },
+      }));
+      setWorkout(next);
+      setAlternatives(undefined);
+      setEffort(undefined);
+      setPainStep(undefined);
+      setPain(undefined);
+    } catch (failure) {
+      setError(failure instanceof FitApiError ? nativeError(failure, t) : copy.retrySave);
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  }
+
   return {
     simple, styles, workout, locale, copy, t, easy, urgent, pending, discardConflict, painStep, alternatives, askConfirmation,
-    send, setPainStep, busy, error, notice, setError, setUrgent, pain, setPain, resting, now, setAlternatives,
+    send, clearStop, reopenWorkout, setPainStep, busy, error, notice, setError, setUrgent, pain, setPain, resting, now, setAlternatives,
     steps, ui, openSwap, effort, setEffort, progress,
     load, navigation, plan, setPlan, setWeekChangeError, left, right, bottom,
     overviewTitle: idle ? copy.overviewTitles[status] : copy.stopped,

@@ -7,10 +7,9 @@ test("keeps the exact meal and client ID when retrying an accepted 409", async (
   const body = { client_id: "same-client-id", photo_review_id: "same-photo-id", items: [{ dish_id: "pho", quantity: 5 }] };
   const writes = [];
   const warnings = [
-    { code: "portion_out_of_range", item_index: 0, value: 5, minimum: 0.25, maximum: 4 },
-    { code: "day_over_5000", item_index: null, value: 5500, maximum: 5000 },
+    { code: "portion_out_of_range", item_index: 0, value: 5, minimum: 0.25, maximum: 4, direction: "high" },
+    { code: "day_over_5000", item_index: null, value: 5500, maximum: 5000, direction: "high" },
   ];
-  const seen = new Set();
   // nnkienn: mô phỏng lỗi 409 và ghi lại các lần gửi để kiểm payload
   const write = async confirm_unusual => {
     writes.push({ ...body, confirm_unusual });
@@ -25,10 +24,9 @@ test("keeps the exact meal and client ID when retrying an accepted 409", async (
     assert.match(text, /Tổng trong ngày.*kcal/);
     assert.doesNotMatch(mealWarningText(parsed, [{ name: "Phở bò" }], standard, "vi", true), /kcal/);
     return true;
-  }, seen);
+  });
   assert.equal(saved, "saved");
   assert.deepEqual(writes.at(-1), { ...body, confirm_unusual: true });
-  await writeMeal(write, async () => assert.fail("the same warning was already accepted"), seen);
   await assert.rejects(writeMeal(async () => { throw { status: 409, body: { code: "other" } }; }, async () => true),
     error => error.body.code === "other");
 });

@@ -1,5 +1,4 @@
-import { quotaExceeded } from "@/modules/journal/services/quota";
-import { apiData, FitApiError, mealWarnings, type components } from "@nyxara-fit/shared";
+import { apiData, FitApiError, mealWarnings, quotaExceeded, type components } from "@nyxara-fit/shared";
 import type { File } from "expo-file-system";
 import { nativeApiForProfile, storedSession } from "@/client/api";
 import { deletePhoto, photoFile, prunePhotos, putQueue, readQueue, removeQueue, type QueueEntry } from "./offline-store";
@@ -61,10 +60,10 @@ export function syncNutrition(profile: string) {
         if (data.kind === "meal") {
           apiData(await api.POST("/meals/log/selection", { body: data.body }));
         } else if (data.kind === "repeat") {
-          const draft = apiData(await api.POST("/meals/{meal_id}/repeat", {
-            params: { path: { meal_id: data.meal.id } }, body: data.body,
+          apiData(await api.POST("/meals/{meal_id}/repeat", {
+            params: { path: { meal_id: data.meal.id } },
+            body: { ...data.body, confirm: true },
           }));
-          apiData(await api.PUT("/meals/{meal_id}/confirmation", { params: { path: { meal_id: draft.id }, query: { confirm_unusual: data.body.confirm_unusual } } }));
         } else if (data.kind === "photo") {
           if (photoAvailable) {
             photoAvailable = await syncPhoto(profile, entry, data);

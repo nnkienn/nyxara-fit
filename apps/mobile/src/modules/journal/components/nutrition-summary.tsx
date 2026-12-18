@@ -8,11 +8,14 @@ import { useFitAppearance, useThemeStyle } from "@/components/ui/appearance";
 import { energyGradient, Icon, useFitStyles } from "@/components/ui/primitives";
 import { useReduceMotion } from "@/components/a11y/system";
 
-// nnkienn: diễn tả độ đầy từ số máy chủ bằng biến đổi scale, không thay đổi bố cục
-export function NutritionMeter({ value, goal, color }: { value: number; goal: number; color: string }) {
+// nnkienn: diễn tả độ đầy từ tiến độ hoặc số máy chủ bằng biến đổi scale, không thay đổi bố cục
+export function NutritionMeter({ value, goal, progress, color }: {
+  value?: number; goal?: number; progress?: number; color: string;
+}) {
   const ui = useNutritionStyles();
   const reduce = useReduceMotion();
-  const target = goal > 0 ? Math.max(0, Math.min(1, value / goal)) : 0;
+  const ratio = progress != null ? progress : (goal && goal > 0 && value != null ? value / goal : 0);
+  const target = Math.max(0, Math.min(1, ratio));
   const [fill] = useState(() => new Animated.Value(reduce ? target : 0));
   useEffect(() => {
     if (reduce) { fill.setValue(target); return; }
@@ -20,13 +23,13 @@ export function NutritionMeter({ value, goal, color }: { value: number; goal: nu
     motion.start();
     return () => motion.stop();
   }, [fill, reduce, target]);
-  if (goal <= 0) return null;
+  if (progress == null && (!goal || goal <= 0)) return null;
   return <View style={ui.meter} accessible={false}>
     <Animated.View style={{ flex: 1, backgroundColor: color, transformOrigin: "left", transform: [{ scaleX: fill }] }} />
   </View>;
 }
 
-// nnkienn: dùng cùng thẻ năng lượng trên Hôm nay và Dinh dưỡng
+// nnkienn: dùng cùng thẻ năng lượng trên Hôm nay và Dinh dưỡng, đọc thẳng tiến độ và cờ từ backend
 export function NutritionSummary({ meals, title }: { meals: MealDay; title?: string }) {
   const ui = useNutritionStyles();
   const styles = useFitStyles();
@@ -36,17 +39,17 @@ export function NutritionSummary({ meals, title }: { meals: MealDay; title?: str
   const copy = t.journal;
   const n = new Intl.NumberFormat(locale);
   const daily = "calorie_target" in meals ? meals : undefined;
-  const hasGoal = !!daily && daily.calorie_target > 0;
+  const hasGoal = Boolean(daily?.has_calorie_goal);
   const ring = hasGoal && fontScale <= 1.2;
   const energy = <>
     <Text style={ui.energyValue}>{n.format(daily ? Math.abs(daily.remaining_calories) : meals.consumed_calories)}</Text>
     <Text style={ui.energyUnit}>{t.plan.calorieUnit} {daily
-      ? daily.remaining_calories < 0 ? copy.overCaloriesSmall : copy.remainingSmall : copy.consumedSmall}</Text>
+      ? daily.is_over_target ? copy.overCaloriesSmall : copy.remainingSmall : copy.consumedSmall}</Text>
   </>;
   return <View style={[styles.panel, ui.card]}>
     {!!title && <Text accessibilityRole="header" style={styles.header}>{title}</Text>}
-    {hasGoal ? <View style={ring ? ui.energy : ui.energyStack}>
-      {ring ? <ProgressRing fraction={daily.consumed_calories / daily.calorie_target}>{energy}</ProgressRing>
+    {hasGoal && daily ? <View style={ring ? ui.energy : ui.energyStack}>
+      {ring ? <ProgressRing fraction={daily.calorie_progress ?? 0}>{energy}</ProgressRing>
         : <View style={ui.energyStack}>{energy}</View>}
       <View style={[ui.energyDetail, ring && { flex: 1 }]}>
         <View style={ui.energyStat}>
@@ -77,11 +80,11 @@ export function NutritionSummary({ meals, title }: { meals: MealDay; title?: str
       </View>
     </View>}
     <MacroRow meals={meals} />
-    {"target_status" in meals && <View style={ui.energyNotice}>
+    {meals.goal_paused && <View style={ui.energyNotice}>
       <View style={{ marginTop: 2 }}><Icon name="weight" size={17} color={theme.primaryStrong} /></View>
       <Text style={ui.energyNoticeText}>{t.nutrition.goalPaused}</Text>
     </View>}
-    {daily?.has_workout && daily.protein_shortfall_g != null && <View style={ui.energyNotice}>
+    {daily?.show_protein_shortfall && daily.protein_shortfall_g != null && <View style={ui.energyNotice}>
       <View style={{ marginTop: 2 }}><Icon name="flame" size={17} color={theme.primaryStrong} /></View>
       <Text style={ui.energyNoticeText}>
         {t.nutrition.proteinShortfall.replace("{amount}", n.format(daily.protein_shortfall_g))}
@@ -122,7 +125,7 @@ export function ProgressRing({ fraction, children }: { fraction: number; childre
   </View>;
 }
 
-// nnkienn: ba macro với thẻ nền dịu và thanh màu riêng, dùng chung cho thẻ tóm tắt và khối calo Hôm nay
+// nnkienn: ba macro với thanh tiến độ đọc thẳng từ macro_progress do backend tính
 function MacroRow({ meals }: { meals: MealDay }) {
   const ui = useNutritionStyles();
   const { theme: palette } = useFitAppearance();
@@ -134,12 +137,11 @@ function MacroRow({ meals }: { meals: MealDay }) {
     { key: "carb_g", label: t.plan.carbs, color: palette.carbs },
     { key: "fat_g", label: t.plan.fat, color: palette.fat },
   ] as const;
-  const totalGrams = macros.reduce((sum, { key }) => sum + Math.max(0, meals.consumed_macros[key] ?? 0), 0);
   return <View style={ui.macroRow}>
     {macros.map(({ key, label, color }) => {
       const value = meals.consumed_macros[key];
       const goal = daily?.macro_targets[key];
-      const barGoal = goal != null && goal > 0 ? goal : totalGrams;
+      const progress = meals.macro_progress?.[key];
       return <View style={ui.macro} key={key}>
         <View style={ui.macroHead}>
           <View style={[ui.dot, { backgroundColor: color }]} />
@@ -149,7 +151,9 @@ function MacroRow({ meals }: { meals: MealDay }) {
           {value == null ? "—" : n.format(value)}{goal != null && <Text style={ui.label}> / {n.format(goal)}</Text>}
           {(value != null || goal != null) && <Text style={ui.label}> {t.plan.gram}</Text>}
         </Text>
-        {value != null && barGoal > 0 && <NutritionMeter value={value} goal={barGoal} color={color} />}
+        {value != null && progress != null && (goal != null || progress > 0) && (
+          <NutritionMeter progress={progress} color={color} />
+        )}
       </View>;
     })}
   </View>;

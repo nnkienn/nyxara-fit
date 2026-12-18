@@ -134,11 +134,11 @@ function RecipeForm({ profile, recipe, meal, onSave, cancel }: {
   </View>;
 }
 
-// nnkienn: lưu nhanh bữa nhiều món từ thông báo hoặc lịch sử
+// nnkienn: lưu nhanh bữa nhiều món theo cờ can_save_as_recipe từ backend
 export function SaveMealRecipe({ profile, meal }: { profile: string; meal: Meal }) {
   const { t } = useLanguage();
   const [state, setState] = useState<"idle" | "editing" | "saved">("idle");
-  if (meal.items.length < 2) return null;
+  if (!meal.can_save_as_recipe) return null;
   if (state === "saved") return <Notice text={t.recipes.saved} />;
   return state === "editing" ? <RecipeForm profile={profile} meal={meal} cancel={() => setState("idle")} onSave={() => setState("saved")} />
     : <Button title={t.recipes.fromMeal} variant="secondary" onPress={() => setState("editing")} />;

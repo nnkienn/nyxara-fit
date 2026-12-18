@@ -22,7 +22,6 @@ export function useJournalData(pastDay: string | undefined, mealLimit: number, w
   const [entry, setEntry] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [catalogError, setCatalogError] = useState(false);
-  const [classified, setClassified] = useState<components["schemas"]["NutritionDay"]>();
   const [offline, setOffline] = useState(!online);
 
   // nnkienn: mở lịch sử đã tải của đúng phiên và đúng múi giờ hồ sơ
@@ -44,10 +43,9 @@ export function useJournalData(pastDay: string | undefined, mealLimit: number, w
     setRescue(undefined);
   }, [pastDay, t.nutrition.catalogUnavailable]);
 
-  // nnkienn: lưu bữa gần đây và phiên bản kho trong cùng lần đọc Nhật ký
+  // nnkienn: lưu bữa gần đây và phiên bản kho trong cùng lần đọc Nhật ký, dùng ngày/múi giờ từ hồ sơ backend
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoadError("");
-    setClassified(undefined);
     try {
       if (!online) { setOffline(true); await loadCached(signal); return; }
       const profile = apiData(await nativeApi.GET("/profiles/me", { signal }));
@@ -55,21 +53,12 @@ export function useJournalData(pastDay: string | undefined, mealLimit: number, w
       setOffline(false);
       setProfileId(profile.id);
       setSimple(profile.ui_mode === "simple");
+      setToday(profile.today);
       if (profile.ui_mode === "simple") {
-        const cached = await readOfflineProfile(profile.id);
-        if (cached && !signal?.aborted) {
-          setToday(offlineDay(cached.timezone));
-          await saveOfflineProfile(profile.id, { ...cached, ui_mode: profile.ui_mode });
+        if (profile.timezone) {
+          await saveOfflineProfile(profile.id, { ui_mode: profile.ui_mode, timezone: profile.timezone });
         }
         return;
-      }
-
-      if (pastDay) {
-        void nativeApi.GET("/profiles/{profile_id}/weekly-summary", {
-          params: { path: { profile_id: profile.id }, query: { day: pastDay } }, signal,
-        }).then(apiData).then(summary => {
-          if (!signal?.aborted) setClassified(summary.nutrition?.days.find(point => point.day === pastDay));
-        }).catch(() => { if (!signal?.aborted) setClassified(undefined); });
       }
 
       const mealsRequest = pastDay
@@ -83,16 +72,15 @@ export function useJournalData(pastDay: string | undefined, mealLimit: number, w
         nativeApi.GET("/meals/rescue", { signal }).then(apiData),
       ] as const);
       if (signal?.aborted) return;
-      const currentDay = suggestion.status === "fulfilled" ? suggestion.value.day :
-        !pastDay && mealResult.status === "fulfilled" ? mealResult.value.day :
-        !pastDay && logs.status === "fulfilled" ? logs.value.day : undefined;
+      const currentDay = suggestion.status === "fulfilled" ? suggestion.value.day : profile.today;
       if (currentDay) setToday(currentDay);
       if (mealResult.status === "fulfilled") setMeals(mealResult.value);
       if (logs.status === "fulfilled") setWater(logs.value);
       if (weighIns.status === "fulfilled") setWeights(weighIns.value);
       setRescue(suggestion.status === "fulfilled" ? suggestion.value : undefined);
-      if (suggestion.status === "fulfilled") {
-        await saveOfflineProfile(profile.id, { ui_mode: profile.ui_mode, timezone: suggestion.value.timezone });
+      const timezone = profile.timezone ?? (suggestion.status === "fulfilled" ? suggestion.value.timezone : undefined);
+      if (timezone) {
+        await saveOfflineProfile(profile.id, { ui_mode: profile.ui_mode, timezone });
       }
       if (mealResult.status === "fulfilled" && currentDay) await saveOfflineDay(profile.id, mealResult.value, currentDay);
 
@@ -134,18 +122,21 @@ export function useJournalData(pastDay: string | undefined, mealLimit: number, w
     return () => controller.abort();
   }, [online, profileId, refresh, simple, today]));
 
+  // nnkienn: hẹn giờ làm mới thẻ gợi ý bữa theo đúng mốc refresh_at từ backend
   useFocusEffect(useCallback(() => {
-    if (!online || pastDay || simple !== false || !profileId) return;
+    if (!online || pastDay || simple !== false || !profileId || !rescue?.refresh_at) return;
+    const delay = Date.parse(rescue.refresh_at) - Date.now();
+    if (!Number.isFinite(delay)) return;
     const controller = new AbortController();
     const { signal } = controller;
-    const timer = setInterval(() => {
+    const timer = setTimeout(() => {
       void nativeApi.GET("/meals/rescue", { signal }).then(apiData).then(result => {
         if (!signal.aborted) setRescue(result);
       }).catch(() => { if (!signal.aborted) setRescue(undefined); });
-    }, 60_000);
-    return () => { controller.abort(); clearInterval(timer); };
-  }, [online, pastDay, profileId, simple]));
+    }, Math.max(1000, delay));
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [online, pastDay, profileId, rescue?.refresh_at, simple]));
 
   return { simple, profileId, today, meals, setMeals, water, setWater, weights, setWeights, rescue, setRescue,
-    entry, setEntry, loadError, load, offline, catalogError, classified };
+    entry, setEntry, loadError, load, offline, catalogError };
 }

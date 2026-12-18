@@ -4,14 +4,19 @@ import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import {
-  checkinInQuietHours, formatClock, parseClock, reminderActions, reminderForm, reminderFormChanged,
-  reminderInQuietHours, stepClockMinute, validReminder,
+  formatClock, parseClock, reminderActions, reminderForm, reminderFormChanged,
+  stepClockMinute, validReminder,
 } from "../../../packages/shared/src/reminders.ts";
 
-// nnkienn: kiểm tra biểu mẫu và nút tắt khi chuyển máy
+// nnkienn: kiểm tra biểu mẫu đọc mặc định và danh sách thao tác từ backend
 test("reminder form preserves off, pause and optional stories", () => {
-  const state = { enabled: true, this_device: false, paused_until: "2026-12-09T17:00:00Z",
-    preferred_time: "18:30", options: { stories: false, weekdays: [1], quiet_start: "22:00", quiet_end: "07:00" } };
+  const state = {
+    enabled: true, this_device: false, paused_until: "2026-12-09T17:00:00Z",
+    preferred_time: "18:30",
+    available_actions: ["enable", "resume", "disable_all"],
+    defaults: { preferred_time: "18:00", daily_checkin: true, daily_checkin_time: "20:30", quiet_start: "22:00", quiet_end: "07:00" },
+    options: { stories: false, weekdays: [1], quiet_start: "22:00", quiet_end: "07:00" },
+  };
   assert.deepEqual(reminderActions(state), ["enable", "resume", "disable_all"]);
   const form = reminderForm(state, "vi");
   assert.equal(form.stories, false);
@@ -22,15 +27,8 @@ test("reminder form preserves off, pause and optional stories", () => {
   assert.equal(reminderFormChanged(state, form), false);
   assert.equal(reminderFormChanged(state, { ...form, preferred_time: "19:00" }), true);
   assert.equal(reminderFormChanged(state, { ...form, weekdays: [1, 3] }), true);
-  assert.equal(reminderInQuietHours(form), false);
-  assert.equal(reminderInQuietHours({ ...form, preferred_time: "23:15" }), true);
-  assert.equal(reminderInQuietHours({ ...form, preferred_time: "06:30" }), true);
-  assert.equal(reminderInQuietHours({ ...form, preferred_time: "13:00", quiet_start: "12:00", quiet_end: "14:00" }), true);
   assert.equal(form.daily_checkin, true);
   assert.equal(form.daily_checkin_time, "20:30");
-  assert.equal(checkinInQuietHours(form), false);
-  assert.equal(checkinInQuietHours({ ...form, daily_checkin_time: "22:30" }), true);
-  assert.equal(checkinInQuietHours({ ...form, daily_checkin: false, daily_checkin_time: "22:30" }), false);
   assert.equal(reminderFormChanged(state, { ...form, daily_checkin: false }), true);
   assert.equal(reminderFormChanged(state, { ...form, daily_checkin_time: "21:00" }), true);
   assert.deepEqual(parseClock("07:05"), { hour: 7, minute: 5 });

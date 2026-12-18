@@ -12,7 +12,7 @@ import { FitMascotIdle } from "@/modules/health/components/fit-mascot-activity";
 import { JournalCamera } from "../components/journal-camera";
 import { NutritionMeter,NutritionSkeleton,NutritionSummary } from "../components/nutrition-summary";
 
-import { mealTypes,type Meal,type MealType,type useJournal } from "../hooks/use-journal";
+import { type Meal, type MealType, type useJournal } from "../hooks/use-journal";
 import { JournalSheet } from "./journal-sheet";
 import { SaveMealRecipe } from "./recipes";
 import { MealEntrySheet } from "./meal-entry-sheet";
@@ -39,8 +39,7 @@ export function StandardJournal({ model }: { model: ReturnType<typeof useJournal
   const mealSheet = !!day && section === "meal" && composer === "meal";
   const kg = weightInput(weightAmount);
   const weightSheet = !!day && composer === "weight";
-  const groups = new Map(meals?.groups.map(group => [group.meal_type ?? null, group]));
-  const mealGroups: (MealType | null)[] = groups.has(null) ? [...mealTypes, null] : [...mealTypes];
+  const mealSlots = meals?.meal_slots ?? [];
   const [expandedSlots, setExpandedSlots] = useState<Record<string, boolean>>({});
   const [showAllWeights, setShowAllWeights] = useState(false);
   const mealPreviewLimit = 3;
@@ -297,10 +296,10 @@ export function StandardJournal({ model }: { model: ReturnType<typeof useJournal
         <FitMascotIdle size={44} />
         <Text style={[styles.body, { flex: 1, fontSize: 14.5, fontWeight: "600" }]}>{copy.mealsEmpty}</Text>
       </View>}
-      {meals && mealGroups.map(type => {
-        const group = groups.get(type);
+      {meals && mealSlots.map(slot => {
+        const type = slot.meal_type;
         const name = type ? copy.mealTypes[type] : copy.unclassifiedMeals;
-        const slotMeals = meals.meals.filter(meal => (meal.meal_type ?? null) === type);
+        const slotMeals = slot.meals;
         const logPrompt = copy.logMealType.replace("{meal}", name.toLowerCase());
         const locked = busy || refreshing || !!draft || !!pending;
         if (slotMeals.length === 0 && type) {
@@ -329,7 +328,7 @@ export function StandardJournal({ model }: { model: ReturnType<typeof useJournal
             {mealSlotArt(type)}
             <View style={{ flex: 1, gap: 2 }}>
               <Text accessibilityRole="header" style={[styles.header, { fontSize: 16.5 }]}>{name}</Text>
-              {group && <Text style={ui.calories}>{number.format(group.calories)} <Text style={ui.label}>{t.plan.calorieUnit}</Text></Text>}
+              {slot.count > 0 && <Text style={ui.calories}>{number.format(slot.calories)} <Text style={ui.label}>{t.plan.calorieUnit}</Text></Text>}
             </View>
             {type && <ButtonSurface accessibilityLabel={logPrompt}
               disabled={locked} onPress={() => openMealComposer(type)} style={[styles.iconButton, ui.mealAdd]}>
@@ -353,18 +352,29 @@ export function StandardJournal({ model }: { model: ReturnType<typeof useJournal
       })}
       {meals && meals.total > mealLimit && mealLimit < 100 && <Button title={copy.more} disabled={busy} variant="secondary" onPress={() => setMealLimit(mealLimit + 10)} />}
     </View>}
-    {water && <View style={[styles.panel, ui.card, ui.waterCard]}>
+    {water && (() => {
+      const minWater = water.min_amount_ml ?? 1;
+      const maxWater = water.max_amount_ml ?? 3000;
+      const presets = water.presets_ml ?? [];
+      return <View style={[styles.panel, ui.card, ui.waterCard]}>
       <Text accessibilityRole="header" style={styles.header}>{t.dashboard.water}</Text>
       <View style={ui.waterSummary}>
         <Text style={ui.waterNumber} accessibilityLiveRegion="polite">{number.format(water.total_ml)} <Text style={ui.waterText}>{t.dashboard.milliliter}</Text></Text>
         <Text style={ui.waterText}>{t.dashboard.waterGoal.replace("{amount}", number.format(water.goal_ml))}</Text>
         <NutritionMeter value={water.total_ml} goal={water.goal_ml} color={theme.water} />
-        <Text style={ui.waterText}>{water.remaining_ml > 0
-          ? t.dashboard.waterRemaining.replace("{amount}", number.format(water.remaining_ml)) : t.dashboard.waterGoalReached}</Text>
+        <Text style={ui.waterText}>{water.goal_reached
+          ? t.dashboard.waterGoalReached
+          : t.dashboard.waterRemaining.replace("{amount}", number.format(water.remaining_ml))}</Text>
       </View>
-      {composer !== "water" && <Button title={t.dashboard.waterQuickAmount.replace("{amount}", number.format(water.glass_ml))}
+      {composer !== "water" && (presets.length > 0 ? <View style={ui.row}>
+        {presets.map(preset => <Button key={preset}
+          title={t.dashboard.waterQuickAmount.replace("{amount}", number.format(preset))}
+          accessibilityLabel={t.dashboard.waterQuickAdd.replace("{amount}", number.format(preset))}
+          variant={preset === water.glass_ml ? "water" : "secondary"} leadingIcon="plus"
+          disabled={busy} onPress={() => saveWater(preset)} />)}
+      </View> : <Button title={t.dashboard.waterQuickAmount.replace("{amount}", number.format(water.glass_ml))}
         accessibilityLabel={t.dashboard.waterQuickAdd.replace("{amount}", number.format(water.glass_ml))}
-        variant="water" leadingIcon="plus" busy={busy} onPress={() => saveWater(water.glass_ml)} />}
+        variant="water" leadingIcon="plus" busy={busy} onPress={() => saveWater(water.glass_ml)} />)}
       {section === "meal" && <Button title={t.dashboard.waterHistory} variant="secondary" onPress={() => setSection("water")} />}
       {section === "water" && <>
       <Button title={composer === "water" ? copy.cancel : copy.customWater} disabled={busy} variant="secondary" onPress={() => {
@@ -375,7 +385,7 @@ export function StandardJournal({ model }: { model: ReturnType<typeof useJournal
         <TextInput accessibilityLabel={t.dashboard.waterAmount} keyboardType="number-pad" value={waterAmount}
           onChangeText={setWaterAmount} maxLength={4} editable={!busy} style={styles.input} />
         <Button title={editingWater ? copy.save : t.dashboard.waterAdd}
-          disabled={busy || !/^\d+$/.test(waterAmount) || Number(waterAmount) < 1 || Number(waterAmount) > 3000}
+          disabled={busy || !/^\d+$/.test(waterAmount) || Number(waterAmount) < minWater || Number(waterAmount) > maxWater}
           onPress={() => saveWater(Number(waterAmount))} />
       </View>}
       {water.entries.length === 0 && <View style={ui.empty}><Text style={styles.muted}>{copy.waterEmpty}</Text></View>}
@@ -394,7 +404,8 @@ export function StandardJournal({ model }: { model: ReturnType<typeof useJournal
       </View>)}
       {water.total > waterLimit && waterLimit < 100 && <Button title={copy.more} disabled={busy} variant="secondary" onPress={() => setWaterLimit(waterLimit + 10)} />}
       </>}
-    </View>}
+    </View>;
+    })()}
     {day && <View style={[styles.panel, ui.card]}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 10 }}>

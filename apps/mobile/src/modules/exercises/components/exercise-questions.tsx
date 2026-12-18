@@ -1,10 +1,9 @@
 import { randomUUID } from "expo-crypto";
 import { QuotaNotice } from "@/modules/home/components/home-settings";
-import { quotaExceeded } from "@/modules/journal/services/quota";
 import { router } from "expo-router";
 import { useRef, useState, type ComponentRef } from "react";
 import { Image, ScrollView, StyleSheet, View } from "react-native";
-import { sendCoachFeedback, sendCoachMessage, type components, type FitTheme } from "@nyxara-fit/shared";
+import { quotaExceeded, sendCoachFeedback, sendCoachMessage, type components, type FitTheme } from "@nyxara-fit/shared";
 import { nativeApi, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
 import { useFitAppearance, useThemeStyle } from "@/components/ui/appearance";
@@ -155,9 +154,13 @@ function AnswerActions({ answer, decide, busy }: {
   const undo = answer.undo_id;
   if (undo) return <Button title={t.coach.undoWeight} variant="secondary" disabled={busy}
     onPress={() => decide(t.coach.undoWeight, { id: undo, accept: true })} />;
-  return answer.status === "review" && <Button variant="secondary"
-    title={answer.pain ? t.coach.openWorkout : t.coach.openJournal}
-    onPress={() => router.push(answer.pain ? "/workout" : "/journal")} />;
+  if (answer.review_destination === "workout") {
+    return <Button variant="secondary" title={t.coach.openWorkout} onPress={() => router.push("/workout")} />;
+  }
+  if (answer.review_destination === "journal") {
+    return <Button variant="secondary" title={t.coach.openJournal} onPress={() => router.push("/journal")} />;
+  }
+  return null;
 }
 
 // nnkienn: chat coach gắn với bài đang xem trên trang hướng dẫn

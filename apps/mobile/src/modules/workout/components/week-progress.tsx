@@ -1,10 +1,9 @@
-import { activityChart, resultLabel, workoutWeekStats } from "../../../../../../packages/shared/src/copy/workout";
 import { usePendingSets } from "../hooks/use-pending-sets";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { ScrollView, View } from "react-native";
 import Svg, { Circle, G } from "react-native-svg";
-import { apiData, type components } from "@nyxara-fit/shared";
+import { activityChart, apiData, exerciseName, resultLabel, workoutWeekStats, type components } from "@nyxara-fit/shared";
 import { nativeApi, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
 import { useFitAppearance } from "@/components/ui/appearance";
@@ -27,7 +26,7 @@ export function useWorkoutWeek(profileId?: string, revision?: number, day?: stri
     const controller = new AbortController();
     const { signal } = controller;
     void nativeApi.GET("/profiles/{profile_id}/reports", {
-      params: { path: { profile_id: profileId }, query: { period: "week", day } }, signal,
+      params: { path: { profile_id: profileId }, query: { period: "week", day, include_activities: true } }, signal,
     }).then(apiData).then(report => {
       if (!signal.aborted) setResult({ profileId, report });
     }).catch((failure: unknown) => {
@@ -54,9 +53,9 @@ export function WeekDots({ done, goal }: { done: number; goal: number }) {
   </View>;
 }
 
-// nnkienn: số buổi theo báo cáo trong Cả tuần
-export function WorkoutWeekSummary({ week, goal }: {
-  week: ReturnType<typeof useWorkoutWeek>; goal?: number | null;
+// nnkienn: số buổi theo báo cáo trong Cả tuần dùng trực tiếp planned_workouts của backend
+export function WorkoutWeekSummary({ week }: {
+  week: ReturnType<typeof useWorkoutWeek>;
 }) {
   const { t, locale } = useLanguage();
   const styles = useFitStyles();
@@ -64,7 +63,8 @@ export function WorkoutWeekSummary({ week, goal }: {
   const [compare, setCompare] = useState(false);
   if (week.error) return <><Notice text={week.error} alert /><Button title={t.retry} variant="secondary" onPress={week.retry} /></>;
   if (!week.report) return <Text style={styles.muted}>{t.loading}</Text>;
-  const stats = workoutWeekStats(week.report, goal ?? undefined, t, locale);
+  const stats = workoutWeekStats(week.report, t, locale);
+  const goal = week.report.planned_workouts || undefined;
   const row = { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12 } as const;
   const number = new Intl.NumberFormat(locale);
   return <>
@@ -121,7 +121,7 @@ export function WorkoutWeekSummary({ week, goal }: {
       {week.report.new_records.map(record => <ButtonSurface key={record.exercise_id} accessibilityRole="link"
         onPress={() => router.push({ pathname: "/exercise/[exerciseId]", params: { exerciseId: record.exercise_id } })}
         style={{ minHeight: 44, justifyContent: "center" }}>
-        <Text style={styles.link}>{record.name_vi} · {resultLabel(t, number, record)}</Text>
+        <Text style={styles.link}>{exerciseName(locale, record)} · {resultLabel(t, number, record)}</Text>
       </ButtonSurface>)}
     </View>}
   </>;
@@ -193,7 +193,7 @@ export function ActivityTrend({ report }: { report: Report }) {
     </Text>}
     {report.new_records.length > 0 && <Text style={styles.header}>{t.workout.newRecords}</Text>}
     {report.new_records.map(record => <Text key={record.exercise_id} style={styles.body}>
-      {record.name_vi} · {resultLabel(t, n, record)}
+      {exerciseName(locale, record)} · {resultLabel(t, n, record)}
     </Text>)}
   </View>;
 }

@@ -7,7 +7,7 @@ import { apiData, formatPlanDate, mealArt, mealItemNutrition, mealTools, photoRa
 import { nativeApiForProfile, nativeError } from "@/client/api";
 import { Button, ButtonSurface, Icon, Notice } from "@/components/ui/primitives";
 import { Text, TextInput } from "@/components/ui/typography";
-import { mealTypes, type Meal, type useJournal } from "../hooks/use-journal";
+import { type Meal, type useJournal } from "../hooks/use-journal";
 import { RecipeBook } from "./recipes";
 import { DishPicker, OtherDish } from "./dish-picker";
 import { JournalCamera } from "./journal-camera";
@@ -17,7 +17,7 @@ import { JournalSheet } from "./journal-sheet";
 // nnkienn: xem trước món, ảnh hoặc bữa ăn lại trước khi lưu
 export function MealEntrySheet({ model }: { model: ReturnType<typeof useJournal> }) {
   const {
-    t, copy, locale, ui, styles, theme, number, dialog, busy, draft, pending, day, mealType, setMealType,
+    t, copy, locale, ui, styles, theme, number, dialog, busy, draft, pending, day, mealType, setMealType, mealSlotTypes,
     closeComposer, camera, setCamera, openCamera, recognizePhoto, mealText, setMealText, analyze,
     foods, selectedFoods, changeFood, preview, finishMeal, offline, dishSeed, previewDish, savePending, setPending, review,
   } = model;
@@ -48,7 +48,7 @@ export function MealEntrySheet({ model }: { model: ReturnType<typeof useJournal>
     {dialog}
     <View style={draft || pending ? { display: "none" } : entry.body}>
       {!camera && <View accessibilityRole="radiogroup" accessibilityLabel={copy.mealType} style={entry.types}>
-        {mealTypes.map(type => <ButtonSurface key={type} accessibilityRole="radio" accessibilityLabel={copy.mealTypes[type]}
+        {mealSlotTypes.map(type => <ButtonSurface key={type} accessibilityRole="radio" accessibilityLabel={copy.mealTypes[type]}
           accessibilityState={{ checked: mealType === type }} disabled={busy} onPress={() => setMealType(type)}
           style={[entry.type, { backgroundColor: theme.surface }, mealType === type && styles.controlSelected]}>
           {active !== "barcode" && <Svg width={40} height={36} viewBox="0 0 64 58" accessible={false}>
@@ -90,10 +90,13 @@ export function MealEntrySheet({ model }: { model: ReturnType<typeof useJournal>
       </>}
       {foods?.map(({ suggestion, id, amount, dish, portion, picked, skipped }, index) => {
         if (skipped) return null;
-        const usesDish = !!suggestion.dish_id || !!dish;
-        const other = !suggestion.recipe_id && !suggestion.dish_id && !suggestion.food_id;
+        const isRecipe = suggestion.item_kind === "recipe";
+        const usesDish = suggestion.item_kind === "dish" || !!dish;
+        const other = suggestion.item_kind === "unmatched"
+          || (!suggestion.item_kind && !suggestion.recipe_id && !suggestion.dish_id && !suggestion.food_id);
         const portions = dish?.portions ?? suggestion.portions ?? [];
         const photo = suggestion.photo;
+        const defaultSize = suggestion.default_size ?? "medium";
         const range = photoRange(suggestion, t, locale);
         return <View key={index} style={ui.record}>
           <Text style={styles.header}>{dish?.name_vi ?? suggestion.name}</Text>
@@ -102,14 +105,14 @@ export function MealEntrySheet({ model }: { model: ReturnType<typeof useJournal>
           {!!suggestion.alternatives?.length && <View accessibilityRole="radiogroup" accessibilityLabel={t.nutrition.alternatives} style={styles.row}>
             {!photo && <ButtonSurface accessibilityRole="radio" accessibilityState={{ checked: !dish }} disabled={busy}
               onPress={() => changeFood(index, { dish: undefined, portion: undefined,
-                amount: other ? String(suggestion.amount_g ?? "") : amount })}
+                amount: other ? String(suggestion.initial_amount ?? suggestion.amount_g ?? "") : amount })}
               style={[ui.rowAction, !dish && styles.controlSelected]}><Text style={ui.sectionText}>{suggestion.name}</Text></ButtonSurface>}
             {suggestion.alternatives.map(option => <ButtonSurface key={option.id} accessibilityRole="radio"
               accessibilityState={{ checked: dish?.id === option.id }} disabled={busy}
               onPress={() => photo ? model.revisePhoto(index, {
-                dish_id: option.id, size: "medium", quantity: suggestion.quantity ?? 1, portion_factor: 1,
-              }) : changeFood(index, { dish: option, portion: undefined, picked: undefined,
-                amount: other && !dish ? String(suggestion.quantity ?? "") : amount })}
+                dish_id: option.id, size: defaultSize, quantity: suggestion.initial_amount ?? suggestion.quantity ?? 1, portion_factor: 1,
+              }) : changeFood(index, { dish: option, portion: option.portions[option.default_portion_index ?? 0], picked: undefined,
+                amount: other && !dish ? String(suggestion.quantity ?? 1) : amount })}
               style={[ui.rowAction, dish?.id === option.id && styles.controlSelected]}><Text style={ui.sectionText}>{option.name_vi}</Text></ButtonSurface>)}
           </View>}
           {photo && suggestion.dish_id ? <PhotoPortionControls key={suggestion.dish_id}
@@ -132,9 +135,9 @@ export function MealEntrySheet({ model }: { model: ReturnType<typeof useJournal>
             </ButtonSurface>)}
             {!!suggestion.portion_text && <Text style={styles.muted}>{suggestion.portion_text}</Text>}
           </>}
-          {!picked && ((usesDish && !photo) || (!usesDish && !!id) || !!suggestion.recipe_id) && <>
-            <Text style={styles.body}>{suggestion.recipe_id ? t.recipes.quantity : copy.amount}{!usesDish && !suggestion.recipe_id && ` (${t.plan.gram})`}</Text>
-            <TextInput accessibilityLabel={(suggestion.recipe_id ? t.recipes.quantity : copy.amount) + " " + suggestion.name} keyboardType="decimal-pad" maxLength={8}
+          {!picked && ((usesDish && !photo) || (!usesDish && !!id) || isRecipe) && <>
+            <Text style={styles.body}>{isRecipe ? t.recipes.quantity : copy.amount}{!usesDish && !isRecipe && ` (${t.plan.gram})`}</Text>
+            <TextInput accessibilityLabel={(isRecipe ? t.recipes.quantity : copy.amount) + " " + suggestion.name} keyboardType="decimal-pad" maxLength={8}
               value={amount} onChangeText={value => changeFood(index, { amount: value })} editable={!busy} style={styles.input} />
           </>}
           {other && !dish && <View style={picked ? { display: "none" } : undefined}>
@@ -206,10 +209,10 @@ function PhotoPortionControls({ item, model, index, quantity }: {
   const [grams, setGrams] = useState("");
   const { selection, factors, options } = item.photo ?? {};
   if (!item.dish_id) return null;
-  const base = { dish_id: item.dish_id, size: "medium" as const, options: selection?.options ?? [] };
+  const base = { dish_id: item.dish_id, size: item.default_size ?? ("medium" as const), options: selection?.options ?? [] };
   const count = Number(quantity.replace(",", "."));
   const measured = Number(grams.replace(",", "."));
-  const valid = count > 0 && count <= 100;
+  const valid = count > 0 && count <= (item.max_quantity ?? 100);
   const size = selection?.portion_factor;
   return <View style={styles.row}>
     <Text style={styles.body}>{t.journal.amount}</Text>

@@ -1,10 +1,9 @@
-import { activityHistory } from "../../../../../../packages/shared/src/copy/workout";
 import { useCallback, useEffect, useState } from "react";
 import { useFocusEffect } from "expo-router";
 import AsyncStorage from "expo-sqlite/kv-store";
 import { View, useWindowDimensions } from "react-native";
 import {
-  activityIntensityOrder, activityKindIcons, activityLevelHint, activityMinutePresets,
+  activityHistory, activityKindIcons, activityLevelHint,
   apiData, simpleActivity, type components,
 } from "@nyxara-fit/shared";
 import { nativeApi, nativeError, storedSession } from "@/client/api";
@@ -18,6 +17,9 @@ import { ProgressRing } from "@/modules/journal/components/nutrition-summary";
 import { WorkoutChoice } from "./workout-controls";
 
 type Activity = components["schemas"]["ActivityEntry"];
+type ActivityOptions = components["schemas"]["ActivityOptions"];
+
+let cachedActivityOptions: ActivityOptions | undefined;
 
 // nnkienn: ghi vận động tự do và xem các lần ghi hôm nay trong Expo Go
 export function FreeActivity({ onChange, today, report, simple = false, back }: {
@@ -34,6 +36,7 @@ export function FreeActivity({ onChange, today, report, simple = false, back }: 
   const [entries, setEntries] = useState<Activity[]>();
   const [open, setOpen] = useState(simple);
   const [summary, setSummary] = useState<components["schemas"]["ActivityDay"]>();
+  const [fetchedOptions, setFetchedOptions] = useState<ActivityOptions | undefined>(() => cachedActivityOptions);
   const [attempt, setAttempt] = useState(0);
   const [loadError, setLoadError] = useState("");
   const daily = !!today;
@@ -44,7 +47,11 @@ export function FreeActivity({ onChange, today, report, simple = false, back }: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [confirm, dialog] = useConfirmDialog();
-  const { kinds, levels, body } = simpleActivity(t, kind, minutes, intensity, name);
+  const options = summary?.options ?? fetchedOptions ?? {};
+  const { kinds, levels, optional, requiresName, body } = simpleActivity(options, kind, minutes, intensity, name);
+  const minutePresets = options.minute_presets ?? [];
+  const intensities = options.intensities ?? [];
+  const maxNameLength = options.max_name_length ?? 60;
   const [timerKey, setTimerKey] = useState("");
   const [started, setStarted] = useState(0);
   const [now, setNow] = useState(0);
@@ -54,25 +61,43 @@ export function FreeActivity({ onChange, today, report, simple = false, back }: 
   const [showAllLogs, setShowAllLogs] = useState(false);
   const previewLimit = 3;
 
-  // nnkienn: làm mới tổng sau khi ghi hoặc xóa, không chặn mở biểu mẫu
+  // nnkienn: tải tùy chọn vận động từ backend khi mở biểu mẫu mà chưa có sẵn trong summary
+  useEffect(() => {
+    if (summary?.options) {
+      cachedActivityOptions = summary.options;
+      return;
+    }
+    if (!open || fetchedOptions) return;
+    const controller = new AbortController();
+    void nativeApi.GET("/activity-logs/options", { signal: controller.signal })
+      .then(apiData)
+      .then(next => {
+        if (controller.signal.aborted) return;
+        cachedActivityOptions = next;
+        setFetchedOptions(next);
+      })
+      .catch((failure: unknown) => {
+        if (!controller.signal.aborted) setError(nativeError(failure, t));
+      });
+    return () => controller.abort();
+  }, [fetchedOptions, open, summary?.options, t]);
+
+  // nnkienn: làm mới tổng trong ngày khi ở chế độ daily; chế độ report đọc thẳng day.activities từ báo cáo
   useFocusEffect(useCallback(() => {
-    if (!daily && !report?.current.totals.activity_minutes) return;
+    if (!daily) return;
     const controller = new AbortController();
     const { signal } = controller;
     setLoadError("");
     setSummary(undefined);
-    setEntries(undefined);
-    const request = report ? nativeApi.GET("/activity-logs", {
-      params: { query: { day: report.current.start_day, through: report.current.through_day } }, signal,
-    }).then(apiData).then(items => { if (!signal.aborted) setEntries(items); })
-      : nativeApi.GET("/activity-logs/today", { signal }).then(apiData).then(result => {
-        if (!signal.aborted) setSummary(result);
-      });
-    void request.catch((failure: unknown) => {
+    void nativeApi.GET("/activity-logs/today", { signal }).then(apiData).then(result => {
+      if (signal.aborted) return;
+      if (result.options) cachedActivityOptions = result.options;
+      setSummary(result);
+    }).catch((failure: unknown) => {
       if (!signal.aborted) setLoadError(nativeError(failure, t));
     });
     return () => controller.abort();
-  }, [attempt, daily, today, report, t]));
+  }, [attempt, daily, today, t]));
 
   const logs = daily ? summary?.entries : entries;
   const seconds = Math.max(0, Math.floor((now - started) / 1000));
@@ -132,8 +157,6 @@ export function FreeActivity({ onChange, today, report, simple = false, back }: 
       setBusy(false);
     }
   }
-
-  const optional = kind === "pickleball" || kind === "other";
 
   // nnkienn: lấy ngày của hồ sơ từ backend, chỉ cập nhật sau khi ghi thành công
   async function update(action: "open" | "save" | Activity) {
@@ -196,10 +219,10 @@ export function FreeActivity({ onChange, today, report, simple = false, back }: 
       {kinds.map(value => <WorkoutChoice key={value} label={copy.kinds[value]} checked={kind === value}
         large disabled={busy} onPress={() => { setKind(value); setIntensity(null); }} />)}
     </View>
-    {kind === "other" && <>
+    {requiresName && <>
       <Text style={styles.simpleBody}>{copy.name}</Text>
       <TextInput style={[styles.input, styles.simpleInput]} accessibilityLabel={copy.name}
-        maxLength={60} editable={!busy} value={name} onChangeText={setName} />
+        maxLength={maxNameLength} editable={!busy} value={name} onChangeText={setName} />
     </>}
     <Text style={styles.simpleBody}>{copy.duration}</Text>
     <View style={{ gap: 12 }}>
@@ -257,10 +280,10 @@ export function FreeActivity({ onChange, today, report, simple = false, back }: 
           </ButtonSurface>;
         })}
       </View>
-      {kind === "other" && <View style={{ gap: 6, marginTop: 4 }}>
+      {requiresName && <View style={{ gap: 6, marginTop: 4 }}>
         <Text style={sectionLabel}>{copy.name}</Text>
         <TextInput style={[styles.input, { borderRadius: 14, backgroundColor: theme.surface }]}
-          accessibilityLabel={copy.name} maxLength={60} editable={!busy} value={name} onChangeText={setName} />
+          accessibilityLabel={copy.name} maxLength={maxNameLength} editable={!busy} value={name} onChangeText={setName} />
       </View>}
     </View>
 
@@ -326,7 +349,7 @@ export function FreeActivity({ onChange, today, report, simple = false, back }: 
             </ButtonSurface>
           </View>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-            {activityMinutePresets.map(preset => {
+            {minutePresets.map(preset => {
               const active = minutes === String(preset);
               const presetLabel = `${number.format(preset)} ${copy.minuteUnit}`;
               return <ButtonSurface key={preset} accessibilityRole="button"
@@ -369,7 +392,7 @@ export function FreeActivity({ onChange, today, report, simple = false, back }: 
       </View>
       <View accessibilityRole={optional ? undefined : "radiogroup"} accessibilityLabel={copy.intensity}
         style={{ gap: 8 }}>
-        {activityIntensityOrder.map((level, index) => {
+        {intensities.map((level, index) => {
           const selected = intensity === level;
           const bars = index + 1;
           const barColor = level === "vigorous" ? theme.energy : theme.progress;
@@ -413,7 +436,7 @@ export function FreeActivity({ onChange, today, report, simple = false, back }: 
       </View>
     </View>
 
-    {!optional && <View style={{
+    <View style={{
       flexDirection: "row", alignItems: "flex-start", gap: 10,
       padding: 12, borderRadius: 14, backgroundColor: theme.background,
       borderWidth: 1, borderColor: theme.border,
@@ -425,7 +448,7 @@ export function FreeActivity({ onChange, today, report, simple = false, back }: 
         <Text style={{ fontWeight: "700", color: theme.text }}>{copy.aboutEstimate}: </Text>
         {copy.reference[kind]} {copy.cap}
       </Text>
-    </View>}
+    </View>
   </View>;
 
   const standardFooter = <>
@@ -439,7 +462,7 @@ export function FreeActivity({ onChange, today, report, simple = false, back }: 
   </JournalSheet> : null;
 
   if (report) {
-    const days = activityHistory(report, entries, t, locale);
+    const days = activityHistory(report, t, locale);
     const hiddenDays = Math.max(0, days.length - previewLimit);
     const visibleDays = showAllDays || hiddenDays === 0 ? days : days.slice(0, previewLimit);
     const historyRow = { flexDirection: "row", alignItems: "center", gap: 8 } as const;
@@ -518,12 +541,12 @@ export function FreeActivity({ onChange, today, report, simple = false, back }: 
         <View style={{ flex: 1, gap: 2 }}>
           <Text accessibilityRole="header" style={[styles.header, { fontSize: 16.5 }]}>{copy.today}</Text>
           {summary && <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-            {summary.progress === 1 && <Icon name="check" size={14} color={theme.waterStrong} />}
+            {summary.goal_reached && <Icon name="check" size={14} color={theme.waterStrong} />}
             <Text style={{
               fontSize: 13, fontWeight: "600",
-              color: summary.progress === 1 ? theme.waterStrong : theme.muted,
+              color: summary.goal_reached ? theme.waterStrong : theme.muted,
             }}>
-              {summary.progress === 1 ? copy.active : copy.goal.replace("{count}", number.format(summary.goal_minutes))}
+              {summary.goal_reached ? copy.active : copy.goal.replace("{count}", number.format(summary.goal_minutes))}
             </Text>
           </View>}
         </View>

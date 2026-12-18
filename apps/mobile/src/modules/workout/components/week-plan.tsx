@@ -1,10 +1,11 @@
-import { changeLabel, doseLabel, workoutCalendar } from "../../../../../../packages/shared/src/copy/workout";
-import { loadFields, readLoad, type LoadFields } from "../../../../../../packages/shared/src/plan-edits";
 import { router } from "expo-router";
 import { useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { apiData, FitApiError, previewPlanChange, savePlanChange,
-  type components, type PlanChange } from "@nyxara-fit/shared";
+import {
+  apiData, changeLabel, doseLabel, exerciseExplanation, exerciseName, FitApiError,
+  loadFields, previewPlanChange, readLoad, savePlanChange, workoutCalendar,
+  type components, type LoadFields, type PlanChange,
+} from "@nyxara-fit/shared";
 import { nativeApi, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
 import { useFitAppearance } from "@/components/ui/appearance";
@@ -23,7 +24,7 @@ type WeekPlanProps = {
   readonly plan: Plan;
   readonly profileId: string;
   readonly today: string;
-  readonly initialDay: string;
+  readonly initialDay?: string;
   readonly report?: components["schemas"]["ActivityReport"];
   readonly pullForwardId?: string | null;
   readonly onToday: () => void;
@@ -96,8 +97,9 @@ export function WeekPlan({ plan, profileId, today, initialDay, report, pullForwa
   const [notice, setNotice] = useState("");
   const writing = useRef(false);
   const number = new Intl.NumberFormat(locale);
-  const { days } = workoutCalendar(plan, today, t, locale, report);
-  const current = days.find(item => item.day === picked) ?? days.find(item => item.day === initialDay) ?? days[0];
+  const { days } = workoutCalendar(plan, t, locale, report);
+  const defaultDay = initialDay ?? plan.default_day ?? today;
+  const current = days.find(item => item.day === picked) ?? days.find(item => item.day === defaultDay) ?? days[0];
   const { day: selected, session: selectedSession } = current;
   const [editingId, setEditingId] = useState<string>();
   const editing = selectedSession?.editable && editingId === selectedSession.id;
@@ -290,7 +292,7 @@ export function WeekPlan({ plan, profileId, today, initialDay, report, pullForwa
         {session.items.map((item, index) => {
           const exerciseId = item.exercise_id;
           const pattern = t.plan.patterns[item.pattern];
-          const name = item.name_vi ?? pattern;
+          const name = exerciseName(locale, item) || pattern;
           const mine = here?.kind === "choices" ? here.change.position === item.position ? here : undefined
             : here?.position === item.position ? here : undefined;
           const itemTestID = `${testID}.item-${item.position}`;
@@ -309,7 +311,7 @@ export function WeekPlan({ plan, profileId, today, initialDay, report, pullForwa
                   onPress={() => router.push({ pathname: "/exercise/[exerciseId]", params: { exerciseId } })}
                   style={ui.link}>
                   <Text style={[styles.body, { fontWeight: "700", color: theme.text }]}>{name}</Text>
-                </ButtonSurface> : <Text style={styles.muted}>{item.explanation}</Text>}
+                </ButtonSurface> : <Text style={styles.muted}>{exerciseExplanation(locale, item)}</Text>}
                 {exerciseId && <Text style={item.prescription ? [styles.muted, { color: theme.primaryStrong, fontWeight: "600" }] : styles.muted}>
                   {item.prescription ? doseLabel(t, number, item.prescription) : copy.noLoad}
                 </Text>}
@@ -407,7 +409,12 @@ export function WeekPlan({ plan, profileId, today, initialDay, report, pullForwa
       <View style={ui.dayHead}>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Text accessibilityRole="header" style={styles.header}>{current.heading}</Text>
-          <Text style={styles.muted}>{current.label}</Text>
+          <Text style={styles.muted}>
+            {current.label}
+            {selectedSession?.exercise_count
+              ? ` · ${t.dashboard.exerciseCount.replace("{count}", number.format(selectedSession.exercise_count))}`
+              : ""}
+          </Text>
         </View>
         {selectedSession?.editable && <Button {...locked} title={editing ? copy.finish : copy.editSession}
           variant={editing ? "primary" : "secondary"}
@@ -423,7 +430,7 @@ export function WeekPlan({ plan, profileId, today, initialDay, report, pullForwa
     {!!plan.load_changes?.length && <View style={styles.panel}>
       <Text accessibilityRole="header" style={styles.header}>{t.workout.changes}</Text>
       {plan.load_changes.map(change => <View key={change.exercise_id} style={styles.divider}>
-        <Text style={styles.header}>{change.name_vi}</Text>
+        <Text style={styles.header}>{exerciseName(locale, change)}</Text>
         <Text style={styles.body}>{changeLabel(t, number, change)}</Text>
         <Text style={styles.muted}>{change.decision.reason}</Text>
       </View>)}
