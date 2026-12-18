@@ -1,14 +1,16 @@
-from sqlalchemy import Boolean, CheckConstraint, Column, ForeignKey, Integer, String, Table
+from sqlalchemy import Boolean, CheckConstraint, Column, ForeignKey, Integer, String, Table, text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 
 from app.infrastructure.database import Base
 
+# nnkienn: bảng kho bài tập kèm tên tiếng Anh lưu tại backend
 exercises = Table(
     "exercises",
     Base.metadata,
     Column("id", String, primary_key=True),
     Column("group", String, nullable=False),
     Column("name_vi", String, nullable=False),
+    Column("name_en", String),
     Column("pattern", String, nullable=False),
     Column("equipment", ARRAY(String), nullable=False),
     Column("timed", Boolean, nullable=False, server_default="false"),
@@ -19,12 +21,15 @@ exercises = Table(
     CheckConstraint("\"group\" IN ('gym', 'home', 'gentle')", name="ck_exercises_group"),
 )
 
+# nnkienn: bảng hướng dẫn bài tập gồm cả bản dịch tiếng Anh
 exercise_guides = Table(
     "exercise_guides",
     Base.metadata,
     Column("exercise_id", ForeignKey(exercises.c.id, ondelete="CASCADE"), primary_key=True),
     Column("steps", ARRAY(String), nullable=False),
+    Column("steps_en", ARRAY(String), nullable=False, server_default=text("'{}'::text[]")),
     Column("common_mistake", String, nullable=False),
+    Column("common_mistake_en", String),
     Column("image_url", String, nullable=False),
     Column("image_credit", JSONB),
     Column("video_url", String),

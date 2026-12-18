@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Response
 from pydantic import BaseModel
 
-from app.domain.training.catalog import CatalogExercise, ImageCredit
+from app.domain.training.catalog import CatalogExercise, ExerciseGroup, ImageCredit
+from app.domain.training.exercises import Pattern
 from app.domain.training.workout import ExerciseHistory, PersonalRecord
 from app.presentation.api.auth_dependencies import CurrentActor
 from app.presentation.api.dependencies import ExerciseGuidance, TodayWorkouts, Tracking
@@ -9,12 +10,15 @@ from app.presentation.api.dependencies import ExerciseGuidance, TodayWorkouts, T
 router = APIRouter(tags=["Sức khỏe"])
 
 
-# nnkienn: chỉ đưa liên kết video đã duyệt vào hợp đồng hiển thị
+# nnkienn: chỉ đưa liên kết video đã duyệt vào hợp đồng hiển thị, kèm bản tiếng Anh từ kho
 class ExerciseDetail(BaseModel):
     id: str
     name_vi: str
+    name_en: str | None = None
     steps: tuple[str, ...]
+    steps_en: tuple[str, ...] = ()
     common_mistake: str
+    common_mistake_en: str | None = None
     image_url: str
     image_credit: ImageCredit | None
     video_url: str | None
@@ -29,12 +33,54 @@ class ExerciseDetail(BaseModel):
         return cls(
             id=entry.exercise.id, personal_record=record,
             name_vi=entry.exercise.name_vi,
+            name_en=entry.exercise.name_en,
             steps=guide.steps,
+            steps_en=guide.steps_en,
             common_mistake=guide.common_mistake,
+            common_mistake_en=guide.common_mistake_en,
             image_url=guide.image_url,
             image_credit=guide.image_credit,
             video_url=guide.video_url if guide.video_verified else None,
         )
+
+
+# nnkienn: mục tóm tắt cho trang duyệt kho bài tập theo nhóm cơ và dụng cụ
+class ExerciseCatalogItem(BaseModel):
+    id: str
+    name_vi: str
+    name_en: str | None = None
+    group: ExerciseGroup
+    pattern: Pattern
+    equipment: tuple[str, ...]
+    level: int
+    settings: tuple[str, ...]
+    timed: bool
+    image_url: str
+
+    @classmethod
+    def from_catalog(cls, entry: CatalogExercise) -> "ExerciseCatalogItem":
+        ex = entry.exercise
+        return cls(
+            id=ex.id,
+            name_vi=ex.name_vi,
+            name_en=ex.name_en,
+            group=entry.group,
+            pattern=ex.pattern,
+            equipment=tuple(sorted(ex.equipment)),
+            level=ex.level,
+            settings=tuple(sorted(ex.settings)),
+            timed=entry.timed,
+            image_url=entry.guide.image_url,
+        )
+
+
+# nnkienn: liệt kê toàn bộ kho bài tập đã duyệt để duyệt, lọc và thêm vào buổi tập
+@router.get("/exercises", operation_id="listExercises")
+async def list_exercises(
+    actor: CurrentActor, service: ExerciseGuidance, response: Response,
+) -> list[ExerciseCatalogItem]:
+    response.headers["Cache-Control"] = "no-store"
+    return [ExerciseCatalogItem.from_catalog(entry) for entry in await service.catalog(actor)]
 
 
 # nnkienn: trả hướng dẫn bài với ảnh và video được duyệt

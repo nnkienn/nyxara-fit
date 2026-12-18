@@ -27,6 +27,12 @@ class ExerciseGuidanceService:
         self.store = store
         self.plans = plans
 
+    # nnkienn: lấy danh sách toàn bộ kho bài tập để người dùng duyệt và lọc
+    async def catalog(self, actor: Actor) -> list[CatalogExercise]:
+        authorize(actor, "read", actor.profile_id)
+        async with self.store.transaction():
+            return await self.store.catalog()
+
     # nnkienn: lấy chi tiết bài từ cùng kho dùng để lên lộ trình
     async def exercise(self, actor: Actor, exercise_id: str) -> CatalogExercise:
         authorize(actor, "read", actor.profile_id)

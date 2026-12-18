@@ -21,6 +21,7 @@ class Exercise:
     level: int
     joint_load: Mapping[Joint, int]
     settings: frozenset[str]
+    name_en: str | None = None
 
 
 # nnkienn: ràng buộc lọc bài tập
