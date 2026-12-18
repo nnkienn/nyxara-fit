@@ -40,6 +40,7 @@ SOFTWARE.
   từng ảnh. Màn hình hướng dẫn hiển thị tác giả, liên kết tới nguồn và giấy phép.
 - Minh họa nét cho các bài còn lại được vẽ riêng cho Nyxara Fit. Chúng thể hiện vị trí chính
   của động tác, không dùng ảnh người thật.
+- Ảnh động thử nghiệm `data/fixtures/exercise-images/bodyweight-squat.webp` (Animated WebP 2 tư thế) được tạo riêng bằng AI theo tạo hình nhân vật hư cấu thống nhất với bộ ảnh Homepage (`nyxara-fit-gym-portrait.webp` / `nyxara-fit-gym-workout.webp`). Nhân vật trong ảnh là hư cấu.
 - Bước tiếng Việt được biên soạn riêng, tham khảo [kỹ thuật tập sức mạnh của NSCA](https://www.nsca.com/education/articles/kinetic-select/anaerobic-and-muscle-endurance-development/)
   và các loạt bài [tập sức mạnh](https://www.nhs.uk/live-well/exercise/strength-exercises/),
   [thăng bằng](https://www.nhs.uk/live-well/exercise/balance-exercises/),

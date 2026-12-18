@@ -1,0 +1,3138 @@
+[
+  {
+    "group": "gym",
+    "met": 5.0,
+    "met_code": "02052",
+    "exercise": {
+      "id": "barbell-back-squat",
+      "name_vi": "Squat tạ đòn sau",
+      "pattern": "squat",
+      "equipment": [
+        "barbell",
+        "rack"
+      ],
+      "level": 3,
+      "joint_load": {
+        "knee": 2,
+        "back": 2,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đặt thanh tạ chắc lên phần cơ cầu vai sau, hai chân rộng hơn vai một chút.",
+        "Hít sâu, đưa hông ra sau và hạ người có kiểm soát tới khi đùi song song sàn.",
+        "Đạp đều cả bàn chân để đứng thẳng lên và thở ra."
+      ],
+      "common_mistake": "Lưng dưới cong tròn hoặc gối đổ chụm vào trong khi đứng lên.",
+      "image_url": "/exercise-images/barbell-back-squat.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 5.0,
+    "met_code": "02052",
+    "exercise": {
+      "id": "goblet-squat",
+      "name_vi": "Squat ôm tạ tay trước ngực",
+      "pattern": "squat",
+      "equipment": [
+        "dumbbell"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 2,
+        "back": 1,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Hai tay ôm một đầu tạ tay sát trước ngực, đứng vững chân rộng hơn vai.",
+        "Hạ hông xuống giữa hai chân, giữ ngực mở và khuỷu tay hướng xuống.",
+        "Ấn bàn chân đứng lên thẳng lưng rồi lặp lại nhịp đều."
+      ],
+      "common_mistake": "Đổ thân người quá sâu về trước hoặc nhấc gót khỏi sàn.",
+      "image_url": "/exercise-images/goblet-squat.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 5.0,
+    "met_code": "02052",
+    "exercise": {
+      "id": "kettlebell-goblet-squat",
+      "name_vi": "Squat ôm tạ ấm trước ngực",
+      "pattern": "squat",
+      "equipment": [
+        "kettlebell"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 2,
+        "back": 1,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Cầm hai bên quai tạ ấm sát trước ngực, mở nhẹ mũi chân.",
+        "Hạ người chậm xuống tầm thoải mái, giữ lưng thẳng và gót áp sàn.",
+        "Đẩy hông lên vị trí đứng thẳng, siết nhẹ mông ở đỉnh động tác."
+      ],
+      "common_mistake": "Để tạ ấm kéo vai chúi ra trước làm gù lưng.",
+      "image_url": "/exercise-images/kettlebell-goblet-squat.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 5.0,
+    "met_code": "02052",
+    "exercise": {
+      "id": "bulgarian-split-squat",
+      "name_vi": "Squat một chân kê ghế sau",
+      "pattern": "squat",
+      "equipment": [
+        "bench",
+        "dumbbell"
+      ],
+      "level": 3,
+      "joint_load": {
+        "knee": 2,
+        "back": 1,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Cầm tạ tay hai bên, đặt mu bàn chân sau lên ghế và đứng vững chân trước.",
+        "Hạ gối sau chậm xuống gần sàn, giữ thân hơi nghiêng nhẹ và gối trước ổn định.",
+        "Đạp mạnh bàn chân trước để đứng lên rồi đổi chân sau khi đủ lượt."
+      ],
+      "common_mistake": "Đứng quá gần ghế khiến gót chân trước bị nhấc lên.",
+      "image_url": "/exercise-images/bulgarian-split-squat.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
+    "exercise": {
+      "id": "dumbbell-step-up",
+      "name_vi": "Bước lên ghế với tạ tay",
+      "pattern": "squat",
+      "equipment": [
+        "bench",
+        "dumbbell"
+      ],
+      "level": 2,
+      "joint_load": {
+        "knee": 2,
+        "back": 1,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Cầm tạ tay hai bên, đặt trọn một bàn chân lên ghế chắc ngang gối hoặc thấp hơn.",
+        "Đạp chân trên ghế để đưa thân người lên thẳng, hạn chế lấy đà từ chân dưới.",
+        "Hạ chân còn lại xuống sàn chậm có kiểm soát rồi đổi bên."
+      ],
+      "common_mistake": "Bật nhún mạnh bằng chân dưới thay vì dùng lực đùi chân trên.",
+      "image_url": "/exercise-images/dumbbell-step-up.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 5.0,
+    "met_code": "02052",
+    "exercise": {
+      "id": "sumo-dumbbell-squat",
+      "name_vi": "Squat chân rộng với tạ tay",
+      "pattern": "squat",
+      "equipment": [
+        "dumbbell"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 2,
+        "back": 1,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đứng chân rộng hơn vai, mũi chân xoay ngoài nhẹ, hai tay cầm dọc một quả tạ trước hông.",
+        "Hạ hông thẳng xuống theo hướng mở của đầu gối, giữ lưng thẳng.",
+        "Đẩy đều hai gót đứng lên và siết nhẹ đùi trong cùng mông."
+      ],
+      "common_mistake": "Gối không mở theo hướng mũi chân mà bị đổ vào trong.",
+      "image_url": "/exercise-images/sumo-dumbbell-squat.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 5.0,
+    "met_code": "02052",
+    "exercise": {
+      "id": "smith-machine-squat",
+      "name_vi": "Squat trên khung tạ Smith",
+      "pattern": "squat",
+      "equipment": [
+        "smith_machine"
+      ],
+      "level": 2,
+      "joint_load": {
+        "knee": 2,
+        "back": 1,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đứng trong khung Smith, đặt thanh tạ sau vai, bước hai chân hơi lên trước một chút.",
+        "Mở khoá thanh tạ rồi hạ hông chậm có kiểm soát tới biên độ thoải mái.",
+        "Đẩy chân đứng thẳng lên, khoá chốt an toàn ngay sau khi xong hiệp."
+      ],
+      "common_mistake": "Đặt chân quá sâu về sau gây áp lực lớn lên đầu gối.",
+      "image_url": "/exercise-images/smith-machine-squat.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
+    "exercise": {
+      "id": "leg-extension",
+      "name_vi": "Đá đùi trước trên máy",
+      "pattern": "squat",
+      "equipment": [
+        "leg_extension_machine"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 2,
+        "back": 0,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Chỉnh tựa lưng và đệm ống chân nằm ngay trên cổ chân, ngồi áp lưng sát ghế.",
+        "Duỗi gối chậm để nâng đệm tạ lên gần thẳng chân, giữ 1 giây ở đỉnh.",
+        "Hạ tạ xuống có kiểm soát, không để tạ rơi đập mạnh."
+      ],
+      "common_mistake": "Vung mạnh tạo đà hoặc nhấc hông khỏi ghế khi đá lên.",
+      "image_url": "/exercise-images/leg-extension.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
+    "exercise": {
+      "id": "single-leg-press",
+      "name_vi": "Đẩy chân một bên trên máy",
+      "pattern": "squat",
+      "equipment": [
+        "leg_press_machine"
+      ],
+      "level": 2,
+      "joint_load": {
+        "knee": 2,
+        "back": 1,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Ngồi áp lưng và hông sát đệm máy đẩy chân, đặt một bàn chân giữa bàn đạp.",
+        "Mở chốt an toàn và hạ bàn đạp chậm trong tầm gối thoải mái.",
+        "Đẩy bàn đạp lên gần thẳng gối rồi đổi bên sau khi hết lượt."
+      ],
+      "common_mistake": "Khoá cứng khớp gối khi đẩy hết cỡ hoặc để mông nhấc khỏi ghế.",
+      "image_url": "/exercise-images/single-leg-press.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
+    "exercise": {
+      "id": "standing-calf-raise-machine",
+      "name_vi": "Nhón bắp chân trên máy",
+      "pattern": "squat",
+      "equipment": [
+        "calf_raise_machine"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 1,
+        "back": 1,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đặt mũi bàn chân lên bục máy, vai tựa chắc dưới đệm và giữ thân thẳng.",
+        "Hạ gót chậm xuống thấp để kéo giãn nhẹ bắp chân.",
+        "Nhón gót lên cao hết tầm, dừng 1 giây rồi hạ chậm."
+      ],
+      "common_mistake": "Nhún bật quá nhanh khiến gân gót chịu đà thay vì cơ bắp chân.",
+      "image_url": "/exercise-images/standing-calf-raise-machine.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 5.0,
+    "met_code": "02052",
+    "exercise": {
+      "id": "dumbbell-walking-lunge",
+      "name_vi": "Đi bước chùng chân với tạ tay",
+      "pattern": "squat",
+      "equipment": [
+        "dumbbell"
+      ],
+      "level": 2,
+      "joint_load": {
+        "knee": 2,
+        "back": 1,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Cầm tạ tay hai bên, giữ ngực mở và bước một chân dài vừa phải về trước.",
+        "Hạ gối sau chậm gần chạm sàn rồi ấn chân trước đứng tiến lên bước tiếp theo.",
+        "Giữ nhịp bước ổn định, thân thẳng suốt cả quãng đi."
+      ],
+      "common_mistake": "Bước hai chân trên một đường thẳng làm mất thăng bằng.",
+      "image_url": "/exercise-images/dumbbell-walking-lunge.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 5.0,
+    "met_code": "02052",
+    "exercise": {
+      "id": "heel-elevated-goblet-squat",
+      "name_vi": "Squat kê gót với tạ tay",
+      "pattern": "squat",
+      "equipment": [
+        "dumbbell"
+      ],
+      "level": 2,
+      "joint_load": {
+        "knee": 2,
+        "back": 1,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Kê nhẹ hai gót chân cao 2–3 cm, ôm tạ tay sát trước ngực.",
+        "Hạ hông thẳng xuống sâu trong tầm thoải mái, giữ thân trên dựng thẳng.",
+        "Đạp đều lòng bàn chân đứng lên có kiểm soát."
+      ],
+      "common_mistake": "Nhấc mũi chân hoặc để gối đổ chéo vào trong khi hạ sâu.",
+      "image_url": "/exercise-images/heel-elevated-goblet-squat.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 5.0,
+    "met_code": "02052",
+    "exercise": {
+      "id": "barbell-deadlift",
+      "name_vi": "Deadlift tạ đòn cơ bản",
+      "pattern": "hinge",
+      "equipment": [
+        "barbell"
+      ],
+      "level": 3,
+      "joint_load": {
+        "knee": 1,
+        "back": 2,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đứng chân rộng bằng hông, thanh tạ sát ống chân, gập hông nắm chắc thanh tạ.",
+        "Gồng bụng, giữ lưng phẳng và đạp sàn kéo thanh tạ trượt sát chân tới khi đứng thẳng.",
+        "Đẩy hông ra sau để hạ tạ xuống sàn có kiểm soát."
+      ],
+      "common_mistake": "Cong lưng dưới khi kéo tạ rời sàn hoặc để thanh tạ trôi xa người.",
+      "image_url": "/exercise-images/barbell-deadlift.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 5.0,
+    "met_code": "02052",
+    "exercise": {
+      "id": "barbell-romanian-deadlift",
+      "name_vi": "Deadlift chân gần thẳng với tạ đòn",
+      "pattern": "hinge",
+      "equipment": [
+        "barbell"
+      ],
+      "level": 2,
+      "joint_load": {
+        "knee": 1,
+        "back": 2,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Cầm thanh tạ đòn trước đùi, gối hơi chùng nhẹ và giữ nguyên góc gối.",
+        "Đẩy hông thẳng ra sau, trượt tạ sát đùi tới dưới gối khi thấy đùi sau căng vừa.",
+        "Siết mông đẩy hông về trước để đứng thẳng lại."
+      ],
+      "common_mistake": "Hạ tạ quá sâu làm lưng dưới bị gù thay vì gập từ khớp hông.",
+      "image_url": "/exercise-images/barbell-romanian-deadlift.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 5.0,
+    "met_code": "02052",
+    "exercise": {
+      "id": "barbell-hip-thrust",
+      "name_vi": "Đẩy hông với tạ đòn tựa ghế",
+      "pattern": "hinge",
+      "equipment": [
+        "barbell",
+        "bench"
+      ],
+      "level": 2,
+      "joint_load": {
+        "knee": 1,
+        "back": 1,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Tựa phần lưng trên vào mép ghế tập, đặt tạ đòn có đệm ngang nếp hông, cẳng chân dựng vuông góc.",
+        "Siết mông đẩy hông lên thẳng hàng với vai và gối, giữ cằm hơi thu nhẹ.",
+        "Hạ hông xuống chậm có kiểm soát rồi lặp lại."
+      ],
+      "common_mistake": "Ưỡn quá mức lưng dưới ở đỉnh động tác thay vì siết cơ mông.",
+      "image_url": "/exercise-images/barbell-hip-thrust.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
+    "exercise": {
+      "id": "dumbbell-hip-thrust",
+      "name_vi": "Đẩy hông với tạ tay tựa ghế",
+      "pattern": "hinge",
+      "equipment": [
+        "bench",
+        "dumbbell"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 1,
+        "back": 1,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Tựa phần dưới xương bả vai lên ghế chắc, đặt một quả tạ tay ngang hông và giữ ổn định.",
+        "Đạp hai gót nâng hông lên ngang mặt phẳng vai – gối, dừng 1 giây.",
+        "Hạ hông xuống chậm rồi đẩy tiếp nhịp đều."
+      ],
+      "common_mistake": "Đặt bàn chân quá xa ghế khiến đùi sau chuột rút thay vì vào mông.",
+      "image_url": "/exercise-images/dumbbell-hip-thrust.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
+    "exercise": {
+      "id": "seated-leg-curl",
+      "name_vi": "Móc đùi sau ngồi máy",
+      "pattern": "hinge",
+      "equipment": [
+        "leg_curl_machine"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 1,
+        "back": 0,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Ngồi áp lưng sát ghế, cố định thanh đè đùi vừa khít và đặt cổ chân lên đệm.",
+        "Gập gối kéo đệm tạ xuống sâu về phía gầm ghế có kiểm soát.",
+        "Thả chậm về vị trí duỗi gần thẳng mà không để tạ va mạnh."
+      ],
+      "common_mistake": "Nhún thân người về trước để lấy đà kéo tạ.",
+      "image_url": "/exercise-images/seated-leg-curl.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
+    "exercise": {
+      "id": "lying-leg-curl",
+      "name_vi": "Móc đùi sau nằm máy",
+      "pattern": "hinge",
+      "equipment": [
+        "leg_curl_machine"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 1,
+        "back": 1,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Nằm sấp trên đệm máy sao cho khớp gối nằm ngay mép ghế, đệm tạ đặt sau cổ chân.",
+        "Ép hông sát đệm và gập gối kéo tạ về phía mông.",
+        "Duỗi chân chậm về vị trí ban đầu, giữ căng cơ đùi sau."
+      ],
+      "common_mistake": "Nhấc hông khỏi đệm làm võng lưng dưới khi kéo nặng.",
+      "image_url": "/exercise-images/lying-leg-curl.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
+    "exercise": {
+      "id": "cable-pull-through",
+      "name_vi": "Gập hông kéo cáp giữa hai chân",
+      "pattern": "hinge",
+      "equipment": [
+        "cable"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 1,
+        "back": 1,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đứng quay lưng lại máy cáp thấp, hai chân rộng hơn vai, luồn tay cầm dây thừng giữa hai chân.",
+        "Gập hông đẩy mông ra sau, giữ lưng thẳng và tay duỗi tự nhiên.",
+        "Siết mông đẩy hông tiến thẳng về trước để đứng dậy."
+      ],
+      "common_mistake": "Dùng tay kéo dây thay vì dùng lực đẩy của hông.",
+      "image_url": "/exercise-images/cable-pull-through.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 5.0,
+    "met_code": "02052",
+    "exercise": {
+      "id": "kettlebell-swing",
+      "name_vi": "Vung tạ ấm đẩy hông",
+      "pattern": "hinge",
+      "equipment": [
+        "kettlebell"
+      ],
+      "level": 2,
+      "joint_load": {
+        "knee": 1,
+        "back": 2,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đứng chân rộng hơn vai, cầm tạ ấm bằng hai tay và đưa tạ lùi sâu giữa hai đùi.",
+        "Đẩy hông dứt khoát về trước để vung tạ lên ngang ngực, cánh tay giữ thẳng thả lỏng.",
+        "Để tạ rơi tự nhiên theo đường vòng cung rồi gập hông đón nhịp tiếp theo."
+      ],
+      "common_mistake": "Ngồi xổm sâu kiểu squat hoặc dùng vai nhấc tạ lên cao quá đầu.",
+      "image_url": "/exercise-images/kettlebell-swing.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
+    "exercise": {
+      "id": "single-leg-dumbbell-rdl",
+      "name_vi": "Gập hông một chân với tạ tay",
+      "pattern": "hinge",
+      "equipment": [
+        "dumbbell"
+      ],
+      "level": 2,
+      "joint_load": {
+        "knee": 1,
+        "back": 1,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đứng trụ một chân hơi chùng gối, tay cầm tạ tay sát trước đùi.",
+        "Gập hông hạ thân song song sàn đồng thời duỗi chân còn lại thẳng ra sau giữ thăng bằng.",
+        "Siết mông chân trụ để đứng thẳng lên rồi đổi bên."
+      ],
+      "common_mistake": "Xoay lệch hông mở sang một bên khi hạ người xuống.",
+      "image_url": "/exercise-images/single-leg-dumbbell-rdl.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
+    "exercise": {
+      "id": "incline-barbell-bench",
+      "name_vi": "Đẩy tạ đòn trên ghế dốc",
+      "pattern": "push",
+      "equipment": [
+        "barbell",
+        "bench",
+        "rack"
+      ],
+      "level": 3,
+      "joint_load": {
+        "knee": 0,
+        "back": 1,
+        "shoulder": 2
+      },
+      "settings": [
+        "gym"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Chỉnh ghế nghiêng 30–45 độ, nằm vững, nắm thanh tạ rộng hơn vai một chút.",
+        "Nhấc tạ khỏi giá và hạ chậm về phía ngực trên, khuỷu tay mở góc khoảng 45 độ.",
+        "Đẩy thanh tạ thẳng lên có kiểm soát rồi đặt gọn về giá."
+      ],
+      "common_mistake": "Mở khuỷu tay ngang 90 độ làm căng khớp vai.",
+      "image_url": "/exercise-images/incline-barbell-bench.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
+    "exercise": {
+      "id": "barbell-overhead-press",
+      "name_vi": "Đứng đẩy vai với tạ đòn",
+      "pattern": "push",
+      "equipment": [
+        "barbell",
+        "rack"
+      ],
+      "level": 3,
+      "joint_load": {
+        "knee": 0,
+        "back": 2,
+        "shoulder": 2
+      },
+      "settings": [
+        "gym"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đứng chân rộng bằng vai, giữ thanh tạ ngang vai trước, gồng chặt bụng và mông.",
+        "Đẩy thanh tạ thẳng qua đầu, đầu hơi lùi nhẹ lúc thanh đi qua rồi đưa về trục giữa.",
+        "Hạ tạ chậm về ngang xương đòn và lặp lại."
+      ],
+      "common_mistake": "Ngả lưng dưới ra sau quá nhiều để cố đẩy tạ nặng.",
+      "image_url": "/exercise-images/barbell-overhead-press.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
+    "exercise": {
+      "id": "dumbbell-chest-fly",
+      "name_vi": "Ép ngực mở tay với tạ tay",
+      "pattern": "push",
+      "equipment": [
+        "bench",
+        "dumbbell"
+      ],
+      "level": 2,
+      "joint_load": {
+        "knee": 0,
+        "back": 0,
+        "shoulder": 2
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Nằm ngửa trên ghế phẳng, giữ hai tạ tay phía trên ngực, lòng bàn tay hướng vào nhau.",
+        "Hơi gập nhẹ khuỷu tay và mở rộng hai cánh tay sang ngang tới khi ngực căng vừa.",
+        "Khép hai tay theo vòng cung về trên ngực, siết nhẹ cơ ngực."
+      ],
+      "common_mistake": "Hạ khuỷu tay quá thấp dưới mặt ghế làm đau mặt trước vai.",
+      "image_url": "/exercise-images/dumbbell-chest-fly.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
+    "exercise": {
+      "id": "pec-deck-fly",
+      "name_vi": "Ép ngực trên máy cánh bướm",
+      "pattern": "push",
+      "equipment": [
+        "pec_deck_machine"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 0,
+        "back": 0,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Chỉnh ghế sao cho tay cầm ngang giữa ngực, ngồi thẳng lưng áp sát đệm.",
+        "Ép hai cánh tay khép lại phía trước ngực, dừng 1 giây cảm nhận cơ ngực.",
+        "Mở tay chậm về vị trí ngang vai, không để tạ giật ngược vai ra sau."
+      ],
+      "common_mistake": "Nhún vai lên gần tai hoặc để lưng tách khỏi đệm ghế.",
+      "image_url": "/exercise-images/pec-deck-fly.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
+    "exercise": {
+      "id": "cable-chest-fly",
+      "name_vi": "Ép ngực đứng với máy cáp",
+      "pattern": "push",
+      "equipment": [
+        "cable"
+      ],
+      "level": 2,
+      "joint_load": {
+        "knee": 0,
+        "back": 1,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đứng giữa hai trụ cáp ngang ngực, bước một chân lên trước tạo trụ vững.",
+        "Giữ khuỷu tay hơi cong và kéo hai tay cầm khép lại phía trước giữa ngực.",
+        "Trả tay mở chậm có kiểm soát về ngang thân."
+      ],
+      "common_mistake": "Gập duỗi khuỷu tay như động tác đẩy thay vì giữ vòng cung ép ngực.",
+      "image_url": "/exercise-images/cable-chest-fly.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
+    "exercise": {
+      "id": "dumbbell-lateral-raise",
+      "name_vi": "Nâng tạ tay sang ngang cho vai",
+      "pattern": "push",
+      "equipment": [
+        "dumbbell"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 0,
+        "back": 0,
+        "shoulder": 2
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đứng thẳng, cầm hai tạ tay nhẹ hai bên đùi, khuỷu tay hơi mềm.",
+        "Nâng hai tay sang ngang hơi chếch trước tới ngang tầm vai.",
+        "Hạ tạ xuống chậm có kiểm soát, không thả rơi tự do."
+      ],
+      "common_mistake": "Vung lưng lấy đà hoặc nhún cầu vai lên quá cao.",
+      "image_url": "/exercise-images/dumbbell-lateral-raise.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
+    "exercise": {
+      "id": "cable-lateral-raise",
+      "name_vi": "Kéo cáp sang ngang cho vai",
+      "pattern": "push",
+      "equipment": [
+        "cable"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 0,
+        "back": 0,
+        "shoulder": 2
+      },
+      "settings": [
+        "gym"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đứng nghiêng bên cạnh trụ cáp thấp, tay xa máy cầm quai cáp đặt trước đùi.",
+        "Nâng cánh tay sang ngang lên tới ngang vai với khuỷu tay hơi mềm.",
+        "Hạ tay chậm có kiểm soát rồi đổi bên sau khi đủ lượt."
+      ],
+      "common_mistake": "Nghiêng thân người sang bên để kéo nặng quá sức vai.",
+      "image_url": "/exercise-images/cable-lateral-raise.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
+    "exercise": {
+      "id": "cable-tricep-pushdown",
+      "name_vi": "Duỗi tay sau với máy cáp",
+      "pattern": "push",
+      "equipment": [
+        "cable"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 0,
+        "back": 0,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đứng trước máy cáp cao, cầm dây hoặc thanh ngang, ép chặt hai khuỷu tay sát sườn.",
+        "Duỗi cẳng tay đẩy cáp xuống thẳng tay, siết cơ tay sau 1 giây.",
+        "Gập khuỷu tay chậm trả cáp lên ngang ngực mà không đung đưa bắp tay."
+      ],
+      "common_mistake": "Đưa khuỷu tay rời sườn hoặc dùng sức vai đè người xuống.",
+      "image_url": "/exercise-images/cable-tricep-pushdown.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
+    "exercise": {
+      "id": "overhead-dumbbell-tricep-extension",
+      "name_vi": "Duỗi tay sau qua đầu với tạ tay",
+      "pattern": "push",
+      "equipment": [
+        "dumbbell"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 0,
+        "back": 1,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Ngồi hoặc đứng thẳng, hai tay cầm một quả tạ tay đưa thẳng lên qua đầu.",
+        "Giữ bắp tay gần sát tai và hạ cẳng tay ra sau gáy có kiểm soát.",
+        "Duỗi thẳng tay đẩy tạ trở lại đỉnh đầu."
+      ],
+      "common_mistake": "Mở choãi hai khuỷu tay ra quá rộng hoặc võng lưng dưới.",
+      "image_url": "/exercise-images/overhead-dumbbell-tricep-extension.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.8,
+    "met_code": "02022",
+    "exercise": {
+      "id": "parallel-bar-dip",
+      "name_vi": "Nhún xà kép cho ngực và tay sau",
+      "pattern": "push",
+      "equipment": [
+        "dip_station"
+      ],
+      "level": 3,
+      "joint_load": {
+        "knee": 0,
+        "back": 0,
+        "shoulder": 2
+      },
+      "settings": [
+        "gym"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Chống hai tay chắc lên thanh xà kép, giữ vai hạ thấp ổn định.",
+        "Gập khuỷu tay hạ thân chậm tới khi cánh tay gần song song sàn.",
+        "Đẩy thẳng tay nâng người lên lại mà không nhún vai."
+      ],
+      "common_mistake": "Hạ quá sâu làm vai xoay chúi về trước gây đau khớp vai.",
+      "image_url": "/exercise-images/parallel-bar-dip.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
+    "exercise": {
+      "id": "arnold-dumbbell-press",
+      "name_vi": "Ngồi xoay vai đẩy tạ tay Arnold",
+      "pattern": "push",
+      "equipment": [
+        "bench",
+        "dumbbell"
+      ],
+      "level": 2,
+      "joint_load": {
+        "knee": 0,
+        "back": 1,
+        "shoulder": 2
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Ngồi tựa lưng thẳng, giữ hai tạ trước vai với lòng bàn tay hướng về mặt.",
+        "Vừa mở khuỷu tay vừa xoay lòng bàn tay hướng ra trước rồi đẩy tạ thẳng qua đầu.",
+        "Hạ tạ theo đúng chiều xoay ngược lại về trước vai."
+      ],
+      "common_mistake": "Xoay cổ tay quá nhanh bằng tạ nặng làm mất kiểm soát khớp vai.",
+      "image_url": "/exercise-images/arnold-dumbbell-press.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
+    "exercise": {
+      "id": "lat-pulldown",
+      "name_vi": "Kéo xô rộng tay trên máy",
+      "pattern": "pull",
+      "equipment": [
+        "lat_pulldown_machine"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 0,
+        "back": 1,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Ngồi cố định đùi dưới đệm, nắm thanh kéo rộng hơn vai với lòng bàn tay hướng ra trước.",
+        "Hạ bả vai xuống và kéo thanh về phía ngực trên, ngực hơi mở nhẹ.",
+        "Thả tay chậm lên trên tới khi vai duỗi thoải mái rồi lặp lại."
+      ],
+      "common_mistake": "Ngả người ra sau quá sâu để kéo thanh bằng trọng lượng cơ thể.",
+      "image_url": "/exercise-images/lat-pulldown.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
+    "exercise": {
+      "id": "close-grip-lat-pulldown",
+      "name_vi": "Kéo xô tay hẹp trên máy",
+      "pattern": "pull",
+      "equipment": [
+        "lat_pulldown_machine"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 0,
+        "back": 1,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Gắn tay cầm chữ V hoặc nắm hẹp tay, ngồi chắc đùi dưới đệm máy kéo xô.",
+        "Kéo tay cầm xuống sát giữa ngực, ép khuỷu tay đi dọc sát hai bên sườn.",
+        "Thả chậm lên vị trí ban đầu có kiểm soát."
+      ],
+      "common_mistake": "Gù vai kéo bằng cẳng tay thay vì ép bả vai xuống.",
+      "image_url": "/exercise-images/close-grip-lat-pulldown.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.8,
+    "met_code": "02022",
+    "exercise": {
+      "id": "pull-up",
+      "name_vi": "Kéo xà đơn tay sấp",
+      "pattern": "pull",
+      "equipment": [
+        "pullup_bar"
+      ],
+      "level": 3,
+      "joint_load": {
+        "knee": 0,
+        "back": 1,
+        "shoulder": 2
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Nắm thanh xà rộng hơn vai, lòng bàn tay hướng ra trước, treo người ổn định.",
+        "Hạ bả vai và kéo ngực tiến về phía thanh xà tới khi cằm vượt ngang xà.",
+        "Hạ người xuống chậm có kiểm soát tới thẳng tay."
+      ],
+      "common_mistake": "Đá chân lấy đà mạnh hoặc chỉ kéo nửa biên độ rồi buông nhanh.",
+      "image_url": "/exercise-images/pull-up.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
+    "exercise": {
+      "id": "one-arm-dumbbell-row",
+      "name_vi": "Kéo tạ tay một bên tựa ghế",
+      "pattern": "pull",
+      "equipment": [
+        "bench",
+        "dumbbell"
+      ],
+      "level": 2,
+      "joint_load": {
+        "knee": 0,
+        "back": 1,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đặt một gối và bàn tay cùng bên lên ghế phẳng, chân kia trụ vững, lưng giữ phẳng.",
+        "Tay còn lại cầm tạ kéo khuỷu tay dọc sát thân về phía hông.",
+        "Hạ tạ xuống chậm rồi đổi bên sau khi hoàn thành lượt."
+      ],
+      "common_mistake": "Xoay vặn cột sống mạnh để giật tạ lên cao.",
+      "image_url": "/exercise-images/one-arm-dumbbell-row.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
+    "exercise": {
+      "id": "cable-face-pull",
+      "name_vi": "Kéo cáp về ngang mặt cho vai sau",
+      "pattern": "pull",
+      "equipment": [
+        "cable"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 0,
+        "back": 0,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đặt ròng rọc ngang mặt gắn dây thừng, đứng vững hơi lùi ra sau cho dây căng.",
+        "Kéo dây về hai bên thái dương, mở rộng khuỷu tay và xoay nhẹ cổ tay ra ngoài.",
+        "Giữ 1 giây ở cuối rồi trả dây chậm về trước."
+      ],
+      "common_mistake": "Kéo dây xuống thấp ngang bụng hoặc ưỡn ngả lưng ra sau.",
+      "image_url": "/exercise-images/cable-face-pull.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
+    "exercise": {
+      "id": "dumbbell-rear-delt-fly",
+      "name_vi": "Gập thân mở vai sau với tạ tay",
+      "pattern": "pull",
+      "equipment": [
+        "dumbbell"
+      ],
+      "level": 2,
+      "joint_load": {
+        "knee": 0,
+        "back": 1,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Gập hông nghiêng thân gần song song sàn, lưng phẳng, hai tay cầm tạ nhẹ buông dưới vai.",
+        "Mở rộng hai cánh tay sang ngang với khuỷu tay hơi mềm tới ngang thân.",
+        "Hạ tạ chậm có kiểm soát, tránh vung người."
+      ],
+      "common_mistake": "Dùng tạ quá nặng làm gù lưng và nhún vai thay vì vào vai sau.",
+      "image_url": "/exercise-images/dumbbell-rear-delt-fly.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
+    "exercise": {
+      "id": "cable-bicep-curl",
+      "name_vi": "Cuốn tay trước với máy cáp thấp",
+      "pattern": "pull",
+      "equipment": [
+        "cable"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 0,
+        "back": 0,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đứng thẳng trước máy cáp thấp, hai tay cầm thanh ngang với lòng bàn tay ngửa.",
+        "Giữ khuỷu tay cố định sát sườn và cuốn thanh cáp lên phía vai.",
+        "Hạ chậm về vị trí duỗi gần thẳng tay, giữ căng cơ bắp tay trước."
+      ],
+      "common_mistake": "Đưa khuỷu tay ra quá trước hoặc lắc lưng lấy đà.",
+      "image_url": "/exercise-images/cable-bicep-curl.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
+    "exercise": {
+      "id": "incline-dumbbell-curl",
+      "name_vi": "Ngồi ghế dốc cuốn tạ tay trước",
+      "pattern": "pull",
+      "equipment": [
+        "bench",
+        "dumbbell"
+      ],
+      "level": 2,
+      "joint_load": {
+        "knee": 0,
+        "back": 0,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Ngồi tựa lưng trên ghế nghiêng 45 độ, để hai cánh tay cầm tạ buông thẳng xuống dưới vai.",
+        "Giữ bắp tay cố định và cuốn tạ lên phía vai, siết nhẹ bắp tay trước.",
+        "Hạ tạ chậm xuống hết tầm để cơ được giãn đều."
+      ],
+      "common_mistake": "Đẩy khuỷu tay trượt lên trước khi bắt đầu cuốn tạ.",
+      "image_url": "/exercise-images/incline-dumbbell-curl.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.5,
+    "met_code": "02054",
+    "exercise": {
+      "id": "kettlebell-high-pull",
+      "name_vi": "Kéo tạ ấm lên ngang ngực",
+      "pattern": "pull",
+      "equipment": [
+        "kettlebell"
+      ],
+      "level": 2,
+      "joint_load": {
+        "knee": 1,
+        "back": 1,
+        "shoulder": 2
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đứng rộng chân, cầm tạ ấm bằng hai tay giữa hai đùi với lưng thẳng.",
+        "Đẩy hông nhẹ và dẫn khuỷu tay lên cao kéo tạ sát thân tới ngang ngực trên.",
+        "Hạ tạ chậm có kiểm soát về vị trí ban đầu."
+      ],
+      "common_mistake": "Để cổ tay cao hơn khuỷu tay hoặc nhún vai quá mức.",
+      "image_url": "/exercise-images/kettlebell-high-pull.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.8,
+    "met_code": "02022",
+    "exercise": {
+      "id": "hanging-knee-raise",
+      "name_vi": "Treo xà nâng gối",
+      "pattern": "core",
+      "equipment": [
+        "pullup_bar"
+      ],
+      "level": 2,
+      "joint_load": {
+        "knee": 0,
+        "back": 1,
+        "shoulder": 2
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Treo người ổn định trên thanh xà đơn, siết nhẹ vai để thân không đung đưa.",
+        "Gồng bụng cuộn nhẹ hông và nâng hai gối lên ngang hoặc cao hơn hông.",
+        "Hạ chân xuống chậm có kiểm soát, không thả rơi tạo đà."
+      ],
+      "common_mistake": "Đu người lắc qua lại thay vì cuộn cơ bụng nâng gối.",
+      "image_url": "/exercise-images/hanging-knee-raise.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 3.0,
+    "met_code": "02056",
+    "exercise": {
+      "id": "cable-woodchop",
+      "name_vi": "Xoay thân chéo với máy cáp",
+      "pattern": "core",
+      "equipment": [
+        "cable"
+      ],
+      "level": 2,
+      "joint_load": {
+        "knee": 1,
+        "back": 1,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đứng nghiêng bên cạnh trụ cáp đặt ngang vai hoặc cao hơn, hai tay nắm chung tay cầm.",
+        "Giữ tay tương đối thẳng và xoay thân kéo cáp chéo xuống phía hông đối diện.",
+        "Trả cáp chậm về điểm xuất phát rồi đổi bên sau khi đủ lượt."
+      ],
+      "common_mistake": "Chỉ dùng cánh tay kéo mà không xoay đồng bộ thân giữa và hông.",
+      "image_url": "/exercise-images/cable-woodchop.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 2.8,
+    "met_code": "02024",
+    "exercise": {
+      "id": "cable-kneeling-crunch",
+      "name_vi": "Quỳ cuộn bụng với máy cáp",
+      "pattern": "core",
+      "equipment": [
+        "cable",
+        "mat"
+      ],
+      "level": 2,
+      "joint_load": {
+        "knee": 1,
+        "back": 1,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Quỳ trên thảm trước trụ cáp cao, hai tay giữ dây thừng cố định sát hai bên thái dương.",
+        "Giữ hông cố định và gồng bụng cuộn cột sống gập khuỷu tay hướng xuống đùi.",
+        "Trả thân lên chậm có kiểm soát, giữ căng cơ bụng suốt hiệp."
+      ],
+      "common_mistake": "Ngồi thụt mông về gót chân thay vì cuộn gập cơ bụng.",
+      "image_url": "/exercise-images/cable-kneeling-crunch.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gym",
+    "met": 2.8,
+    "met_code": "02024",
+    "exercise": {
+      "id": "pallof-press",
+      "name_vi": "Đẩy cáp chống xoay thân Pallof",
+      "pattern": "core",
+      "equipment": [
+        "cable"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 0,
+        "back": 1,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đứng nghiêng bên trụ cáp ngang ngực, hai tay ôm tay cầm sát giữa ngực.",
+        "Gồng chặt bụng và đẩy thẳng hai tay ra trước ngực, giữ thân không bị kéo xoay về phía máy.",
+        "Giữ 2 giây rồi thu tay về ngực và đổi bên sau khi đủ lượt."
+      ],
+      "common_mistake": "Để vai và hông bị xoay lệch theo lực kéo của dây cáp.",
+      "image_url": "/exercise-images/pallof-press.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "home",
+    "met": 3.0,
+    "met_code": "02056",
+    "exercise": {
+      "id": "forward-lunge",
+      "name_vi": "Bước chùng chân tới trước",
+      "pattern": "squat",
+      "equipment": [],
+      "level": 1,
+      "joint_load": {
+        "knee": 2,
+        "back": 1,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đứng thẳng, hai chân rộng bằng hông, tay chống hông hoặc để tự nhiên.",
+        "Bước một chân về trước và hạ gối sau chậm gần chạm sàn, giữ thân thẳng.",
+        "Ấn mạnh bàn chân trước đẩy người về tư thế đứng rồi đổi chân."
+      ],
+      "common_mistake": "Bước quá ngắn khiến gối trước vượt xa mũi chân và nhấc gót.",
+      "image_url": "/exercise-images/forward-lunge.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "home",
+    "met": 3.0,
+    "met_code": "02056",
+    "exercise": {
+      "id": "reverse-lunge",
+      "name_vi": "Bước chùng chân lùi không tạ",
+      "pattern": "squat",
+      "equipment": [],
+      "level": 1,
+      "joint_load": {
+        "knee": 1,
+        "back": 1,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đứng thẳng, bước một chân ra sau và hạ nhẹ gối sau xuống gần sàn.",
+        "Giữ trọng tâm trên bàn chân trước, lưng thẳng và gối mở đúng hướng mũi chân.",
+        "Đạp chân trước thu chân sau về đứng thẳng rồi đổi bên."
+      ],
+      "common_mistake": "Đổ thân người về trước quá nhiều hoặc để gối trước lắc vào trong.",
+      "image_url": "/exercise-images/reverse-lunge.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "home",
+    "met": 3.0,
+    "met_code": "02056",
+    "exercise": {
+      "id": "sumo-bodyweight-squat",
+      "name_vi": "Ngồi xổm chân rộng không tạ",
+      "pattern": "squat",
+      "equipment": [],
+      "level": 1,
+      "joint_load": {
+        "knee": 1,
+        "back": 1,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đứng chân rộng hơn vai, mũi chân xoay nhẹ ra ngoài khoảng 30–45 độ.",
+        "Hạ hông xuống thẳng giữa hai chân, mở gối theo đúng hướng mũi chân.",
+        "Đứng lên chậm, siết nhẹ đùi trong và mông."
+      ],
+      "common_mistake": "Gối khép vào trong khi hạ sâu hoặc nhấc mép ngoài bàn chân.",
+      "image_url": "/exercise-images/sumo-bodyweight-squat.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "home",
+    "met": 3.0,
+    "met_code": "02056",
+    "exercise": {
+      "id": "wall-sit",
+      "name_vi": "Tựa tường giữ tư thế ngồi",
+      "pattern": "squat",
+      "equipment": [
+        "wall"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 2,
+        "back": 0,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Tựa phẳng lưng vào tường chắc, bước hai chân lên trước rộng bằng vai.",
+        "Trượt lưng xuống tới khi gối gập khoảng 90 độ hoặc cao hơn nếu mới tập.",
+        "Giữ đều hơi thở và tư thế trong thời gian mục tiêu, tránh chống tay lên đùi."
+      ],
+      "common_mistake": "Đặt bàn chân quá sát tường làm tăng áp lực lên khớp gối.",
+      "image_url": "/exercise-images/wall-sit.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    },
+    "timed": true
+  },
+  {
+    "group": "home",
+    "met": 3.0,
+    "met_code": "02056",
+    "exercise": {
+      "id": "side-lunge",
+      "name_vi": "Bước chùng chân sang ngang",
+      "pattern": "squat",
+      "equipment": [],
+      "level": 2,
+      "joint_load": {
+        "knee": 2,
+        "back": 1,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đứng thẳng, bước rộng một chân sang ngang với hai mũi chân hướng thẳng về trước.",
+        "Đẩy hông ra sau và chùng gối chân bước, chân còn lại duỗi thẳng.",
+        "Đạp bàn chân bước đẩy người trở về giữa rồi đổi bên."
+      ],
+      "common_mistake": "Gối chân bước đổ lệch vào trong hoặc gót chân bị nhấc lên.",
+      "image_url": "/exercise-images/side-lunge.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "home",
+    "met": 2.8,
+    "met_code": "02340",
+    "exercise": {
+      "id": "chair-step-up",
+      "name_vi": "Bước lên ghế chắc không tạ",
+      "pattern": "squat",
+      "equipment": [
+        "chair"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 1,
+        "back": 1,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đặt ghế thật vững sát tường nếu cần, bước trọn một bàn chân lên mặt ghế.",
+        "Đạp chân trên ghế đứng thẳng lên rồi đưa chân còn lại lên cùng.",
+        "Bước xuống sàn từng chân có kiểm soát và luân phiên đổi chân dẫn."
+      ],
+      "common_mistake": "Nhún bật bằng chân dưới quá nhanh làm mất thăng bằng.",
+      "image_url": "/exercise-images/chair-step-up.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "home",
+    "met": 2.5,
+    "met_code": "02140",
+    "exercise": {
+      "id": "standing-calf-raise",
+      "name_vi": "Nhón bắp chân đứng tại chỗ",
+      "pattern": "squat",
+      "equipment": [],
+      "level": 1,
+      "joint_load": {
+        "knee": 1,
+        "back": 0,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đứng thẳng chân rộng bằng hông, có thể chạm nhẹ tường để giữ thăng bằng.",
+        "Nhón đều hai gót chân lên cao hết tầm, giữ 1 giây ở đỉnh.",
+        "Hạ gót xuống sàn chậm có kiểm soát rồi lặp lại."
+      ],
+      "common_mistake": "Đổ trọng tâm ra cạnh ngoài bàn chân khi nhón gót lên.",
+      "image_url": "/exercise-images/standing-calf-raise.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "home",
+    "met": 3.0,
+    "met_code": "02056",
+    "exercise": {
+      "id": "single-leg-glute-bridge",
+      "name_vi": "Nằm nâng hông một chân",
+      "pattern": "hinge",
+      "equipment": [
+        "mat"
+      ],
+      "level": 2,
+      "joint_load": {
+        "knee": 1,
+        "back": 1,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Nằm ngửa trên thảm, gập một gối đặt bàn chân vững trên sàn, chân kia duỗi hoặc gập nhẹ.",
+        "Siết mông đạp gót chân trụ để nâng hông lên thẳng hàng vai – gối.",
+        "Hạ hông xuống chậm rồi đổi chân sau khi đủ lượt."
+      ],
+      "common_mistake": "Lệch xệ một bên hông xuống thấp hoặc ưỡn lưng dưới.",
+      "image_url": "/exercise-images/single-leg-glute-bridge.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "home",
+    "met": 2.8,
+    "met_code": "02024",
+    "exercise": {
+      "id": "donkey-kick",
+      "name_vi": "Quỳ đá chân ra sau cho mông",
+      "pattern": "hinge",
+      "equipment": [
+        "mat"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 1,
+        "back": 1,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Quỳ chống hai tay và gối trên thảm, lưng phẳng và siết nhẹ bụng.",
+        "Giữ gối gập 90 độ và đẩy lòng bàn chân một bên hướng lên trần tới khi đùi ngang hông.",
+        "Hạ gối về gần sàn có kiểm soát rồi đổi bên sau khi đủ lượt."
+      ],
+      "common_mistake": "Đá chân quá cao làm võng lưng dưới và nghiêng hông.",
+      "image_url": "/exercise-images/donkey-kick.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "home",
+    "met": 2.8,
+    "met_code": "02024",
+    "exercise": {
+      "id": "fire-hydrant",
+      "name_vi": "Quỳ mở gối sang ngang",
+      "pattern": "hinge",
+      "equipment": [
+        "mat"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 1,
+        "back": 0,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Quỳ chống bốn điểm trên thảm, tay ngay dưới vai và gối ngay dưới hông.",
+        "Giữ thân ổn định và nâng một gối mở sang ngang cao hết tầm thoải mái.",
+        "Hạ gối về chậm có kiểm soát rồi đổi bên."
+      ],
+      "common_mistake": "Nghiêng hẳn thân người sang bên trụ để nâng gối cao hơn.",
+      "image_url": "/exercise-images/fire-hydrant.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "home",
+    "met": 2.8,
+    "met_code": "02024",
+    "exercise": {
+      "id": "superman-hold",
+      "name_vi": "Nằm sấp nâng tay chân giữ tư thế",
+      "pattern": "hinge",
+      "equipment": [
+        "mat"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 0,
+        "back": 1,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Nằm sấp trên thảm, hai tay duỗi về trước và hai chân duỗi thẳng thoải mái.",
+        "Siết nhẹ mông và lưng trên để nhấc ngực, tay và đùi lên khỏi thảm vài cm.",
+        "Mắt nhìn xuống thảm giữ cổ thẳng, thở đều trong thời gian mục tiêu."
+      ],
+      "common_mistake": "Ngửa cổ nhìn thẳng về trước hoặc cố uốn lưng quá cao gây đau thắt lưng.",
+      "image_url": "/exercise-images/superman-hold.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    },
+    "timed": true
+  },
+  {
+    "group": "home",
+    "met": 3.0,
+    "met_code": "02056",
+    "exercise": {
+      "id": "band-glute-bridge",
+      "name_vi": "Nằm nâng hông với dây đàn hồi",
+      "pattern": "hinge",
+      "equipment": [
+        "band",
+        "mat"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 1,
+        "back": 1,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Vòng dây đàn hồi quanh đùi ngay trên gối, nằm ngửa gập gối chân rộng bằng hông.",
+        "Đẩy nhẹ hai gối căng dây và nâng hông lên thẳng hàng với vai – gối.",
+        "Giữ 1 giây ở đỉnh rồi hạ hông xuống chậm có kiểm soát."
+      ],
+      "common_mistake": "Để dây kéo chụm hai đầu gối vào trong khi đẩy hông lên.",
+      "image_url": "/exercise-images/band-glute-bridge.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "home",
+    "met": 3.0,
+    "met_code": "02056",
+    "exercise": {
+      "id": "band-romanian-deadlift",
+      "name_vi": "Gập hông với dây đàn hồi",
+      "pattern": "hinge",
+      "equipment": [
+        "band"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 1,
+        "back": 1,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Giẫm hai bàn chân lên giữa dây đàn hồi, hai tay nắm chắc hai đầu dây ngang đùi.",
+        "Gối hơi mềm, đẩy hông thẳng ra sau và giữ lưng phẳng khi thân nghiêng về trước.",
+        "Siết mông kéo người đứng thẳng lại, không nhún vai."
+      ],
+      "common_mistake": "Cong lưng dưới thay vì đẩy hông ra sau.",
+      "image_url": "/exercise-images/band-romanian-deadlift.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "home",
+    "met": 3.8,
+    "met_code": "02022",
+    "exercise": {
+      "id": "wide-push-up",
+      "name_vi": "Chống đẩy tay rộng trên thảm",
+      "pattern": "push",
+      "equipment": [
+        "mat"
+      ],
+      "level": 2,
+      "joint_load": {
+        "knee": 0,
+        "back": 1,
+        "shoulder": 2
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Vào tư thế chống tay rộng hơn vai một chút, thân tạo thành đường thẳng từ vai tới gót.",
+        "Gồng bụng và hạ ngực xuống gần thảm, khuỷu tay hơi chếch về sau.",
+        "Đẩy mạnh lòng bàn tay nâng người lên thẳng tay."
+      ],
+      "common_mistake": "Võng hông xuống thấp hoặc mở khuỷu tay quá gắt ngang vai.",
+      "image_url": "/exercise-images/wide-push-up.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "home",
+    "met": 3.8,
+    "met_code": "02022",
+    "exercise": {
+      "id": "diamond-push-up",
+      "name_vi": "Chống đẩy tay hẹp kim cương",
+      "pattern": "push",
+      "equipment": [
+        "mat"
+      ],
+      "level": 3,
+      "joint_load": {
+        "knee": 0,
+        "back": 1,
+        "shoulder": 2
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đặt hai bàn tay sát nhau dưới giữa ngực sao cho ngón cái và ngón trỏ tạo hình tam giác.",
+        "Giữ thân thẳng và hạ ngực chậm về phía hai bàn tay, khuỷu tay khép gần thân.",
+        "Đẩy tay thẳng lên vị trí ban đầu; có thể chống gối nếu cần giảm độ khó."
+      ],
+      "common_mistake": "Để khuỷu tay bung rộng sang hai bên hoặc xệ bụng xuống sàn.",
+      "image_url": "/exercise-images/diamond-push-up.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "home",
+    "met": 3.8,
+    "met_code": "02022",
+    "exercise": {
+      "id": "pike-push-up",
+      "name_vi": "Chống đẩy đẩy hông cao cho vai",
+      "pattern": "push",
+      "equipment": [
+        "mat"
+      ],
+      "level": 3,
+      "joint_load": {
+        "knee": 0,
+        "back": 1,
+        "shoulder": 2
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Chống tay và mũi chân trên thảm rồi đẩy hông lên cao thành hình chữ V ngược.",
+        "Gập khuỷu tay hạ đỉnh đầu chậm hướng về khoảng trống phía trước hai bàn tay.",
+        "Đẩy vai và tay trở lại tư thế chữ V ngược."
+      ],
+      "common_mistake": "Hạ đầu thẳng vào giữa hai bàn tay làm khuỷu tay mở quá ngang.",
+      "image_url": "/exercise-images/pike-push-up.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "home",
+    "met": 3.0,
+    "met_code": "02056",
+    "exercise": {
+      "id": "chair-tricep-dip",
+      "name_vi": "Nhún tay sau với ghế chắc",
+      "pattern": "push",
+      "equipment": [
+        "chair"
+      ],
+      "level": 2,
+      "joint_load": {
+        "knee": 0,
+        "back": 0,
+        "shoulder": 2
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đặt ghế tựa chắc vào tường, quay lưng lại ghế và đặt hai bàn tay lên mép ghế.",
+        "Gập khuỷu tay hạ hông thẳng xuống sát mép ghế trong biên độ vai thoải mái.",
+        "Đẩy tay nâng người lên lại, giữ vai hạ thấp tránh rụt cổ."
+      ],
+      "common_mistake": "Hạ hông quá sâu hoặc đẩy hông quá xa ghế làm căng khớp vai.",
+      "image_url": "/exercise-images/chair-tricep-dip.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "home",
+    "met": 3.0,
+    "met_code": "02056",
+    "exercise": {
+      "id": "band-chest-press",
+      "name_vi": "Đẩy ngực với dây đàn hồi",
+      "pattern": "push",
+      "equipment": [
+        "band"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 0,
+        "back": 0,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Vòng dây đàn hồi sau lưng ngang vai, hai tay cầm đầu dây ngang ngực, bước một chân lên trước.",
+        "Đẩy thẳng hai tay ra trước ngực có kiểm soát, siết nhẹ cơ ngực.",
+        "Thu tay chậm về ngang thân mà không để dây giật vai ra sau."
+      ],
+      "common_mistake": "Nhún vai lên gần tai hoặc ngả thân người ra sau khi đẩy.",
+      "image_url": "/exercise-images/band-chest-press.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "home",
+    "met": 3.0,
+    "met_code": "02056",
+    "exercise": {
+      "id": "band-overhead-press",
+      "name_vi": "Đẩy vai qua đầu với dây đàn hồi",
+      "pattern": "push",
+      "equipment": [
+        "band"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 0,
+        "back": 1,
+        "shoulder": 2
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Giẫm một hoặc hai chân lên dây đàn hồi, giữ hai tay cầm dây ngang vai.",
+        "Gồng bụng và đẩy thẳng hai tay lên qua đầu theo trục thẳng.",
+        "Hạ tay chậm về ngang vai rồi lặp lại nhịp đều."
+      ],
+      "common_mistake": "Ưỡn cong lưng dưới khi kéo căng dây qua đầu.",
+      "image_url": "/exercise-images/band-overhead-press.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "home",
+    "met": 2.8,
+    "met_code": "02024",
+    "exercise": {
+      "id": "prone-y-t-raise",
+      "name_vi": "Nằm sấp nâng tay chữ Y-T",
+      "pattern": "pull",
+      "equipment": [
+        "mat"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 0,
+        "back": 1,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Nằm sấp trên thảm, trán hướng xuống sàn, hai tay duỗi chéo hình chữ Y với ngón cái hướng lên.",
+        "Siết lưng trên nâng nhẹ hai tay rời sàn, giữ 1 giây rồi hạ xuống.",
+        "Đưa hai tay mở ngang hình chữ T và lặp lại nhịp nâng chậm."
+      ],
+      "common_mistake": "Ngửa cổ quá cao hoặc nhún vai sát tai thay vì ép bả vai.",
+      "image_url": "/exercise-images/prone-y-t-raise.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "home",
+    "met": 2.8,
+    "met_code": "02024",
+    "exercise": {
+      "id": "band-pull-apart",
+      "name_vi": "Kéo giãn dây đàn hồi ngang ngực",
+      "pattern": "pull",
+      "equipment": [
+        "band"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 0,
+        "back": 0,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đứng thẳng, hai tay cầm dây đàn hồi duỗi trước ngực rộng bằng vai.",
+        "Kéo mở rộng hai tay sang ngang cho tới khi dây chạm nhẹ ngực, ép hai bả vai vào nhau.",
+        "Trả tay về trước chậm có kiểm soát."
+      ],
+      "common_mistake": "Gập khuỷu tay quá nhiều hoặc ưỡn ngực võng lưng khi kéo.",
+      "image_url": "/exercise-images/band-pull-apart.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "home",
+    "met": 2.8,
+    "met_code": "02024",
+    "exercise": {
+      "id": "band-face-pull",
+      "name_vi": "Kéo dây đàn hồi về ngang mặt",
+      "pattern": "pull",
+      "equipment": [
+        "band"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 0,
+        "back": 0,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Móc dây đàn hồi vào điểm cố định ngang mặt, hai tay nắm dây bước lùi cho dây căng.",
+        "Kéo dây về hai bên mặt, mở rộng khuỷu tay cao ngang vai.",
+        "Dừng 1 giây cảm nhận vai sau rồi trả dây chậm về trước."
+      ],
+      "common_mistake": "Kéo tay xuống thấp quá vai hoặc ngả lưng kéo dây.",
+      "image_url": "/exercise-images/band-face-pull.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "home",
+    "met": 3.0,
+    "met_code": "02056",
+    "exercise": {
+      "id": "bent-over-band-row",
+      "name_vi": "Gập thân kéo dây đàn hồi",
+      "pattern": "pull",
+      "equipment": [
+        "band"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 0,
+        "back": 1,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Giẫm hai chân lên giữa dây đàn hồi, gập hông giữ lưng phẳng và nắm chắc dây.",
+        "Kéo hai khuỷu tay dọc sát thân về phía hông, ép chặt lưng giữa.",
+        "Thả chậm tay về vị trí ban đầu mà không làm gù lưng."
+      ],
+      "common_mistake": "Đứng quá thẳng làm giảm lực vào lưng hoặc gù tròn cột sống.",
+      "image_url": "/exercise-images/bent-over-band-row.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "home",
+    "met": 3.0,
+    "met_code": "02056",
+    "exercise": {
+      "id": "band-bicep-hammer-curl",
+      "name_vi": "Gập tay kiểu búa với dây đàn hồi",
+      "pattern": "pull",
+      "equipment": [
+        "band"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 0,
+        "back": 0,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đứng giẫm lên dây đàn hồi, hai tay cầm dây với lòng bàn tay hướng vào nhau.",
+        "Giữ khuỷu tay sát sườn và gập cẳng tay kéo dây lên phía vai.",
+        "Hạ tay xuống chậm có kiểm soát rồi lặp lại."
+      ],
+      "common_mistake": "Đung đưa khuỷu tay về trước để lấy đà kéo dây.",
+      "image_url": "/exercise-images/band-bicep-hammer-curl.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "home",
+    "met": 2.8,
+    "met_code": "02024",
+    "exercise": {
+      "id": "high-plank",
+      "name_vi": "Chống tay giữ thân thẳng",
+      "pattern": "core",
+      "equipment": [
+        "mat"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 0,
+        "back": 1,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Chống hai bàn tay ngay dưới vai, mũi chân trụ vững trên thảm.",
+        "Siết bụng và mông để giữ đầu, lưng, hông và gót nằm trên một đường thẳng.",
+        "Hít thở đều trong thời gian mục tiêu, tránh sập vai."
+      ],
+      "common_mistake": "Để hông sập xuống làm võng lưng dưới hoặc đẩy mông quá cao.",
+      "image_url": "/exercise-images/high-plank.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    },
+    "timed": true
+  },
+  {
+    "group": "home",
+    "met": 3.8,
+    "met_code": "02022",
+    "exercise": {
+      "id": "mountain-climber",
+      "name_vi": "Leo núi tại chỗ trên thảm",
+      "pattern": "core",
+      "equipment": [
+        "mat"
+      ],
+      "level": 2,
+      "joint_load": {
+        "knee": 1,
+        "back": 1,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Bắt đầu từ tư thế chống tay plank cao, giữ vai ổn định ngay trên cổ tay.",
+        "Luân phiên kéo từng gối tiến về phía ngực với nhịp đều, giữ hông thấp ổn định.",
+        "Hít thở nhịp nhàng, ưu tiên kiểm soát thân giữa hơn tốc độ quá nhanh."
+      ],
+      "common_mistake": "Đẩy hông bật nhảy lên xuống quá cao làm mỏi vai và mất gồng bụng.",
+      "image_url": "/exercise-images/mountain-climber.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    },
+    "timed": true
+  },
+  {
+    "group": "home",
+    "met": 2.8,
+    "met_code": "02024",
+    "exercise": {
+      "id": "bicycle-crunch",
+      "name_vi": "Cuộn bụng đạp xe trên thảm",
+      "pattern": "core",
+      "equipment": [
+        "mat"
+      ],
+      "level": 2,
+      "joint_load": {
+        "knee": 0,
+        "back": 1,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Nằm ngửa trên thảm, tay đặt nhẹ sau tai, nhấc nhẹ vai và hai cẳng chân khỏi sàn.",
+        "Xoay vai đưa khuỷu tay hướng về gối đối diện đồng thời duỗi chân còn lại.",
+        "Đổi bên luân phiên chậm rãi, cảm nhận cơ bụng chéo."
+      ],
+      "common_mistake": "Dùng tay kéo gập cổ về trước hoặc đạp chân quá nhanh thiếu kiểm soát.",
+      "image_url": "/exercise-images/bicycle-crunch.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "home",
+    "met": 2.8,
+    "met_code": "02024",
+    "exercise": {
+      "id": "hollow-body-hold",
+      "name_vi": "Nằm gồng bụng tư thế thuyền",
+      "pattern": "core",
+      "equipment": [
+        "mat"
+      ],
+      "level": 3,
+      "joint_load": {
+        "knee": 0,
+        "back": 1,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Nằm ngửa trên thảm, ép chặt thắt lưng sát mặt thảm.",
+        "Nhấc nhẹ vai, hai tay duỗi qua đầu và hai chân duỗi thẳng cách sàn vừa phải.",
+        "Giữ chắc tư thế và thở ngắn đều; co nhẹ gối nếu thắt lưng bị hở sàn."
+      ],
+      "common_mistake": "Để lưng dưới cong hở khỏi thảm khi hạ chân quá thấp.",
+      "image_url": "/exercise-images/hollow-body-hold.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    },
+    "timed": true
+  },
+  {
+    "group": "home",
+    "met": 3.0,
+    "met_code": "02056",
+    "exercise": {
+      "id": "plank-shoulder-tap",
+      "name_vi": "Plank cao chạm vai luân phiên",
+      "pattern": "core",
+      "equipment": [
+        "mat"
+      ],
+      "level": 2,
+      "joint_load": {
+        "knee": 0,
+        "back": 1,
+        "shoulder": 2
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Vào tư thế plank chống tay, đặt hai bàn chân rộng hơn vai một chút cho vững.",
+        "Gồng chặt bụng, nhấc một tay chạm nhẹ vào vai đối diện rồi đặt lại sàn.",
+        "Đổi tay luân phiên chậm rãi, giữ hông gần như đứng yên."
+      ],
+      "common_mistake": "Lắc hông nghiêng mạnh sang hai bên mỗi khi nhấc tay.",
+      "image_url": "/exercise-images/plank-shoulder-tap.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "home",
+    "met": 2.8,
+    "met_code": "02024",
+    "exercise": {
+      "id": "russian-twist-bodyweight",
+      "name_vi": "Ngồi xoay eo không tạ",
+      "pattern": "core",
+      "equipment": [
+        "mat"
+      ],
+      "level": 2,
+      "joint_load": {
+        "knee": 0,
+        "back": 1,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Ngồi trên thảm, gập gối đặt gót chạm sàn, hơi ngả lưng thẳng khoảng 45 độ.",
+        "Đan hai tay trước ngực và xoay thân trên sang trái rồi sang phải có kiểm soát.",
+        "Giữ ngực mở và thở đều, tránh gù tròn lưng dưới."
+      ],
+      "common_mistake": "Chỉ lắc hai cánh tay qua lại mà không xoay thân giữa.",
+      "image_url": "/exercise-images/russian-twist-bodyweight.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "home",
+    "met": 3.8,
+    "met_code": "02022",
+    "exercise": {
+      "id": "jumping-jack",
+      "name_vi": "Bật nhảy dang tay chân",
+      "pattern": "cardio",
+      "equipment": [],
+      "level": 2,
+      "joint_load": {
+        "knee": 2,
+        "back": 1,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đứng thẳng, hai chân khép và hai tay buông sát thân.",
+        "Bật nhẹ hai chân mở rộng hơn vai đồng thời vung hai tay lên chạm trên đầu.",
+        "Bật thu chân và hạ tay về tư thế ban đầu, tiếp đất êm bằng mũi bàn chân."
+      ],
+      "common_mistake": "Tiếp đất cứng bằng gót chân gây chấn động khớp gối.",
+      "image_url": "/exercise-images/jumping-jack.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    },
+    "timed": true
+  },
+  {
+    "group": "home",
+    "met": 3.8,
+    "met_code": "02022",
+    "exercise": {
+      "id": "high-knees",
+      "name_vi": "Chạy nâng cao đùi tại chỗ",
+      "pattern": "cardio",
+      "equipment": [],
+      "level": 2,
+      "joint_load": {
+        "knee": 2,
+        "back": 1,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đứng thẳng, gồng nhẹ bụng và bắt đầu chạy tại chỗ nâng từng gối lên ngang hông.",
+        "Đánh tay nhịp nhàng theo bước chạy, tiếp đất nhẹ bằng phần trước bàn chân.",
+        "Giữ lưng thẳng, không ngả người ra sau."
+      ],
+      "common_mistake": "Ngả lưng ra sau hoặc tiếp đất nặng gót chân.",
+      "image_url": "/exercise-images/high-knees.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    },
+    "timed": true
+  },
+  {
+    "group": "home",
+    "met": 3.8,
+    "met_code": "02022",
+    "exercise": {
+      "id": "butt-kicks",
+      "name_vi": "Chạy gót chạm mông tại chỗ",
+      "pattern": "cardio",
+      "equipment": [],
+      "level": 1,
+      "joint_load": {
+        "knee": 1,
+        "back": 0,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đứng thẳng, chạy nhẹ tại chỗ và gập gối đưa từng gót chân hướng về phía mông.",
+        "Giữ đùi tương đối hướng thẳng xuống sàn, đánh tay tự nhiên.",
+        "Tiếp đất êm bằng mũi bàn chân và giữ nhịp thở đều."
+      ],
+      "common_mistake": "Nâng gối cao ra trước thay vì gập gót về sau.",
+      "image_url": "/exercise-images/butt-kicks.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    },
+    "timed": true
+  },
+  {
+    "group": "home",
+    "met": 3.8,
+    "met_code": "02022",
+    "exercise": {
+      "id": "step-back-burpee",
+      "name_vi": "Burpee bước chân không bật nhảy",
+      "pattern": "cardio",
+      "equipment": [],
+      "level": 2,
+      "joint_load": {
+        "knee": 1,
+        "back": 1,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Từ tư thế đứng, cúi gập gối đặt hai tay xuống sàn và bước từng chân ra sau thành plank.",
+        "Bước từng chân trở lại gần hai tay rồi đứng thẳng lên, vươn hai tay qua đầu.",
+        "Giữ nhịp liên tục nhưng kiểm soát chắc thắt lưng ở tư thế plank."
+      ],
+      "common_mistake": "Để võng hông khi bước chân ra sau vào tư thế plank.",
+      "image_url": "/exercise-images/step-back-burpee.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "home",
+    "met": 5.0,
+    "met_code": "02052",
+    "exercise": {
+      "id": "jump-rope-basic",
+      "name_vi": "Nhảy dây cơ bản hai chân",
+      "pattern": "cardio",
+      "equipment": [
+        "jump_rope"
+      ],
+      "level": 2,
+      "joint_load": {
+        "knee": 2,
+        "back": 1,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Cầm hai tay cầm dây nhảy ngang hông, khuỷu tay khép nhẹ sát thân.",
+        "Quay dây chủ yếu bằng cổ tay và bật nhảy thấp vừa đủ qua dây bằng mũi bàn chân.",
+        "Giữ gối hơi mềm khi tiếp đất và duy trì nhịp đều."
+      ],
+      "common_mistake": "Quay cả cánh tay quá rộng hoặc bật nhảy quá cao gây nhanh mỏi.",
+      "image_url": "/exercise-images/jump-rope-basic.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    },
+    "timed": true
+  },
+  {
+    "group": "gentle",
+    "met": 2.3,
+    "met_code": "02101",
+    "exercise": {
+      "id": "cat-cow-stretch",
+      "name_vi": "Giãn lưng tư thế mèo – bò",
+      "pattern": "mobility",
+      "equipment": [
+        "mat"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 0,
+        "back": 0,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Quỳ chống hai tay dưới vai và hai gối dưới hông trên thảm.",
+        "Hít vào võng nhẹ lưng, mở ngực nhìn nhẹ về trước; thở ra cuộn tròn lưng, thu cằm.",
+        "Chuyển nhịp thật chậm rãi theo hơi thở trong tầm lưng thoải mái."
+      ],
+      "common_mistake": "Chuyển động quá nhanh hoặc ép võng thắt lưng quá mức.",
+      "image_url": "/exercise-images/cat-cow-stretch.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gentle",
+    "met": 2.3,
+    "met_code": "02101",
+    "exercise": {
+      "id": "childs-pose",
+      "name_vi": "Thư giãn lưng tư thế em bé",
+      "pattern": "mobility",
+      "equipment": [
+        "mat"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 1,
+        "back": 0,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Quỳ trên thảm, mở nhẹ hai gối và hạ mông lùi dần về phía hai gót chân.",
+        "Vươn dài hai tay ra trước trên thảm, hạ trán thư giãn xuống thảm hoặc đệm.",
+        "Hít thở sâu thả lỏng vai và lưng dưới trong thời gian mục tiêu."
+      ],
+      "common_mistake": "Gồng cứng vai cổ hoặc cố ép mông chạm gót khi gối thấy căng đau.",
+      "image_url": "/exercise-images/childs-pose.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    },
+    "timed": true
+  },
+  {
+    "group": "gentle",
+    "met": 2.3,
+    "met_code": "02101",
+    "exercise": {
+      "id": "standing-quad-stretch",
+      "name_vi": "Đứng kéo giãn đùi trước tựa tường",
+      "pattern": "mobility",
+      "equipment": [
+        "wall"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 1,
+        "back": 0,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đứng cạnh tường, một tay vịn tường giữ thăng bằng, tay kia gập chân cùng bên nắm cổ chân.",
+        "Kéo nhẹ gót về phía mông, giữ hai gối gần nhau và hông thẳng.",
+        "Giữ đều hơi thở trong thời gian mục tiêu rồi đổi bên."
+      ],
+      "common_mistake": "Ưỡn võng lưng dưới hoặc kéo gối mở lệch sang ngang.",
+      "image_url": "/exercise-images/standing-quad-stretch.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    },
+    "timed": true
+  },
+  {
+    "group": "gentle",
+    "met": 2.3,
+    "met_code": "02101",
+    "exercise": {
+      "id": "seated-hamstring-stretch",
+      "name_vi": "Ngồi duỗi chân giãn đùi sau",
+      "pattern": "mobility",
+      "equipment": [
+        "mat"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 0,
+        "back": 0,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Ngồi trên thảm, duỗi thẳng một chân ra trước và gập chân còn lại đặt bàn chân sát đùi trong.",
+        "Giữ lưng thẳng rồi nghiêng nhẹ thân từ hông về phía chân duỗi tới khi đùi sau căng êm.",
+        "Giữ đều hơi thở rồi đổi bên sau khi hết thời gian."
+      ],
+      "common_mistake": "Cố gù tròn lưng để chạm tay vào mũi chân.",
+      "image_url": "/exercise-images/seated-hamstring-stretch.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    },
+    "timed": true
+  },
+  {
+    "group": "gentle",
+    "met": 2.3,
+    "met_code": "02101",
+    "exercise": {
+      "id": "kneeling-hip-flexor-stretch",
+      "name_vi": "Quỳ một gối giãn cơ gập hông",
+      "pattern": "mobility",
+      "equipment": [
+        "mat"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 1,
+        "back": 0,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Quỳ một gối trên thảm êm, chân kia bước lên trước gập gối 90 độ.",
+        "Siết nhẹ mông bên chân quỳ và đẩy nhẹ hông về trước tới khi thấy căng êm phía trước hông.",
+        "Giữ thân thẳng thở đều trong thời gian mục tiêu rồi đổi bên."
+      ],
+      "common_mistake": "Đẩy thân ngả ra sau làm võng thắt lưng thay vì siết nhẹ hông.",
+      "image_url": "/exercise-images/kneeling-hip-flexor-stretch.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    },
+    "timed": true
+  },
+  {
+    "group": "gentle",
+    "met": 2.3,
+    "met_code": "02101",
+    "exercise": {
+      "id": "figure-four-glute-stretch",
+      "name_vi": "Nằm giãn cơ mông tư thế số 4",
+      "pattern": "mobility",
+      "equipment": [
+        "mat"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 0,
+        "back": 0,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Nằm ngửa trên thảm, gập hai gối rồi gác mắt cá chân một bên lên đùi chân còn lại.",
+        "Luồn hai tay ôm sau đùi chân dưới và kéo nhẹ về phía ngực tới khi mông căng êm.",
+        "Thả lỏng vai đầu trên thảm, giữ thở đều rồi đổi bên."
+      ],
+      "common_mistake": "Nhấc đầu cổ gồng cứng khỏi thảm khi kéo chân.",
+      "image_url": "/exercise-images/figure-four-glute-stretch.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    },
+    "timed": true
+  },
+  {
+    "group": "gentle",
+    "met": 2.3,
+    "met_code": "02101",
+    "exercise": {
+      "id": "doorway-chest-stretch",
+      "name_vi": "Đứng mở ngực giãn vai tựa tường",
+      "pattern": "mobility",
+      "equipment": [
+        "wall"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 0,
+        "back": 0,
+        "shoulder": 1
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đứng cạnh góc tường hoặc khung cửa, đặt cẳng tay tựa dọc lên tường ngang tầm vai.",
+        "Bước nhẹ một chân tới trước và xoay nhẹ thân hướng ra xa tay tựa tới khi ngực căng êm.",
+        "Giữ hơi thở đều trong thời gian mục tiêu rồi đổi bên."
+      ],
+      "common_mistake": "Ép thân quá mạnh làm đau nhói mặt trước khớp vai.",
+      "image_url": "/exercise-images/doorway-chest-stretch.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    },
+    "timed": true
+  },
+  {
+    "group": "gentle",
+    "met": 2.3,
+    "met_code": "02101",
+    "exercise": {
+      "id": "wall-calf-stretch",
+      "name_vi": "Đứng đẩy tường giãn bắp chân",
+      "pattern": "mobility",
+      "equipment": [
+        "wall"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 0,
+        "back": 0,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Đứng đối diện tường, chống hai bàn tay ngang ngực, bước một chân ra sau giữ thẳng gối.",
+        "Ép gót chân sau áp sát sàn và hơi gập gối chân trước tới khi bắp chân sau căng êm.",
+        "Giữ tư thế thở đều rồi đổi bên."
+      ],
+      "common_mistake": "Nhấc gót chân sau khỏi sàn hoặc xoay mũi chân lệch ra ngoài.",
+      "image_url": "/exercise-images/wall-calf-stretch.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    },
+    "timed": true
+  },
+  {
+    "group": "gentle",
+    "met": 2.3,
+    "met_code": "02101",
+    "exercise": {
+      "id": "seated-thoracic-twist",
+      "name_vi": "Ngồi ghế xoay lưng trên nhẹ",
+      "pattern": "mobility",
+      "equipment": [
+        "chair"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 0,
+        "back": 0,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Ngồi thẳng trên ghế chắc, hai bàn chân đặt phẳng trên sàn.",
+        "Hít vào kéo dài cột sống, thở ra xoay nhẹ thân trên sang một bên, tay đặt lên thành ghế.",
+        "Giữ 2–3 nhịp thở chậm rồi xoay nhẹ sang bên còn lại."
+      ],
+      "common_mistake": "Vặn mạnh cổ và thắt lưng quá tầm thay vì xoay êm phần lưng trên.",
+      "image_url": "/exercise-images/seated-thoracic-twist.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  },
+  {
+    "group": "gentle",
+    "met": 2.3,
+    "met_code": "02101",
+    "exercise": {
+      "id": "ankle-circles-seated",
+      "name_vi": "Ngồi xoay cổ chân linh hoạt",
+      "pattern": "mobility",
+      "equipment": [
+        "chair"
+      ],
+      "level": 1,
+      "joint_load": {
+        "knee": 0,
+        "back": 0,
+        "shoulder": 0
+      },
+      "settings": [
+        "gym",
+        "home"
+      ]
+    },
+    "guide": {
+      "steps": [
+        "Ngồi thẳng thoải mái trên ghế, nhấc nhẹ một bàn chân khỏi sàn.",
+        "Xoay tròn cổ chân chậm rãi theo chiều kim đồng hồ rồi đổi chiều ngược lại.",
+        "Đổi sang chân kia sau khi hoàn thành số lượt."
+      ],
+      "common_mistake": "Xoay vội bằng cả cẳng chân thay vì xoay tròn êm tại cổ chân.",
+      "image_url": "/exercise-images/ankle-circles-seated.webp",
+      "image_credit": null,
+      "video_url": null,
+      "video_verified": false
+    }
+  }
+]
