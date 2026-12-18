@@ -1,5 +1,6 @@
 import type { components } from "./api/generated";
 import type { InterfaceCopy, Locale } from "./copy/english";
+import { exerciseName } from "./exercise-locale";
 import { formatPlanDate, inputWeight } from "./plan-edits";
 
 // nnkienn: đếm thời gian nghỉ từ lúc API lưu hiệp, kể cả khi mở lại màn hình
@@ -15,7 +16,8 @@ type Step = Omit<components["schemas"]["WorkoutStepInput"], "plan_id" | "day" | 
 export type WorkoutCommand = Step
   | Pick<components["schemas"]["FinishWorkoutInput"], "action" | "effort">
   | Pick<components["schemas"]["WorkoutPainInput"], "action" | "pain">
-  | Pick<components["schemas"]["WorkoutSwapInput"], "action" | "exercise_id">;
+  | Pick<components["schemas"]["WorkoutSwapInput"], "action" | "exercise_id">
+  | Pick<components["schemas"]["WorkoutSelectInput"], "action" | "position">;
 export type InitialLoad = components["schemas"]["InitialLoadInput"];
 export type RestAction = Extract<NonNullable<Workout["primary_action"]>, "resume" | "next" | "finish">;
 
@@ -58,7 +60,7 @@ export function workoutSummary(workout: Workout, t: InterfaceCopy, locale: Local
   const { highlight, next_session } = result;
   const number = new Intl.NumberFormat(locale);
   const copy = t.workout;
-  const message = copy.highlights[highlight.kind].replace("{name}", highlight.name_vi ?? "");
+  const message = copy.highlights[highlight.kind].replace("{name}", exerciseName(locale, highlight));
   return {
     sets: number.format(result.completed_sets),
     exercises: t.dashboard.exerciseCount.replace("{count}", number.format(result.completed_exercises)),
@@ -72,13 +74,14 @@ export function workoutSummary(workout: Workout, t: InterfaceCopy, locale: Local
   };
 }
 
-// nnkienn: hỏi trước khi rời bài cuối còn bài chưa tập hoặc chuyển bài ở Đơn giản
+// nnkienn: đọc thẳng cờ is_last_exercise và confirm_advance từ backend
 export function advancePrompt(workout: Workout, copy: Copy, number: Intl.NumberFormat, simple: boolean, action: RestAction) {
   if (action === "resume") return;
-  const last = action === "finish" || workout.exercise_number === workout.exercise_count;
-  if (!simple && !(last && workout.untrained_count)) return;
+  const last = action === "finish" || Boolean(workout.is_last_exercise);
+  if (!simple && !workout.confirm_advance) return;
+  const locale: Locale = number.resolvedOptions().locale.startsWith("en") ? "en" : "vi";
   return {
     title: last ? copy.endExercises : copy.next,
-    detail: last ? finishQuestion(workout, copy, number) : workout.exercise?.name_vi,
+    detail: last ? finishQuestion(workout, copy, number) : workout.exercise ? exerciseName(locale, workout.exercise) : undefined,
   };
 }

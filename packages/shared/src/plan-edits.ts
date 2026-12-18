@@ -2,6 +2,7 @@ import { apiData, FitApiError, type createFitApi } from "./api/client";
 import type { components } from "./api/generated";
 import { workoutDose } from "./today-action";
 import type { InterfaceCopy, Locale } from "./copy/english";
+import { exerciseName } from "./exercise-locale";
 
 type FitApi = ReturnType<typeof createFitApi>;
 type Plan = components["schemas"]["Plan"];
@@ -49,7 +50,7 @@ export async function previewPlanChange(
   }
   const options = "available_days" in preview
     ? preview.available_days.map(day => ({ value: day, label: formatPlanDate(day, locale) }))
-    : preview.alternatives.map(item => ({ value: item.exercise_id, label: item.name_vi }));
+    : preview.alternatives.map(item => ({ value: item.exercise_id, label: exerciseName(locale, item) }));
   return { path, position, revision: preview.revision, options };
 }
 

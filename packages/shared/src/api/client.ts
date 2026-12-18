@@ -41,6 +41,14 @@ export function apiData<T>(result: { data?: T; error?: unknown; response: Respon
   return result.data as T;
 }
 
+// nnkienn: nhận biết lỗi hết lượt AI từ mã hợp đồng backend, dùng chung web và mobile
+export function quotaExceeded(failure: unknown): boolean {
+  if (!(failure instanceof FitApiError) || failure.status !== 429 || !failure.body || typeof failure.body !== "object") {
+    return false;
+  }
+  return "code" in failure.body && failure.body.code === "ai_quota_exceeded";
+}
+
 // nnkienn: kiểm tra hợp đồng tiến độ nước trước khi Tổng quan sử dụng phản hồi
 export function waterProgressData(result: { data?: WaterDay; error?: unknown; response: Response }, invalidMessage: string): WaterDay {
   const day = apiData(result);

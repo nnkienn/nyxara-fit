@@ -41,7 +41,8 @@ export function recognizedItem(choice: FoodChoice, gram: string): Selection | un
       display: { name: suggestion.name, amount: suggestion.amount_g ?? undefined, unit: gram } };
   }
   const dishId = dish?.id ?? suggestion.dish_id;
-  if (!(amount > 0 && amount <= (dishId ? 100 : 3000))) return;
+  const maxAmount = suggestion.max_quantity ?? (dishId ? 100 : 3000);
+  if (!(amount > 0 && amount <= maxAmount)) return;
   if (dishId) {
     if (!portion) return;
     return { item: dishItem(dishId, portion, amount),
@@ -124,7 +125,7 @@ export function progressView(report: components["schemas"]["ActivityReport"], t:
     movement: movement || t.workout.noActivity, food, weight, weights, change,
     intake: [meals, water].filter(Boolean).join(" · ") || copy.noMeals,
     latest: totals.last_weight_kg == null ? copy.noWeight : [value(totals.last_weight_kg, copy.kg), change].filter(Boolean).join(" · "),
-    empty: !movement && !meals && !water && !totals.weigh_ins && !totals.days_with_pain && !totals.pain_reports && !summary?.watered_days,
+    empty: summary ? Boolean(summary.is_empty) : Boolean(report.is_empty),
   };
 }
 
@@ -151,11 +152,17 @@ export function mealItemNutrition(item: components["schemas"]["MealItem"], t: In
     macros: simple ? "" : macroLabels(item, t, n).join(" · ") };
 }
 
-// nnkienn: chuyển phản hồi tra món sang mã và lượng mà API ghi bữa nhận
+// nnkienn: chuyển phản hồi tra món sang mã và lượng dựa vào draft_source từ backend
 export function quotedMealItem(quote: components["schemas"]["NutritionQuote"], amount: number): DraftItem | undefined {
   if (!quote.item || !(amount > 0 && amount <= 3000)) return;
-  if (quote.photo_estimate_id) return { source: "photo_estimate", estimate_id: quote.photo_estimate_id, amount };
+  if (quote.draft_source === "photo_estimate" && quote.photo_estimate_id) {
+    return { source: "photo_estimate", estimate_id: quote.photo_estimate_id, amount };
+  }
   const { food, estimate_id } = quote.item;
-  if (estimate_id) return { source: "ai_estimate", estimate_id, amount };
-  if (food.barcode) return { source: "barcode", barcode: food.barcode, unit: food.unit, amount };
+  if (quote.draft_source === "ai_estimate" && estimate_id) {
+    return { source: "ai_estimate", estimate_id, amount };
+  }
+  if (quote.draft_source === "barcode" && food.barcode) {
+    return { source: "barcode", barcode: food.barcode, unit: food.unit, amount };
+  }
 }

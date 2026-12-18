@@ -1,5 +1,6 @@
 import type { components } from "../api/generated";
-import { doseText, formatPlanDate, loadChangeText, shiftCalendarDay } from "../plan-edits";
+import { exerciseName } from "../exercise-locale";
+import { doseText, formatPlanDate, loadChangeText } from "../plan-edits";
 import { setList } from "../workout-clock";
 import type { InterfaceCopy, Locale } from "./english";
 
@@ -11,28 +12,37 @@ const dayIcons = {
   skipped: "pause", ended: "history", missed: "close",
 } as const;
 
-// nnkienn: nhãn ngắn, tên đọc và chú thích chung cho lịch web và ứng dụng
-export function workoutCalendar(plan: Schema["Plan"], today: string | undefined, t: InterfaceCopy, locale: Locale, report?: Schema["ActivityReport"]) {
+// nnkienn: định dạng lịch 7 ngày trực tiếp từ plan.calendar_days do backend dựng sẵn
+export function workoutCalendar(
+  plan: Schema["Plan"],
+  t: InterfaceCopy,
+  locale: Locale,
+  report?: Schema["ActivityReport"],
+) {
   const weekday = new Intl.DateTimeFormat(locale, { weekday: locale === "vi" ? "narrow" : "short", timeZone: "UTC" });
   const number = new Intl.DateTimeFormat(locale, { day: "numeric", timeZone: "UTC" });
   const legend = new Map<typeof dayIcons[keyof typeof dayIcons], string>();
-  const days = Array.from({ length: 7 }, (_, offset) => {
-    const day = shiftCalendarDay(plan.week_start, offset);
-    const date = new Date(day + "T00:00:00Z");
-    const session = plan.sessions.find(item => item.day === day);
-    const status = session?.status ?? "rest";
+  const sessionsByDay = new Map(plan.sessions.map(item => [item.day, item]));
+  const reportByDay = new Map((report?.days ?? []).map(entry => [entry.day, entry]));
+  const days = (plan.calendar_days ?? []).map(cal => {
+    const date = new Date(cal.day + "T00:00:00Z");
+    const session = sessionsByDay.get(cal.day);
+    const status = cal.status;
     const icon = dayIcons[status];
     const label = status === "rest" ? t.planEdit.restLabel : status === "today" ? t.dashboard.weekPlanned
       : status === "missed" ? t.planEdit.missedDay : t.planEdit.sessionStatus[status];
     legend.set(icon, icon === "workout" ? t.dashboard.weekPlanned : label);
-    const fullDate = formatPlanDate(day, locale);
-    const heading = day === today || status === "today" ? t.dashboard.today + " · " + fullDate : fullDate;
-    const logged = report?.days.find(entry => entry.day === day);
+    const fullDate = formatPlanDate(cal.day, locale);
+    const heading = cal.is_today ? t.dashboard.today + " · " + fullDate : fullDate;
+    const logged = reportByDay.get(cal.day);
     const result = logged && (logged.completed_sets || logged.activity_minutes)
       ? [logged.completed_sets ? t.workout.completedSets.replace("{count}", logged.completed_sets.toLocaleString(locale)) : "",
         logged.activity_minutes ? t.freeActivity.summary.replace("{count}", logged.activity_minutes.toLocaleString(locale)) : ""]
         .filter(Boolean).join(" · ") : "";
-    return { day, session, result, status, icon, label, heading, weekday: weekday.format(date), number: number.format(date) };
+    return {
+      day: cal.day, session, result, status, icon, label, heading,
+      weekday: weekday.format(date), number: number.format(date),
+    };
   });
   return { days, legend };
 }
@@ -65,24 +75,26 @@ export function previousLabel(t: InterfaceCopy, n: Intl.NumberFormat, sets: Sche
   return sets[0]?.seconds ? sets.map(entry => resultLabel(t, n, entry)).join(" · ") : setList(t, n, sets);
 }
 
-// nnkienn: tổng kết dùng dữ liệu hai lượt tập theo giây đã được máy chủ so sánh
+// nnkienn: tổng kết dùng dữ liệu hai lượt tập theo giây và tên bài theo ngôn ngữ từ backend
 export function highlightLabel(t: InterfaceCopy, n: Intl.NumberFormat, result: Schema["WorkoutCompletion"], message: string) {
   const h = result.highlight;
   if (h.kind !== "beat_previous" || !h.sets?.[0]?.seconds || !h.previous_sets) return message;
-  return t.workout.highlights.beat_previous.replace("{name}", h.name_vi ?? "") + " " +
+  const locale: Locale = n.resolvedOptions().locale.startsWith("en") ? "en" : "vi";
+  return t.workout.highlights.beat_previous.replace("{name}", exerciseName(locale, h)) + " " +
     previousLabel(t, n, h.previous_sets) + " → " + previousLabel(t, n, h.sets);
 }
 
-// nnkienn: hai vòng dùng số liệu từ báo cáo, chỉ vẽ mục tiêu buổi khi có lịch
-export function workoutWeekStats(report: Schema["ActivityReport"], planned: number | undefined, t: InterfaceCopy, locale: Locale) {
+// nnkienn: thống kê tuần dùng thẳng planned_workouts và active_days_goal từ báo cáo backend
+export function workoutWeekStats(report: Schema["ActivityReport"], t: InterfaceCopy, locale: Locale) {
   const { current, previous } = report;
   const n = new Intl.NumberFormat(locale);
   const date = new Intl.DateTimeFormat(locale, { day: "2-digit", month: locale === "vi" ? "2-digit" : "short", timeZone: "UTC" });
-  // nnkienn: mốc so sánh dừng ở cùng thứ trong cả hai tuần
   const range = (start: string, end: string) => date.format(new Date(start)) + " – " + date.format(new Date(end));
+  const planned = report.planned_workouts || undefined;
+  const activeGoal = report.active_days_goal ?? 7;
   const metrics = [
     { key: "completed_workouts", label: t.workout.weekSessions, total: planned, color: "primaryStrong" },
-    { key: "active_days", label: t.workout.weekDays, total: 7, color: "waterStrong" },
+    { key: "active_days", label: t.workout.weekDays, total: activeGoal, color: "waterStrong" },
     { key: "completed_sets", label: t.journal.reportSets, total: undefined, color: "primaryStrong" },
     { key: "activity_minutes", label: t.workout.weekOther, total: undefined, color: "waterStrong" },
   ] as const;
@@ -100,9 +112,12 @@ export function workoutWeekStats(report: Schema["ActivityReport"], planned: numb
   };
 }
 
-// nnkienn: giữ số buổi và hiệp máy chủ đã ghi, ghép hoạt động tự ghi đúng ngày hồ sơ
-export function activityHistory(report: Schema["ActivityReport"], entries: Schema["ActivityEntry"][] | undefined,
-  t: InterfaceCopy, locale: Locale) {
+// nnkienn: đọc thẳng day.activities đã ghép sẵn trong ActivityReport từ backend
+export function activityHistory(
+  report: Schema["ActivityReport"],
+  t: InterfaceCopy,
+  locale: Locale,
+) {
   const copy = t.freeActivity;
   const n = new Intl.NumberFormat(locale);
   return [...report.days].reverse().filter(day => day.completed_workouts || day.completed_sets || day.activity_minutes)
@@ -113,7 +128,7 @@ export function activityHistory(report: Schema["ActivityReport"], entries: Schem
         copy.setsLog.replace("{count}", n.format(day.completed_sets)),
       ] : undefined,
       minutes: day.activity_minutes ? copy.minutes.replace("{count}", n.format(day.activity_minutes)) : "",
-      activities: entries?.filter(entry => entry.day === day.day).map(entry => ({
+      activities: (day.activities ?? []).map(entry => ({
         entry, name: entry.name ?? copy.kinds[entry.kind],
         duration: copy.minutes.replace("{count}", n.format(entry.minutes)),
         detail: [entry.intensity && copy.shortLevels[entry.intensity],
@@ -122,7 +137,7 @@ export function activityHistory(report: Schema["ActivityReport"], entries: Schem
     }));
 }
 
-// nnkienn: cùng trục theo ngày, không coi ngày chưa đến là ngày tập bằng không
+// nnkienn: cùng trục theo ngày, đọc cờ has_activity từ backend
 export function activityChart(report: Schema["ActivityReport"], t: InterfaceCopy, locale: Locale) {
   const n = new Intl.NumberFormat(locale);
   const tick = new Intl.DateTimeFormat(locale, report.period === "week"
@@ -140,7 +155,6 @@ export function activityChart(report: Schema["ActivityReport"], t: InterfaceCopy
   ] as const;
   const metrics = rows.map(([key, label, color]) => {
     const peak = Math.max(1, ...report.days.map(day => day[key]));
-    // nnkienn: hiển thị cùng đơn vị ở bảng và từng ngày
     const value = (amount: number) => key === "activity_minutes" ? t.freeActivity.minutes.replace("{count}", n.format(amount)) : n.format(amount);
     const total = report.current.totals[key];
     return {
@@ -151,5 +165,5 @@ export function activityChart(report: Schema["ActivityReport"], t: InterfaceCopy
       })) : [],
     };
   });
-  return { metrics, hasActivity: metrics.some(item => item.total > 0), defaultIndex: metrics.findIndex(item => item.points.length > 0) };
+  return { metrics, hasActivity: Boolean(report.has_activity), defaultIndex: metrics.findIndex(item => item.points.length > 0) };
 }

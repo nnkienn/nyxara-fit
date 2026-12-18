@@ -12,27 +12,51 @@ export function workoutDose(t: InterfaceCopy, number: Intl.NumberFormat, rx: com
   };
 }
 
-// nnkienn: hành động tập hôm nay độc lập với nhật ký bữa ăn
-export function todayAction(t: InterfaceCopy, status: components["schemas"]["TodayWorkout"]["status"], simple = false) {
-  const continueWorkout = { active: true, label: t.dashboard.continueWorkout, destination: "workout" } as const;
-  const viewWorkout = { active: false, label: t.dashboard.viewWorkout, destination: "workout" } as const;
-  const viewWeek = { active: false, label: t.dashboard.viewWeek, destination: "week" } as const;
+type TodayWorkout = components["schemas"]["TodayWorkout"];
+type WorkoutCta = NonNullable<TodayWorkout["cta"]>;
+
+// nnkienn: chỉ ánh xạ nhãn hiển thị theo cta do backend quyết định
+export function todayAction(
+  t: InterfaceCopy,
+  workout: Pick<TodayWorkout, "status" | "cta">,
+  simple = false,
+) {
+  const cta: WorkoutCta = workout.cta ?? { active: false, destination: "workout", kind: "done" };
+  const labelByKind: Record<WorkoutCta["kind"], string> = {
+    create_plan: t.plan.create,
+    no_exercises: t.dashboard.viewWeek,
+    skipped: t.dashboard.viewWeek,
+    rest_day: t.dashboard.viewWeek,
+    start: t.dashboard.viewToday,
+    continue: t.dashboard.continueWorkout,
+    done: t.dashboard.viewWorkout,
+    ended: t.dashboard.viewWorkout,
+    stopped: t.dashboard.viewWorkout,
+  };
+  const hintByStatus: Record<TodayWorkout["status"], string> = {
+    no_plan: t.workout.noPlan,
+    no_exercises: t.workout.noExercises,
+    skipped: t.workout.overviewTitles.skipped,
+    rest_day: t.workout.restDay,
+    ready: simple ? t.coach.simpleDashboard : t.dashboard.todayHint,
+    exercise: t.dashboard.workoutInProgress,
+    rest: t.workout.rest,
+    effort: t.workout.effortTitle,
+    ended: simple ? t.workout.noSets : t.workout.overviewTitles.ended,
+    complete: t.workout.done,
+    stopped: t.workout.stopped,
+  };
   return {
-    no_plan: { active: false, hint: t.workout.noPlan, label: t.plan.create, destination: "workout" as const },
-    no_exercises: { hint: t.workout.noExercises, ...viewWeek },
-    skipped: { hint: t.workout.overviewTitles.skipped, ...viewWeek },
-    rest_day: { hint: t.workout.restDay, ...viewWeek },
-    ready: { active: false, hint: simple ? t.coach.simpleDashboard : t.dashboard.todayHint, label: t.dashboard.viewToday, destination: "workout" as const },
-    exercise: { hint: t.dashboard.workoutInProgress, ...continueWorkout },
-    rest: { hint: t.workout.rest, ...continueWorkout },
-    effort: { hint: t.workout.effortTitle, ...continueWorkout },
-    ended: { hint: simple ? t.workout.noSets : t.workout.overviewTitles.ended, ...viewWorkout },
-    complete: { hint: t.workout.done, ...viewWorkout },
-    stopped: { hint: t.workout.stopped, ...viewWorkout },
-  }[status];
+    active: cta.active,
+    destination: cta.destination,
+    kind: cta.kind,
+    label: labelByKind[cta.kind],
+    hint: hintByStatus[workout.status],
+  };
 }
 
 type Activity = components["schemas"]["ActivityInput"];
+type ActivityOptions = components["schemas"]["ActivityOptions"];
 
 // nnkienn: các lựa chọn luôn hiện trên Hôm nay ở chế độ Đơn giản
 export function simpleTodayChoices(t: InterfaceCopy, settings: string, workout?: string) {
@@ -45,20 +69,35 @@ export function simpleTodayChoices(t: InterfaceCopy, settings: string, workout?:
   };
 }
 
-// nnkienn: kiểm tra đầu vào một lần cho biểu mẫu hai nút trên cả hai nền tảng
-export function simpleActivity(t: InterfaceCopy, kind: Activity["kind"], minutes: string, intensity: Activity["intensity"], name: string) {
-  const optional = kind === "other" || kind === "pickleball";
-  const levels = Object.keys(t.freeActivity.levels) as NonNullable<Activity["intensity"]>[];
-  const valid = /^\d{1,3}$/.test(minutes) && Number(minutes) >= 1 && Number(minutes) <= 600
-    && (optional || !!intensity) && (kind !== "other" || !!name.trim() && name.trim().length <= 60);
+// nnkienn: đọc danh mục, luật miễn mức và giới hạn phút từ siêu dữ liệu backend cấp
+export function simpleActivity(
+  options: ActivityOptions,
+  kind: Activity["kind"],
+  minutes: string,
+  intensity: Activity["intensity"],
+  name: string,
+) {
+  const kindSpecs = options.kinds ?? [];
+  const intensities = options.intensities ?? [];
+  const spec = kindSpecs.find(item => item.kind === kind);
+  const optional = spec ? !spec.intensity_required : false;
+  const requiresName = spec ? spec.requires_name : false;
+  const parsed = Number(minutes);
+  const minMinutes = options.min_minutes ?? 1;
+  const maxMinutes = options.max_minutes ?? 600;
+  const maxName = options.max_name_length ?? 60;
+  const valid = /^\d{1,3}$/.test(minutes) && parsed >= minMinutes && parsed <= maxMinutes
+    && (optional || !!intensity) && (!requiresName || (!!name.trim() && name.trim().length <= maxName));
   return {
-    kinds: Object.keys(t.freeActivity.kinds) as Activity["kind"][],
-    levels: optional ? [...levels, null] : levels,
-    body: valid ? { kind, minutes: Number(minutes), intensity, name: kind === "other" ? name.trim() : null } : undefined,
+    kinds: kindSpecs.map(item => item.kind),
+    optional,
+    requiresName,
+    levels: optional ? [...intensities, null] : [...intensities],
+    body: valid ? { kind, minutes: parsed, intensity, name: requiresName ? name.trim() : null } : undefined,
   };
 }
 
-// nnkienn: biểu tượng, mốc phút nhanh và mô tả ngắn cho biểu mẫu Ghi vận động trên web và mobile
+// nnkienn: biểu tượng cho từng loại vận động trên web và mobile
 export const activityKindIcons: Record<Activity["kind"], FitIconName> = {
   walking: "activityWalking",
   running: "activityRunning",
@@ -68,10 +107,6 @@ export const activityKindIcons: Record<Activity["kind"], FitIconName> = {
   pickleball: "activityPickleball",
   other: "activityOther",
 };
-
-export const activityMinutePresets = [10, 20, 30, 45, 60] as const;
-
-export const activityIntensityOrder = ["light", "moderate", "vigorous"] as const satisfies readonly NonNullable<Activity["intensity"]>[];
 
 export function activityLevelHint(t: InterfaceCopy, level: NonNullable<Activity["intensity"]>, kind: Activity["kind"] = "other"): string {
   return t.freeActivity.levelHints[kind][level];

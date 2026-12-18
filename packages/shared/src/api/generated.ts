@@ -788,6 +788,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/profiles/public-urls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public Urls */
+        get: operations["getPublicUrls"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/profiles/me": {
         parameters: {
             query?: never;
@@ -925,6 +942,23 @@ export interface paths {
         head?: never;
         /** Change Preferences */
         patch: operations["changeReminderPreferences"];
+        trace?: never;
+    };
+    "/me/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark Notifications Read */
+        post: operations["markNotificationsRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/push-subscriptions": {
@@ -1283,6 +1317,57 @@ export interface paths {
         put?: never;
         /** Update Today Workout */
         post: operations["updateTodayWorkout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workouts/today/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reopen Today Workout */
+        post: operations["reopenTodayWorkout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workouts/today/clear-stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Clear Today Workout Stop */
+        post: operations["clearTodayWorkoutStop"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exercises": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Exercises */
+        get: operations["listExercises"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1838,6 +1923,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/activity-logs/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Activity Options */
+        get: operations["getActivityOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/activity-logs/today": {
         parameters: {
             query?: never;
@@ -1994,6 +2096,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/profiles/{profile_id}/journal-days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Journal Days */
+        get: operations["listJournalDays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/profiles/me/calorie-review": {
         parameters: {
             query?: never;
@@ -2071,6 +2190,23 @@ export interface paths {
         };
         /** Get Habit Tree */
         get: operations["getHabitTree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profiles/me/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Home Snapshot */
+        get: operations["getHomeSnapshot"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2305,6 +2441,12 @@ export interface components {
             goal_minutes: number;
             /** Entries */
             entries: components["schemas"]["ActivityEntry"][];
+            /**
+             * Goal Reached
+             * @default false
+             */
+            goal_reached?: boolean;
+            options?: components["schemas"]["ActivityOptions"];
         };
         /** ActivityEntry */
         ActivityEntry: {
@@ -2353,6 +2495,97 @@ export interface components {
             /** Name */
             name?: string | null;
         };
+        /** ActivityKindSpec */
+        ActivityKindSpec: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "walking" | "running" | "cycling" | "dancing" | "swimming" | "pickleball" | "other";
+            /** Intensity Required */
+            intensity_required: boolean;
+            /** Requires Name */
+            requires_name: boolean;
+        };
+        /** ActivityOptions */
+        ActivityOptions: {
+            /**
+             * Kinds
+             * @default [
+             *       {
+             *         "kind": "walking",
+             *         "intensity_required": true,
+             *         "requires_name": false
+             *       },
+             *       {
+             *         "kind": "running",
+             *         "intensity_required": true,
+             *         "requires_name": false
+             *       },
+             *       {
+             *         "kind": "cycling",
+             *         "intensity_required": true,
+             *         "requires_name": false
+             *       },
+             *       {
+             *         "kind": "dancing",
+             *         "intensity_required": true,
+             *         "requires_name": false
+             *       },
+             *       {
+             *         "kind": "swimming",
+             *         "intensity_required": true,
+             *         "requires_name": false
+             *       },
+             *       {
+             *         "kind": "pickleball",
+             *         "intensity_required": false,
+             *         "requires_name": false
+             *       },
+             *       {
+             *         "kind": "other",
+             *         "intensity_required": false,
+             *         "requires_name": true
+             *       }
+             *     ]
+             */
+            kinds?: components["schemas"]["ActivityKindSpec"][];
+            /**
+             * Intensities
+             * @default [
+             *       "light",
+             *       "moderate",
+             *       "vigorous"
+             *     ]
+             */
+            intensities?: ("light" | "moderate" | "vigorous")[];
+            /**
+             * Minute Presets
+             * @default [
+             *       10,
+             *       20,
+             *       30,
+             *       45,
+             *       60
+             *     ]
+             */
+            minute_presets?: number[];
+            /**
+             * Min Minutes
+             * @default 1
+             */
+            min_minutes?: number;
+            /**
+             * Max Minutes
+             * @default 600
+             */
+            max_minutes?: number;
+            /**
+             * Max Name Length
+             * @default 60
+             */
+            max_name_length?: number;
+        };
         /** ActivityReport */
         ActivityReport: {
             /**
@@ -2382,6 +2615,40 @@ export interface components {
             today: string;
             /** Weekly Recap Day */
             weekly_recap_day: string | null;
+            /**
+             * Planned Workouts
+             * @default 0
+             */
+            planned_workouts?: number;
+            /**
+             * Active Days Goal
+             * @default 7
+             */
+            active_days_goal?: number;
+            /**
+             * Is Empty
+             * @default false
+             */
+            is_empty?: boolean;
+            /**
+             * Has Activity
+             * @default false
+             */
+            has_activity?: boolean;
+            /**
+             * Has Pain
+             * @default false
+             */
+            has_pain?: boolean;
+            /** Next Day */
+            next_day?: string | null;
+            /**
+             * Can Go Next
+             * @default false
+             */
+            can_go_next?: boolean;
+            /** Day Nutrition Status */
+            day_nutrition_status?: ("unlogged" | "within_target" | "outside_target" | "possibly_underlogged" | "unsafe_goal") | null;
         };
         /** AssertionCredential */
         AssertionCredential: {
@@ -2466,11 +2733,38 @@ export interface components {
             rewarded_invites: number;
             /** Max Invites */
             max_invites: number;
+            /**
+             * Upgrade Available
+             * @default false
+             */
+            upgrade_available?: boolean;
         };
         /** CSRFResponse */
         CSRFResponse: {
             /** Csrf Token */
             csrf_token: string;
+        };
+        /** CalendarDay */
+        CalendarDay: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "done" | "ended" | "skipped" | "missed" | "today" | "upcoming" | "rest";
+            /** Is Today */
+            is_today: boolean;
+            /** Session Id */
+            session_id?: string | null;
+            /**
+             * Exercise Count
+             * @default 0
+             */
+            exercise_count?: number;
         };
         /** CalorieAdjustment */
         CalorieAdjustment: {
@@ -2564,6 +2858,14 @@ export interface components {
              */
             new_password: string;
         };
+        /** ClearStopInput */
+        ClearStopInput: {
+            /**
+             * Confirmed No Symptoms
+             * @constant
+             */
+            confirmed_no_symptoms: true;
+        };
         /** CoachAnswer */
         CoachAnswer: {
             /**
@@ -2600,6 +2902,8 @@ export interface components {
             undo_id?: string | null;
             /** Call Id */
             call_id?: string | null;
+            /** Review Destination */
+            review_destination?: ("workout" | "journal") | null;
         };
         /** CoachFeedback */
         CoachFeedback: {
@@ -2735,6 +3039,46 @@ export interface components {
             has_workout: boolean;
             /** Protein Shortfall G */
             protein_shortfall_g: number | null;
+            /**
+             * Calorie Progress
+             * @default 0
+             */
+            calorie_progress?: number;
+            /**
+             * Is Over Target
+             * @default false
+             */
+            is_over_target?: boolean;
+            /**
+             * Has Calorie Goal
+             * @default true
+             */
+            has_calorie_goal?: boolean;
+            /**
+             * Goal Paused
+             * @default false
+             */
+            goal_paused?: boolean;
+            /**
+             * Show Protein Shortfall
+             * @default false
+             */
+            show_protein_shortfall?: boolean;
+            /**
+             * @default {
+             *       "protein_g": 0,
+             *       "fat_g": 0,
+             *       "carb_g": 0
+             *     }
+             */
+            macro_progress?: components["schemas"]["MacroProgress"];
+            /**
+             * Meal Slots
+             * @default []
+             */
+            meal_slots?: components["schemas"]["MealSlot"][];
+            /** Nutrition Status */
+            nutrition_status?: ("unlogged" | "within_target" | "outside_target" | "possibly_underlogged" | "unsafe_goal") | null;
         };
         /** DailyQuota */
         DailyQuota: {
@@ -2797,6 +3141,11 @@ export interface components {
             steps: string[];
             /** Source */
             source: string;
+            /**
+             * Default Portion Index
+             * @default 0
+             */
+            default_portion_index?: number;
         };
         /** DishCandidate */
         DishCandidate: {
@@ -2903,6 +3252,11 @@ export interface components {
              */
             size: "small" | "medium" | "large";
             item: components["schemas"]["MealItem"];
+            /**
+             * Is Default
+             * @default false
+             */
+            is_default?: boolean;
         };
         /** DraftInput */
         DraftInput: {
@@ -2939,6 +3293,44 @@ export interface components {
              * Format: email
              */
             email: string;
+        };
+        /** EquipmentGroups */
+        EquipmentGroups: {
+            /**
+             * Home
+             * @default [
+             *       "backpack",
+             *       "band",
+             *       "chair",
+             *       "counter",
+             *       "dumbbell",
+             *       "mat",
+             *       "wall"
+             *     ]
+             */
+            home?: string[];
+            /**
+             * Gym
+             * @default [
+             *       "barbell",
+             *       "bench",
+             *       "cable",
+             *       "rack",
+             *       "back_extension_bench",
+             *       "leg_press_machine",
+             *       "chest_press_machine",
+             *       "row_machine",
+             *       "shoulder_press_machine"
+             *     ]
+             */
+            gym?: string[];
+            /**
+             * Park
+             * @default [
+             *       "pullup_bar"
+             *     ]
+             */
+            park?: string[];
         };
         /** EstimateError */
         EstimateError: {
@@ -2980,6 +3372,8 @@ export interface components {
             /** Equipment */
             equipment: string[];
             prescription?: components["schemas"]["Prescription"] | null;
+            /** Name En */
+            name_en?: string | null;
         };
         /** ExerciseAlternatives */
         ExerciseAlternatives: {
@@ -2998,16 +3392,54 @@ export interface components {
             /** Alternatives */
             alternatives: components["schemas"]["ExerciseAlternative"][];
         };
+        /** ExerciseCatalogItem */
+        ExerciseCatalogItem: {
+            /** Id */
+            id: string;
+            /** Name Vi */
+            name_vi: string;
+            /** Name En */
+            name_en?: string | null;
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "gym" | "home" | "gentle";
+            /**
+             * Pattern
+             * @enum {string}
+             */
+            pattern: "squat" | "hinge" | "push" | "pull" | "core" | "balance" | "cardio" | "mobility";
+            /** Equipment */
+            equipment: string[];
+            /** Level */
+            level: number;
+            /** Settings */
+            settings: string[];
+            /** Timed */
+            timed: boolean;
+            /** Image Url */
+            image_url: string;
+        };
         /** ExerciseDetail */
         ExerciseDetail: {
             /** Id */
             id: string;
             /** Name Vi */
             name_vi: string;
+            /** Name En */
+            name_en?: string | null;
             /** Steps */
             steps: string[];
+            /**
+             * Steps En
+             * @default []
+             */
+            steps_en?: string[];
             /** Common Mistake */
             common_mistake: string;
+            /** Common Mistake En */
+            common_mistake_en?: string | null;
             /** Image Url */
             image_url: string;
             image_credit: components["schemas"]["ImageCredit"] | null;
@@ -3125,6 +3557,40 @@ export interface components {
              * @enum {string}
              */
             scene: "window" | "yard" | "garden" | "bench";
+            props?: components["schemas"]["GardenProps"];
+        };
+        /** GardenProps */
+        GardenProps: {
+            /**
+             * Has Yard
+             * @default false
+             */
+            has_yard?: boolean;
+            /**
+             * Has Bench
+             * @default false
+             */
+            has_bench?: boolean;
+            /**
+             * Has Butterfly
+             * @default false
+             */
+            has_butterfly?: boolean;
+            /**
+             * Has Breeze
+             * @default false
+             */
+            has_breeze?: boolean;
+            /**
+             * Has Sunshine
+             * @default false
+             */
+            has_sunshine?: boolean;
+            /**
+             * Has Dew
+             * @default false
+             */
+            has_dew?: boolean;
         };
         /** GoalCount */
         GoalCount: {
@@ -3136,6 +3602,11 @@ export interface components {
             target: number;
             /** Remaining */
             remaining: number;
+            /**
+             * Progress
+             * @default 0
+             */
+            progress?: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -3206,6 +3677,131 @@ export interface components {
             goals: components["schemas"]["HabitGoals"];
             /** Goals Left */
             goals_left: number;
+            /**
+             * Is Quiet
+             * @default false
+             */
+            is_quiet?: boolean;
+            /**
+             * Stage Progress
+             * @default 0
+             */
+            stage_progress?: number;
+            /** Next Task */
+            next_task?: ("water" | "meals" | "workout") | null;
+            /**
+             * Is Harvest Next
+             * @default false
+             */
+            is_harvest_next?: boolean;
+            /**
+             * Is Fruit Stage
+             * @default false
+             */
+            is_fruit_stage?: boolean;
+            /**
+             * Show Welcome Back
+             * @default false
+             */
+            show_welcome_back?: boolean;
+            /**
+             * Show First Leaves Reply
+             * @default false
+             */
+            show_first_leaves_reply?: boolean;
+            /**
+             * Stage Grew
+             * @default false
+             */
+            stage_grew?: boolean;
+            props?: components["schemas"]["GardenProps"];
+            /**
+             * Stage Order
+             * @default [
+             *       "seed",
+             *       "sprout",
+             *       "sapling",
+             *       "tree",
+             *       "blossom",
+             *       "fruit"
+             *     ]
+             */
+            stage_order?: ("seed" | "sprout" | "sapling" | "tree" | "blossom" | "fruit")[];
+        };
+        /** HealthOptions */
+        HealthOptions: {
+            equipment_groups?: components["schemas"]["EquipmentGroups"];
+            /**
+             * Screening Questions
+             * @default [
+             *       "chest_pain",
+             *       "unusual_breathlessness",
+             *       "dizziness_or_fainting",
+             *       "heart_disease",
+             *       "uncontrolled_condition",
+             *       "pregnant",
+             *       "recent_injury",
+             *       "controlled_hypertension",
+             *       "takes_medication"
+             *     ]
+             */
+            screening_questions?: ("chest_pain" | "unusual_breathlessness" | "dizziness_or_fainting" | "heart_disease" | "uncontrolled_condition" | "pregnant" | "recent_injury" | "controlled_hypertension" | "takes_medication")[];
+            /**
+             * Goal Choices
+             * @default [
+             *       "lose_fat",
+             *       "gain_muscle",
+             *       "maintain",
+             *       "stay_healthy",
+             *       "other"
+             *     ]
+             */
+            goal_choices?: (("lose_fat" | "gain_muscle" | "maintain" | "stay_healthy") | "other")[];
+            /**
+             * Setting Choices
+             * @default [
+             *       "home",
+             *       "gym",
+             *       "park",
+             *       "other"
+             *     ]
+             */
+            setting_choices?: ("gym" | "home" | "park" | "other")[];
+            /**
+             * Sessions Min
+             * @default 1
+             */
+            sessions_min?: number;
+            /**
+             * Sessions Max
+             * @default 7
+             */
+            sessions_max?: number;
+            /**
+             * Default Sessions Per Week
+             * @default 3
+             */
+            default_sessions_per_week?: number;
+            /**
+             * Height Cm Min
+             * @default 120
+             */
+            height_cm_min?: number;
+            /**
+             * Height Cm Max
+             * @default 220
+             */
+            height_cm_max?: number;
+            /**
+             * Weight Kg Min
+             * @default 30
+             */
+            weight_kg_min?: number;
+            /**
+             * Weight Kg Max
+             * @default 250
+             */
+            weight_kg_max?: number;
         };
         /** HealthProfile */
         HealthProfile: {
@@ -3262,6 +3858,8 @@ export interface components {
             goal_note?: string | null;
             /** Setting Note */
             setting_note?: string | null;
+            /** Display Goal */
+            display_goal?: ("lose_fat" | "gain_muscle" | "maintain" | "stay_healthy") | "other" | null;
         };
         /** HealthProfileInput */
         HealthProfileInput: {
@@ -3284,11 +3882,8 @@ export interface components {
              * @enum {string}
              */
             activity_level: "sedentary" | "light" | "moderate" | "active";
-            /**
-             * Goal
-             * @enum {string}
-             */
-            goal: "lose_fat" | "gain_muscle" | "maintain" | "stay_healthy";
+            /** Goal */
+            goal: ("lose_fat" | "gain_muscle" | "maintain" | "stay_healthy") | "other";
             /**
              * Setting
              * @enum {string}
@@ -3341,6 +3936,51 @@ export interface components {
              * @default false
              */
             choose_starting_goal?: boolean;
+            /**
+             * Has Active Plan
+             * @default false
+             */
+            has_active_plan?: boolean;
+            /**
+             * Active Gate
+             * @default ready
+             * @enum {string}
+             */
+            active_gate?: "verify_email" | "consent" | "profile" | "starting_goal" | "ready";
+            /**
+             * Workout Gate
+             * @default ready
+             * @enum {string}
+             */
+            workout_gate?: "verify_email" | "consent" | "profile" | "screening" | "stopped" | "needs_plan" | "ready";
+            /** Caution Advice */
+            caution_advice?: string | null;
+            /**
+             * Available Settings Sections
+             * @default []
+             */
+            available_settings_sections?: ("general" | "profile" | "screening" | "goal" | "notifications" | "memory" | "data" | "withdraw" | "billing")[];
+            /**
+             * Simple Settings Sections
+             * @default []
+             */
+            simple_settings_sections?: ("general" | "profile" | "screening" | "goal" | "notifications" | "memory" | "data" | "withdraw" | "billing")[];
+            options?: components["schemas"]["HealthOptions"];
+        };
+        /** HomeSnapshot */
+        HomeSnapshot: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            workout: components["schemas"]["TodayWorkout"];
+            /** Meals */
+            meals: components["schemas"]["DailyMeals"] | components["schemas"]["MealsWithoutTarget"];
+            water: components["schemas"]["WaterDay"];
+            brief: components["schemas"]["TodayBrief"];
+            habit_tree: components["schemas"]["HabitTree"];
+            week_report: components["schemas"]["ActivityReport"];
         };
         /** ImageCredit */
         ImageCredit: {
@@ -3375,6 +4015,11 @@ export interface components {
             due: boolean;
             /** Missing */
             missing?: ("both" | "meal" | "water") | null;
+            /**
+             * Is Read
+             * @default false
+             */
+            is_read?: boolean;
         };
         /** Ingredient */
         Ingredient: {
@@ -3397,6 +4042,30 @@ export interface components {
             weight_kg?: number | null;
             /** Weight Step Kg */
             weight_step_kg?: number | null;
+        };
+        /** JournalDayStatus */
+        JournalDayStatus: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Has Logs */
+            has_logs: boolean;
+            /** Has Meals */
+            has_meals: boolean;
+            /** Has Water */
+            has_water: boolean;
+        };
+        /** JournalDaysResponse */
+        JournalDaysResponse: {
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /** Days */
+            days: components["schemas"]["JournalDayStatus"][];
         };
         /** LabelPhotoReading */
         LabelPhotoReading: {
@@ -3439,6 +4108,8 @@ export interface components {
             previous_day: string;
             previous: components["schemas"]["Prescription"];
             decision: components["schemas"]["LoadDecision"];
+            /** Name En */
+            name_en?: string | null;
         };
         /** LoadDecision */
         LoadDecision: {
@@ -3450,6 +4121,24 @@ export interface components {
             next: components["schemas"]["Prescription"];
             /** Reason */
             reason: string;
+        };
+        /** MacroProgress */
+        MacroProgress: {
+            /**
+             * Protein G
+             * @default 0
+             */
+            protein_g?: number;
+            /**
+             * Fat G
+             * @default 0
+             */
+            fat_g?: number;
+            /**
+             * Carb G
+             * @default 0
+             */
+            carb_g?: number;
         };
         /** ManagedInvitation */
         ManagedInvitation: {
@@ -3512,6 +4201,19 @@ export interface components {
             amount: number;
             reference_macros?: components["schemas"]["ReferenceMacrosInput"] | null;
         };
+        /** MarkReadInput */
+        MarkReadInput: {
+            /**
+             * Item Ids
+             * @default []
+             */
+            item_ids?: string[];
+            /**
+             * All
+             * @default false
+             */
+            all?: boolean;
+        };
         /** Meal */
         Meal: {
             /**
@@ -3546,6 +4248,28 @@ export interface components {
              * @default false
              */
             is_favorite?: boolean;
+            /**
+             * Can Save As Recipe
+             * @default false
+             */
+            can_save_as_recipe?: boolean;
+            /**
+             * Confirmed Unusual
+             * @default false
+             */
+            confirmed_unusual?: boolean;
+        };
+        /** MealConfirmationResponse */
+        MealConfirmationResponse: {
+            /** Detail */
+            detail: string;
+            /**
+             * Code
+             * @constant
+             */
+            code: "meal_confirmation_required";
+            /** Warnings */
+            warnings: components["schemas"]["MealWarning"][];
         };
         /** MealGroup */
         MealGroup: {
@@ -3572,6 +4296,26 @@ export interface components {
             consumed_macros: components["schemas"]["MealMacros"];
             /** Groups */
             groups: components["schemas"]["MealGroup"][];
+            /**
+             * Goal Paused
+             * @default false
+             */
+            goal_paused?: boolean;
+            /**
+             * @default {
+             *       "protein_g": 0,
+             *       "fat_g": 0,
+             *       "carb_g": 0
+             *     }
+             */
+            macro_progress?: components["schemas"]["MacroProgress"];
+            /**
+             * Meal Slots
+             * @default []
+             */
+            meal_slots?: components["schemas"]["MealSlot"][];
+            /** Nutrition Status */
+            nutrition_status?: ("unlogged" | "within_target" | "outside_target" | "possibly_underlogged" | "unsafe_goal") | null;
         };
         /** MealItem */
         MealItem: {
@@ -3684,6 +4428,8 @@ export interface components {
              *     ]
              */
             windows?: components["schemas"]["RescueWindow"][];
+            /** Refresh At */
+            refresh_at?: string | null;
         };
         /** MealSelectionInput */
         MealSelectionInput: {
@@ -3694,6 +4440,11 @@ export interface components {
              * @default false
              */
             confirm_unusual?: boolean;
+            /**
+             * Confirm
+             * @default false
+             */
+            confirm?: boolean;
             /** Day */
             day?: string | null;
             /** Meal Type */
@@ -3712,6 +4463,17 @@ export interface components {
             photo_item_ids?: string[];
             /** Items */
             items: (components["schemas"]["DishSelection"] | (components["schemas"]["ManualItemInput"] | components["schemas"]["BarcodeItemInput"] | components["schemas"]["CatalogItemInput"] | components["schemas"]["DishItemInput"] | components["schemas"]["EstimateItemInput"] | components["schemas"]["PhotoEstimateItemInput"] | components["schemas"]["RecipeSelection"]))[];
+        };
+        /** MealSlot */
+        MealSlot: {
+            /** Meal Type */
+            meal_type: ("breakfast" | "lunch" | "dinner" | "snack") | null;
+            /** Calories */
+            calories: number;
+            /** Count */
+            count: number;
+            /** Meals */
+            meals: components["schemas"]["Meal"][];
         };
         /** MealSuggestion */
         MealSuggestion: {
@@ -3753,6 +4515,30 @@ export interface components {
             /** Recipe Id */
             recipe_id?: string | null;
             photo?: components["schemas"]["PhotoPreview"] | null;
+            /**
+             * Item Kind
+             * @default unmatched
+             * @enum {string}
+             */
+            item_kind?: "recipe" | "dish" | "catalog" | "unmatched";
+            /**
+             * Is Reviewable
+             * @default false
+             */
+            is_reviewable?: boolean;
+            /** Initial Amount */
+            initial_amount?: number | null;
+            /**
+             * Max Quantity
+             * @default 3000
+             */
+            max_quantity?: number;
+            /**
+             * Default Size
+             * @default medium
+             * @enum {string}
+             */
+            default_size?: "small" | "medium" | "large";
         };
         /** MealTextInput */
         MealTextInput: {
@@ -3762,6 +4548,28 @@ export interface components {
             day?: string | null;
             /** Meal Type */
             meal_type?: ("breakfast" | "lunch" | "dinner" | "snack") | null;
+        };
+        /** MealWarning */
+        MealWarning: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "portion_out_of_range" | "item_over_2000" | "day_over_5000";
+            /** Item Index */
+            item_index: number | null;
+            /** Value */
+            value: number;
+            /** Minimum */
+            minimum?: number | null;
+            /** Maximum */
+            maximum?: number | null;
+            /**
+             * Direction
+             * @default high
+             * @enum {string}
+             */
+            direction?: "low" | "high";
         };
         /** MealsWithoutTarget */
         MealsWithoutTarget: {
@@ -3780,10 +4588,31 @@ export interface components {
             /** Groups */
             groups: components["schemas"]["MealGroup"][];
             /**
+             * Goal Paused
+             * @default false
+             */
+            goal_paused?: boolean;
+            /**
+             * @default {
+             *       "protein_g": 0,
+             *       "fat_g": 0,
+             *       "carb_g": 0
+             *     }
+             */
+            macro_progress?: components["schemas"]["MacroProgress"];
+            /**
+             * Meal Slots
+             * @default []
+             */
+            meal_slots?: components["schemas"]["MealSlot"][];
+            /** Nutrition Status */
+            nutrition_status?: ("unlogged" | "within_target" | "outside_target" | "possibly_underlogged" | "unsafe_goal") | null;
+            /**
              * Target Status
+             * @default unsafe_goal
              * @constant
              */
-            target_status: "unsafe_goal";
+            target_status?: "unsafe_goal";
         };
         /** MemoryField */
         MemoryField: {
@@ -3891,6 +4720,8 @@ export interface components {
             message?: string | null;
             /** Photo Estimate Id */
             photo_estimate_id?: string | null;
+            /** Draft Source */
+            draft_source?: ("photo_estimate" | "ai_estimate" | "barcode" | "manual") | null;
         };
         /** NutritionTotals */
         NutritionTotals: {
@@ -4036,6 +4867,8 @@ export interface components {
             weight_kg: number | null;
             /** Seconds */
             seconds?: number | null;
+            /** Name En */
+            name_en?: string | null;
         };
         /** PhotoEstimateItemInput */
         PhotoEstimateItemInput: {
@@ -4163,6 +4996,13 @@ export interface components {
              * @default []
              */
             load_changes?: components["schemas"]["LoadChange"][];
+            /**
+             * Calendar Days
+             * @default []
+             */
+            calendar_days?: components["schemas"]["CalendarDay"][];
+            /** Default Day */
+            default_day?: string | null;
         };
         /** PlanExerciseInput */
         PlanExerciseInput: {
@@ -4189,6 +5029,10 @@ export interface components {
             prescription?: components["schemas"]["Prescription"] | null;
             /** Load Reason */
             load_reason?: string | null;
+            /** Name En */
+            name_en?: string | null;
+            /** Explanation En */
+            explanation_en?: string | null;
         };
         /** PlanPrescriptionInput */
         PlanPrescriptionInput: {
@@ -4233,6 +5077,11 @@ export interface components {
             can_reschedule: boolean;
             /** Can Undo Skip */
             can_undo_skip: boolean;
+            /**
+             * Exercise Count
+             * @default 0
+             */
+            exercise_count?: number;
         };
         /** Prescription */
         Prescription: {
@@ -4294,14 +5143,51 @@ export interface components {
              * @enum {string}
              */
             ui_mode: "simple" | "standard";
+            /**
+             * Locale
+             * @default vi
+             * @enum {string}
+             */
+            locale?: "vi" | "en";
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /**
+             * Timezone
+             * @default Asia/Ho_Chi_Minh
+             */
+            timezone?: string;
+            /**
+             * Can Manage Family
+             * @default false
+             */
+            can_manage_family?: boolean;
+            public_urls: components["schemas"]["PublicUrlsByLocale"];
         };
         /** ProfileUpdate */
         ProfileUpdate: {
-            /**
-             * Ui Mode
-             * @enum {string}
-             */
-            ui_mode: "simple" | "standard";
+            /** Ui Mode */
+            ui_mode?: ("simple" | "standard") | null;
+            /** Locale */
+            locale?: ("vi" | "en") | null;
+        };
+        /** PublicDocUrls */
+        PublicDocUrls: {
+            /** Privacy */
+            privacy: string;
+            /** Terms */
+            terms: string;
+            /** Guide */
+            guide: string;
+            /** Faq */
+            faq: string;
+        };
+        /** PublicUrlsByLocale */
+        PublicUrlsByLocale: {
+            vi: components["schemas"]["PublicDocUrls"];
+            en: components["schemas"]["PublicDocUrls"];
         };
         /** PushKeysInput */
         PushKeysInput: {
@@ -4344,6 +5230,11 @@ export interface components {
             used: number;
             /** Remaining */
             remaining: number;
+            /**
+             * Remaining Ratio
+             * @default 0
+             */
+            remaining_ratio?: number;
         };
         /** RecipeFromMeal */
         RecipeFromMeal: {
@@ -4488,6 +5379,34 @@ export interface components {
             revision?: number | null;
             form?: components["schemas"]["ReminderForm"] | null;
         };
+        /** ReminderDefaults */
+        ReminderDefaults: {
+            /**
+             * Preferred Time
+             * @default 18:00
+             */
+            preferred_time?: string;
+            /**
+             * Daily Checkin
+             * @default true
+             */
+            daily_checkin?: boolean;
+            /**
+             * Daily Checkin Time
+             * @default 20:30
+             */
+            daily_checkin_time?: string;
+            /**
+             * Quiet Start
+             * @default 22:00
+             */
+            quiet_start?: string;
+            /**
+             * Quiet End
+             * @default 07:00
+             */
+            quiet_end?: string;
+        };
         /** ReminderForm */
         ReminderForm: {
             /** Preferred Time */
@@ -4577,6 +5496,33 @@ export interface components {
             next_checkin?: components["schemas"]["WorkoutReminder"] | null;
             /** Inbox */
             inbox?: components["schemas"]["InboxItem"][];
+            /**
+             * Unread Count
+             * @default 0
+             */
+            unread_count?: number;
+            /**
+             * Available Actions
+             * @default []
+             */
+            available_actions?: ("enable" | "save" | "tomorrow" | "week" | "resume" | "disable_device" | "disable_all")[];
+            /**
+             * Status State
+             * @default off
+             * @enum {string}
+             */
+            status_state?: "off" | "attention" | "paused" | "active" | "other";
+            defaults?: components["schemas"]["ReminderDefaults"];
+            /**
+             * Workout In Quiet
+             * @default false
+             */
+            workout_in_quiet?: boolean;
+            /**
+             * Checkin In Quiet
+             * @default false
+             */
+            checkin_in_quiet?: boolean;
         };
         /** RepeatMealInput */
         RepeatMealInput: {
@@ -4587,6 +5533,11 @@ export interface components {
              * @default false
              */
             confirm_unusual?: boolean;
+            /**
+             * Confirm
+             * @default false
+             */
+            confirm?: boolean;
             /** Day */
             day?: string | null;
             /** Meal Type */
@@ -4620,6 +5571,11 @@ export interface components {
              * @default 0
              */
             partial_workouts?: number;
+            /**
+             * Activities
+             * @default []
+             */
+            activities?: components["schemas"]["ActivityEntry"][];
         };
         /** ReportTotals */
         ReportTotals: {
@@ -4818,12 +5774,41 @@ export interface components {
              */
             destination: "/app" | "/admin" | "/account/security";
         };
+        /** SessionExercise */
+        SessionExercise: {
+            /** Exercise Id */
+            exercise_id: string;
+            /** Name Vi */
+            name_vi: string;
+            /** Sets Completed */
+            sets_completed: number;
+            /** Target Sets */
+            target_sets?: number | null;
+            /** Name En */
+            name_en?: string | null;
+            /**
+             * Progress Pct
+             * @default 0
+             */
+            progress_pct?: number;
+        };
         /** SessionOrderInput */
         SessionOrderInput: {
             /** Positions */
             positions: number[];
             /** Revision */
             revision: number;
+        };
+        /** SessionProgress */
+        SessionProgress: {
+            /** Completed Sets */
+            completed_sets: number;
+            /** Target Sets */
+            target_sets: number;
+            /** Progress Pct */
+            progress_pct: number;
+            /** All Done */
+            all_done: boolean;
         };
         /** SessionResponse */
         SessionResponse: {
@@ -4901,6 +5886,23 @@ export interface components {
             managed: boolean;
             /** Providers */
             providers: ("google" | "apple" | "facebook")[];
+            /**
+             * Can Unlink Provider
+             * @default false
+             */
+            can_unlink_provider?: boolean;
+            /**
+             * Two Factor Enabled
+             * @default false
+             */
+            two_factor_enabled?: boolean;
+            /** Reauth Providers */
+            reauth_providers?: ("google" | "apple" | "facebook")[];
+            /**
+             * Can Reauthenticate
+             * @default true
+             */
+            can_reauthenticate?: boolean;
         };
         /** StartingGoalInput */
         StartingGoalInput: {
@@ -5030,6 +6032,40 @@ export interface components {
              */
             untrained_count?: number;
             completion?: components["schemas"]["WorkoutCompletion"] | null;
+            /**
+             * Session Exercises
+             * @default []
+             */
+            session_exercises?: components["schemas"]["SessionExercise"][];
+            session_progress?: components["schemas"]["SessionProgress"] | null;
+            cta?: components["schemas"]["WorkoutCta"] | null;
+            /**
+             * Is Last Exercise
+             * @default false
+             */
+            is_last_exercise?: boolean;
+            /**
+             * Can Clear Stop
+             * @default false
+             */
+            can_clear_stop?: boolean;
+            /**
+             * Is Emergency
+             * @default false
+             */
+            is_emergency?: boolean;
+            /**
+             * Requires Effort
+             * @default false
+             */
+            requires_effort?: boolean;
+            /**
+             * Confirm Advance
+             * @default false
+             */
+            confirm_advance?: boolean;
+            /** Server Now */
+            server_now?: string | null;
         };
         /** TotpDisableRequest */
         TotpDisableRequest: {
@@ -5099,6 +6135,12 @@ export interface components {
             video_url: string | null;
             /** Approved */
             approved: boolean;
+            /**
+             * Status
+             * @default missing
+             * @enum {string}
+             */
+            status?: "published" | "pending" | "missing";
         };
         /** VideoReviewInput */
         VideoReviewInput: {
@@ -5128,6 +6170,31 @@ export interface components {
             remaining_ml: number;
             /** Glasses Ml */
             glasses_ml: number[];
+            /**
+             * Goal Reached
+             * @default false
+             */
+            goal_reached?: boolean;
+            /**
+             * Presets Ml
+             * @default []
+             */
+            presets_ml?: number[];
+            /**
+             * Glasses
+             * @default []
+             */
+            glasses?: components["schemas"]["WaterGlass"][];
+            /**
+             * Min Amount Ml
+             * @default 1
+             */
+            min_amount_ml?: number;
+            /**
+             * Max Amount Ml
+             * @default 3000
+             */
+            max_amount_ml?: number;
         };
         /** WaterEntry */
         WaterEntry: {
@@ -5149,6 +6216,15 @@ export interface components {
              */
             created_at: string;
         };
+        /** WaterGlass */
+        WaterGlass: {
+            /** Amount Ml */
+            amount_ml: number;
+            /** Fill */
+            fill: number;
+            /** Is Next */
+            is_next: boolean;
+        };
         /** WaterInput */
         WaterInput: {
             /**
@@ -5158,6 +6234,32 @@ export interface components {
             day: string;
             /** Amount Ml */
             amount_ml: number;
+        };
+        /** WaterSaveResponse */
+        WaterSaveResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Amount Ml */
+            amount_ml: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            day_summary?: components["schemas"]["WaterDay"] | null;
+            /**
+             * Goal Just Reached
+             * @default false
+             */
+            goal_just_reached?: boolean;
         };
         /** WeeklyCard */
         WeeklyCard: {
@@ -5188,6 +6290,13 @@ export interface components {
             story_key: "fit_bag" | "first_leaves" | "pink_pot" | "first_butterfly" | "as_tall_as_fit" | "window_yard" | "first_flower" | "green_apple" | "first_harvest" | "wider_yard" | "garden_bench" | "next_harvest";
             /** Homepage Url */
             homepage_url: string;
+            /**
+             * Scene
+             * @default window
+             * @enum {string}
+             */
+            scene?: "window" | "yard" | "garden" | "bench";
+            props?: components["schemas"]["GardenProps"];
         };
         /** WeeklyNutrition */
         WeeklyNutrition: {
@@ -5224,6 +6333,13 @@ export interface components {
             garden?: components["schemas"]["GardenProgress"] | null;
             /** Watered Days */
             watered_days?: number | null;
+            /** Garden Message Key */
+            garden_message_key?: ("week_together" | "week_trained" | "week_watered" | "week_moved" | "week_meals" | "week_start") | null;
+            /**
+             * Is Empty
+             * @default false
+             */
+            is_empty?: boolean;
         };
         /** WeighIn */
         WeighIn: {
@@ -5267,6 +6383,28 @@ export interface components {
             /** Fluctuation */
             fluctuation: boolean;
         };
+        /** WorkoutAddExerciseInput */
+        WorkoutAddExerciseInput: {
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Revision */
+            revision: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "add_exercise";
+            /** Exercise Id */
+            exercise_id: string;
+        };
         /** WorkoutCompletion */
         WorkoutCompletion: {
             /** Completed Exercises */
@@ -5291,6 +6429,43 @@ export interface components {
              * @default []
              */
             new_records?: components["schemas"]["PersonalRecord"][];
+        };
+        /** WorkoutCta */
+        WorkoutCta: {
+            /** Active */
+            active: boolean;
+            /**
+             * Destination
+             * @enum {string}
+             */
+            destination: "workout" | "week";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "create_plan" | "no_exercises" | "skipped" | "rest_day" | "start" | "continue" | "done" | "ended" | "stopped";
+        };
+        /** WorkoutDeleteSetInput */
+        WorkoutDeleteSetInput: {
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Revision */
+            revision: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "delete_set";
+            /** Set Index */
+            set_index?: number | null;
         };
         /** WorkoutExercise */
         WorkoutExercise: {
@@ -5330,6 +6505,26 @@ export interface components {
              * @default false
              */
             needs_initial_load?: boolean;
+            /** Name En */
+            name_en?: string | null;
+            /** Explanation En */
+            explanation_en?: string | null;
+            /** Image Url */
+            image_url?: string | null;
+            /**
+             * Steps
+             * @default []
+             */
+            steps?: string[];
+            /**
+             * Steps En
+             * @default []
+             */
+            steps_en?: string[];
+            /** Common Mistake */
+            common_mistake?: string | null;
+            /** Common Mistake En */
+            common_mistake_en?: string | null;
         };
         /** WorkoutGoal */
         WorkoutGoal: {
@@ -5364,6 +6559,8 @@ export interface components {
              * @default []
              */
             sets?: components["schemas"]["SetLog"][];
+            /** Name En */
+            name_en?: string | null;
         };
         /** WorkoutPainInput */
         WorkoutPainInput: {
@@ -5416,6 +6613,8 @@ export interface components {
             /** Image Url */
             image_url: string | null;
             image_credit: components["schemas"]["ImageCredit"] | null;
+            /** Name En */
+            name_en?: string | null;
         };
         /** WorkoutReminder */
         WorkoutReminder: {
@@ -5452,6 +6651,50 @@ export interface components {
              * @enum {string}
              */
             destination?: "home" | "workout" | "journal_meal" | "journal_water";
+        };
+        /** WorkoutRemoveExerciseInput */
+        WorkoutRemoveExerciseInput: {
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Revision */
+            revision: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "remove_exercise";
+            /** Position */
+            position: number;
+        };
+        /** WorkoutSelectInput */
+        WorkoutSelectInput: {
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Revision */
+            revision: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "select_exercise";
+            /** Position */
+            position: number;
         };
         /** WorkoutStepInput */
         WorkoutStepInput: {
@@ -5505,6 +6748,34 @@ export interface components {
             action: "swap_exercise";
             /** Exercise Id */
             exercise_id: string;
+        };
+        /** WorkoutUpdateSetInput */
+        WorkoutUpdateSetInput: {
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Revision */
+            revision: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "update_set";
+            /** Set Index */
+            set_index: number;
+            /** Reps */
+            reps?: number | null;
+            /** Weight Kg */
+            weight_kg?: number | null;
+            /** Seconds */
+            seconds?: number | null;
         };
     };
     responses: never;
@@ -6865,6 +8136,26 @@ export interface operations {
             };
         };
     };
+    getPublicUrls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicUrlsByLocale"];
+                };
+            };
+        };
+    };
     getMyProfile: {
         parameters: {
             query?: never;
@@ -7068,7 +8359,9 @@ export interface operations {
     };
     getUserMemory: {
         parameters: {
-            query?: never;
+            query?: {
+                q?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -7082,6 +8375,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemoryField"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -7162,6 +8464,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ReminderChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    markNotificationsRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkReadInput"];
             };
         };
         responses: {
@@ -8005,7 +9340,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WorkoutStepInput"] | components["schemas"]["FinishWorkoutInput"] | components["schemas"]["WorkoutPainInput"] | components["schemas"]["WorkoutSwapInput"];
+                "application/json": components["schemas"]["WorkoutStepInput"] | components["schemas"]["FinishWorkoutInput"] | components["schemas"]["WorkoutPainInput"] | components["schemas"]["WorkoutSwapInput"] | components["schemas"]["WorkoutSelectInput"] | components["schemas"]["WorkoutDeleteSetInput"] | components["schemas"]["WorkoutUpdateSetInput"] | components["schemas"]["WorkoutAddExerciseInput"] | components["schemas"]["WorkoutRemoveExerciseInput"];
             };
         };
         responses: {
@@ -8025,6 +9360,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopenTodayWorkout: {
+        parameters: {
+            query?: {
+                preview?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayWorkout"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clearTodayWorkoutStop: {
+        parameters: {
+            query?: {
+                preview?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClearStopInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayWorkout"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listExercises: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseCatalogItem"][];
                 };
             };
         };
@@ -8436,6 +9857,15 @@ export interface operations {
                     "application/json": components["schemas"]["MealLog"];
                 };
             };
+            /** @description Khẩu phần hoặc tổng calo vượt ngưỡng thường gặp, cần người dùng xác nhận. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealConfirmationResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -8469,6 +9899,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Meal"];
+                };
+            };
+            /** @description Khẩu phần hoặc tổng calo vượt ngưỡng thường gặp, cần người dùng xác nhận. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealConfirmationResponse"];
                 };
             };
             /** @description Validation Error */
@@ -8563,6 +10002,15 @@ export interface operations {
                     "application/json": components["schemas"]["Meal"];
                 };
             };
+            /** @description Khẩu phần hoặc tổng calo vượt ngưỡng thường gặp, cần người dùng xác nhận. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealConfirmationResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -8594,6 +10042,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Meal"];
+                };
+            };
+            /** @description Khẩu phần hoặc tổng calo vượt ngưỡng thường gặp, cần người dùng xác nhận. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealConfirmationResponse"];
                 };
             };
             /** @description Validation Error */
@@ -8938,6 +10395,15 @@ export interface operations {
                     "application/json": components["schemas"]["Meal"];
                 };
             };
+            /** @description Khẩu phần hoặc tổng calo vượt ngưỡng thường gặp, cần người dùng xác nhận. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealConfirmationResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -9162,6 +10628,26 @@ export interface operations {
             };
         };
     };
+    getActivityOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityOptions"];
+                };
+            };
+        };
+    };
     todayActivity: {
         parameters: {
             query?: never;
@@ -9296,7 +10782,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WaterEntry"];
+                    "application/json": components["schemas"]["WaterSaveResponse"];
                 };
             };
             /** @description Đã tạo lần ghi nước. */
@@ -9305,7 +10791,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WaterEntry"];
+                    "application/json": components["schemas"]["WaterSaveResponse"];
                 };
             };
             /** @description Validation Error */
@@ -9525,6 +11011,7 @@ export interface operations {
             query?: {
                 period?: "day" | "week" | "month";
                 day?: string | null;
+                include_activities?: boolean;
             };
             header?: never;
             path: {
@@ -9541,6 +11028,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listJournalDays: {
+        parameters: {
+            query: {
+                start_day: string;
+                end_day: string;
+            };
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalDaysResponse"];
                 };
             };
             /** @description Validation Error */
@@ -9678,6 +11199,37 @@ export interface operations {
             };
         };
     };
+    getHomeSnapshot: {
+        parameters: {
+            query?: {
+                preview?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeSnapshot"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     waterHabitTree: {
         parameters: {
             query?: never;
@@ -9720,7 +11272,9 @@ export interface operations {
     };
     listVideoReviews: {
         parameters: {
-            query?: never;
+            query?: {
+                q?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -9734,6 +11288,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VideoReview"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

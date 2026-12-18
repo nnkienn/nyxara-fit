@@ -144,21 +144,27 @@ const breeze: TreeShape[] = [
   { kind: "path", d: "M166 77h34c13 0 8-15 1-9m-22 17h13c10 0 6 11 1 7", fill: "none", stroke: color.can, width: 3 },
 ];
 
-// nnkienn: cảnh chung cho thẻ tuần và vườn sống, mỗi việc hoàn tất thêm một chi tiết độc lập
-export function treeArt(stageIndex: number, mood: TreeMood, matureCount: number, story: HabitTree["story_key"],
-  today?: { scene: HabitTree["scene"]; goals?: HabitTree["goals"] }) {
-  const goals = today?.goals;
+type GardenProps = components["schemas"]["GardenProps"];
+
+// nnkienn: dựng hình vườn theo đúng cảnh và đạo cụ do backend tính sẵn
+export function treeArt(
+  stageIndex: number,
+  mood: TreeMood,
+  matureCount: number,
+  scene: HabitTree["scene"],
+  props?: GardenProps | null,
+) {
   const background: TreeShape[] = [];
-  if (today?.scene === "window") {
+  if (scene === "window") {
     background.push({ kind: "path", d: "M24 154V30H196V154H24M110 30v124M24 92h172", fill: "#bbe5ff55", stroke: "#ffffff99", width: 6 });
-  } else if (today || matureCount) {
+  } else if (props?.has_yard) {
     background.push({ kind: "path", d: "M1 175C1 127 219 127 219 175S1 230 1 175Z", fill: "#9be7d5" });
   }
   background.push(...orchard(matureCount));
-  if (today ? today.scene === "bench" : story === "garden_bench" || story === "next_harvest") background.push(...bench);
-  if (story === "first_butterfly" || goals?.workout.done) background.push(...butterfly);
-  if (goals?.workout.done) background.push(...breeze);
-  if (goals?.meals.done) background.push(...sunshine);
-  if (goals?.water.done) background.push(...dew);
+  if (props?.has_bench) background.push(...bench);
+  if (props?.has_butterfly) background.push(...butterfly);
+  if (props?.has_breeze) background.push(...breeze);
+  if (props?.has_sunshine) background.push(...sunshine);
+  if (props?.has_dew) background.push(...dew);
   return { background, plant: stages[stageIndex], pot: [...pot, ...faces[mood]] };
 }

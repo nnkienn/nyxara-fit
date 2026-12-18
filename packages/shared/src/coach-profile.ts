@@ -2,6 +2,7 @@ import type { components } from "./api/generated";
 import type { InterfaceCopy } from "./copy/english";
 
 type HealthInput = components["schemas"]["HealthProfileInput"];
+type HealthOptions = components["schemas"]["HealthOptions"];
 type Profile = NonNullable<components["schemas"]["HealthStatus"]["health"]>;
 type TextField = keyof Omit<HealthInput, "timezone" | "equipment" | "painful_joints">;
 type ListField = "equipment" | "painful_joints";
@@ -50,18 +51,32 @@ export function planReviewDetails(t: InterfaceCopy, profile: Profile) {
   ];
 }
 
-// nnkienn: sử dụng đúng nhãn đã dịch và giữ nguyên mã hợp đồng API
-export function profileChoices(t: InterfaceCopy, field: ProfileField): Record<string, string> | undefined {
+// nnkienn: sử dụng đúng nhãn đã dịch kết hợp phạm vi lựa chọn do backend cấp
+export function profileChoices(
+  t: InterfaceCopy,
+  field: ProfileField,
+  options?: HealthOptions,
+): Record<string, string> | undefined {
   const copy = t.profileForm;
   switch (field) {
-    case "goal": return { ...copy.goals, other: copy.other };
+    case "goal": {
+      const labels: Record<string, string> = { ...copy.goals, other: copy.other };
+      const keys = options?.goal_choices ?? ["lose_fat", "gain_muscle", "maintain", "stay_healthy", "other"];
+      return Object.fromEntries(keys.map(key => [key, labels[key] ?? key]));
+    }
     case "level": return copy.levels;
     case "activity_level": return copy.activities;
     case "setting": return copy.settings;
     case "equipment": return copy.gear;
     case "painful_joints": return copy.joints;
     case "sex": return copy.sexOptions;
-    case "sessions_per_week": return Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map(n => [String(n), String(n)]));
+    case "sessions_per_week": {
+      const min = options?.sessions_min ?? 1;
+      const max = options?.sessions_max ?? 7;
+      const items: [string, string][] = [];
+      for (let n = min; n <= max; n++) items.push([String(n), String(n)]);
+      return Object.fromEntries(items);
+    }
     case "tech_comfort": return { ...copy.techOptions, "": t.coach.decideLater };
   }
 }
@@ -73,38 +88,49 @@ export function profileFieldVisible(draft: ProfileDraft, field: ProfileField): b
   return true;
 }
 
-// nnkienn: khôi phục dữ liệu đã lưu để chỉnh từng bước mà không làm mất lựa chọn
-export function profileDraft(previous?: Profile | null): ProfileDraft {
+// nnkienn: khôi phục dữ liệu đã lưu dùng thẳng display_goal và mặc định từ backend
+export function profileDraft(previous?: Profile | null, options?: HealthOptions): ProfileDraft {
   return {
     sex: previous?.sex ?? "", birth_date: previous?.birth_date ?? "",
     height_cm: String(previous?.height_cm ?? ""), weight_kg: String(previous?.weight_kg ?? ""),
-    activity_level: previous?.activity_level ?? "", goal: previous?.goal_note ? "other" : previous?.goal ?? "",
+    activity_level: previous?.activity_level ?? "",
+    goal: previous?.display_goal ?? previous?.goal ?? "",
     setting: previous?.setting ?? "", equipment: previous?.equipment ?? [],
     goal_note: previous?.goal_note ?? "", setting_note: previous?.setting_note ?? "",
     painful_joints: previous?.painful_joints ?? [], level: String(previous?.level ?? ""),
-    sessions_per_week: String(previous?.sessions_per_week ?? 3),
+    sessions_per_week: String(previous?.sessions_per_week ?? options?.default_sessions_per_week ?? 3),
     preferred_time: previous?.preferred_time?.slice(0, 5) ?? "",
     tech_comfort: previous?.tech_comfort ?? "",
   };
 }
 
-// nnkienn: ngày dùng định dạng API, kiểm ngày tồn tại trước khi chuyển bước
-function validBirthDate(value: string) {
+// nnkienn: kiểm tra định dạng ngày ISO và so với ngày server khi có
+function validBirthDate(value: string, today?: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(value + "T00:00:00Z");
-  return Number.isFinite(date.getTime()) && date.toISOString().startsWith(value) && date.getTime() <= Date.now();
+  if (!Number.isFinite(date.getTime()) || !date.toISOString().startsWith(value)) return false;
+  return today ? value <= today : true;
 }
 
-// nnkienn: kiểm tra đầu vào của bước hiện tại, backend vẫn xác thực hồ sơ khi lưu
-export function invalidProfileFields(draft: ProfileDraft, fields: readonly ProfileField[]): ProfileField[] {
+// nnkienn: kiểm tra đầu vào cơ bản của bước hiện tại dùng biên số từ HealthOptions backend
+export function invalidProfileFields(
+  draft: ProfileDraft,
+  fields: readonly ProfileField[],
+  options?: HealthOptions,
+  today?: string,
+): ProfileField[] {
+  const minHeight = options?.height_cm_min ?? 120;
+  const maxHeight = options?.height_cm_max ?? 220;
+  const minWeight = options?.weight_kg_min ?? 30;
+  const maxWeight = options?.weight_kg_max ?? 250;
   return fields.filter(field => {
     if (!profileFieldVisible(draft, field)) return false;
     const value = draft[field];
     switch (field) {
       case "equipment": case "painful_joints": case "tech_comfort": return false;
-      case "birth_date": return !validBirthDate(draft.birth_date);
-      case "height_cm": return !(Number(value) >= 120 && Number(value) <= 220);
-      case "weight_kg": return !(Number(value) >= 30 && Number(value) <= 250);
+      case "birth_date": return !validBirthDate(draft.birth_date, today);
+      case "height_cm": return !(Number(value) >= minHeight && Number(value) <= maxHeight);
+      case "weight_kg": return !(Number(value) >= minWeight && Number(value) <= maxWeight);
       case "preferred_time": return !!value && !/^([01]\d|2[0-3]):[0-5]\d$/.test(draft.preferred_time);
       case "goal_note": return !draft.goal_note.trim();
       case "setting_note": return draft.setting === "other" && !draft.setting_note.trim();
@@ -126,17 +152,17 @@ export function profileFieldError(t: InterfaceCopy, field: ProfileField): string
   }
 }
 
-// nnkienn: ánh xạ bản nháp đã kiểm tra thành request theo OpenAPI
+// nnkienn: gửi nguyên goal (gồm "other") và ghi chú để backend tự chuẩn hóa
 export function profileRequest(draft: ProfileDraft, previous?: Profile | null): HealthInput {
   return {
     ...draft,
     sex: draft.sex as HealthInput["sex"],
     height_cm: Number(draft.height_cm), weight_kg: Number(draft.weight_kg),
-    goal: draft.goal === "other" ? "stay_healthy" : draft.goal as HealthInput["goal"],
+    goal: draft.goal as HealthInput["goal"],
     activity_level: draft.activity_level as HealthInput["activity_level"],
     setting: draft.setting as HealthInput["setting"], painful_joints: draft.painful_joints as HealthInput["painful_joints"],
-    goal_note: draft.goal === "other" ? draft.goal_note.trim() : null,
-    setting_note: profileFieldVisible(draft, "setting_note") ? draft.setting_note.trim() || null : null,
+    goal_note: draft.goal_note.trim() || null,
+    setting_note: draft.setting_note.trim() || null,
     level: Number(draft.level), sessions_per_week: Number(draft.sessions_per_week),
     preferred_time: draft.preferred_time || null, timezone: previous?.timezone,
     tech_comfort: (draft.tech_comfort || null) as HealthInput["tech_comfort"],
