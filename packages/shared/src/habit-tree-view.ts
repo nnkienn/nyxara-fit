@@ -4,6 +4,17 @@ import type { InterfaceCopy } from "./copy/english";
 type HabitTree = components["schemas"]["HabitTree"];
 type Stage = HabitTree["stage"];
 type GardenMessageKey = NonNullable<components["schemas"]["WeeklySummary"]["garden_message_key"]>;
+export type GardenTimePeriod = "dawn" | "morning" | "afternoon" | "sunset" | "night";
+
+// nnkienn: xác định khung thời gian thực tế trong ngày cho bầu trời và không khí Vườn nhỏ
+export function gardenTimePeriod(now: Date = new Date()): GardenTimePeriod {
+  const hour = now.getHours();
+  if (hour >= 5 && hour < 8) return "dawn";
+  if (hour >= 8 && hour < 12) return "morning";
+  if (hour >= 12 && hour < 17) return "afternoon";
+  if (hour >= 17 && hour < 19) return "sunset";
+  return "night";
+}
 
 const fill = (text: string, values: Record<string, string>) =>
   Object.entries(values).reduce((result, [key, value]) => result.replaceAll(`{${key}}`, value), text);
@@ -43,7 +54,10 @@ export function habitTreeView(t: InterfaceCopy, locale: string, tree: HabitTree)
     path: order.map((key, index) => ({
       key, label: copy.stages[key], state: index < tree.stage_index ? "past" : index === tree.stage_index ? "now" : "next",
     })),
-    tasksLeft: tree.goals_left ? fill(copy.tasksLeft, { count: number.format(tree.goals_left) }) : copy.allDone,
+    // nnkienn: dùng số ít/số nhiều tự nhiên cho số việc còn lại của vườn nhỏ
+    tasksLeft: tree.goals_left
+      ? fill(tree.goals_left === 1 ? copy.tasksLeftOne : copy.tasksLeft, { count: number.format(tree.goals_left) })
+      : copy.allDone,
     status: tree.watered_today ? copy.wateredToday : copy.waterHint,
     artLabel: fill(copy.art, { stage, mood: copy.moods[tree.mood] }),
     nextTask: !tree.watered_today && nextItem ? fill(copy.nextTask, { task: nextItem.label.toLocaleLowerCase(locale) }) : "",

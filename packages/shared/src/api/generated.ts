@@ -5033,6 +5033,10 @@ export interface components {
             name_en?: string | null;
             /** Explanation En */
             explanation_en?: string | null;
+            /** Sets Completed */
+            sets_completed?: number;
+            /** Logged Sets */
+            logged_sets?: components["schemas"]["SetLog"][];
         };
         /** PlanPrescriptionInput */
         PlanPrescriptionInput: {

@@ -31,6 +31,7 @@ export const simple = {
   nextExercise: "Bài tiếp theo",
   done: "Về trang hôm nay",
   settings: "Cài đặt",
+  otherTasks: "Chọn việc khác",
   weekTitle: "Tuần này bạn đã tập", weekTotal: "{done} trên {planned} buổi",
   weekProgress: "Tuần này bạn đã tập {done}/{planned} buổi",
   weekReport: "Buổi tập tuần này",

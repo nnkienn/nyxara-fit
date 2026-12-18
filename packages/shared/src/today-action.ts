@@ -40,7 +40,7 @@ export function todayAction(
     rest_day: t.workout.restDay,
     ready: simple ? t.coach.simpleDashboard : t.dashboard.todayHint,
     exercise: t.dashboard.workoutInProgress,
-    rest: t.workout.rest,
+    rest: t.dashboard.workoutInProgress,
     effort: t.workout.effortTitle,
     ended: simple ? t.workout.noSets : t.workout.overviewTitles.ended,
     complete: t.workout.done,
@@ -57,6 +57,12 @@ export function todayAction(
 
 type Activity = components["schemas"]["ActivityInput"];
 type ActivityOptions = components["schemas"]["ActivityOptions"];
+
+// nnkienn: định dạng số bài tập đúng số ít/số nhiều theo ngôn ngữ đang xem
+export function formatExerciseCount(t: InterfaceCopy, number: Intl.NumberFormat, count: number): string {
+  const template = count === 1 ? t.dashboard.exerciseCountOne : t.dashboard.exerciseCount;
+  return template.replace("{count}", number.format(count));
+}
 
 // nnkienn: các lựa chọn luôn hiện trên Hôm nay ở chế độ Đơn giản
 export function simpleTodayChoices(t: InterfaceCopy, settings: string, workout?: string) {

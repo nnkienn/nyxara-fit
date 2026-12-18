@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { standard } from "../src/copy/standard.ts";
-import { habitTreeStripLine, habitTreeView } from "../src/habit-tree-view.ts";
+import { gardenTimePeriod, habitTreeStripLine, habitTreeView } from "../src/habit-tree-view.ts";
 
 import { treeArt } from "../src/habit-tree-art.ts";
 
@@ -88,4 +88,19 @@ test("nutrition strip cheers the task that just finished", () => {
   assert.equal(habitTreeStripLine(standard, "vi", before, meal), "Xong việc ghi một bữa ăn rồi, cây vui lắm nè!");
   assert.equal(habitTreeStripLine(standard, "vi", before), "Việc tiếp theo: uống nước.");
   assert.equal(habitTreeStripLine(standard, "vi", tree({ watered_today: true })), standard.habitTree.wateredToday);
+});
+
+// nnkienn: kiểm tra phân loại 5 khung giờ thực tế và ánh sáng ban đêm khác ban ngày
+test("classifies real-time garden sky periods and swaps night lighting", () => {
+  const at = hour => new Date(2026, 11, 18, hour, 15);
+  assert.equal(gardenTimePeriod(at(6)), "dawn");
+  assert.equal(gardenTimePeriod(at(9)), "morning");
+  assert.equal(gardenTimePeriod(at(14)), "afternoon");
+  assert.equal(gardenTimePeriod(at(17)), "sunset");
+  assert.equal(gardenTimePeriod(at(21)), "night");
+  assert.equal(gardenTimePeriod(at(2)), "night");
+  const props = { has_yard: false, has_bench: false, has_butterfly: false, has_breeze: false, has_sunshine: true, has_dew: false };
+  const dayArt = treeArt(1, "happy", 0, "window", props, "morning");
+  const nightArt = treeArt(1, "happy", 0, "window", props, "night");
+  assert.notDeepEqual(dayArt.background, nightArt.background);
 });

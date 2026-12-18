@@ -2,6 +2,7 @@ import type { components } from "./api/generated";
 import type { InterfaceCopy, Locale } from "./copy/english";
 import { exerciseName } from "./exercise-locale";
 import { formatPlanDate, inputWeight } from "./plan-edits";
+import { formatExerciseCount } from "./today-action";
 
 // nnkienn: đếm thời gian nghỉ từ lúc API lưu hiệp, kể cả khi mở lại màn hình
 export function formatRestTime(startedAt: string, now: number): string {
@@ -63,7 +64,7 @@ export function workoutSummary(workout: Workout, t: InterfaceCopy, locale: Local
   const message = copy.highlights[highlight.kind].replace("{name}", exerciseName(locale, highlight));
   return {
     sets: number.format(result.completed_sets),
-    exercises: t.dashboard.exerciseCount.replace("{count}", number.format(result.completed_exercises)),
+    exercises: formatExerciseCount(t, number, result.completed_exercises),
     highlight: highlight.kind === "beat_previous"
       ? `${message} ${setList(t, number, highlight.previous_sets)} → ${setList(t, number, highlight.sets)}` : message,
     garden: result.garden_change === "workout_goal_completed" ? copy.garden : "",

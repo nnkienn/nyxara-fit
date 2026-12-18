@@ -20,7 +20,7 @@ export {
 export { queuedKeys, clearLocalWorkout, sendSet, syncSets, type Pending, type SetStorage } from "./set-queue";
 export { managedQrToken, readManagedQr } from "./managed-qr";
 export {
-  activityKindIcons, activityLevelHint, simpleActivity, simpleTodayChoices, todayAction, workoutDose,
+  activityKindIcons, activityLevelHint, formatExerciseCount, simpleActivity, simpleTodayChoices, todayAction, workoutDose,
 } from "./today-action";
 export { todayBriefText } from "./today-brief";
 export { restDayArt } from "./rest-day-art";
@@ -37,7 +37,7 @@ export { fitRepMs, startFitRoutine, type FitMove } from "./fit-routine";
 export { profileWizardSteps, profileFieldLabels, profileChoices, profileDraft, profileFieldVisible, invalidProfileFields, profileFieldError, profileRequest, planReviewDetails,
   type ProfileDraft, type ProfileField } from "./coach-profile";
 export { treeApple, treeArt, treeBurst, treeCan, treeDone, treeDrops, treeViewBox, type TreeMood, type TreeShape } from "./habit-tree-art";
-export { habitTreeStripLine, habitTreeView, weeklyGardenView } from "./habit-tree-view";
+export { gardenTimePeriod, habitTreeStripLine, habitTreeView, weeklyGardenView, type GardenTimePeriod } from "./habit-tree-view";
 export { fitIcons, type FitIconName } from "./icons";
 export { reminderForm, validReminder, reminderSummary, reminderActions,
   reminderFormChanged, reminderQuickTimes,

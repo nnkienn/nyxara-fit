@@ -1,5 +1,6 @@
 // nnkienn: vườn nhỏ — hình vẽ dùng chung cho web (<svg>) và Expo (react-native-svg)
 import type { components } from "./api/generated";
+import type { GardenTimePeriod } from "./habit-tree-view";
 
 type HabitTree = components["schemas"]["HabitTree"];
 export type TreeMood = HabitTree["mood"];
@@ -136,6 +137,15 @@ const sunshine: TreeShape[] = [
   { kind: "path", d: "M28 5v7m0 32v7M5 28h7m32 0h7M12 12l5 5m22 22 5 5M12 44l5-5m22-22 5-5", fill: "none", stroke: color.pollen, width: 4 },
   circle(28, 28, 12, "#ffbf56"),
 ];
+// nnkienn: ánh đèn đom đóm ấm áp thay mặt trời gắt khi đã sang tối
+const nightLantern: TreeShape[] = [
+  circle(34, 34, 18, "#ffd97d28"),
+  circle(34, 34, 8, "#ffe599aa"),
+  circle(34, 34, 4, "#fff8dc"),
+  circle(182, 42, 3, "#ffe89e"),
+  circle(166, 26, 2, "#fff3c4"),
+  circle(56, 22, 2.2, "#ffe89e"),
+];
 const dew: TreeShape[] = [
   { kind: "path", d: "M37 193C31 203 24 209 24 216A13 13 0 0 0 50 216C50 209 43 203 37 193Z", fill: color.water },
   circle(33, 215, 3.5, "#d9f6ff"),
@@ -146,25 +156,46 @@ const breeze: TreeShape[] = [
 
 type GardenProps = components["schemas"]["GardenProps"];
 
-// nnkienn: dựng hình vườn theo đúng cảnh và đạo cụ do backend tính sẵn
+// nnkienn: dựng hình vườn theo cảnh, đạo cụ backend và ánh sáng thời gian thực trong ngày
 export function treeArt(
   stageIndex: number,
   mood: TreeMood,
   matureCount: number,
   scene: HabitTree["scene"],
   props?: GardenProps | null,
+  period?: GardenTimePeriod,
 ) {
   const background: TreeShape[] = [];
   if (scene === "window") {
-    background.push({ kind: "path", d: "M24 154V30H196V154H24M110 30v124M24 92h172", fill: "#bbe5ff55", stroke: "#ffffff99", width: 6 });
+    const glassFill = period === "night" ? "#1e326688"
+      : period === "sunset" ? "#ffb88c55"
+      : period === "dawn" ? "#ffd6e055"
+      : "#d4f1ff66";
+    const frameStroke = period === "night" ? "#f4d8b8cc"
+      : period === "sunset" ? "#fff0d6dd"
+      : "#ffffffcc";
+    const sillFill = period === "night" ? "#c98b63" : period === "sunset" ? "#e59f71" : "#f2c6a0";
+    const sillEdge = period === "night" ? "#8c573c" : "#c78b5e";
+    background.push(
+      // Kính cửa sổ kèm ánh sáng xiên nhẹ và bệ gỗ ấm để chậu cây không bị lơ lửng
+      { kind: "path", d: "M24 154V30H196V154H24Z", fill: glassFill },
+      { kind: "path", d: "M42 146L92 38h20L62 146Z", fill: period === "night" ? "#fff3c418" : "#ffffff38" },
+      { kind: "path", d: "M128 146L164 68h14L142 146Z", fill: period === "night" ? "#fff3c412" : "#ffffff26" },
+      { kind: "path", d: "M24 154V30H196V154H24M110 30v124M24 92h172", fill: "none", stroke: frameStroke, width: 6 },
+      { kind: "path", d: "M12 154h196a5 5 0 0 1 5 5v4a5 5 0 0 1-5 5H12a5 5 0 0 1-5-5v-4a5 5 0 0 1 5-5Z", fill: sillFill },
+      { kind: "path", d: "M14 166h192v3H14Z", fill: sillEdge },
+    );
   } else if (props?.has_yard) {
-    background.push({ kind: "path", d: "M1 175C1 127 219 127 219 175S1 230 1 175Z", fill: "#9be7d5" });
+    const yardFill = period === "night" ? "#2e6f67"
+      : period === "sunset" ? "#6eb89f"
+      : "#9be7d5";
+    background.push({ kind: "path", d: "M1 175C1 127 219 127 219 175S1 230 1 175Z", fill: yardFill });
   }
   background.push(...orchard(matureCount));
   if (props?.has_bench) background.push(...bench);
   if (props?.has_butterfly) background.push(...butterfly);
   if (props?.has_breeze) background.push(...breeze);
-  if (props?.has_sunshine) background.push(...sunshine);
+  if (props?.has_sunshine) background.push(...(period === "night" ? nightLantern : sunshine));
   if (props?.has_dew) background.push(...dew);
   return { background, plant: stages[stageIndex], pot: [...pot, ...faces[mood]] };
 }
