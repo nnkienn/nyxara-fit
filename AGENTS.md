@@ -116,8 +116,9 @@
 - **Thứ tự việc đã thống nhất (đợt A):**
   1. Ảnh nhận ra món ngoài kho (`other`): không khoá cả bữa, cho người dùng bấm ước tính qua `POST /meals/estimate`, nhập nhãn hoặc
      bỏ riêng món đó.
-  2. Ghi vận động tự do: loại + phút + mức Nhẹ/Vừa/Nặng, hiện phút là số chính. Chỉ hiện «kcal ước tính» khi hoạt động có mã
-     Compendium 2024 rõ và người dùng 19–59 tuổi. Không cộng calo vận động vào ngân sách ăn.
+  2. Ghi vận động tự do: loại + phút + mức Nhẹ/Vừa/Nặng, hiện phút là số chính. Tính «kcal ước tính» theo Corrected MET bằng BMR cho
+     mọi hồ sơ ≥18 tuổi và đủ 7 loại × 3 mức cường độ (gồm pickleball và Khác khi có chọn mức; để trống mức thì chỉ ghi phút). Không
+     cộng calo vận động vào ngân sách ăn.
   3. Buổi kết thúc với 0 hiệp không được tính là đã tập.
   4. «Ăn lại» ngay trên màn ghi bữa, rồi món hay ăn, nhập nhãn, mã vạch mobile.
   5. Tăng kho món: AI soạn nháp, người duyệt, `recipe_label()` tính số. 50 món trước 22/12, 100 cuối tháng 12, 200 giữa tháng 1.

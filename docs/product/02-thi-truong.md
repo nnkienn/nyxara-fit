@@ -209,7 +209,7 @@ An toàn tối thiểu và quyền riêng tư (§6) là điều kiện trước 
 |---|---|---|
 | Đối thủ chính | Codex: Kolia, the Meal (khi còn hướng gia đình) | Wao, the Meal, Macro Mate (sau khi chủ sản phẩm đổi hướng) |
 | D30 | Codex ≥20%, Claude ≥10% | ≥10%, vì ≥20% cao gấp bốn lần trung vị ngành |
-| Calo cho hoạt động tự ghi | Claude: tính MET ngay. Vòng 13/12 Codex cũng đề xuất tính ngay | Sửa 13/12 (xem §11): hiện phút là số chính. Chỉ hiện «kcal ước tính» cho hoạt động có mã Compendium 2024 rõ và người dùng 19–59 tuổi, còn lại chỉ ghi phút |
+| Calo cho hoạt động tự ghi | Claude: tính MET ngay. Vòng 13/12 Codex cũng đề xuất tính ngay | Sửa 13/12, cập nhật 16/12 (xem §11): hiện phút là số chính. Tính «kcal ước tính» theo Corrected MET bằng BMR cho mọi hồ sơ ≥18 tuổi và đủ 7 loại × 3 mức cường độ (gồm pickleball và Khác khi chọn mức); để trống cường độ thì chỉ ghi phút |
 | Đồng hồ hay MET khi cùng một buổi | Codex: đồng hồ luôn thắng | Mặc định dùng số Nyxara tính, người dùng tự chọn nguồn ưu tiên. Không cộng hai nguồn |
 | Sàng lọc sức khỏe | Chủ sản phẩm: không làm sức khỏe | Rút gọn mạnh, chỉ hỏi khi xin lộ trình. Giữ báo đau và nhận diện câu khẩn cấp |
 
@@ -236,8 +236,7 @@ Bản đầy đủ của Codex: [docs/research/2026-12-13-hoat-dong-tu-do-va-kho
 | B | iOS Expo Go đọc bước chân. GPS khi app đang mở cho đi/chạy/đạp xe | Sau beta. Android Expo Go không đọc được bước, GPS mất đoạn khi khoá màn hình |
 | C | HealthKit / Health Connect | Sau P0, cần bản build riêng |
 
-- Calo: `(MET − 1) × 3,5 × kg ÷ 200 × phút` qua `energy.py`, MET lấy từ Compendium 2024 (đi bộ 2,8/3,8/4,8 · chạy 8,5/9,3 · đạp xe
-  4,0/8,0 · nhảy 5,0 · bơi 6,0). Pickleball và hoạt động không có mã: chỉ ghi phút.
+- Calo (cập nhật 16/12): dùng Corrected MET theo BMR `(MET − 1) × (BMR ÷ 1440) × phút` qua `energy.py` cho mọi hồ sơ ≥18 tuổi để phản ánh đủ giới tính, tuổi, chiều cao và cân nặng. Bảng MET đủ 7 loại × 3 mức Nhẹ/Vừa/Nặng (đi bộ 2,8/3,8/4,8 · chạy 6,0/8,5/9,3 · đạp xe 4,0/8,0/10,0 · nhảy 3,0/5,0/7,3 · bơi 6,0/8,0/9,8 · pickleball 4,0/5,5/7,0 · khác 3,0/4,8/7,0 khi chọn cường độ; để trống cường độ ở pickleball/khác thì chỉ ghi phút).
 - Hoạt động tự do có trần riêng 120 phút tính calo/buổi, không áp trần 20 phút/bài. Không cộng calo vận động vào ngân sách ăn. Không
   thưởng theo số calo tự khai. Backend chặn buổi trùng giờ.
 - Sửa cùng đợt: buổi kết thúc với 0 hiệp vẫn bị tính là đã tập.
