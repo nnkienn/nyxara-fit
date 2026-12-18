@@ -33,6 +33,8 @@ from app.presentation.api.auth_dependencies import (
     Auth,
     CurrentActor,
     is_mobile,
+    localize_device_name,
+    request_locale,
     set_auth_cookie,
 )
 
@@ -277,19 +279,30 @@ async def logout(response: Response, service: Auth, actor: CurrentActor) -> None
 
 
 # nnkienn: cho chính chủ xem các phiên của tài khoản
+# nnkienn: trả danh sách phiên đang hoạt động kèm tên thiết bị đúng ngôn ngữ đang xem
 @router.get("/sessions")
 async def list_sessions(
-    response: Response, service: Auth, actor: CurrentActor
+    request: Request, response: Response, service: Auth, actor: CurrentActor
 ) -> list[SessionDetails]:
     response.headers["Cache-Control"] = "no-store"
-    return await service.sessions(actor)
+    locale = request_locale(request)
+    return [
+        replace(item, device_name=localize_device_name(item.device_name, locale))
+        for item in await service.sessions(actor)
+    ]
 
 
-# nnkienn: chỉ expose nhật ký của tài khoản trong phiên hiện tại
+# nnkienn: chỉ expose nhật ký của tài khoản trong phiên hiện tại, đổi nhãn thiết bị theo ngôn ngữ
 @router.get("/events")
-async def list_events(response: Response, service: Auth, actor: CurrentActor) -> list[AuthEvent]:
+async def list_events(
+    request: Request, response: Response, service: Auth, actor: CurrentActor
+) -> list[AuthEvent]:
     response.headers["Cache-Control"] = "no-store"
-    return await service.events(actor)
+    locale = request_locale(request)
+    return [
+        replace(item, device_name=localize_device_name(item.device_name, locale))
+        for item in await service.events(actor)
+    ]
 
 
 # nnkienn: báo các phương thức có thể dùng khi người dùng cần xác thực lại theo kênh hiện tại

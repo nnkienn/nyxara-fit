@@ -1,8 +1,9 @@
 import logging
+import re
 import secrets
 from collections.abc import AsyncIterator
 from ipaddress import ip_address, ip_network
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 from fastapi import BackgroundTasks, Depends, Request, Response
@@ -33,6 +34,18 @@ def is_mobile(request: Request) -> bool:
     return not has_auth_cookies(request) and request.headers.get("X-Client") == "mobile"
 
 
+# nnkienn: xác định ngôn ngữ phản hồi từ tiêu đề Accept-Language của trình duyệt/ứng dụng
+def request_locale(request: Request) -> Literal["vi", "en"]:
+    header = request.headers.get("accept-language", "")
+    for part in header.split(","):
+        tag = part.split(";", 1)[0].strip().lower()
+        if tag.startswith("en"):
+            return "en"
+        if tag.startswith("vi"):
+            return "vi"
+    return "vi"
+
+
 # nnkienn: dùng địa chỉ đã qua kiểm proxy của Uvicorn, chỉ lưu tiền tố cho nhật ký
 def auth_client(request: Request) -> AuthClient:
     ip = request.client.host if request.client else "unknown"
@@ -47,12 +60,16 @@ def auth_client(request: Request) -> AuthClient:
         device_id = UUID(marker) if marker else uuid4()
     except ValueError:
         device_id = uuid4()
-    label = device_label(request.headers.get("user-agent", ""), mobile=mobile)
+    label = device_label(
+        request.headers.get("user-agent", ""),
+        mobile=mobile,
+        locale=request_locale(request),
+    )
     return AuthClient(ip, prefix, label, device_id)
 
 
-# nnkienn: gọi đúng trình duyệt và hệ điều hành, Android được xét trước Linux vì chuỗi UA có cả hai
-def device_label(agent: str, *, mobile: bool) -> str:
+# nnkienn: gọi đúng trình duyệt và hệ điều hành theo ngôn ngữ đang xem, Android xét trước Linux
+def device_label(agent: str, *, mobile: bool, locale: Literal["vi", "en"] = "vi") -> str:
     lowered = agent.lower()
     browser = ""
     browsers = (
@@ -72,11 +89,28 @@ def device_label(agent: str, *, mobile: bool) -> str:
             platform = name
             break
     if browser and platform:
-        return f"{browser} trên {platform}"
+        connector = "on" if locale == "en" else "trên"
+        return f"{browser} {connector} {platform}"
     if browser:
         return browser
-    kind = "Ứng dụng" if mobile else "Trình duyệt"
+    if locale == "en":
+        kind = "App" if mobile else "Browser"
+    else:
+        kind = "Ứng dụng" if mobile else "Trình duyệt"
     return f"{kind} · {platform}" if platform else kind
+
+
+# nnkienn: chuyển nhãn thiết bị đã lưu sang đúng ngôn ngữ đang hiển thị trên màn Bảo mật
+def localize_device_name(name: str | None, locale: Literal["vi", "en"]) -> str | None:
+    if not name:
+        return name
+    if locale == "en":
+        localized = re.sub(r"^([A-Za-z]+) trên (.+)$", r"\1 on \2", name)
+        localized = re.sub(r"^Ứng dụng(\b| · )", r"App\1", localized)
+        return re.sub(r"^Trình duyệt(\b| · )", r"Browser\1", localized)
+    localized = re.sub(r"^([A-Za-z]+) on (.+)$", r"\1 trên \2", name)
+    localized = re.sub(r"^App(\b| · )", r"Ứng dụng\1", localized)
+    return re.sub(r"^Browser(\b| · )", r"Trình duyệt\1", localized)
 
 
 # nnkienn: mọi request web ghi dữ liệu cần cookie và header CSRF giống nhau

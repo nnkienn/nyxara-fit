@@ -4,7 +4,12 @@ from fastapi import FastAPI, Request
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from app.domain.errors import DomainError, EmailVerificationRequired, Forbidden, RateLimited
-from app.presentation.api.auth_dependencies import auth_client, device_label
+from app.presentation.api.auth_dependencies import (
+    auth_client,
+    device_label,
+    localize_device_name,
+    request_locale,
+)
 from app.presentation.api.main import handle_domain_error
 
 
@@ -53,6 +58,21 @@ async def test_auth_client_uses_only_trusted_forwarded_ip(peer, expected, prefix
 ])
 def test_device_label_names_browser_and_platform(agent, mobile, expected):
     assert device_label(agent, mobile=mobile) == expected
+
+
+# nnkienn: kiểm tra nhãn thiết bị và chuyển đổi ngôn ngữ theo Accept-Language
+def test_device_label_and_localize_respect_locale():
+    ua = "Mozilla/5.0 (X11; Linux x86_64) Chrome/120.0.0.0 Safari/537.36"
+    assert device_label(ua, mobile=False, locale="en") == "Chrome on Linux"
+    assert device_label("", mobile=True, locale="en") == "App"
+    assert localize_device_name("Chrome trên Linux", "en") == "Chrome on Linux"
+    assert localize_device_name("Chrome on Linux", "vi") == "Chrome trên Linux"
+    assert localize_device_name("Ứng dụng · iPhone", "en") == "App · iPhone"
+    assert localize_device_name("Trình duyệt · Linux", "en") == "Browser · Linux"
+    req_en = Request({"type": "http", "headers": [(b"accept-language", b"en-US,en;q=0.9")]})
+    req_vi = Request({"type": "http", "headers": [(b"accept-language", b"vi-VN,vi;q=0.9")]})
+    assert request_locale(req_en) == "en"
+    assert request_locale(req_vi) == "vi"
 
 
 # nnkienn: lớp lỗi mới kế thừa mã và header của lớp gần nhất đã khai báo
