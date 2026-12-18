@@ -1,11 +1,11 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from urllib.parse import urljoin
 
 from app.application.tracking.logs import TrackingService
 from app.domain.auth.accounts import Actor
 from app.domain.errors import Forbidden
-from app.domain.habit_tree import StoryKey
+from app.domain.habit_tree import GardenProps, Scene, StoryKey
 
 
 # nnkienn: giới hạn dữ liệu có thể đưa lên thẻ tuần
@@ -20,6 +20,8 @@ class WeeklyCard:
     mature_tree_count: int
     story_key: StoryKey
     homepage_url: str
+    scene: Scene = "window"
+    props: GardenProps = field(default_factory=GardenProps)
 
 
 # nnkienn: dùng tổng kết của phiên hiện tại, bỏ bước gọi AI viết lời nhắn
@@ -41,4 +43,6 @@ async def weekly_card(
         workout_streak_weeks=summary.workout_streak_weeks,
         days_in_target=summary.nutrition.days_in_target,
         homepage_url=urljoin(web_url, "/"),
+        scene=garden.scene,
+        props=garden.props,
     )

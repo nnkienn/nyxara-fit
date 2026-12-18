@@ -1,5 +1,5 @@
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from typing import Literal
@@ -10,6 +10,7 @@ from app.domain.tracking import (
     ACTIVE_MINUTES,
     ActivityEntry,
     ActivityKind,
+    ActivityOptions,
     FreeActivity,
     Intensity,
     active_day_progress,
@@ -20,18 +21,30 @@ MAX_EXERCISE_SECONDS = Decimal(20 * 60)
 MAX_WORKOUT_SECONDS = Decimal(120 * 60)
 
 
-# nnkienn: Adult Compendium 2024, chỉ các mức có mô tả tương ứng trên form
+# nnkienn: Adult Compendium 2024 và chuẩn cường độ CDC/ACSM cho đủ 7 loại × 3 mức
 # https://pacompendium.com/wp-content/uploads/2024/01/2024-adult-compendium_1_2024.pdf
 ACTIVITY_MET: dict[tuple[ActivityKind, Intensity], float] = {
-    ("walking", "light"): 2.8,       # 17152 đi chậm
-    ("walking", "moderate"): 3.8,    # 17190 đi vừa
-    ("walking", "vigorous"): 4.8,    # 17200 đi nhanh
-    ("running", "moderate"): 8.5,    # 12030 chạy 8–8,4 km/h
-    ("running", "vigorous"): 9.3,    # 12050 chạy 9,7–10,1 km/h
-    ("cycling", "light"): 4.0,       # 01010 đạp xe thư giãn dưới 16 km/h
-    ("cycling", "moderate"): 8.0,    # 01030 đạp xe 19–22 km/h
-    ("dancing", "moderate"): 5.0,    # 03010 tập nhảy hiện đại
-    ("swimming", "light"): 6.0,      # 18310 bơi thư giãn
+    ("walking", "light"): 2.8,        # 17152 đi chậm
+    ("walking", "moderate"): 3.8,     # 17190 đi vừa
+    ("walking", "vigorous"): 4.8,     # 17200 đi nhanh
+    ("running", "light"): 6.0,        # 12010 chạy chậm / chạy xen đi bộ
+    ("running", "moderate"): 8.5,     # 12030 chạy 8–8,4 km/h
+    ("running", "vigorous"): 9.3,     # 12050 chạy 9,7–10,1 km/h
+    ("cycling", "light"): 4.0,        # 01010 đạp xe thư giãn dưới 16 km/h
+    ("cycling", "moderate"): 8.0,     # 01030 đạp xe 19–22 km/h
+    ("cycling", "vigorous"): 10.0,    # 01040 đạp xe nhanh 22–25,5 km/h hoặc leo dốc
+    ("dancing", "light"): 3.0,        # 03040 nhảy chậm, thư giãn
+    ("dancing", "moderate"): 5.0,     # 03010 tập nhảy hiện đại
+    ("dancing", "vigorous"): 7.3,     # 03015 nhảy cường độ cao
+    ("swimming", "light"): 6.0,       # 18310 bơi thư giãn
+    ("swimming", "moderate"): 8.0,    # 18240 bơi đều nhịp nhiều vòng
+    ("swimming", "vigorous"): 9.8,    # 18230 bơi nhanh liên tục
+    ("pickleball", "light"): 4.0,     # đánh giao lưu nhẹ nhàng
+    ("pickleball", "moderate"): 5.5,  # đánh đều tay (tham chiếu Older Adult Compendium 5,3)
+    ("pickleball", "vigorous"): 7.0,  # đánh căng, di chuyển liên tục
+    ("other", "light"): 3.0,          # ngưỡng nhẹ chung theo cường độ tự khai
+    ("other", "moderate"): 4.8,       # ngưỡng vừa chung theo cường độ tự khai
+    ("other", "vigorous"): 7.0,       # ngưỡng nặng chung theo cường độ tự khai
 }
 
 
@@ -53,15 +66,28 @@ def energy_expenditure(
     return int(round_half_up(calories))
 
 
-# nnkienn: vận động ngoài lộ trình chỉ áp trần 120 phút cho từng lần ghi
-def activity_kcal(activity: FreeActivity, age: int, weight_kg: float | None) -> int | None:
-    if not 19 <= age <= 59 or not weight_kg or activity.intensity is None:
+# nnkienn: 1 MET cá nhân hóa theo BMR (giới tính, tuổi, chiều cao, cân nặng), trừ 1 MET nền
+def _body_net_energy(body: BodyProfile, met: float, seconds: Decimal) -> Decimal:
+    bmr = basal_metabolic_rate(body)
+    if bmr <= 0:
+        return Decimal(0)
+    return (Decimal(str(met)) - 1) * bmr * seconds / Decimal(86_400)
+
+
+# nnkienn: vận động ngoài lộ trình dùng Corrected MET theo BMR, áp trần 120 phút mỗi lần ghi
+def activity_kcal(activity: FreeActivity, body: BodyProfile) -> int | None:
+    if (
+        body.age < 18
+        or body.weight_kg <= 0
+        or body.height_cm <= 0
+        or activity.intensity is None
+    ):
         return None
     met = ACTIVITY_MET.get((activity.kind, activity.intensity))
     if met is None:
         return None
     seconds = min(Decimal(activity.minutes * 60), MAX_WORKOUT_SECONDS)
-    return int(round_half_up(_net_energy(weight_kg, [(met, seconds)])))
+    return int(round_half_up(_body_net_energy(body, met, seconds)))
 
 
 # nnkienn: dùng cùng thời lượng và trần MET cho thẻ vận động và tổng tiêu hao
@@ -92,6 +118,11 @@ class ActivityDay:
     progress: float
     goal_minutes: int
     entries: list[ActivityEntry]
+    goal_reached: bool = False
+    options: ActivityOptions = field(default_factory=ActivityOptions)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "goal_reached", self.progress >= 1.0)
 
 
 # nnkienn: phút ngoài lịch và thời gian tập thực tế không gồm khoảng nghỉ
@@ -122,7 +153,7 @@ def workout_energy(
 ) -> tuple[int, bool]:
     finished = [workout for workout in workouts if workout.phase() == "complete"]
     effort = _workout_effort(finished, met)
-    extra = sum(activity_kcal(item, body.age, body.weight_kg) or 0 for item in activities)
+    extra = sum(activity_kcal(item, body) or 0 for item in activities)
     return energy_expenditure(body, effort) + extra, bool(finished)
 
 

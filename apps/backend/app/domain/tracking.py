@@ -48,6 +48,14 @@ class WaterEntry:
     created_at: datetime
 
 
+# nnkienn: trạng thái hiển thị từng ly nước do backend tính sẵn
+@dataclass(frozen=True)
+class WaterGlass:
+    amount_ml: int
+    fill: float
+    is_next: bool
+
+
 # nnkienn: tổng cả ngày độc lập với trang nhật ký được trả về
 @dataclass(frozen=True)
 class WaterDay:
@@ -59,17 +67,47 @@ class WaterDay:
     glass_ml: int
     remaining_ml: int
     glasses_ml: tuple[int, ...]
+    goal_reached: bool = False
+    presets_ml: tuple[int, ...] = ()
+    glasses: tuple[WaterGlass, ...] = ()
+    min_amount_ml: int = 1
+    max_amount_ml: int = MAX_WATER_ENTRY_ML
 
-    # nnkienn: trả lượng đã ghi của từng ly và lượng còn lại cùng tổng ngày
+    # nnkienn: trả lượng đã ghi của từng ly, mức thêm nhanh và trạng thái đạt mục tiêu
     @classmethod
     def from_logs(
         cls, day: date, total_ml: int, total: int, entries: tuple[WaterEntry, ...]
     ) -> "WaterDay":
+        remaining = max(0, WATER_TRACKING_GOAL_ML - total_ml)
+        glasses_ml = tuple(
+            min(WATER_GLASS_ML, max(0, total_ml - start))
+            for start in range(0, WATER_TRACKING_GOAL_ML, WATER_GLASS_ML)
+        )
+        next_index = next(
+            (i for i, ml in enumerate(glasses_ml) if ml < WATER_GLASS_ML), -1,
+        )
+        glasses = tuple(
+            WaterGlass(
+                ml,
+                min(1.0, ml / WATER_GLASS_ML) if WATER_GLASS_ML > 0 else 0.0,
+                i == next_index,
+            )
+            for i, ml in enumerate(glasses_ml)
+        )
+        raw_presets = (
+            max(50, int(round_half_up(WATER_GLASS_ML / 2))),
+            WATER_GLASS_ML,
+            min(MAX_WATER_ENTRY_ML, WATER_GLASS_ML * 2),
+        )
+        presets = tuple(dict.fromkeys(
+            value for value in raw_presets if 1 <= value <= MAX_WATER_ENTRY_ML
+        ))
         return cls(
             day, total_ml, total, entries, WATER_TRACKING_GOAL_ML, WATER_GLASS_ML,
-            max(0, WATER_TRACKING_GOAL_ML - total_ml),
-            tuple(min(WATER_GLASS_ML, max(0, total_ml - start))
-                  for start in range(0, WATER_TRACKING_GOAL_ML, WATER_GLASS_ML)),
+            remaining, glasses_ml,
+            goal_reached=remaining == 0,
+            presets_ml=presets,
+            glasses=glasses,
         )
 
 
@@ -100,6 +138,7 @@ class ReportDay:
     weight_kg: float | None
     pain_reports: int | None = 0
     partial_workouts: int = 0
+    activities: tuple[ActivityEntry, ...] = ()
 
     # nnkienn: một ngày được tính một lần kể cả khi có cả hai loại vận động
     @property
@@ -134,6 +173,54 @@ class ReportWindow:
     totals: ReportTotals
 
 
+# nnkienn: thông số chuẩn cho loại vận động để FE không tự hardcode luật miễn cường độ
+@dataclass(frozen=True)
+class ActivityKindSpec:
+    kind: ActivityKind
+    intensity_required: bool
+    requires_name: bool
+
+
+ACTIVITY_CATALOG: tuple[ActivityKindSpec, ...] = (
+    ActivityKindSpec("walking", True, False),
+    ActivityKindSpec("running", True, False),
+    ActivityKindSpec("cycling", True, False),
+    ActivityKindSpec("dancing", True, False),
+    ActivityKindSpec("swimming", True, False),
+    ActivityKindSpec("pickleball", False, False),
+    ActivityKindSpec("other", False, True),
+)
+ACTIVITY_INTENSITY_ORDER: tuple[Intensity, ...] = ("light", "moderate", "vigorous")
+ACTIVITY_MINUTE_PRESETS: tuple[int, ...] = (10, 20, 30, 45, 60)
+
+
+# nnkienn: siêu dữ liệu ghi vận động tự do do backend cấp
+@dataclass(frozen=True)
+class ActivityOptions:
+    kinds: tuple[ActivityKindSpec, ...] = ACTIVITY_CATALOG
+    intensities: tuple[Intensity, ...] = ACTIVITY_INTENSITY_ORDER
+    minute_presets: tuple[int, ...] = ACTIVITY_MINUTE_PRESETS
+    min_minutes: int = 1
+    max_minutes: int = MAX_ACTIVITY_MINUTES
+    max_name_length: int = 60
+
+
+# nnkienn: trạng thái từng ngày cho dải 7 ngày trên Nhật ký
+@dataclass(frozen=True)
+class JournalDayStatus:
+    day: date
+    has_logs: bool
+    has_meals: bool
+    has_water: bool
+
+
+# nnkienn: danh sách ngày đã ghi trong khoảng yêu cầu
+@dataclass(frozen=True)
+class JournalDaysResponse:
+    today: date
+    days: tuple[JournalDayStatus, ...]
+
+
 # nnkienn: hợp đồng dùng chung cho báo cáo ngày, tuần và tháng
 @dataclass(frozen=True)
 class ActivityReport:
@@ -147,6 +234,16 @@ class ActivityReport:
     goal_minutes: int
     today: date
     weekly_recap_day: date | None
+    planned_workouts: int = 0
+    active_days_goal: int = 7
+    is_empty: bool = False
+    has_activity: bool = False
+    has_pain: bool = False
+    next_day: date | None = None
+    can_go_next: bool = False
+    day_nutrition_status: Literal[
+        "unlogged", "within_target", "outside_target", "possibly_underlogged", "unsafe_goal",
+    ] | None = None
 
 
 # nnkienn: tuần bắt đầu thứ Hai, tháng bám theo lịch địa phương

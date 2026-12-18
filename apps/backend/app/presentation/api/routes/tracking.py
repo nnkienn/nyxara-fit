@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from functools import partial
@@ -15,19 +16,23 @@ from app.application.tracking.weekly_summary import WeeklySummary
 from app.domain.habit_tree import HabitTree
 from app.domain.nutrition.calories import CalorieReview, WeighIn, WeightTrend
 from app.domain.nutrition.energy import ActivityDay
+from app.domain.nutrition.meals import DailyMeals, MealsWithoutTarget
 from app.domain.tracking import (
     MAX_ACTIVITY_MINUTES,
     MAX_WATER_ENTRY_ML,
     ActivityEntry,
     ActivityKind,
+    ActivityOptions,
     ActivityReport,
     Intensity,
+    JournalDaysResponse,
     Period,
     WaterDay,
     WaterEntry,
 )
+from app.domain.training.workout import TodayWorkout
 from app.presentation.api.auth_dependencies import Auth, CurrentActor
-from app.presentation.api.dependencies import Tracking
+from app.presentation.api.dependencies import Meals, TodayWorkouts, Tracking
 from app.presentation.api.photo_upload import PHOTO_REQUEST, local_vision, read_photo_upload
 
 router = APIRouter()
@@ -72,6 +77,14 @@ async def list_activities(
 ) -> list[ActivityEntry]:
     response.headers["Cache-Control"] = "no-store"
     return await service.activities(actor, day, through)
+
+
+# nnkienn: trả siêu dữ liệu loại vận động, cường độ và giới hạn phút từ backend
+@router.get("/activity-logs/options", tags=["Vận động"], operation_id="getActivityOptions")
+async def activity_options(actor: CurrentActor, response: Response) -> ActivityOptions:
+    _ = actor
+    response.headers["Cache-Control"] = "no-store"
+    return ActivityOptions()
 
 
 # nnkienn: thẻ vận động trong ngày của hồ sơ đăng nhập
@@ -144,17 +157,29 @@ async def get_water_log(
     return await service.water(actor, entry_id)
 
 
+# nnkienn: trả bản ghi vừa lưu kèm tổng ngày và cờ vừa chạm mốc để FE không gọi thêm lượt đọc
+@dataclass(frozen=True)
+class WaterSaveResponse(WaterEntry):
+    day_summary: WaterDay | None = None
+    goal_just_reached: bool = False
+
+
 # nnkienn: ghi hoặc sửa lần uống, gửi lại cùng UUID không cộng trùng
 @router.put("/water-logs/{entry_id}", tags=["Nhật ký nước uống"], operation_id="putWaterLog",
-            responses={201: {"model": WaterEntry, "description": "Đã tạo lần ghi nước."}})
+            responses={201: {"model": WaterSaveResponse, "description": "Đã tạo lần ghi nước."}})
 async def put_water_log(
     entry_id: UUID, payload: WaterInput, actor: CurrentActor, service: Tracking, response: Response,
-) -> WaterEntry:
-    entry, created = await service.save_water(actor, entry_id, payload.day, payload.amount_ml)
+) -> WaterSaveResponse:
+    entry, created, summary, just_reached = await service.save_water_with_summary(
+        actor, entry_id, payload.day, payload.amount_ml,
+    )
     response.headers["Cache-Control"] = "no-store"
     if created:
         response.status_code = 201
-    return entry
+    return WaterSaveResponse(
+        entry.id, entry.day, entry.amount_ml, entry.created_at,
+        day_summary=summary, goal_just_reached=just_reached,
+    )
 
 
 # nnkienn: bỏ lần ghi để tổng ngày và báo cáo đọc được ngay số mới
@@ -233,10 +258,23 @@ async def delete_weight_log(day: date, actor: CurrentActor, service: Tracking) -
 @router.get("/profiles/{profile_id}/reports", tags=["Báo cáo"], operation_id="getActivityReport")
 async def get_activity_report(
     profile_id: UUID, actor: CurrentActor, service: Tracking, response: Response,
-    period: Period = "week", day: date | None = None,
+    period: Period = "week", day: date | None = None, include_activities: bool = False,
 ) -> ActivityReport:
     response.headers["Cache-Control"] = "no-store"
-    return await service.report(actor, profile_id, period, day)
+    return await service.report(
+        actor, profile_id, period, day, include_activities=include_activities,
+    )
+
+
+# nnkienn: danh sách ngày có bữa ăn hoặc nước uống cho dải ngày Nhật ký trong một request
+@router.get("/profiles/{profile_id}/journal-days", tags=["Báo cáo"],
+            operation_id="listJournalDays")
+async def list_journal_days(
+    profile_id: UUID, start_day: date, end_day: date,
+    actor: CurrentActor, service: Tracking, response: Response,
+) -> JournalDaysResponse:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.journal_days(actor, profile_id, start_day, end_day)
 
 
 # nnkienn: trả kết quả xét calo mới nhất của chính người đăng nhập
@@ -283,8 +321,44 @@ async def get_habit_tree(actor: CurrentActor, service: Tracking, response: Respo
     return await service.habit_tree(actor)
 
 
+# nnkienn: gói tổng hợp toàn màn Hôm nay trong một request thay cho 6–8 lượt gọi rời trên FE
+class HomeSnapshot(BaseModel):
+    day: date
+    workout: TodayWorkout
+    meals: DailyMeals | MealsWithoutTarget
+    water: WaterDay
+    brief: TodayBrief
+    habit_tree: HabitTree
+    week_report: ActivityReport
+
+
+# nnkienn: trả toàn bộ dữ liệu màn Hôm nay của chính người đăng nhập trong một điểm cuối
+@router.get("/profiles/me/home", tags=["Báo cáo"], operation_id="getHomeSnapshot")
+async def get_home_snapshot(
+    actor: CurrentActor, tracking: Tracking, workouts: TodayWorkouts, meals: Meals,
+    response: Response, preview: bool = True,
+) -> HomeSnapshot:
+    response.headers["Cache-Control"] = "no-store"
+    workout = await workouts.today_workout(actor, preview=preview, mark_active=True)
+    meal_day = await meals.today(actor, limit=1, offset=0)
+    water = await tracking.water_day(actor, None, limit=1, offset=0)
+    brief = await tracking.today_brief(actor)
+    tree = await tracking.habit_tree(actor)
+    week_report = await tracking.report(actor, actor.profile_id, "week", None)
+    return HomeSnapshot(
+        day=brief.day,
+        workout=workout,
+        meals=meal_day,
+        water=water,
+        brief=brief,
+        habit_tree=tree,
+        week_report=week_report,
+    )
+
+
 # nnkienn: cây thói quen — tưới cây hôm nay, gửi lại trong ngày không cộng thêm
 @router.post("/habit-tree/water", tags=["Cây thói quen"], operation_id="waterHabitTree")
 async def water_habit_tree(actor: CurrentActor, service: Tracking, response: Response) -> HabitTree:
     response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Reminders-Refresh"] = "1"
     return await service.water_tree(actor)

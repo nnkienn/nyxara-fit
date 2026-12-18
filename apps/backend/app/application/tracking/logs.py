@@ -61,6 +61,8 @@ from app.domain.tracking import (
     EventKind,
     FreeActivity,
     Intensity,
+    JournalDaysResponse,
+    JournalDayStatus,
     NutritionTotals,
     Period,
     ProductMetrics,
@@ -127,7 +129,7 @@ class TrackingService:
     @staticmethod
     def _activity_entry(activity: FreeActivity, body: BodyProfile) -> ActivityEntry:
         return ActivityEntry(
-            **asdict(activity), estimated_kcal=activity_kcal(activity, body.age, body.weight_kg),
+            **asdict(activity), estimated_kcal=activity_kcal(activity, body),
         )
 
     # nnkienn: tổng và các lần ghi trong cùng ngày địa phương của chính chủ
@@ -206,6 +208,20 @@ class TrackingService:
                     if current != expected:
                         raise HealthConflict("Lần uống nước đã thay đổi.")
             return await self.store.save_water(actor.profile_id, entry_id, day, amount_ml, now)
+
+    # nnkienn: ghi nước và trả luôn tổng ngày cùng cờ vừa chạm mốc mục tiêu trong một lượt
+    async def save_water_with_summary(
+        self, actor: Actor, entry_id: UUID, day: date, amount_ml: int,
+    ) -> tuple[WaterEntry, bool, WaterDay, bool]:
+        async with self._profile(actor, "write_water", actor.profile_id) as (profile, now):
+            tracking_day(day, now.astimezone(ZoneInfo(profile.timezone)).date())
+            before = await self.store.water_day(actor.profile_id, day, 1, 0)
+            entry, created = await self.store.save_water(
+                actor.profile_id, entry_id, day, amount_ml, now,
+            )
+            after = await self.store.water_day(actor.profile_id, day, 20, 0)
+            just_reached = not before.goal_reached and after.goal_reached
+            return entry, created, after, just_reached
 
     # nnkienn: đọc chi tiết lần ghi theo phiên chính chủ
     async def water(self, actor: Actor, entry_id: UUID) -> WaterEntry:
@@ -322,21 +338,55 @@ class TrackingService:
             )
             return personal_records(workouts).get(exercise_id)
 
+    # nnkienn: trả danh sách ngày có nhật ký bữa ăn hoặc nước cho dải ngày trên Nhật ký
+    async def journal_days(
+        self, actor: Actor, profile_id: UUID, start_day: date, end_day: date,
+    ) -> JournalDaysResponse:
+        async with self._profile(actor, "read_report", profile_id) as (profile, now):
+            today = now.astimezone(ZoneInfo(profile.timezone)).date()
+            if end_day < start_day or (end_day - start_day).days > 31:
+                raise InvalidTrackingDate("Khoảng ngày không hợp lệ (tối đa 31 ngày).")
+            bounded_end = min(end_day, today)
+            points = (
+                await self.store.report_days(
+                    profile_id, start_day, bounded_end,
+                    include_nutrition=(profile_id == actor.profile_id), workouts={},
+                )
+                if start_day <= bounded_end else ()
+            )
+            by_day = {point.day: point for point in points}
+            days = []
+            cursor = start_day
+            while cursor <= end_day:
+                point = by_day.get(cursor)
+                nutrition = point.nutrition if point else None
+                has_meals = bool(nutrition and nutrition.confirmed_meals > 0)
+                has_water = bool(nutrition and nutrition.water_entries > 0)
+                days.append(JournalDayStatus(
+                    cursor, has_meals or has_water, has_meals, has_water,
+                ))
+                cursor += timedelta(days=1)
+            return JournalDaysResponse(today, tuple(days))
+
     # nnkienn: tổng hợp cùng số ngày đã qua của kỳ trước khi kỳ hiện tại còn dở
     async def report(
         self, actor: Actor, profile_id: UUID, period: Period, anchor: date | None,
+        *, include_activities: bool = False,
     ) -> ActivityReport:
         async with self._profile(actor, "read_report", profile_id) as (profile, now):
             report, _ = await self._report_locked(
                 profile_id, period, anchor, profile.timezone, now,
                 include_nutrition=profile_id == actor.profile_id,
+                include_activities=include_activities,
+                profile=profile,
             )
             return report
 
     # nnkienn: đọc cùng dữ liệu báo cáo khi gọi từ tổng kết tuần
     async def _report_locked(
         self, profile_id: UUID, period: Period, anchor: date | None, timezone: str,
-        now: datetime, *, include_nutrition: bool,
+        now: datetime, *, include_nutrition: bool, include_activities: bool = False,
+        profile: HealthProfile | None = None,
     ) -> tuple[ActivityReport, dict[date, list[Workout]]]:
         today = now.astimezone(ZoneInfo(timezone)).date()
         start, end = period_bounds(tracking_day(anchor, today), period)
@@ -354,8 +404,27 @@ class TrackingService:
             profile_id, previous_start, through, include_nutrition, history,
         )
         current = tuple(point for point in points if point.day >= start)
+        if include_activities and profile is not None:
+            raw_activities = await self.store.activities_between(profile_id, start, through)
+            enriched = []
+            for point in current:
+                items = raw_activities.get(point.day, ())
+                if items:
+                    body = await self._activity_body(profile_id, profile, point.day)
+                    entries = tuple(self._activity_entry(item, body) for item in items)
+                    enriched.append(replace(point, activities=entries))
+                else:
+                    enriched.append(point)
+            current = tuple(enriched)
         previous = tuple(point for point in points if point.day <= previous_through)
         records = personal_records(history) if period == "week" else {}
+        if records:
+            names_en = {entry.exercise.id: entry.exercise.name_en
+                        for entry in await self.health.catalog()}
+            records = {
+                key: replace(rec, name_en=rec.name_en or names_en.get(rec.exercise_id))
+                for key, rec in records.items()
+            }
         # nnkienn: dùng đủ tuần trước cho thẻ thứ Hai, giữ nguyên kỳ đối chiếu từng ngày
         recap = period == "week" and include_nutrition and today == start and any(
             point.day < start and (
@@ -366,13 +435,58 @@ class TrackingService:
                 ))
             ) for point in points
         )
+        current_totals = summarize(current)
+        planned_workouts = profile.sessions_per_week if profile else 0
+        if period == "week":
+            _, _, _, active_plan = await active_plan_locked(self.health, profile_id)
+            if active_plan and active_plan.week_start == start:
+                planned_workouts = len(active_plan.sessions)
+        has_activity = bool(
+            current_totals.completed_workouts or current_totals.completed_sets
+            or current_totals.activity_minutes
+        )
+        has_pain = bool(current_totals.days_with_pain or (current_totals.pain_reports or 0))
+        has_meals = bool(current_totals.nutrition and current_totals.nutrition.confirmed_meals)
+        has_water = bool(current_totals.nutrition and current_totals.nutrition.water_entries)
+        is_empty = not (
+            has_activity or has_meals or has_water or current_totals.weigh_ins or has_pain
+        )
+        can_go_next = end < today
+        day_status = None
+        if period == "day" and include_nutrition and current:
+            point = current[0]
+            if point.nutrition is None or point.nutrition.confirmed_meals == 0:
+                day_status = "unlogged"
+            else:
+                saved = await self.health.health_profile(profile_id)
+                if saved is not None:
+                    targets, body = await effective_nutrition(
+                        self.health, profile_id, saved[0], saved[1], point.day,
+                    )
+                    acts = await self.store.activities_between(profile_id, point.day, point.day)
+                    expended, _ = workout_energy(
+                        body, history.get(point.day, ()), self.exercise_met,
+                        acts.get(point.day, ()),
+                    )
+                    day_status = nutrition_day(
+                        point.day, targets.calories if targets else None,
+                        point.nutrition.consumed_calories, expended, today=today,
+                    ).status
         return ActivityReport(
             profile_id, timezone, period,
-            ReportWindow(start, end, through, summarize(current)),
+            ReportWindow(start, end, through, current_totals),
             ReportWindow(previous_start, previous_end, previous_through, summarize(previous)),
             current, tuple(record for record in records.values() if record.day >= start),
             goal_minutes=ACTIVE_MINUTES, today=today,
             weekly_recap_day=previous_end if recap else None,
+            planned_workouts=planned_workouts,
+            active_days_goal=7,
+            is_empty=is_empty,
+            has_activity=has_activity,
+            has_pain=has_pain,
+            next_day=(end + timedelta(days=1)) if can_go_next else None,
+            can_go_next=can_go_next,
+            day_nutrition_status=day_status,
         ), history
 
     # nnkienn: không đưa mục tiêu riêng của người tập vào báo cáo của người quản lý
@@ -414,6 +528,7 @@ class TrackingService:
             now = datetime.now(UTC)
             report, workouts = await self._report_locked(
                 profile_id, "week", day, profile.timezone, now, include_nutrition=own_profile,
+                profile=profile,
             )
             through = report.current.through_day
             days = completed_workout_days(workouts)
@@ -485,13 +600,14 @@ class TrackingService:
     # nnkienn: cây thói quen — tưới khi đủ ba việc; tưới lại trong ngày trả cây hiện tại
     async def water_tree(self, actor: Actor) -> HabitTree:
         async with self._profile(actor, "water_tree", actor.profile_id) as (_, now):
-            tree = await self._habit_tree(actor.profile_id)
-            if tree.watered_today:
-                return tree
-            if not tree.can_water:
+            before = await self._habit_tree(actor.profile_id)
+            if before.watered_today:
+                return before
+            if not before.can_water:
                 raise HealthConflict("Hãy xong đủ ba việc hôm nay rồi tưới cây nhé.")
-            await self.store.save_watering(actor.profile_id, tree.day, now)
-            return await self._habit_tree(actor.profile_id)
+            await self.store.save_watering(actor.profile_id, before.day, now)
+            after = await self._habit_tree(actor.profile_id)
+            return replace(after, stage_grew=after.story_key != before.story_key)
 
     # nnkienn: xét một lần cho tuần vừa kết thúc, giữ khóa cùng luồng sửa số cân
     async def review_calories(self, profile_id: UUID, now: datetime) -> bool:

@@ -8,7 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from app.application.ai_calls import attempt, local_result
-from app.domain.habit_tree import GardenProgress
+from app.domain.habit_tree import GardenMessageKey, GardenProgress, weekly_garden_message_key
 from app.domain.nutrition.calories import CalorieReview
 from app.domain.nutrition.energy import WeeklyNutrition
 from app.domain.ports.llm import LLMClient, LLMUnavailable
@@ -32,6 +32,24 @@ class WeeklySummary:
     trend_kg: float | None = None
     garden: GardenProgress | None = None
     watered_days: int | None = None
+    garden_message_key: GardenMessageKey | None = None
+    is_empty: bool = False
+
+    def __post_init__(self) -> None:
+        totals = self.report.current.totals
+        if self.garden_message_key is None and self.garden is not None:
+            object.__setattr__(
+                self, "garden_message_key",
+                weekly_garden_message_key(
+                    totals.completed_workouts,
+                    self.watered_days or 0,
+                    totals.activity_minutes,
+                    totals.nutrition.confirmed_meals if totals.nutrition else 0,
+                ),
+            )
+        object.__setattr__(
+            self, "is_empty", self.report.is_empty and not (self.watered_days or 0),
+        )
 
 
 # nnkienn: chỉ tính chuỗi tuần có buổi hoàn tất và cho tuần hiện tại thời gian để bắt đầu
