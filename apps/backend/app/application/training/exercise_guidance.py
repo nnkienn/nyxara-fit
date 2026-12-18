@@ -1,15 +1,16 @@
 import re
 from dataclasses import dataclass
+from typing import Literal
 
 from app.application.auth.authorization import authorize
 from app.application.training.exercise_graph import related_passages
 from app.application.training.exercise_retrieval import (
     ACCEPT_FROM,
     REJECT_BELOW,
-    SECTION_NAMES,
     ExerciseRetriever,
     Passage,
     guide_passages,
+    section_names,
 )
 from app.application.training.training_plan import TrainingPlanService
 from app.domain.auth.accounts import Actor
@@ -42,12 +43,30 @@ class ExerciseGuidanceService:
                 raise NotFound("Không tìm thấy bài tập.")
             return entry
 
-    # nnkienn: câu lịch hôm nay lấy từ lộ trình lưu sẵn, dùng cho chat và bối cảnh agent
-    async def today_plan_answer(self, actor: Actor) -> str:
+    # nnkienn: câu lịch hôm nay lấy từ lộ trình lưu sẵn, trả đúng ngôn ngữ đang xem
+    async def today_plan_answer(self, actor: Actor, locale: Literal["vi", "en"] = "vi") -> str:
         plan = await self.plans.current_plan(actor, actor.profile_id)
         session = plan.today_session if plan else None
         if session and session.status == "skipped":
+            if locale == "en":
+                return "I have today set as a rest day for you. See you at your next workout!"
             return "Hôm nay mình đã để lịch nghỉ cho bạn rồi. Hẹn bạn ở buổi kế tiếp nha."
+        if locale == "en":
+            names = ", ".join(
+                (item.name_en or item.name_vi)
+                for item in session.items
+                if item.name_en or item.name_vi
+            ) if session else ""
+            if not names:
+                return (
+                    "Today is a scheduled rest day."
+                    if plan
+                    else "I don't see a workout scheduled for today yet. Open Training to check."
+                )
+            return (
+                f"I checked your schedule. Today you have {names}. "
+                "Open your workout whenever you're ready."
+            )
         names = ", ".join(item.name_vi for item in session.items if item.name_vi) \
             if session else ""
         if not names:
@@ -58,14 +77,14 @@ class ExerciseGuidanceService:
     # nnkienn: chỉ tra kho đã duyệt sau khi kiểm quyền và mã bài đang mở
     async def guide_sources(
         self, actor: Actor, retriever: ExerciseRetriever, question: str,
-        exercise_id: str | None, compare: bool = False,
+        exercise_id: str | None, compare: bool = False, locale: Literal["vi", "en"] = "vi",
     ) -> "GuideContext":
         authorize(actor, "chat", actor.profile_id)
         async with self.store.transaction():
             catalog = await self.store.catalog()
         if exercise_id and not any(entry.exercise.id == exercise_id for entry in catalog):
             raise NotFound("Không tìm thấy bài tập.")
-        return await retrieve_guide(retriever, catalog, question, exercise_id, compare)
+        return await retrieve_guide(retriever, catalog, question, exercise_id, compare, locale)
 
 
 # nnkienn: phân biệt đoạn đã chấm với nguồn chỉ đủ cho lời mẫu
@@ -102,11 +121,12 @@ def matches_section(question: str, passage: Passage) -> bool:
 # nnkienn: chấm đúng mục, chỉ sửa truy vấn trung gian một lần, không đổi bài đã xác định
 async def retrieve_guide(
     retriever: ExerciseRetriever, catalog: list[CatalogExercise], question: str,
-    exercise_id: str | None = None, compare: bool = False,
+    exercise_id: str | None = None, compare: bool = False, locale: Literal["vi", "en"] = "vi",
 ) -> GuideContext:
     if has_urgent_signal(question):
         return GuideContext()
-    passages = guide_passages(catalog)
+    passages = guide_passages(catalog, locale)
+    labels = section_names(locale)
     normalized = " ".join(terms(question))
     compare = compare or bool(re.search(r"\b(so sanh|khac nhau|vs|compare)\b", normalized))
     parts = re.split(r"\s+(?:và|va|vs|and)\s+", question, flags=re.I)
@@ -140,7 +160,7 @@ async def retrieve_guide(
         exact = target is not None and matches_section(part, target)
         query = part
         if exact and (part.isascii() or len(parts) > 1):
-            query = f"{SECTION_NAMES[section]} {target.title}"
+            query = f"{labels[section]} {target.title}"
         for turn in range(2):
             hits = await retriever.search(query, passages, scope)
             hit = next(((p, score) for p, score in hits if p.section == section), None)
@@ -158,7 +178,7 @@ async def retrieve_guide(
                 return GuideContext()
             # Chỉ truy xuất lại vế chưa chắc. Giữ chi tiết câu hỏi khi chưa khớp mục.
             subject = target.title if exact else part
-            query = f"{subject} · {SECTION_NAMES[section]}"[:400]
+            query = f"{subject} · {labels[section]}"[:400]
         if source in chosen:
             return GuideContext()
         chosen.append(source)

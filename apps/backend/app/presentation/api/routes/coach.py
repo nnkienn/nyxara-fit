@@ -33,9 +33,9 @@ from app.application.coach import (
     urgent,
 )
 from app.domain.errors import HealthConflict
-from app.domain.health.safety import URGENT_ADVICE
+from app.domain.health.safety import urgent_advice
 from app.infrastructure.adapters.llm.metrics import consent_held, save_feedback
-from app.presentation.api.auth_dependencies import Auth, CurrentActor
+from app.presentation.api.auth_dependencies import Auth, CurrentActor, request_locale
 from app.presentation.api.dependencies import (
     BackupAI,
     ExerciseGuidance,
@@ -100,10 +100,11 @@ async def send_message(
 ) -> CoachAnswer | StreamingResponse:
     authorize(actor, "chat", actor.profile_id)
     response.headers["Cache-Control"] = "no-store"
+    locale = request_locale(request)
     state = request.app.state
     started = datetime.now(UTC)
     if urgent(payload.message):
-        answer = CoachAnswer("urgent", URGENT_ADVICE)
+        answer = CoachAnswer("urgent", urgent_advice(locale))
         async with state.session_factory.begin() as db:
             if await consent_held(db, actor.profile_id, started):
                 return measured_answer(answer)
@@ -111,7 +112,9 @@ async def send_message(
     operation = payload.operation_id or uuid4()
     key = f"fit:coach-session:{actor.profile_id}:{actor.session_id}"
     response_key = f"{key}:reply:{operation}"
-    fingerprint = sha256(payload.model_dump_json(exclude={"history"}).encode()).hexdigest()
+    fingerprint = sha256(
+        f"{locale}:{payload.model_dump_json(exclude={'history'})}".encode()
+    ).hexdigest()
     redis = state.coach_redis
 
     # nnkienn: chỉ trả hạn mức, lời mời và thông tin tài khoản không vào chat
@@ -125,7 +128,11 @@ async def send_message(
             if cached:
                 original, body = cached.split(b"\n", 1)
                 if original.decode() != fingerprint:
-                    raise HealthConflict("Mã tin nhắn đã dùng. Bạn gửi lại bằng một lượt mới nhé.")
+                    raise HealthConflict(
+                        "This message ID was already used. Please send a new message."
+                        if locale == "en"
+                        else "Mã tin nhắn đã dùng. Bạn gửi lại bằng một lượt mới nhé."
+                    )
                 answer = answer_codec.validate_json(body)
             else:
                 saved = await redis.get(key)
@@ -145,6 +152,7 @@ async def send_message(
                     decision_id=payload.decision_id,
                     accept=payload.accept,
                     preferences=preferences,
+                    locale=locale,
                 )
                 answer = await coach_answer(
                     tools,
@@ -166,7 +174,11 @@ async def send_message(
                             )
                             await updates.execute()
     except LockError as error:
-        raise HealthConflict("Mình đang xử lý tin trước. Bạn thử lại sau giây lát nhé.") from error
+        raise HealthConflict(
+            "I'm still working on your previous message. Please try again in a moment."
+            if locale == "en"
+            else "Mình đang xử lý tin trước. Bạn thử lại sau giây lát nhé."
+        ) from error
     if "application/x-ndjson" in request.headers.get("accept", ""):
         return StreamingResponse(
             answer_stream(answer),

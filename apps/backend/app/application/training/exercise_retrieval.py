@@ -2,6 +2,7 @@ import asyncio
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from math import log, sqrt
+from typing import Literal
 
 from app.application.ai_calls import attempt
 from app.domain.health.safety import has_urgent_signal
@@ -13,6 +14,12 @@ from app.domain.training.catalog import CatalogExercise
 REJECT_BELOW = -2.0
 ACCEPT_FROM = 0.4
 SECTION_NAMES = {"steps": "Cách tập", "mistake": "Lỗi thường gặp cần tránh"}
+SECTION_NAMES_EN = {"steps": "How to do it", "mistake": "Common mistake to avoid"}
+
+
+# nnkienn: trả tên mục hướng dẫn đúng ngôn ngữ đang xem
+def section_names(locale: Literal["vi", "en"] = "vi") -> dict[str, str]:
+    return SECTION_NAMES_EN if locale == "en" else SECTION_NAMES
 
 
 # nnkienn: đoạn trong kho hướng dẫn có khóa, bài và mục để dẫn nguồn
@@ -25,15 +32,33 @@ class Passage:
     text: str
 
 
-# nnkienn: giữ nguyên từng mục hoàn chỉnh của bài làm đơn vị tìm kiếm
-def guide_passages(catalog: list[CatalogExercise]) -> tuple[Passage, ...]:
+# nnkienn: giữ nguyên từng mục hoàn chỉnh của bài làm đơn vị tìm kiếm theo ngôn ngữ
+def guide_passages(
+    catalog: list[CatalogExercise], locale: Literal["vi", "en"] = "vi",
+) -> tuple[Passage, ...]:
     return tuple(
-        Passage(f"{entry.exercise.id}:{section}", entry.exercise.id, entry.exercise.name_vi,
-                section, text)
+        Passage(
+            f"{entry.exercise.id}:{section}",
+            entry.exercise.id,
+            (entry.exercise.name_en or entry.exercise.name_vi)
+            if locale == "en" else entry.exercise.name_vi,
+            section,
+            text,
+        )
         for entry in catalog
         for section, text in (
-            ("steps", " ".join(entry.guide.steps)),
-            ("mistake", entry.guide.common_mistake),
+            (
+                "steps",
+                " ".join(entry.guide.steps_en)
+                if locale == "en" and entry.guide.steps_en
+                else " ".join(entry.guide.steps),
+            ),
+            (
+                "mistake",
+                entry.guide.common_mistake_en
+                if locale == "en" and entry.guide.common_mistake_en
+                else entry.guide.common_mistake,
+            ),
         )
         if text.strip()
     )

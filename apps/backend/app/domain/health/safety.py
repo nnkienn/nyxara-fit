@@ -1,3 +1,5 @@
+from typing import Literal
+
 from app.domain.health.profile import ScreeningAnswers, ScreeningResult
 from app.domain.text import terms
 
@@ -11,6 +13,15 @@ URGENT_SIGNALS = (
     "fainted", "passed out", "one sided numbness", "slurred speech",
 )
 URGENT_ADVICE = "Dừng tập. Nếu đang có triệu chứng này, hãy gọi 115 để được hỗ trợ cấp cứu."
+URGENT_ADVICE_EN = (
+    "Stop exercising. If you have these symptoms right now, call emergency services (115) "
+    "for immediate medical help."
+)
+
+
+# nnkienn: chọn thông báo khẩn cấp đúng ngôn ngữ người dùng đang xem
+def urgent_advice(locale: Literal["vi", "en"] = "vi") -> str:
+    return URGENT_ADVICE_EN if locale == "en" else URGENT_ADVICE
 
 
 # nnkienn: chặn triệu chứng khẩn cấp trước bước embedding và hỏi model

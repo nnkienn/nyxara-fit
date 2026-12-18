@@ -25,16 +25,26 @@ from app.application.nutrition.meals import (
     parse_number,
 )
 from app.application.nutrition.meals import stated_meal_type as meal_type_in
-from app.application.prompts.coach import COACH_AGENT_V4, COACH_RETRY_V2, COACH_TOOLS_V2
+from app.application.prompts.coach import (
+    COACH_AGENT_EN_V4,
+    COACH_AGENT_V4,
+    COACH_RETRY_EN_V2,
+    COACH_RETRY_V2,
+    COACH_TOOLS_V2,
+)
 from app.application.tracking.logs import TrackingService
 from app.application.tracking.weekly_summary import WeeklySummary
 from app.application.training.exercise_guidance import ExerciseGuidanceService, GuideContext
-from app.application.training.exercise_retrieval import SECTION_NAMES, ExerciseRetriever, Passage
+from app.application.training.exercise_retrieval import (
+    ExerciseRetriever,
+    Passage,
+    section_names,
+)
 from app.application.training.today_workout import TodayWorkoutService
 from app.domain.auth.accounts import Actor
 from app.domain.errors import DomainError, HealthConflict
 from app.domain.health.memory import MemoryChange
-from app.domain.health.safety import URGENT_ADVICE, has_urgent_signal
+from app.domain.health.safety import has_urgent_signal, urgent_advice
 from app.domain.numbers import round_half_up
 from app.domain.nutrition.calories import WeighIn
 from app.domain.nutrition.meals import Meal, MealsWithoutTarget, meal_item
@@ -101,11 +111,17 @@ FORBIDDEN_WORDS = (
     "bác sĩ ai",
     "thay thế bác sĩ",
     "đảm bảo giảm",
+    "diagnose",
+    "ai doctor",
+    "replace a doctor",
+    "guaranteed weight loss",
     *TOOL_NAMES,
 )
 # Lời nhận đã làm việc mà công cụ chưa chạy (model nhỏ hay "ghi" bằng lời).
 CLAIMED_ACTION = re.compile(
-    r"\b(?:đã ghi|ghi rồi|ghi nhận|ghi lại|ghi vào|ghi báo|đã lưu)\b", re.IGNORECASE
+    r"\b(?:đã ghi|ghi rồi|ghi nhận|ghi lại|ghi vào|ghi báo|đã lưu|"
+    r"i've logged|i have logged|logged it|i saved|saved it)\b",
+    re.IGNORECASE,
 )
 MEASUREMENT = re.compile(
     r"(?<![\d.,-])(-?\d+(?:[.,]\d+)?)\s*(%|kcal\b|calo\b|cal\b|kg\b|ký\b|g\b|gam\b|"
@@ -148,9 +164,14 @@ PAIN_COMMAND = re.compile(
     re.IGNORECASE,
 )
 WATER_MISSING = "Bạn vừa uống bao nhiêu nước lọc? Bạn có thể nói một ly hoặc số ml nha."
+WATER_MISSING_EN = "How much plain water did you drink? You can say a glass or an amount in ml."
 GUIDE_MISSING = (
     "Mình chưa tìm ra hướng dẫn cho câu này. "
     "Bạn thử cho mình tên bài hoặc nhờ mình xem lịch tập nhé."
+)
+GUIDE_MISSING_EN = (
+    "I couldn't find an exercise guide for that question. "
+    "Try naming the exercise or asking about your workout schedule."
 )
 
 
@@ -306,6 +327,7 @@ class CoachTools:
     decision_id: UUID | None = None
     accept: bool = True
     preferences: UserMemoryService | None = None
+    locale: Literal["vi", "en"] = "vi"
 
 
 # nnkienn: câu lệnh rõ ràng vẫn dùng được khi không có model
@@ -322,15 +344,19 @@ def explicit_tool(text: str) -> CoachTool | None:
             return "change_meal"
     if re.search(r"\b(?:bo buoi|nghi tap|danh dau nghi|(?:doi|day) (?:buoi|lich tap))\b", message):
         return "schedule"
-    if re.search(r"\b(?:luot ai|luot hoi|quota)\b", message):
+    if re.search(r"\b(?:luot ai|luot hoi|quota|chat turns?|messages? left)\b", message):
         return "quota"
-    if re.search(r"\b(?:vuon|tuoi cay|lan tuoi|tuoi vuon)\b", message):
+    if re.search(r"\b(?:vuon|tuoi cay|lan tuoi|tuoi vuon|garden|water my tree)\b", message):
         return "garden"
-    if re.search(r"\b(?:buoi|lich|tap)\b", message) and re.search(
-        r"\b(?:tiep|ke tiep|ngay mai)\b", message
+    if re.search(r"\b(?:buoi|lich|tap|workout|session)\b", message) and re.search(
+        r"\b(?:tiep|ke tiep|ngay mai|next|upcoming)\b", message
     ):
         return "next_workout"
-    if re.search(r"\b(?:du dam|thieu dam|con an duoc bao nhieu)\b", message):
+    if re.search(
+        r"\b(?:du dam|thieu dam|con an duoc bao nhieu|"
+        r"(?:calories?|energy|protein).*?(?:left|remaining))\b",
+        message,
+    ):
         return "nutrition"
     if re.search(r"\b(?:kcal|calo|nang luong)\b", message) and not re.search(
         r"\b(?:cach nau|cach kho|nau .* it|lam sao|meo)\b", message
@@ -365,12 +391,13 @@ def explicit_tool(text: str) -> CoachTool | None:
     if meal_intent(text):
         return "meal"
     if re.search(
-        r"\b(tom tat tuan|bao cao tuan|tong ket tuan|weekly summary|tuan nay tap may buoi)\b",
+        r"\b(tom tat tuan|bao cao tuan|tong ket tuan|weekly summary|tuan nay tap may buoi|"
+        r"how is my week)\b",
         message,
     ):
         return "week"
     if re.search(r"\b(hom nay|nay co|today)\b", message) and re.search(
-        r"\b(tap|workout)\b", message
+        r"\b(tap|workout|exercises?)\b", message
     ):
         return "today"
     return None
@@ -437,25 +464,35 @@ def reply_problems(reply: str, sources: str, acted: bool = False) -> list[str]:
     return problems
 
 
-# nnkienn: sửa riêng phần diễn đạt trong ngân sách lượt đang chạy
-def retry_messages(messages: list[dict], reply: str, problems: list[str]) -> list[dict]:
+# nnkienn: sửa riêng phần diễn đạt trong ngân sách lượt đang chạy theo ngôn ngữ
+def retry_messages(
+    messages: list[dict], reply: str, problems: list[str], locale: Literal["vi", "en"] = "vi",
+) -> list[dict]:
+    template = COACH_RETRY_EN_V2 if locale == "en" else COACH_RETRY_V2
     return [
         *messages,
         {"role": "assistant", "content": reply},
-        {"role": "user", "content": COACH_RETRY_V2.format(problems="; ".join(problems))},
+        {"role": "user", "content": template.format(problems="; ".join(problems))},
     ]
 
 
 # nnkienn: đau khi tập do code nhận trước model (như tín hiệu khẩn cấp) để không bị bỏ sót
 def pain_signal(message: str) -> bool:
     words = " ".join(terms(message))
-    return bool(re.search(r"\b(?:dau|nhoi)\b", words)) and reported_pain(words) is not None
+    return (
+        bool(re.search(r"\b(?:dau|nhoi|pain|hurts?)\b", words))
+        and reported_pain(words) is not None
+    )
 
 
 # nnkienn: system prompt + bối cảnh cá nhân + các lượt trước; dùng chung cho API và bộ đo
-def coach_messages(context: str, history: Sequence[dict], message: str) -> list[dict]:
+def coach_messages(
+    context: str, history: Sequence[dict], message: str, locale: Literal["vi", "en"] = "vi",
+) -> list[dict]:
+    system = COACH_AGENT_EN_V4 if locale == "en" else COACH_AGENT_V4
+    label = "Context" if locale == "en" else "Bối cảnh"
     return [
-        {"role": "system", "content": f"{COACH_AGENT_V4}\n\nBối cảnh: {context}"},
+        {"role": "system", "content": f"{system}\n\n{label}: {context}"},
         *history,
         {"role": "user", "content": message},
     ]
@@ -693,16 +730,20 @@ def supported_claim(claim: GuideClaim, source: Passage) -> bool:
 
 # nnkienn: không đưa lịch sử hay công cụ ghi cho lượt viết hướng dẫn
 async def write_guide(
-    context: GuideContext, question: str, model: ToolLLM | None,
+    context: GuideContext,
+    question: str,
+    model: ToolLLM | None,
+    locale: Literal["vi", "en"] = "vi",
 ) -> list[GuideClaim]:
     if not context.sources:
         return []
-    if model and context.ranked:
+    labels = section_names(locale)
+    if model and context.ranked and locale == "vi":
         messages = [
             {"role": "system", "content": GUIDE_WRITE_V2},
             {"role": "user", "content": json.dumps({
                 "question": question,
-                "sources": [{"id": p.id, "title": p.title, "section": SECTION_NAMES[p.section],
+                "sources": [{"id": p.id, "title": p.title, "section": labels[p.section],
                              "text": p.text} for p in context.sources],
             }, ensure_ascii=False)},
         ]
@@ -742,13 +783,16 @@ async def guide_answer(
     tools: CoachTools, question: str, compare: bool, model: ToolLLM | None = None,
 ) -> CoachAnswer:
     context = await tools.guidance.guide_sources(
-        tools.actor, tools.retriever, question, tools.exercise_id, compare,
+        tools.actor, tools.retriever, question, tools.exercise_id, compare, tools.locale,
     )
-    claims = await write_guide(context, question, model)
+    claims = await write_guide(context, question, model, tools.locale)
     if not claims:
-        return CoachAnswer("insufficient", GUIDE_MISSING)
+        return CoachAnswer(
+            "insufficient", GUIDE_MISSING_EN if tools.locale == "en" else GUIDE_MISSING,
+        )
+    labels = section_names(tools.locale)
     message = "\n".join(
-        f"{source.title} · {SECTION_NAMES[source.section]} — {claim.text}"
+        f"{source.title} · {labels[source.section]} — {claim.text}"
         for claim, source in zip(claims, context.sources, strict=True)
     )
     return CoachAnswer("answered", message, sources=context.sources)
@@ -762,10 +806,10 @@ async def coach_answer(
     backup: AIBackup | None,
     limit: Callable[[], Awaitable[None]],
 ) -> CoachAnswer:
-    actor, message, memory = tools.actor, tools.message, tools.memory
+    actor, message, memory, locale = tools.actor, tools.message, tools.memory, tools.locale
     authorize(actor, "chat", actor.profile_id)
     if urgent(message):
-        return CoachAnswer("urgent", URGENT_ADVICE)
+        return CoachAnswer("urgent", urgent_advice(locale))
     intent = " ".join(terms(message))
     if tools.decision_id or intent in ("dong y", "xac nhan", "huy", "thoi bo qua", "hoan tac can"):
         return measured_answer(await decide_action(tools, intent))
@@ -798,12 +842,19 @@ async def coach_answer(
         async with asyncio.timeout(22):
             await run_explicit(tools, calls, unresolved)
             if llm and (not tools.completed or unresolved):
-                context = "Các việc trước: " + ", ".join(memory.summary)
+                context = (
+                    ("Recent actions: " if locale == "en" else "Các việc trước: ")
+                    + ", ".join(memory.summary)
+                )
                 if tools.preferences and (saved := await tools.preferences.context(actor)):
-                    context += f". Sở thích đã xác nhận: {saved}."
+                    pref_label = (
+                        "Confirmed preferences" if locale == "en" else "Sở thích đã xác nhận"
+                    )
+                    context += f". {pref_label}: {saved}."
                 if tools.exercise_id:
-                    context += f". Bài đang mở: {tools.exercise_id}."
-                messages = coach_messages(context, turns, message)
+                    ex_label = "Open exercise" if locale == "en" else "Bài đang mở"
+                    context += f". {ex_label}: {tools.exercise_id}."
+                messages = coach_messages(context, turns, message, locale)
                 try:
                     reply = await run_agent(llm, messages, tools)
                 except LLMUnavailable:
@@ -811,7 +862,7 @@ async def coach_answer(
                 if reply and (problems := reply_problems(reply, "")):
                     if batch := request_calls.get():
                         batch[-1].outcome = "error"
-                    retry = retry_messages(messages, reply, problems)
+                    retry = retry_messages(messages, reply, problems, locale)
                     reply = None
                     with attempt("coach", "coach_retry_v2", llm) as measured:
                         reply = (await llm.complete_tools(retry, [])).text
@@ -832,7 +883,8 @@ async def coach_answer(
                     tools.exercise_id
                     or re.search(
                         r"\b(bai|tap|dong tac|tu the|chong day|squat|plank|"
-                        r"loi thuong gap|loi gi|so sanh)\b",
+                        r"loi thuong gap|loi gi|so sanh|exercise|chair stand|form|"
+                        r"push up|hinge|mistakes?|compare)\b",
                         " ".join(terms(unresolved[0])),
                     )
                 )
@@ -841,7 +893,7 @@ async def coach_answer(
                 tools.completed["guide"] = await guide_answer(tools, unresolved[0], False, llm)
     except (LLMUnavailable, TimeoutError):
         pass
-    answer = combine(tools.completed, reply)
+    answer = combine(tools.completed, reply, locale)
     remember_turn(memory, message, answer)
     return measured_answer(answer, bool(reply))
 
@@ -868,16 +920,24 @@ def urgent(message: str) -> bool:
     return has_urgent_signal(message) or reported_pain(" ".join(terms(message))) == "urgent"
 
 
-# nnkienn: chỉ gửi trạng thái chung khi nhờ model viết một câu mở, kể cả API dự phòng
+# nnkienn: chỉ gửi trạng thái chung khi nhờ model viết một câu mở theo ngôn ngữ, kể cả API dự phòng
 async def coach_opening(
     model: ToolLLM | None, backup: AIBackup | None, tools: CoachTools
 ) -> str | None:
     statuses = ", ".join(value.status for value in tools.completed.values())
-    prompt = (
-        "Viết một câu mở tiếng Việt ngắn, ấm áp, xưng mình và gọi bạn. "
-        "Không nhắc trạng thái tiếng Anh, số, sức khỏe hay việc đã ghi/lưu. "
-        "Khi cần kiểm tra hãy mời bạn xem tiếp. Chỉ trả một câu."
-    )
+    if tools.locale == "en":
+        prompt = (
+            "Write one short, warm English opening sentence. "
+            "Do not mention internal status codes, numbers, medical advice, or claim an item was "
+            "saved or logged. If review is needed, invite the user to check the details. "
+            "Return one sentence only."
+        )
+    else:
+        prompt = (
+            "Viết một câu mở tiếng Việt ngắn, ấm áp, xưng mình và gọi bạn. "
+            "Không nhắc trạng thái tiếng Anh, số, sức khỏe hay việc đã ghi/lưu. "
+            "Khi cần kiểm tra hãy mời bạn xem tiếp. Chỉ trả một câu."
+        )
     messages = [{"role": "system", "content": prompt}, {"role": "user", "content": statuses}]
     for external in (False, True):
         if external:
@@ -944,16 +1004,18 @@ async def run_explicit(
 
 
 # nnkienn: giữ lời backend khi có công cụ, kể cả kết quả một phần hay bản cần duyệt
-def combine(completed: dict[CoachTool, CoachAnswer], reply: str | None) -> CoachAnswer:
+def combine(
+    completed: dict[CoachTool, CoachAnswer],
+    reply: str | None,
+    locale: Literal["vi", "en"] = "vi",
+) -> CoachAnswer:
     if not completed:
-        return (
-            CoachAnswer("answered", reply)
-            if reply
-            else CoachAnswer(
-                "insufficient",
-                "Bạn kể mình nghe bữa vừa ăn, hỏi buổi tập kế tiếp hoặc xem vườn nhỏ nhé.",
-            )
+        fallback = (
+            "Tell me what you just ate, ask about your next workout, or check your little garden."
+            if locale == "en"
+            else "Bạn kể mình nghe bữa vừa ăn, hỏi buổi tập kế tiếp hoặc xem vườn nhỏ nhé."
         )
+        return CoachAnswer("answered", reply) if reply else CoachAnswer("insufficient", fallback)
     results = tuple(
         CoachToolResult(tool, item.status, item.message) for tool, item in completed.items()
     )
@@ -989,26 +1051,67 @@ def combine(completed: dict[CoachTool, CoachAnswer], reply: str | None) -> Coach
 
 # nnkienn: công cụ không cần tham số từ model, hoặc câu lệnh rõ ràng của luồng không LLM
 async def run_coach_call(call: CoachCall, tools: CoachTools) -> CoachAnswer:
-    actor, message = tools.actor, call.text
+    actor, message, en = tools.actor, call.text, tools.locale == "en"
     intent = " ".join(terms(message))
     match call.tool:
         case "today":
-            return CoachAnswer("answered", await tools.guidance.today_plan_answer(actor))
+            return CoachAnswer(
+                "answered", await tools.guidance.today_plan_answer(actor, tools.locale)
+            )
         case "week":
             summary = await tools.tracking.weekly_summary(
                 actor, actor.profile_id, None, use_model=False
             )
+            if en:
+                totals = summary.report.current.totals
+                planned = summary.report.planned_workouts
+                workouts = totals.completed_workouts
+                meals = totals.nutrition.confirmed_meals if totals.nutrition else 0
+                workout_word = "workout" if workouts == 1 else "workouts"
+                meal_word = "meal" if meals == 1 else "meals"
+                msg = (
+                    f"Let's look at your week so far: {workouts} of {planned} planned "
+                    f"{workout_word} completed and {meals} {meal_word} logged."
+                )
+                return CoachAnswer("answered", msg, summary=summary)
             return CoachAnswer(
                 "answered", f"Mình cùng nhìn lại tuần này nhé. {summary.message}", summary=summary
             )
         case "nutrition":
             daily = await tools.meals.today(actor, 0, 0)
             if isinstance(daily, MealsWithoutTarget):
+                if en:
+                    return CoachAnswer(
+                        "answered",
+                        f"Your journal has {daily.consumed_calories} kcal logged today. "
+                        "Please review your goal settings in your profile.",
+                    )
                 return CoachAnswer(
                     "answered", f"Nhật ký có {daily.consumed_calories} kcal. "
                     "Bạn kiểm tra lại mục tiêu giảm mỡ trong hồ sơ nhé.",
                 )
             protein = daily.remaining_macros.protein_g
+            if en:
+                if protein is not None and protein > 0:
+                    extra = f" You have {protein:g} g of protein left for today."
+                elif protein is not None and protein <= 0:
+                    extra = " You've reached your protein target for today."
+                else:
+                    extra = ""
+                if daily.remaining_calories <= 0:
+                    ending = "You've reached today's target. Listen to your body as needed."
+                elif daily.remaining_calories <= daily.calorie_target / 4:
+                    ending = (
+                        f"You have {daily.remaining_calories} kcal left. "
+                        "Save room for your next meal."
+                    )
+                else:
+                    ending = f"You have {daily.remaining_calories} kcal left for today's meals."
+                return CoachAnswer(
+                    "answered",
+                    f"Your journal has {daily.consumed_calories} / {daily.calorie_target} kcal. "
+                    f"{ending}{extra}",
+                )
             extra = (
                 f" Mục tiêu đạm còn {protein:g} g." if protein is not None and protein > 0 else ""
             )
@@ -1029,7 +1132,11 @@ async def run_coach_call(call: CoachCall, tools: CoachTools) -> CoachAnswer:
             )
         case "meal":
             if not meal_intent(message):
-                return CoachAnswer("insufficient", "Bạn kể mình món và lượng bạn vừa ăn nhé.")
+                return CoachAnswer(
+                    "insufficient",
+                    "Tell me the food and amount you just ate."
+                    if en else "Bạn kể mình món và lượng bạn vừa ăn nhé.",
+                )
             return await meal_answer(
                 tools,
                 await tools.meals.log_mentions(
@@ -1043,19 +1150,31 @@ async def run_coach_call(call: CoachCall, tools: CoachTools) -> CoachAnswer:
             weight = WEIGHT_STATED.fullmatch(message)
             if weight is None or not 30 <= (kg := parse_number(weight[1])) <= 250:
                 return CoachAnswer(
-                    "insufficient", "Bạn cho mình một mốc cân của chính bạn, kèm kg nha."
+                    "insufficient",
+                    "Please share your weight in kg."
+                    if en else "Bạn cho mình một mốc cân của chính bạn, kèm kg nha.",
                 )
             return await weight_answer(tools, kg)
         case "recent_weight":
             previous = tools.memory.weight
             if previous is None:
-                return CoachAnswer("insufficient", "Mình chưa thấy mốc cân vừa ghi trong chat.")
+                return CoachAnswer(
+                    "insufficient",
+                    "I haven't seen a weight logged in this chat yet."
+                    if en else "Mình chưa thấy mốc cân vừa ghi trong chat.",
+                )
             rows = await tools.tracking.weight_history(actor, previous.day, 1, 0)
             if not rows or rows[0] != previous:
                 return CoachAnswer(
-                    "insufficient", "Bạn mở Nhật ký xem lại mốc cân vừa thay đổi nhé."
+                    "insufficient",
+                    "Open your Journal to view the updated weight entry."
+                    if en else "Bạn mở Nhật ký xem lại mốc cân vừa thay đổi nhé.",
                 )
-            return CoachAnswer("answered", f"Mốc bạn báo lúc nãy là {previous.weight_kg:g} kg.")
+            return CoachAnswer(
+                "answered",
+                f"The weight you logged earlier was {previous.weight_kg:g} kg."
+                if en else f"Mốc bạn báo lúc nãy là {previous.weight_kg:g} kg.",
+            )
         case "water":
             return await drink_water(tools, message, intent)
         case "activity":
@@ -1067,14 +1186,26 @@ async def run_coach_call(call: CoachCall, tools: CoachTools) -> CoachAnswer:
             day = mentioned_day(message, today)
             if day is None:
                 return CoachAnswer(
-                    "insufficient", "Bạn muốn xem bữa ngày nào? Bạn có thể nói hôm qua."
+                    "insufficient",
+                    "Which day would you like to check? You can say yesterday."
+                    if en else "Bạn muốn xem bữa ngày nào? Bạn có thể nói hôm qua.",
                 )
             log = await tools.meals.history(actor, day, 5, 0)
             names = "; ".join(
                 ", ".join(item.food.name for item in meal.items) for meal in log.meals
             )
             if not names:
-                return CoachAnswer("answered", f"Nhật ký ngày {day:%d/%m} chưa có bữa nào nha.")
+                return CoachAnswer(
+                    "answered",
+                    f"No meals logged on {day:%d/%m} yet."
+                    if en else f"Nhật ký ngày {day:%d/%m} chưa có bữa nào nha.",
+                )
+            if en:
+                extra = " Open Journal to see the rest." if log.total > len(log.meals) else ""
+                return CoachAnswer(
+                    "answered",
+                    f"On {day:%d/%m}: {names}. Total logged: {log.consumed_calories} kcal.{extra}",
+                )
             extra = (
                 " Bạn mở Nhật ký để xem các bữa còn lại nhé." if log.total > len(log.meals) else ""
             )
@@ -1087,12 +1218,37 @@ async def run_coach_call(call: CoachCall, tools: CoachTools) -> CoachAnswer:
         case "next_workout":
             upcoming = await tools.workouts.next_workout(actor)
             if upcoming is None:
-                return CoachAnswer("answered", "Mình chưa thấy buổi sắp tới trong lịch của bạn.")
+                return CoachAnswer(
+                    "answered",
+                    "I don't see an upcoming workout on your schedule yet."
+                    if en else "Mình chưa thấy buổi sắp tới trong lịch của bạn.",
+                )
             session, items = upcoming
+            if en:
+                names = ", ".join(item.name_en or item.name_vi for item in items)
+                return CoachAnswer(
+                    "answered", f"Your next workout is on {session.day:%d/%m} with {names}.",
+                )
             names = ", ".join(item.name_vi for item in items)
             return CoachAnswer("answered", f"Hẹn bạn vào {session.day:%d/%m} với {names} nha.")
         case "garden":
             tree = await tools.tracking.habit_tree(actor)
+            if en:
+                if tree.watered_today:
+                    next_step = "You already watered the tree today. See you tomorrow!"
+                elif tree.can_water:
+                    next_step = (
+                        "Your tree is ready for water. Visit your little garden to water it!"
+                    )
+                else:
+                    task_word = "task" if tree.goals_left == 1 else "tasks"
+                    next_step = f"{tree.goals_left} {task_word} left today before watering."
+                time_word = "time" if tree.watered_days == 1 else "times"
+                return CoachAnswer(
+                    "answered",
+                    f"Your little garden has been watered {tree.watered_days} {time_word}. "
+                    f"{next_step}",
+                )
             if tree.watered_today:
                 next_step = "Hôm nay mình đã tưới cây rồi. Mai bạn ghé mình nha!"
             elif tree.can_water:
@@ -1104,18 +1260,28 @@ async def run_coach_call(call: CoachCall, tools: CoachTools) -> CoachAnswer:
             )
         case "quota":
             left = await tools.remaining_quota() if tools.remaining_quota else 0
+            if en:
+                turn_word = "message" if left == 1 else "messages"
+                return CoachAnswer("answered", f"You have {left} chat {turn_word} left today.")
             return CoachAnswer("answered", f"Hôm nay bạn còn {left} lượt trò chuyện với mình nha.")
         case "pain":
             pain = reported_pain(" ".join(terms(tools.message)))
             if pain is None:
                 return CoachAnswer(
-                    "insufficient", "Bạn thấy đau ở gối, lưng hay vai? Mình tạm dừng bài nhé."
+                    "insufficient",
+                    "Where do you feel pain — knee, back, or shoulder? Let's pause this exercise."
+                    if en else "Bạn thấy đau ở gối, lưng hay vai? Mình tạm dừng bài nhé.",
                 )
             workout = await tools.workouts.today_workout(actor)
             if workout.plan_id is None or workout.exercise is None:
                 return CoachAnswer(
                     "insufficient",
-                    "Bạn dừng bài đang làm nhé. Khi sẵn sàng, mở buổi tập để báo vùng đau.",
+                    (
+                        "Stop the exercise you're doing. Open your workout when ready "
+                        "to log the area."
+                    )
+                    if en
+                    else "Bạn dừng bài đang làm nhé. Khi sẵn sàng, mở buổi tập để báo vùng đau.",
                 )
             draft = CoachPainDraft(
                 workout.plan_id,
@@ -1126,13 +1292,14 @@ async def run_coach_call(call: CoachCall, tools: CoachTools) -> CoachAnswer:
             )
             return CoachAnswer(
                 "review",
-                "Mình tạm dừng bài này nha. Bạn mở buổi tập để xác nhận vùng đau.",
+                "I'll pause this exercise. Open your workout to confirm the painful area."
+                if en else "Mình tạm dừng bài này nha. Bạn mở buổi tập để xác nhận vùng đau.",
                 pain=draft,
             )
         case "guide":
             return await guide_answer(tools, message, False)
         case _:
-            return CoachAnswer("insufficient", GUIDE_MISSING)
+            return CoachAnswer("insufficient", GUIDE_MISSING_EN if en else GUIDE_MISSING)
 
 
 # nnkienn: món hoặc nước chỉ ghi dựa trên lời kể của chính người dùng
