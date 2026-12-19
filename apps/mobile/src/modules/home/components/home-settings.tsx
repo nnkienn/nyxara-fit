@@ -1,7 +1,7 @@
 import { LanguageSwitch,useLanguage } from "@/components/localization/language";
 import { Directory } from "expo-file-system";
 import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Linking, Share, View } from "react-native";
 import { Text, TextInput } from "@/components/ui/typography";
 import { apiData, FitApiError, languageNames, type components, type FitIconName } from "@nyxara-fit/shared";
@@ -87,6 +87,7 @@ export function HomeSettings({ model }: { model: ReturnType<typeof useHome> & { 
       }))} />
   </Screen>;
   if (view === "memory") return <UserMemorySettings key={id} simple={simple} />;
+  if (view === "ai") return <AIPreferences key={id} simple={simple} />;
   if (simple && billing) return <Screen><BillingPlan simple /></Screen>;
   if (view === "data" || view === "withdraw") return <MyData key={view} id={id} simple={simple}
     withdraw={view === "withdraw"} onWithdraw={() => setView("withdraw")}
@@ -158,6 +159,9 @@ export function HomeSettings({ model }: { model: ReturnType<typeof useHome> & { 
             <RescuePreference />
             <SettingRow divided icon="coach" tone="water" title={t.memory.title} onPress={() => setView("memory")} />
           </>}
+          {status.stage !== "verify_email" && (
+            <SettingRow divided icon="coach" title={t.settings.ai} onPress={() => setView("ai")} />
+          )}
         </View>
       </View> : view === "device" && <View style={[styles.panel, settingsStyles.list]}>
         <SettingRow icon="eye" title={lock.enabled ? t.security.disableBiometrics : t.security.enableBiometrics}
@@ -177,6 +181,7 @@ export function HomeSettings({ model }: { model: ReturnType<typeof useHome> & { 
     ] : [
       { title: easy.billing.title, open: () => setBilling(true) },
       { title: t.myData.title, open: () => setView("data") },
+      ...(status.stage !== "verify_email" ? [{ title: easy.ai.title, open: () => setView("ai") }] : []),
       ...(status.stage === "ready" ? [{ title: t.settings.reminders.title, open: () => router.push("/notifications") },
         { title: easy.memory.title, open: () => setView("memory") }] : []),
       ...(canChangeGoal ? [{ title: goalLabels.title, open: () => setView("goal") }] : []),
@@ -198,6 +203,105 @@ export function HomeSettings({ model }: { model: ReturnType<typeof useHome> & { 
       {view === "settings" && <Text style={styles.simpleBody}>{t.entry.simple}</Text>}
       <SimpleSettings key={view} title={title} choices={choices} busy={busy} />
     </Screen>;
+}
+
+// nnkienn: quản lý lựa chọn AI bên thứ ba trên mobile, dùng chung copy và tuân thủ chế độ Đơn giản
+function AIPreferences({ simple }: { simple: boolean }) {
+  const { t, easy } = useLanguage();
+  const styles = useFitStyles();
+  const [confirm, dialog] = useConfirmDialog();
+  const [preference, setPreference] = useState<components["schemas"]["AIPreference"]>();
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const body = simple ? styles.simpleBody : styles.body;
+  const labels = simple ? easy.ai : {
+    title: t.settings.ai,
+    notice: t.settings.aiNotice,
+    unavailable: t.settings.aiUnavailable,
+    local: t.settings.aiLocal,
+    allow: t.settings.aiAllow,
+    unselected: t.settings.aiUnselected,
+    saved: t.settings.aiSaved,
+    confirmLocal: t.settings.aiConfirmLocal,
+    confirmAllow: t.settings.aiConfirmAllow,
+  };
+
+  // nnkienn: tải lựa chọn và phiên bản thông báo hiện hành từ backend
+  const load = useCallback(async (signal?: AbortSignal) => {
+    setError("");
+    setPreference(undefined);
+    try {
+      const result = apiData(await nativeApi.GET("/profiles/me/ai-preferences", { signal }));
+      if (!signal?.aborted) setPreference(result);
+    } catch (failure) {
+      if (!signal?.aborted) setError(nativeError(failure, t));
+    }
+  }, [t]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
+
+  // nnkienn: xác nhận ở chế độ Đơn giản rồi lưu đúng phiên bản thông báo đã đọc
+  async function save(allowed: boolean) {
+    if (!preference?.notice || busy) return;
+    if (simple) {
+      const prompt = allowed
+        ? labels.confirmAllow.replace("{provider}", () => preference.provider ?? "")
+        : labels.confirmLocal;
+      if (await confirm({
+        title: prompt,
+        actionLabel: allowed ? labels.allow : labels.local,
+        cancelLabel: t.security.cancel,
+        large: true,
+      }) !== "confirmed") return;
+    }
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      setPreference(apiData(await nativeApi.PUT("/profiles/me/ai-preferences", {
+        body: { notice: preference.notice, allowed },
+      })));
+      setMessage(labels.saved);
+    } catch (failure) {
+      setError(nativeError(failure, t));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const statusText = preference?.allowed === true ? labels.allow
+    : preference?.allowed === false ? labels.local : labels.unselected;
+
+  return <Screen>
+    {dialog}
+    <View style={styles.panel}>
+      <Text accessibilityRole="header" style={styles.title}>{labels.title}</Text>
+      {preference?.provider && preference.notice ? <>
+        <Text style={body}>{labels.notice.replace("{provider}", () => preference.provider ?? "")}</Text>
+        <Notice text={statusText} large={simple} />
+        {!error && <>
+          <Button title={labels.local} large={simple}
+            variant={preference.allowed === false ? "primary" : "secondary"}
+            disabled={busy || preference.allowed === false}
+            onPress={() => { void save(false); }} />
+          <Button title={labels.allow} large={simple}
+            variant={preference.allowed === true ? "primary" : "secondary"}
+            disabled={busy || preference.allowed === true}
+            onPress={() => { void save(true); }} />
+        </>}
+      </> : !error && <Notice text={preference ? labels.unavailable : t.loading} large={simple} />}
+      {!!message && <Notice text={message} large={simple} />}
+      {!!error && <>
+        <Notice text={error} alert large={simple} />
+        <Button title={t.retry} variant="secondary" large={simple} onPress={() => { void load(); }} />
+      </>}
+    </View>
+  </Screen>;
 }
 
 // nnkienn: hiện các mục cài đặt thành lựa chọn, giữ một nút thao tác và Quay lại trên thanh đầu

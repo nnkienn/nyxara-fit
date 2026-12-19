@@ -1,4 +1,24 @@
 export const simple = {
+  // nnkienn: nội dung đồng ý dữ liệu sức khỏe và lựa chọn AI ngắn gọn, không thuật ngữ cho chế độ Đơn giản
+  consent: {
+    title: "Đồng ý lưu thông tin sức khỏe",
+    body: "Thông tin sức khỏe và nhật ký hằng ngày của bạn là dữ liệu cá nhân nhạy cảm. Ứng dụng dùng thông tin này để gợi ý bài tập và theo dõi việc ăn uống, vận động của bạn. Bạn có thể tải dữ liệu về, rút lại đồng ý hoặc xóa tài khoản bất cứ lúc nào trong Cài đặt.",
+    controller: "Người phụ trách dữ liệu: {controller}. Email liên hệ: {email}.",
+    contactUnset: "chưa có trên máy thử",
+    choice: "Tôi đồng ý lưu và dùng thông tin sức khỏe của mình.",
+    action: "Đồng ý và tiếp tục",
+  },
+  ai: {
+    title: "Trợ lý thông minh",
+    notice: "Chỉ khi bạn đồng ý, ứng dụng mới gửi câu hỏi hoặc ảnh bữa ăn sang {provider} (có thể chuyển ra nước ngoài) để trả lời giúp bạn. Không gửi tên, email hay số điện thoại. Bạn có thể đổi lựa chọn bất cứ lúc nào.",
+    unavailable: "Hiện chưa có dịch vụ hỗ trợ bên ngoài.",
+    local: "Không gửi ra ngoài",
+    allow: "Đồng ý gửi khi cần",
+    unselected: "Bạn chưa chọn. Ứng dụng đang không gửi ra ngoài.",
+    saved: "Đã lưu lựa chọn của bạn.",
+    confirmLocal: "Không gửi câu hỏi và ảnh ra ngoài nữa?",
+    confirmAllow: "Đồng ý gửi câu hỏi và ảnh sang {provider} (có thể ra nước ngoài) khi cần?",
+  },
   startingGoal: { title: "Việc bạn muốn bắt đầu", meal: "Ghi bữa ăn", training: "Bắt đầu tập" },
   memory: { title: "Bạn thích gì?", choose: "Chọn một mục bạn muốn xem." },
   shareEdits: { ask: "Bạn cho mình dùng phần sửa món và lượng ăn để nhận ra món tốt hơn nhé? Mình không lấy ảnh.", yes: "Gửi phần sửa", no: "Không gửi" },

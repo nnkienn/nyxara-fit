@@ -17,6 +17,9 @@ services:
       DATABASE_URL: postgresql+psycopg://fit:${POSTGRES_PASSWORD:?Đặt POSTGRES_PASSWORD trong .env.production}@postgres:5432/fit
       AUTH_PUBLIC_WEB_URL: ${AUTH_PUBLIC_WEB_URL:?Đặt AUTH_PUBLIC_WEB_URL là https://<tên miền>}
       AUTH_EMAIL_BACKEND: smtp
+      # nnkienn: bắt buộc khai báo bên kiểm soát dữ liệu và email liên hệ ở production
+      FIT_CONTROLLER_NAME: ${FIT_CONTROLLER_NAME:?Đặt FIT_CONTROLLER_NAME trong .env.production}
+      FIT_CONTACT_EMAIL: ${FIT_CONTACT_EMAIL:?Đặt FIT_CONTACT_EMAIL trong .env.production}
     # Uvicorn chỉ tin header chuyển tiếp từ container web.
     command:
       - uvicorn
@@ -50,7 +53,9 @@ services:
     environment:
       FIT_API_URL: http://api:8000
       AUTH_PUBLIC_WEB_URL: ${AUTH_PUBLIC_WEB_URL}
-      FIT_CONTACT_EMAIL: ${FIT_CONTACT_EMAIL:-}
+      # nnkienn: truyền tên bên kiểm soát và email liên hệ cho các trang pháp lý SSR
+      FIT_CONTROLLER_NAME: ${FIT_CONTROLLER_NAME:?Đặt FIT_CONTROLLER_NAME trong .env.production}
+      FIT_CONTACT_EMAIL: ${FIT_CONTACT_EMAIL:?Đặt FIT_CONTACT_EMAIL trong .env.production}
       # Next chỉ lấy IP người dùng từ CF-Connecting-IP khi request đến từ cloudflared.
       FIT_WEB_TRUSTED_PROXIES: 10.89.40.11
     depends_on:

@@ -26,6 +26,7 @@ export function DocsHub({
   highlights,
   tocItems,
   showRightsCard = false,
+  controllerName,
   contactEmail,
   children,
 }: {
@@ -37,6 +38,7 @@ export function DocsHub({
   highlights?: readonly HighlightItem[];
   tocItems?: TocItem[];
   showRightsCard?: boolean;
+  controllerName?: string;
   contactEmail?: string;
   children: ReactNode;
 }) {
@@ -113,7 +115,8 @@ export function DocsHub({
           {showRightsCard && (
             <section className="docs-rights-card" aria-labelledby="docs-controller-heading">
               <h2 id="docs-controller-heading">{hub.controllerTitle}</h2>
-              <p>{hub.controllerBody}</p>
+              {/* nnkienn: điền tên cá nhân bên kiểm soát dữ liệu từ biến môi trường */}
+              <p>{hub.controllerBody.replace("{controller}", () => controllerName?.trim() || hub.controllerFallbackName)}</p>
               <div className="docs-rights-actions" aria-label={hub.quickActionsTitle}>
                 <Link href={myDataPath} className="secondary">{hub.openMyData}</Link>
                 <Link href={localizedPaths.deleteAccount[locale]} className="secondary">{hub.openDelete}</Link>

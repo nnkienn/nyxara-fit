@@ -28,6 +28,8 @@ async def test_smtp_negotiates_tls_before_login():
         redis_url="redis://localhost",
         auth_signing_key="khoa-gia-dung-cho-bo-test-nyxara-fit",
         auth_public_web_url="https://fit.example.org",
+        fit_controller_name="Chủ dự án Nyxara Fit",
+        fit_contact_email="privacy@fit.example.org",
         auth_email_backend="smtp",
         smtp_host="smtp.example.org",
         smtp_from="fit@example.org",

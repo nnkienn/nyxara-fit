@@ -3086,6 +3086,13 @@ export interface components {
             coach: components["schemas"]["Quota"];
             estimates: components["schemas"]["Quota"];
         };
+        /** DataController */
+        DataController: {
+            /** Name */
+            name: string;
+            /** Contact Email */
+            contact_email: string;
+        };
         /** DeleteAccountRequest */
         DeleteAccountRequest: {
             /**
@@ -3966,6 +3973,7 @@ export interface components {
              */
             simple_settings_sections?: ("general" | "profile" | "screening" | "goal" | "notifications" | "memory" | "data" | "withdraw" | "billing")[];
             options?: components["schemas"]["HealthOptions"];
+            data_controller?: components["schemas"]["DataController"];
         };
         /** HomeSnapshot */
         HomeSnapshot: {

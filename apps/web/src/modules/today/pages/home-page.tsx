@@ -41,7 +41,7 @@ export default function FitPage() {
     const form = <>{error && <Notice status="alert">{error}</Notice>}
       {gate === "profile"
         ? <ProfileForm id={profile.id} previous={status.health} options={status.options} today={profile.today} onSaved={load} simple={simple} />
-        : <ConsentForm id={profile.id} version={status.consent_version} onSaved={load} />}
+        : <ConsentForm id={profile.id} version={status.consent_version} controller={status.data_controller} simple={simple} onSaved={load} />}
     </>;
     body = !simple
       ? <PlanSetup step={setupStep[gate]}>{form}</PlanSetup> : form;

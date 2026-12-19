@@ -84,6 +84,8 @@ class Settings(ServiceSettings):
     llm_backup_daily_limit: int | None = Field(default=None, gt=0)
     demo_account_email: SecretStr = SecretStr("")
     demo_account_password: SecretStr = SecretStr("")
+    fit_controller_name: str = ""
+    fit_contact_email: str = ""
 
     # nnkienn: compose truyền biến rỗng cho trường số chưa đặt
     @field_validator("llm_backup_daily_limit", "llm_backup_embedding_dimensions", mode="before")
@@ -98,12 +100,12 @@ class Settings(ServiceSettings):
             return self.llm_backup_embedding_model
         return self.llm_embedding_model
 
-    # nnkienn: thay nhà cung cấp hoặc máy đích thì yêu cầu người dùng chọn lại
+    # nnkienn: thay nội dung thông báo, nhà cung cấp hoặc máy đích thì yêu cầu người dùng chọn lại
     @property
     def ai_backup_notice(self) -> str | None:
         if not self.llm_backup_base_url:
             return None
-        data = f"fit-ai-backup-v1\n{self.llm_backup_provider}\n{self.llm_backup_base_url}"
+        data = f"fit-ai-backup-v2\n{self.llm_backup_provider}\n{self.llm_backup_base_url}"
         return sha256(data.encode()).hexdigest()
 
     # nnkienn: cấu hình dự phòng đầy đủ và giới hạn kết nối bên thứ ba qua HTTPS
@@ -147,6 +149,22 @@ class Settings(ServiceSettings):
             )
         ):
             raise ValueError("Cần SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD và SMTP_FROM.")
+        return self
+
+    # nnkienn: bắt buộc khai báo bên kiểm soát dữ liệu và email liên hệ khi chạy production
+    @model_validator(mode="after")
+    def validate_data_controller(self) -> Self:
+        self.fit_controller_name = self.fit_controller_name.strip()
+        self.fit_contact_email = self.fit_contact_email.strip()
+        loopback = self.auth_public_web_url.host in ("localhost", "127.0.0.1", "[::1]")
+        if not loopback and (not self.fit_controller_name or not self.fit_contact_email):
+            raise ValueError(
+                "Cần cấu hình FIT_CONTROLLER_NAME và FIT_CONTACT_EMAIL khi chạy production."
+            )
+        if self.fit_contact_email and (
+            "@" not in self.fit_contact_email or any(c.isspace() for c in self.fit_contact_email)
+        ):
+            raise ValueError("FIT_CONTACT_EMAIL không hợp lệ.")
         return self
 
     # nnkienn: chỉ cấu hình model trên máy backend hoặc máy chủ của container

@@ -10,6 +10,7 @@ from app.application.auth.authorization import authorize, needs_health_verificat
 from app.domain.auth.accounts import Actor, UIMode
 from app.domain.errors import HealthConflict, InvalidProfile, InvalidTrackingDate, UnsafeGoal
 from app.domain.health.profile import (
+    DataController,
     HealthProfile,
     HealthStatus,
     OnboardingStage,
@@ -31,7 +32,8 @@ from app.domain.nutrition.targets import (
 )
 from app.domain.ports.health import HealthStore
 
-HEALTH_CONSENT_VERSION = "2026-12-03"
+# nnkienn: cập nhật phiên bản đồng ý khi bổ sung tính nhạy cảm, bên kiểm soát và quyền chủ thể
+HEALTH_CONSENT_VERSION = "2026-12-19"
 
 
 # nnkienn: xác thực ngày địa phương cho các nhật ký sức khỏe
@@ -103,9 +105,10 @@ async def effective_targets(
 
 # nnkienn: điều phối đồng ý, hồ sơ, sàng lọc và mục tiêu sức khỏe
 class HealthProfileService:
-    # nnkienn: dùng kho hồ sơ cho các bước sức khỏe
-    def __init__(self, store: HealthStore) -> None:
+    # nnkienn: dùng kho hồ sơ và thông tin bên kiểm soát cho các bước sức khỏe
+    def __init__(self, store: HealthStore, controller: DataController | None = None) -> None:
         self.store = store
+        self.controller = controller or DataController("", "")
 
     # nnkienn: khoá hồ sơ để bản tải về không lẫn dữ liệu trước và sau khi rút đồng ý
     async def export_data(self, actor: Actor, profile_id: UUID) -> dict[str, object]:
@@ -149,6 +152,7 @@ class HealthProfileService:
                 starting_goal=None if goal == "pending" else goal,
                 choose_starting_goal=goal == "pending",
                 has_active_plan=has_plan,
+                data_controller=self.controller,
             )
 
     # nnkienn: chỉ lưu lựa chọn sau khi hồ sơ đã sẵn sàng

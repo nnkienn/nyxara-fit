@@ -6,13 +6,15 @@ from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 import pytest
+from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from test_meals import MANUAL, prepare_health
 from test_meals import sign_in as verified_sign_in
 
+from app.application.health.profile import HEALTH_CONSENT_VERSION
 from app.application.training.training_plan import TrainingPlanService
-from app.config import FIXTURE_DIRECTORY
+from app.config import FIXTURE_DIRECTORY, Settings
 from app.domain.health.profile import ScreeningAnswers
 from app.domain.health.safety import evaluate_screening
 from app.domain.ports.llm import LLMUnavailable
@@ -497,3 +499,56 @@ async def test_today_workout_progress_and_safety(auth_case, case):
         item["exercise_id"] != original
         for session in replacement_plan.json()["sessions"] for item in session["items"]
     )
+
+
+# nnkienn: kiểm tra cấu hình bên kiểm soát bắt buộc ngoài localhost
+def test_data_controller_required_in_production():
+    base = {
+        "database_url": "postgresql+psycopg://fit@localhost/fit",
+        "redis_url": "redis://localhost/0",
+        "auth_signing_key": "x" * 32,
+    }
+    local = Settings(**base)
+    assert (local.fit_controller_name, local.fit_contact_email) == ("", "")
+
+    prod = {
+        **base,
+        "auth_public_web_url": "https://fit.example.org",
+        "auth_email_backend": "smtp",
+        "smtp_host": "smtp.example.org",
+        "smtp_username": "fit",
+        "smtp_password": "secret",
+        "smtp_from": "fit@example.org",
+    }
+    with pytest.raises(ValidationError, match="FIT_CONTROLLER_NAME"):
+        Settings(**prod)
+    with pytest.raises(ValidationError, match="FIT_CONTACT_EMAIL"):
+        Settings(**prod, fit_controller_name="Nguyễn Văn Nam", fit_contact_email="khong-hop-le")
+
+    ok = Settings(
+        **prod,
+        fit_controller_name="  Nguyễn Văn Nam  ",
+        fit_contact_email="  privacy@example.org  ",
+    )
+    assert ok.fit_controller_name == "Nguyễn Văn Nam"
+    assert ok.fit_contact_email == "privacy@example.org"
+
+
+# nnkienn: xác nhận trạng thái hồ sơ sức khỏe trả phiên bản đồng ý mới và thông tin bên kiểm soát
+@pytest.mark.anyio
+async def test_health_status_exposes_data_controller(auth_case):
+    client, mail, _ = auth_case
+    profile_id, headers = await verified_sign_in(client, mail)
+    state = client._transport.app.state
+    state.settings = state.settings.model_copy(update={
+        "fit_controller_name": "Nguyễn Văn Nam",
+        "fit_contact_email": "privacy@example.org",
+    })
+    response = await client.get(f"/profiles/{profile_id}/health", headers=headers)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["consent_version"] == HEALTH_CONSENT_VERSION == "2026-12-19"
+    assert body["data_controller"] == {
+        "name": "Nguyễn Văn Nam",
+        "contact_email": "privacy@example.org",
+    }

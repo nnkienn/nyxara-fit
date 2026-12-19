@@ -155,6 +155,13 @@ def available_settings_for(
     return tuple(sections)
 
 
+# nnkienn: thông tin bên kiểm soát dữ liệu trả từ backend cho màn đồng ý
+@dataclass(frozen=True)
+class DataController:
+    name: str
+    contact_email: str
+
+
 # nnkienn: trạng thái bước tiếp theo, cổng màn hình và siêu dữ liệu biểu mẫu từ backend
 @dataclass(frozen=True)
 class HealthStatus:
@@ -173,6 +180,7 @@ class HealthStatus:
     available_settings_sections: tuple[SettingsSection, ...] = ()
     simple_settings_sections: tuple[SettingsSection, ...] = ()
     options: HealthOptions = field(default_factory=HealthOptions)
+    data_controller: DataController = field(default_factory=lambda: DataController("", ""))
 
     def __post_init__(self) -> None:
         if self.stage != "ready":

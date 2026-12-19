@@ -263,12 +263,15 @@ export const standard = {
     logoutHint: "Kết thúc phiên đăng nhập trên thiết bị này.",
     confirmLogout: "Bạn muốn đăng xuất khỏi thiết bị này?",
     ai: "Quyền riêng tư của AI",
-    aiNotice: "Fit ưu tiên AI của dự án. Khi AI của dự án không phản hồi, Fit có thể gửi nội dung cần xử lý đến {provider} nếu bạn đồng ý. Tên, email và số điện thoại không được gửi.",
+    // nnkienn: nêu rõ khả năng chuyển dữ liệu ra nước ngoài tới nhà cung cấp AI dự phòng
+    aiNotice: "Fit ưu tiên AI của dự án. Khi AI của dự án không phản hồi, Fit chỉ gửi nội dung cần xử lý đến {provider} khi bạn đồng ý; nội dung này có thể được chuyển ra nước ngoài tới máy chủ của {provider}. Tên, email và số điện thoại không được gửi. Bạn có thể đổi lựa chọn này bất cứ lúc nào trong Cài đặt trên web hoặc ứng dụng.",
     aiUnavailable: "Nyxara Fit chưa cấu hình nhà cung cấp AI dự phòng.",
     aiLocal: "Chỉ dùng AI của dự án",
     aiAllow: "Cho phép AI dự phòng",
     aiUnselected: "Bạn chưa chọn. Fit đang chỉ dùng AI của dự án.",
     aiSaved: "Đã lưu lựa chọn AI của bạn.",
+    aiConfirmLocal: "Chuyển sang chỉ dùng AI của dự án?",
+    aiConfirmAllow: "Cho phép gửi nội dung sang {provider} (có thể chuyển ra nước ngoài) khi AI của dự án không phản hồi?",
     reminders: {
       changed: "Cài đặt đã thay đổi trên thiết bị khác. Hãy kiểm tra lại máy nhận.",
       weeklyRecap: "Xem lại tuần vừa qua cùng Fit",
@@ -1084,11 +1087,15 @@ export const standard = {
     pairing: "Nhờ người quản lý tạo mã đăng nhập mới. Nhập mã trên máy của bạn để xác nhận.",
     unavailable: "Hãy đăng nhập trên web để xác nhận bằng tài khoản đã liên kết.",
   },
+  // nnkienn: thông báo đầy đủ tính nhạy cảm, mục đích, bên kiểm soát và quyền chủ thể dữ liệu
   consent: {
     waiting: "Chờ {name} tự đồng ý trên máy của mình",
     title: "Đồng ý xử lý dữ liệu sức khỏe",
-    body: "Nyxara Fit lưu thông tin thể chất và câu trả lời sàng lọc trên máy chủ của dự án để tính chỉ số và tạo lộ trình. Bước này chỉ dùng dữ liệu trong Nyxara Fit.",
-    choice: "Tôi đồng ý xử lý dữ liệu sức khỏe cho các mục đích trên.",
+    body: "Thông tin thể chất, câu trả lời sàng lọc an toàn và nhật ký ăn uống, vận động của bạn là dữ liệu cá nhân nhạy cảm. Nyxara Fit xử lý các dữ liệu này để tính chỉ số tham khảo, gợi ý lộ trình tập luyện và theo dõi tiến độ của riêng bạn. Bạn có quyền tải bản sao dữ liệu, rút lại đồng ý hoặc xóa tài khoản bất cứ lúc nào trong Cài đặt.",
+    controller: "Bên kiểm soát dữ liệu: {controller}. Email liên hệ: {email}.",
+    contactUnset: "chưa cấu hình trên máy thử",
+    choice: "Tôi đã đọc thông báo và đồng ý để bên kiểm soát dữ liệu xử lý dữ liệu sức khỏe nhạy cảm của tôi cho các mục đích trên.",
+    required: "Hãy đánh dấu vào ô đồng ý trước khi tiếp tục.",
     action: "Đồng ý và tiếp tục",
   },
   profileForm: {
@@ -1237,7 +1244,8 @@ export const standard = {
     locked: "Buổi đã qua hoặc đã bắt đầu tập nên không sửa được.",
   },
   legal: {
-    effective: "Có hiệu lực từ 16/12/2026", version: "Phiên bản 16/12/2026", contact: "Liên hệ",
+    // nnkienn: cập nhật phiên bản chính sách và nêu rõ bên kiểm soát cá nhân, chuyển xuyên biên giới, thời hạn bằng chứng đồng ý
+    effective: "Có hiệu lực từ 19/12/2026", version: "Phiên bản 19/12/2026", contact: "Liên hệ",
     hub: {
       navLabel: "Trung tâm hỗ trợ và pháp lý",
       tocTitle: "Mục lục nhanh",
@@ -1248,7 +1256,8 @@ export const standard = {
       ageBadge: "Chỉ dành cho người từ 18 tuổi",
       lawBadge: "Luật 91/2025/QH15 · NĐ 356/2025/NĐ-CP",
       controllerTitle: "Bên kiểm soát dữ liệu và liên hệ",
-      controllerBody: "Nyxara Fit là bên kiểm soát dữ liệu cho các hoạt động xử lý mô tả trên trang này. Bạn có thể tự xuất bản sao dữ liệu, rút lại đồng ý hoặc xóa tài khoản trực tiếp bằng các công cụ bên dưới.",
+      controllerFallbackName: "Chủ dự án Nyxara Fit",
+      controllerBody: "{controller} (cá nhân vận hành Nyxara Fit) là bên kiểm soát dữ liệu cho các hoạt động xử lý mô tả trên trang này. Bạn có thể tự xuất bản sao dữ liệu, rút lại đồng ý hoặc xóa tài khoản trực tiếp bằng các công cụ bên dưới.",
       quickActionsTitle: "Công cụ quản lý quyền dữ liệu",
       openMyData: "Tải dữ liệu hoặc rút đồng ý",
       openDelete: "Xóa tài khoản trên web",
@@ -1279,7 +1288,7 @@ export const standard = {
             category: "Hồ sơ thể chất và sàng lọc",
             data: "Ngày sinh, giới tính, chiều cao, cân nặng, mục tiêu, mức vận động, nơi tập, dụng cụ, vùng đau, câu trả lời sàng lọc an toàn.",
             purpose: "Tính mục tiêu năng lượng, dinh dưỡng và chọn bài tập phù hợp với thể trạng và dụng cụ.",
-            retention: "Đến khi bạn chỉnh sửa, rút lại đồng ý xử lý dữ liệu sức khỏe hoặc xóa tài khoản.",
+            retention: "Đến khi bạn chỉnh sửa, rút lại đồng ý xử lý dữ liệu sức khỏe hoặc xóa tài khoản. Riêng bản ghi bằng chứng đồng ý (loại sự kiện, phiên bản thông báo, thời điểm cấp, từ chối hoặc rút đồng ý, không chứa dữ liệu sức khỏe) được giữ lại theo thời hạn cần để chứng minh tuân thủ.",
           },
           {
             category: "Nhật ký ăn uống và tập luyện",
@@ -1335,20 +1344,20 @@ export const standard = {
         ],
       },
       sections: [
-        { title: "Phạm vi áp dụng, độ tuổi và Bên kiểm soát dữ liệu", body: "Chính sách này áp dụng cho ứng dụng di động và trang web Nyxara Fit. Nyxara Fit chỉ dành cho người trưởng thành từ 18 tuổi trở lên và không cố ý thu thập dữ liệu của người dưới 18 tuổi. Nếu phát hiện tài khoản thuộc người dưới 18 tuổi, chúng tôi sẽ xóa tài khoản và dữ liệu liên quan sau khi xác minh. Nyxara Fit là bên kiểm soát dữ liệu cá nhân đối với các hoạt động xử lý nêu tại tài liệu này." },
+        { title: "Phạm vi áp dụng, độ tuổi và Bên kiểm soát dữ liệu", body: "Chính sách này áp dụng cho ứng dụng di động và trang web Nyxara Fit. Nyxara Fit chỉ dành cho người trưởng thành từ 18 tuổi trở lên và không cố ý thu thập dữ liệu của người dưới 18 tuổi. Nếu phát hiện tài khoản thuộc người dưới 18 tuổi, chúng tôi sẽ xóa tài khoản và dữ liệu liên quan sau khi xác minh. Bên kiểm soát dữ liệu cá nhân đối với các hoạt động xử lý nêu tại tài liệu này là cá nhân {controller} (người vận hành Nyxara Fit)." },
         { title: "Bạn quyết định điều hệ thống được biết", body: "Nyxara Fit dùng dữ liệu để duy trì tài khoản, ghi nhật ký, tính chỉ số tham khảo, gợi ý lịch tập và hiển thị tiến độ của bạn. Theo Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 và Nghị định 356/2025/NĐ-CP (hiệu lực từ 01/01/2026), tình trạng sức khỏe là dữ liệu cá nhân nhạy cảm. Hệ thống luôn xin sự đồng ý rõ ràng, không tích sẵn của bạn trước khi xử lý thông tin sức khỏe, ghi nhận phiên bản cùng thời điểm đồng ý, và cho phép bạn rút lại đồng ý bất cứ lúc nào." },
         { title: "Tài khoản, bảo mật kỹ thuật và đăng nhập bên thứ ba", body: "Dữ liệu truyền tải được bảo vệ bằng kết nối mã hóa HTTPS/TLS. Mật khẩu được băm bằng Argon2id, mã phiên làm mới xoay vòng kèm cơ chế phát hiện dùng lại, và mọi mã xác minh hoặc đặt lại dùng một lần chỉ lưu dạng băm. Khi bạn chọn đăng nhập bằng Google (Google LLC), Apple (Apple Inc.) hoặc Facebook (Meta Platforms, Inc.), Nyxara Fit chỉ xin phạm vi tối thiểu (mã định danh người dùng và địa chỉ email, chấp nhận địa chỉ chuyển tiếp ẩn email Hide My Email của Apple) để xác thực tài khoản và không thu thập danh sách bạn bè hay dữ liệu quảng cáo. Với Sign in with Apple, hệ thống lưu mã làm mới đã mã hóa chỉ nhằm thu hồi ủy quyền với Apple khi bạn gỡ liên kết hoặc xóa tài khoản. Việc sử dụng thông tin nhận từ Google API tuân thủ Chính sách Dữ liệu Người dùng Dịch vụ Google API (Google API Services User Data Policy), bao gồm các yêu cầu về Giới hạn sử dụng (Limited Use): không bán, không chia sẻ cho quảng cáo và không dùng để huấn luyện mô hình AI. Hệ thống cũng lưu gói dịch vụ, thời hạn Pro, lần dùng thử, mã mời và quan hệ giới thiệu để cộng thưởng. Nhật ký bảo mật có thể ghi thời điểm, tên thiết bị và một phần địa chỉ IP." },
         { title: "Hồ sơ thể chất, sàng lọc và nhật ký", body: "Ngày sinh, giới tính, chiều cao, cân nặng, mục tiêu và mức vận động giúp công thức trong hệ thống tính chỉ số tham khảo. Khi bạn xin lịch tập, hệ thống dùng thêm kinh nghiệm, dụng cụ, vùng đau và câu trả lời sàng lọc an toàn để chọn bài phù hợp. Hệ thống lưu bữa ăn, khẩu phần, nước uống, các lần cân, lịch và buổi tập, vận động tự do và tiến độ Vườn nhỏ để lập báo cáo của riêng bạn." },
         { title: "Ảnh món ăn và ảnh mặt cân", body: "Máy chủ xóa siêu dữ liệu EXIF đính kèm ảnh, thu gọn kích thước và xử lý ảnh trực tiếp trong bộ nhớ tạm (RAM) trong lúc thực hiện yêu cầu, không lưu tệp ảnh gốc xuống đĩa, cơ sở dữ liệu hay nhật ký hệ thống. Bộ nhớ đệm giữ mã băm của ảnh đã làm sạch và kết quả nhận diện trong tối đa 10 phút. Với ảnh món ăn, tên món đề xuất đầu tiên được giữ trong 24 giờ để đối chiếu lựa chọn. Bữa đã ghi có thể lưu việc bạn đổi món đề xuất. Trên điện thoại, khi dọn ảnh chờ đồng bộ ngoại tuyến, ứng dụng chỉ giữ tối đa 20 ảnh mới nhất chưa đủ 7 ngày cho mỗi hồ sơ." },
         { title: "Trò chuyện với trợ lý Fit", body: "Để trả lời đúng ngữ cảnh, ứng dụng gửi tin nhắn hiện tại và tối đa 8 lượt trò chuyện trước đó. Lịch sử hội thoại được lưu phía thiết bị của bạn; máy chủ chỉ lưu các mục nhật ký (bữa ăn, cân nặng) mà bạn tạo thông qua trò chuyện. Các tín hiệu an toàn khẩn cấp được bộ lọc kiểm tra trước khi gửi cho mô hình AI. Đừng đưa họ tên, số điện thoại, số giấy tờ hay thông tin nhận dạng cá nhân vào tin nhắn hoặc ảnh." },
         { title: "Góp ý cải thiện AI", body: "Hệ thống ghi nhận số lượt dùng mô hình, thời gian phản hồi, chi phí ước tính và đánh giá hữu ích hoặc chưa hữu ích để theo dõi chất lượng kỹ thuật, không kèm nội dung sức khỏe nhạy cảm. Chỉ khi bạn chủ động chọn chia sẻ để cải thiện câu trả lời, hệ thống mới lưu riêng câu hỏi kèm đánh giá chưa hữu ích hoặc phần bạn chỉnh sửa tên món và khẩu phần. Phần góp ý không bao gồm ảnh. Bạn có thể tải bản sao hoặc rút lại đồng ý trong Cài đặt." },
-        { title: "Lựa chọn AI bên thứ ba và chuyển dữ liệu ra nước ngoài", body: "Chỉ sau khi bạn đọc thông báo về nhà cung cấp và bấm đồng ý riêng, hệ thống mới được phép gửi phần dữ liệu tối thiểu cần cho yêu cầu tới dịch vụ AI dự phòng bên thứ ba (có thể gồm ảnh đã xóa EXIF hoặc mô tả món ăn, từ khóa tìm món, tin nhắn và ngữ cảnh ăn uống, tập luyện; tuyệt đối không kèm họ tên, email hay số điện thoại). Ngoài ra, hạ tầng định tuyến mạng bảo mật (Cloudflare), gửi thư xác minh (SMTP) và xác thực đăng nhập bằng Google, Apple hoặc Facebook có thể trao đổi dữ liệu xác thực với máy chủ đặt ngoài lãnh thổ Việt Nam theo chính sách bảo mật tương ứng của từng nhà cung cấp. Bạn có thể tắt AI dự phòng bất cứ lúc nào trong Cài đặt trên web cho các yêu cầu tiếp theo." },
+        { title: "Lựa chọn AI bên thứ ba và chuyển dữ liệu ra nước ngoài", body: "Dữ liệu có thể được chuyển qua hoặc xử lý trên máy chủ đặt ngoài lãnh thổ Việt Nam thông qua các bên nhận và hạ tầng kỹ thuật sau: (1) Cloudflare (tunnel và CDN định tuyến kết nối mã hóa); (2) nhà cung cấp dịch vụ gửi email (SMTP) để gửi thư xác minh và thông báo bảo mật; (3) Google (Google LLC), Apple (Apple Inc.) hoặc Facebook (Meta Platforms, Inc.) khi bạn chọn đăng nhập bằng các tài khoản này; và (4) nhà cung cấp AI dự phòng bên thứ ba, nhưng chỉ sau khi bạn đọc thông báo và bấm đồng ý riêng (dữ liệu tối thiểu gồm ảnh đã xóa EXIF hoặc mô tả món ăn, từ khóa tìm món, tin nhắn và ngữ cảnh ăn uống, tập luyện; tuyệt đối không kèm họ tên, email hay số điện thoại). Bạn có thể bật hoặc tắt AI dự phòng bất cứ lúc nào trong Cài đặt trên web hoặc ứng dụng di động cho các yêu cầu tiếp theo." },
         { title: "Hồ sơ người thân (gia đình)", body: "Người quản lý tài khoản gia đình đã xác minh email có thể tạo hồ sơ cho người thân, cấp mã QR hoặc mã 6 số dùng một lần (hiệu lực 15 phút), xem báo cáo tổng hợp, hỗ trợ cập nhật hồ sơ và lịch tập hoặc xóa hồ sơ được quản lý. Chính người dùng hồ sơ phải tự đồng ý xử lý dữ liệu sức khỏe trên thiết bị của mình. Người quản lý không đọc được nội dung trò chuyện riêng của hồ sơ được quản lý. Hãy chỉ gửi mã đăng nhập cho đúng người sử dụng." },
         { title: "Đo mức sử dụng, không theo dõi quảng cáo và chia sẻ", body: "Nyxara Fit dùng ngày đăng ký, ngày hoạt động, loại và thời điểm sự kiện như chia sẻ hoặc tải thẻ tuần, gửi lời mời để đo mức độ sử dụng sản phẩm. Các bảng đo gắn với mã hồ sơ, không chứa địa chỉ IP hay nội dung thẻ, bữa ăn, cân nặng hoặc trò chuyện. Quản trị viên chỉ xem số liệu tổng hợp. Nyxara Fit không gửi các chỉ số này cho bên thứ ba, không tích hợp SDK theo dõi quảng cáo và không theo dõi bạn trên các ứng dụng hay trang web khác. Khi bạn tạo thẻ tiến độ tuần, bạn tự chọn thông tin hiển thị và nơi chia sẻ." },
         { title: "Nhắc tập và thông báo", body: "Khi bạn bật nhắc lịch tập, hệ thống lưu khung giờ nhắc và phiên thiết bị nhận. Bản web lưu địa chỉ đăng ký Web Push và khóa mã hóa trên máy chủ. Ứng dụng di động đặt một lời nhắc cục bộ trực tiếp trên điện thoại. Tùy cài đặt thiết bị, nội dung nhắc có thể xuất hiện trên màn hình khóa. Bạn có thể tắt nhắc bất cứ lúc nào trong Cài đặt > Thông báo. Lịch đã đặt sẵn trên một thiết bị khác có thể còn hiện một lần trước khi đồng bộ xong." },
         { title: "Dữ liệu lưu trên thiết bị của bạn", body: "Trang web dùng cookie phiên cho đăng nhập (kèm cơ chế bảo vệ CSRF), localStorage cho giao diện sáng tối, yêu cầu tắt nhắc tập chờ đồng bộ, giờ bắt đầu đồng hồ và các hiệp tập chờ đồng bộ, cùng sessionStorage cho dữ liệu tạm trong thẻ trình duyệt. Ứng dụng di động giữ thông tin phiên và trạng thái xác thực tạm trong SecureStore, lưu giờ bắt đầu đồng hồ trên máy và có thể lưu nhật ký cùng các mục chờ đồng bộ. Dừng đồng hồ sẽ xóa mốc giờ. Tệp JSON hoặc thẻ ảnh bạn tải về hay chia sẻ có thể tiếp tục tồn tại trên thiết bị hoặc ở nơi người nhận." },
-        { title: "Thời gian lưu trữ và quyền của chủ thể dữ liệu", body: "Theo pháp luật bảo vệ dữ liệu cá nhân Việt Nam, bạn có quyền được biết, quyền đồng ý hoặc rút lại đồng ý, quyền truy cập và yêu cầu bản sao dữ liệu, quyền chỉnh sửa, quyền yêu cầu xóa, hạn chế hoặc phản đối xử lý dữ liệu và quyền khiếu nại theo quy định pháp luật. Dữ liệu tài khoản được giữ trong suốt thời gian tài khoản tồn tại. Hồ sơ, nhật ký và dữ liệu đo gắn với hồ sơ được giữ đến khi bạn xóa mục tương ứng, rút đồng ý hoặc xóa tài khoản. Trong Cài đặt, mở Dữ liệu của tôi để tải bản sao hồ sơ và nhật ký trước khi rút đồng ý. Sau khi xác nhận rút đồng ý, toàn bộ dữ liệu sức khỏe và dấu hoạt động sẽ bị xóa, còn tài khoản và phương thức đăng nhập vẫn được giữ lại." },
-        { title: "Chỉnh sửa, xóa tài khoản và liên hệ", body: "Bạn có thể tự sửa hồ sơ và nhật ký trực tiếp trong ứng dụng. Để xóa vĩnh viễn tài khoản (kể cả sau khi đã gỡ ứng dụng), vào mục Bảo mật trong app hoặc mở trực tiếp trang /delete-account trên web và xác thực lại danh tính; mọi phiên đăng nhập và dữ liệu liên quan bị xóa ngay, dấu băm chống lạm dụng chỉ giữ tối đa 24 giờ rồi tự hết hạn, và ủy quyền Sign in with Apple được thu hồi tự động. Với Facebook Login, bạn cũng có thể yêu cầu xóa dữ liệu trực tiếp trong phần Ứng dụng và trang web trên cài đặt Facebook và tra cứu kết quả tại trang /deletion-status bằng mã xác nhận được cấp. Các hồ sơ người thân do một mình bạn quản lý cũng sẽ bị xóa cùng tài khoản. Khi chúng tôi cập nhật chính sách, ngày hiệu lực ở đầu trang sẽ được cập nhật rõ ràng. Liên hệ Bên kiểm soát dữ liệu Nyxara Fit theo thông tin bên dưới nếu bạn cần hỗ trợ." },
+        { title: "Thời gian lưu trữ và quyền của chủ thể dữ liệu", body: "Theo pháp luật bảo vệ dữ liệu cá nhân Việt Nam, bạn có quyền được biết, quyền đồng ý hoặc rút lại đồng ý, quyền truy cập và yêu cầu bản sao dữ liệu, quyền chỉnh sửa, quyền yêu cầu xóa, hạn chế hoặc phản đối xử lý dữ liệu và quyền khiếu nại theo quy định pháp luật. Dữ liệu tài khoản được giữ trong suốt thời gian tài khoản tồn tại. Hồ sơ, nhật ký và dữ liệu đo gắn với hồ sơ được giữ đến khi bạn xóa mục tương ứng, rút đồng ý hoặc xóa tài khoản. Trong Cài đặt, mở Dữ liệu của tôi để tải bản sao hồ sơ và nhật ký trước khi rút đồng ý. Sau khi xác nhận rút đồng ý, toàn bộ dữ liệu sức khỏe và dấu hoạt động sẽ bị xóa, còn tài khoản và phương thức đăng nhập vẫn được giữ lại. Riêng bản ghi bằng chứng đã cấp, từ chối hoặc rút đồng ý (không chứa dữ liệu sức khỏe) được giữ lại sau khi xóa dữ liệu theo thời hạn cần để chứng minh tuân thủ." },
+        { title: "Chỉnh sửa, xóa tài khoản và liên hệ", body: "Bạn có thể tự sửa hồ sơ và nhật ký trực tiếp trong ứng dụng. Để xóa vĩnh viễn tài khoản (kể cả sau khi đã gỡ ứng dụng), vào mục Bảo mật trong app hoặc mở trực tiếp trang /delete-account trên web và xác thực lại danh tính; mọi phiên đăng nhập và dữ liệu liên quan bị xóa ngay, dấu băm chống lạm dụng chỉ giữ tối đa 24 giờ rồi tự hết hạn, và ủy quyền Sign in with Apple được thu hồi tự động. Riêng bản ghi bằng chứng đồng ý (không chứa nội dung sức khỏe) được lưu tách biệt theo thời hạn cần để chứng minh tuân thủ. Với Facebook Login, bạn cũng có thể yêu cầu xóa dữ liệu trực tiếp trong phần Ứng dụng và trang web trên cài đặt Facebook và tra cứu kết quả tại trang /deletion-status bằng mã xác nhận được cấp. Các hồ sơ người thân do một mình bạn quản lý cũng sẽ bị xóa cùng tài khoản. Khi chúng tôi cập nhật chính sách, ngày hiệu lực ở đầu trang sẽ được cập nhật rõ ràng. Liên hệ Bên kiểm soát dữ liệu ({controller}) theo thông tin bên dưới nếu bạn cần hỗ trợ." },
       ],
     },
     terms: {

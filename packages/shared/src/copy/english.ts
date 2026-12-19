@@ -245,11 +245,14 @@ const english: InterfaceCopy = {
     help: "Help", logoutHint: "End your session on this device.",
     confirmLogout: "Would you like to sign out of this device?",
     ai: "AI privacy",
-    aiNotice: "Fit uses the project’s AI first. If it is unavailable, Fit can send the content needed for your request to {provider} with your permission. It will not send your name, email, or phone number.",
+    // nnkienn: nêu rõ khả năng chuyển dữ liệu ra nước ngoài tới nhà cung cấp AI dự phòng
+    aiNotice: "Fit uses the project’s AI first. If it is unavailable, Fit sends the content needed for your request to {provider} only with your consent; this content may be transferred outside Vietnam to servers operated by {provider}. Your name, email, and phone number are never sent. You can change this choice anytime in Settings on the web or app.",
     aiUnavailable: "Nyxara Fit has not configured a backup AI provider.",
     aiLocal: "Use the project’s AI only", aiAllow: "Allow backup AI",
     aiUnselected: "You haven’t chosen yet. Fit is using the project’s AI only.",
     aiSaved: "Your AI preference was saved.",
+    aiConfirmLocal: "Switch to using the project’s AI only?",
+    aiConfirmAllow: "Allow sending request content to {provider} (which may be transferred abroad) when the project’s AI is unavailable?",
     reminders: {
       changed: "Settings changed on another device. Check which device is receiving reminders.",
       weeklyRecap: "Look back on last week with Fit",
@@ -633,11 +636,15 @@ const english: InterfaceCopy = {
     pairing: "Ask your family manager for a new sign-in code. Enter it on your device to confirm.",
     unavailable: "Please sign in on the web to confirm with your linked account.",
   },
+  // nnkienn: thông báo đầy đủ tính nhạy cảm, mục đích, bên kiểm soát và quyền chủ thể dữ liệu
   consent: {
     waiting: "Waiting for {name} to give consent on their own device",
-    title: "Consent to use health information",
-    body: "Nyxara Fit stores your health information and screening answers on its servers to calculate targets and build your plan. This step uses your data within Nyxara Fit.",
-    choice: "I agree to the use of my health information for these purposes.",
+    title: "Consent to process health data",
+    body: "Your physical profile, safety screening answers, and meal and activity logs are sensitive personal data. Nyxara Fit processes this data to calculate reference targets, suggest workout plans, and track your personal progress. You can download a copy of your data, withdraw consent, or delete your account anytime in Settings.",
+    controller: "Data controller: {controller}. Contact email: {email}.",
+    contactUnset: "not configured in local dev",
+    choice: "I have read this notice and consent to the data controller processing my sensitive health data for the purposes above.",
+    required: "Please tick the consent box before continuing.",
     action: "Agree and continue",
   },
   screening: {
@@ -1108,7 +1115,8 @@ const english: InterfaceCopy = {
     locked: "This workout is past or already started, so it can no longer be edited.",
   },
   legal: {
-    effective: "Effective December 16, 2026", version: "Version December 16, 2026", contact: "Contact",
+    // nnkienn: cập nhật phiên bản chính sách và nêu rõ bên kiểm soát cá nhân, chuyển xuyên biên giới, thời hạn bằng chứng đồng ý
+    effective: "Effective December 19, 2026", version: "Version December 19, 2026", contact: "Contact",
     hub: {
       navLabel: "Help and legal center",
       tocTitle: "On this page",
@@ -1119,7 +1127,8 @@ const english: InterfaceCopy = {
       ageBadge: "Adults 18+ only",
       lawBadge: "Vietnam Law 91/2025/QH15 · Decree 356/2025/NĐ-CP",
       controllerTitle: "Data controller and contact",
-      controllerBody: "Nyxara Fit acts as the data controller for the processing described on this page. You can export your data, withdraw consent or delete your account directly using the tools below.",
+      controllerFallbackName: "The Nyxara Fit project owner",
+      controllerBody: "{controller} (the individual operating Nyxara Fit) acts as the data controller for the processing described on this page. You can export your data, withdraw consent or delete your account directly using the tools below.",
       quickActionsTitle: "Your data controls",
       openMyData: "Download data or withdraw consent",
       openDelete: "Delete account on web",
@@ -1150,7 +1159,7 @@ const english: InterfaceCopy = {
             category: "Health profile and screening",
             data: "Date of birth, sex, height, weight, goals, activity level, training location, equipment, painful areas and safety screening answers.",
             purpose: "Calculate reference energy and nutrition targets and match safe exercises to your space and gear.",
-            retention: "Until you edit, withdraw health data consent or delete your account.",
+            retention: "Until you edit, withdraw health data consent or delete your account. Consent evidence records (event type, notice version, and timestamp of granting, declining, or withdrawing consent, without health content) are retained for the period necessary to demonstrate compliance.",
           },
           {
             category: "Nutrition and workout logs",
@@ -1206,20 +1215,20 @@ const english: InterfaceCopy = {
         ],
       },
       sections: [
-        { title: "Scope, minimum age (18+) and Data Controller", body: "This Privacy Policy applies to the Nyxara Fit mobile app and website. Nyxara Fit is intended exclusively for adults aged 18 and over and does not knowingly collect personal data from anyone under 18. If we learn an account belongs to someone under 18, we will delete the account and related data upon verification. Nyxara Fit acts as the personal data controller for the processing described in this document." },
+        { title: "Scope, minimum age (18+) and Data Controller", body: "This Privacy Policy applies to the Nyxara Fit mobile app and website. Nyxara Fit is intended exclusively for adults aged 18 and over and does not knowingly collect personal data from anyone under 18. If we learn an account belongs to someone under 18, we will delete the account and related data upon verification. The personal data controller for the processing described in this document is {controller} (the individual operating Nyxara Fit)." },
         { title: "You decide what to share", body: "Nyxara Fit uses data to run your account, keep your journal, calculate reference targets, suggest workouts and show your progress. Vietnam's Law on Personal Data Protection 91/2025/QH15 and Decree 356/2025/NĐ-CP (effective January 1, 2026) classify health status as sensitive personal data. We ask for your explicit, unchecked consent before processing health information, record the consent version and timestamp, and let you withdraw consent at any time." },
         { title: "Account, technical security and third-party sign-in", body: "Data in transit is protected with HTTPS/TLS encryption. Passwords are hashed with Argon2id, refresh tokens rotate with reuse detection and one-time verification or reset codes are stored only as hashes. When you choose to sign in with Google (Google LLC), Apple (Apple Inc.) or Facebook (Meta Platforms, Inc.), Nyxara Fit requests only the minimum scope (account identifier and email address, including Apple Hide My Email relay addresses) solely for authentication and does not collect friend lists or advertising data. For Sign in with Apple, an encrypted refresh token is stored only so authorization can be revoked with Apple when you unlink or delete your account. Use of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements: we never sell it, share it for advertising, or use it to train AI models. We also store your plan, Pro expiry, trial status, invite code and referral link to award Pro days. Security logs may include the time, device name and part of your IP address." },
         { title: "Profile, screening and journal", body: "Your date of birth, sex, height, weight, goals and activity level inform reference targets calculated in code. When you request a workout plan, we also use your experience, equipment, painful areas and safety screening answers. Meals, portions, water, weigh-ins, training plans, workouts, extra activities and Habit Tree progress are stored to build your personal reports." },
         { title: "Meal and scale photos", body: "The server strips EXIF metadata, resizes images and processes them in memory (RAM) during the request without writing original image files to disk, database tables or logs. A cache holds a hash of the cleaned image and recognition results for at most 10 minutes. For meal photos, the first suggested dish name is kept for 24 hours to compare with your confirmed choice, and saved meals may record whether you changed the suggestion. On mobile, offline sync cleanup keeps at most 20 of the newest queued photos per profile, each under 7 days old." },
         { title: "Coach conversations", body: "For context, the app sends your current message and up to 8 previous turns. Conversation history is kept on your device; the server stores journal entries (such as meals or weight logs) created through chat. Emergency safety signals are checked before messages reach an AI model. Please leave identifying details such as your full name, phone number or ID numbers out of messages and photos." },
         { title: "AI feedback", body: "We record model usage counts, response times, estimated costs and your thumbs-up or thumbs-down ratings to monitor technical reliability without storing sensitive health content in telemetry. Only when you explicitly choose to share feedback do we separately store a negatively rated question or your dish and portion edits to improve accuracy. Shared feedback never includes photos. You can download it or withdraw consent in Settings." },
-        { title: "Optional third-party AI and cross-border transfers", body: "Only after you separately read and accept the provider notice can the service send the minimum data needed for a request to third-party backup AI (such as an EXIF-stripped meal photo or description, food search terms, chat messages and nutrition or workout context; never your name, email or phone number). In addition, network security routing (Cloudflare), verification emails (SMTP) and third-party sign-in with Google, Apple or Facebook may exchange authentication data with servers outside Vietnam subject to their respective privacy policies. You can turn off backup AI in web Settings at any time for future requests." },
+        { title: "Optional third-party AI and cross-border transfers", body: "Data may be routed through or processed on servers outside Vietnam via the following recipients and infrastructure providers: (1) Cloudflare (tunnel and CDN for encrypted traffic routing); (2) our transactional email provider (SMTP) for verification and security notices; (3) Google (Google LLC), Apple (Apple Inc.), or Facebook (Meta Platforms, Inc.) when you choose to sign in with them; and (4) a third-party backup AI provider, strictly after you separately read and accept the provider notice (minimum request data such as an EXIF-stripped meal photo or description, food search terms, chat messages, and nutrition or workout context; never your name, email, or phone number). You can turn backup AI on or off anytime in Settings on the web or mobile app for future requests." },
         { title: "Family profiles", body: "A verified family account manager can create a profile, issue one-time QR or 6-digit sign-in codes (valid for 15 minutes), view summary reports, help update profile details and workout plans or delete a managed profile. The person using the profile must give their own health data consent on their device. Managers cannot read private chat conversations. Only share a sign-in code with its intended recipient." },
         { title: "Product metrics, no ad tracking and sharing", body: "Nyxara Fit measures product usage using sign-up and active dates plus event types and timestamps, such as sharing or downloading a weekly card or sending an invitation. Measurement tables use profile IDs and exclude IP addresses, card contents, meals, weight and chats. Administrators see aggregate totals only. We do not send these metrics to third parties, integrate ad-tracking SDKs or track you across other apps and websites. You choose what goes on your weekly card and where to share it." },
         { title: "Workout reminders and notifications", body: "When enabled, Fit saves your reminder schedule and receiving session. Web reminders store the Web Push subscription endpoint and encryption keys on the server. The mobile app schedules a local notification on your phone. Depending on device settings, reminder text may appear on your lock screen. Turn reminders off anytime in Settings > Notifications. A reminder already queued on another device may still fire once before syncing completes." },
         { title: "Data stored on your device", body: "The website uses session cookies (with CSRF protection), localStorage for light/dark appearance, pending reminder opt-outs, timer starts and workout sets awaiting sync, and sessionStorage for temporary tab state. The mobile app stores session credentials and short-lived auth state in SecureStore, stores timer starts locally and may cache journal data and pending sync items. Stopping a timer clears its start timestamp. Exported JSON files or shared weekly cards may remain on your device or with recipients." },
-        { title: "Retention and your data subject rights", body: "Under applicable Vietnamese personal data protection law, you have the right to be informed, to consent or withdraw consent, to access and obtain a copy of your data, to request correction, deletion, restriction or objection to processing, and to file complaints. Account records last for the life of your account. Profile data, journals and profile-linked metrics remain until you delete an entry, withdraw consent or delete your account. In Settings, open My Data to download a copy of your profile and journals before withdrawing consent. Once confirmed, withdrawal removes health data and activity records while keeping your login account intact." },
-        { title: "Corrections, account deletion and contact", body: "You can edit your profile and journal directly in the app. To permanently delete your account (even after uninstalling the app), open Security in the app or visit /delete-account on the web and verify your identity again; sessions and personal data are removed immediately, an abuse-prevention hash expires within 24 hours, and Sign in with Apple tokens are revoked automatically. For Facebook Login, you can also request data deletion directly in Facebook's Apps and Websites settings and check progress at /deletion-status with your confirmation code. Family profiles managed solely by you will also be deleted. When we update this policy, we update the effective date at the top of this page. Contact the Nyxara Fit data controller below if you need help." },
+        { title: "Retention and your data subject rights", body: "Under applicable Vietnamese personal data protection law, you have the right to be informed, to consent or withdraw consent, to access and obtain a copy of your data, to request correction, deletion, restriction or objection to processing, and to file complaints. Account records last for the life of your account. Profile data, journals and profile-linked metrics remain until you delete an entry, withdraw consent or delete your account. In Settings, open My Data to download a copy of your profile and journals before withdrawing consent. Once confirmed, withdrawal removes health data and activity records while keeping your login account intact. Minimal consent evidence records (granting, declining, or withdrawing consent, without health content) are retained after data deletion for the period necessary to demonstrate compliance." },
+        { title: "Corrections, account deletion and contact", body: "You can edit your profile and journal directly in the app. To permanently delete your account (even after uninstalling the app), open Security in the app or visit /delete-account on the web and verify your identity again; sessions and personal data are removed immediately, an abuse-prevention hash expires within 24 hours, and Sign in with Apple tokens are revoked automatically. Minimal consent evidence records (without health content) are retained separately for the period necessary to demonstrate compliance. For Facebook Login, you can also request data deletion directly in Facebook's Apps and Websites settings and check progress at /deletion-status with your confirmation code. Family profiles managed solely by you will also be deleted. When we update this policy, we update the effective date at the top of this page. Contact the data controller ({controller}) below if you need help." },
       ],
     },
     terms: {
@@ -1463,6 +1472,26 @@ const english: InterfaceCopy = {
 };
 
 const englishSimple: Translated<typeof simple> = {
+  // nnkienn: nội dung đồng ý và lựa chọn AI ngắn gọn cho chế độ Đơn giản tiếng Anh
+  consent: {
+    title: "Agree to save your health details",
+    body: "Your health details and daily journal are sensitive personal data. The app uses them to suggest workouts and track your eating and activity. You can download your data, withdraw consent, or delete your account anytime in Settings.",
+    controller: "Data controller: {controller}. Contact email: {email}.",
+    contactUnset: "not set in local dev",
+    choice: "I agree to save and use my health details.",
+    action: "Agree and continue",
+  },
+  ai: {
+    title: "Smart assistant",
+    notice: "Only if you agree, the app sends your question or meal photo to {provider} (which may be transferred abroad) to help answer you. Your name, email, and phone number are never sent. You can change this anytime.",
+    unavailable: "No external helper service is configured.",
+    local: "Do not send outside",
+    allow: "Allow sending when needed",
+    unselected: "You haven’t chosen yet. Nothing is sent outside.",
+    saved: "Your choice was saved.",
+    confirmLocal: "Stop sending questions and photos outside?",
+    confirmAllow: "Allow sending questions and photos to {provider} (which may go abroad) when needed?",
+  },
   startingGoal: { title: "What you want to start with", meal: "Log a meal", training: "Start training" },
   memory: { title: "What do you like?", choose: "Choose one thing you’d like to see." },
   shareEdits: { ask: "Can I use your dish and portion changes to improve recognition? Your photo stays private.", yes: "Share changes", no: "Keep private" },

@@ -16,6 +16,7 @@ from app.application.training.exercise_guidance import ExerciseGuidanceService
 from app.application.training.today_workout import TodayWorkoutService
 from app.application.training.training_plan import TrainingPlanService
 from app.application.training.video_review import VideoReviewService
+from app.domain.health.profile import DataController
 from app.domain.training.plan_store import PlanStore
 from app.infrastructure.adapters.health.store import SQLHealthStore
 from app.infrastructure.adapters.meals.catalog import approved_dishes, export_catalog
@@ -47,9 +48,11 @@ def ai_backup(request: Request, store: HealthStorage) -> AIBackup | None:
 BackupAI = Annotated[AIBackup | None, Depends(ai_backup)]
 
 
-# nnkienn: nối các bước hồ sơ và sàng lọc vào kho sức khỏe
-def health_profile_service(store: HealthStorage) -> HealthProfileService:
-    return HealthProfileService(store)
+# nnkienn: nối các bước hồ sơ, sàng lọc và thông tin bên kiểm soát vào kho sức khỏe
+def health_profile_service(request: Request, store: HealthStorage) -> HealthProfileService:
+    settings = request.app.state.settings
+    controller = DataController(settings.fit_controller_name, settings.fit_contact_email)
+    return HealthProfileService(store, controller)
 
 
 HealthProfiles = Annotated[HealthProfileService, Depends(health_profile_service)]

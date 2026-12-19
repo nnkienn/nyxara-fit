@@ -45,9 +45,17 @@ function WizardProgress({ label, spoken, current, total }: { label: string; spok
   </div>;
 }
 
-// nnkienn: bước đồng ý riêng, trước khi mở biểu mẫu dữ liệu sức khỏe
-export function ConsentForm({ id, version, onSaved }: { id: string; version: string; onSaved: Update }) {
-  const { t } = useFitCopy();
+// nnkienn: bước đồng ý riêng, hiển thị bên kiểm soát và email liên hệ từ backend trước khi mở biểu mẫu sức khỏe
+export function ConsentForm({ id, version, controller, simple = false, onSaved }: {
+  id: string; version: string; controller?: HealthStatus["data_controller"]; simple?: boolean; onSaved: Update;
+}) {
+  const { t, easy } = useFitCopy();
+  const copy = simple ? easy.consent : t.consent;
+  const controllerName = controller?.name?.trim() || t.brand;
+  const controllerEmail = controller?.contact_email?.trim() || copy.contactUnset;
+  const controllerLine = copy.controller
+    .replace("{controller}", () => controllerName)
+    .replace("{email}", () => controllerEmail);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   // nnkienn: chỉ gửi phiên bản đồng ý khi người dùng chọn xác nhận
@@ -68,14 +76,16 @@ export function ConsentForm({ id, version, onSaved }: { id: string; version: str
   }
   return <section className="panel setup-card setup-wizard flow">
     <header className="setup-heading">
-      <h1 tabIndex={-1}>{t.consent.title}</h1>
-      <p>{t.consent.body}</p>
+      <h1 tabIndex={-1}>{copy.title}</h1>
+      <p>{copy.body}</p>
+      {/* nnkienn: hiển thị tên bên kiểm soát và email liên hệ từ cấu hình backend */}
+      <p className="wrap-anywhere">{controllerLine}</p>
       <p><Link className="underline" href="/privacy">{t.legal.privacy.title}</Link> · <Link className="underline" href="/terms">{t.legal.terms.title}</Link></p>
     </header>
     <form method="post" className="flow" onSubmit={submit} aria-busy={busy}>
-      <label className="check coach-consent"><input type="checkbox" required />{t.consent.choice}</label>
+      <label className="check coach-consent"><input type="checkbox" required />{copy.choice}</label>
       {error && <Notice status="alert">{error}</Notice>}
-      <button className="button" disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined}>{t.consent.action}</button>
+      <button className="button" disabled={busy} aria-disabled={busy || undefined} aria-busy={busy || undefined}>{copy.action}</button>
     </form>
   </section>;
 }

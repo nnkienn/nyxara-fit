@@ -22,6 +22,8 @@ export function legalMetadata(page: Page, locale: Locale): Metadata {
 export function LegalDocument({ page, locale }: { page: Page; locale: Locale }) {
   const { t } = interfaceCopy(locale);
   const document = t.legal[page];
+  // nnkienn: đọc tên bên kiểm soát và email liên hệ từ môi trường máy chủ web
+  const controllerName = process.env.FIT_CONTROLLER_NAME?.trim() || t.legal.hub.controllerFallbackName;
   const email = process.env.FIT_CONTACT_EMAIL?.trim();
   const isPrivacy = page === "privacy";
 
@@ -48,6 +50,7 @@ export function LegalDocument({ page, locale }: { page: Page; locale: Locale }) 
     highlights={document.highlights}
     tocItems={tocItems}
     showRightsCard
+    controllerName={controllerName}
     contactEmail={email}
   >
     {isPrivacy && <>
@@ -111,7 +114,7 @@ export function LegalDocument({ page, locale }: { page: Page; locale: Locale }) 
             <span className="docs-section-badge" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
             <h2>{title}</h2>
           </div>
-          <p>{body}</p>
+          <p>{body.replaceAll("{controller}", controllerName)}</p>
         </section>
       ))}
     </article>

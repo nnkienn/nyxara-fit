@@ -63,7 +63,7 @@ export default function Home({ workout }: { workout?: ReactNode }) {
   </Screen>;
 
   if (gate === "consent")
-    return <CoachConsent id={id} version={status.consent_version} simple={simple} onSaved={finishSetup} />;
+    return <CoachConsent id={id} version={status.consent_version} controller={status.data_controller} simple={simple} onSaved={finishSetup} />;
   if (edit === "profile" || gate === "profile")
     return <CoachProfile id={id} previous={status.health} options={status.options} today={model.profileToday}
       simple={simple} onSaved={finishSetup} />;

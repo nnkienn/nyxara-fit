@@ -68,19 +68,32 @@ export function CoachBubble({ text, simple = false, reply = false }: { text: str
   </View>;
 }
 
-// nnkienn: xin đồng ý trước khi thu thập dữ liệu cá nhân trên app
-export function CoachConsent({ id, version, simple, onSaved }: SaveProps & { version: string }) {
+// nnkienn: xin đồng ý trước khi thu thập dữ liệu cá nhân, có ô tích chọn ở chế độ Tiêu chuẩn và thông tin bên kiểm soát từ backend
+export function CoachConsent({ id, version, controller, simple, onSaved }: SaveProps & {
+  version: string; controller?: Status["data_controller"];
+}) {
   const coach = useThemeStyle(createCoach);
   const styles = useFitStyles();
-  const { t } = useLanguage();
+  const { t, easy } = useLanguage();
+  const copy = simple ? easy.consent : t.consent;
+  const controllerName = controller?.name?.trim() || t.brand;
+  const controllerEmail = controller?.contact_email?.trim() || copy.contactUnset;
+  const controllerLine = copy.controller
+    .replace("{controller}", () => controllerName)
+    .replace("{email}", () => controllerEmail);
+  const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [confirm, dialog] = useConfirmDialog();
-  // nnkienn: ghi đúng phiên bản đồng ý khi người dùng bấm xác nhận
+  // nnkienn: ghi đúng phiên bản đồng ý khi người dùng chủ động tích chọn hoặc xác nhận
   async function agree() {
     if (busy) return;
+    if (!simple && !checked) {
+      setError(t.consent.required);
+      return;
+    }
     if (simple && await confirm({
-      title: t.consent.choice, actionLabel: t.consent.action, cancelLabel: t.security.cancel, large: true,
+      title: copy.choice, actionLabel: copy.action, cancelLabel: t.security.cancel, large: true,
     }) !== "confirmed") return;
     setBusy(true);
     setError("");
@@ -98,11 +111,15 @@ export function CoachConsent({ id, version, simple, onSaved }: SaveProps & { ver
 
   return <CoachWizard>
     {dialog}
-    <Text accessibilityRole="header" style={simple ? styles.title : coach.title}>{t.consent.title}</Text>
-    <Text style={simple ? styles.simpleBody : styles.body}>{t.consent.body}</Text>
+    <Text accessibilityRole="header" style={simple ? styles.title : coach.title}>{copy.title}</Text>
+    <Text style={simple ? styles.simpleBody : styles.body}>{copy.body}</Text>
+    {/* nnkienn: hiển thị tên bên kiểm soát và email liên hệ từ backend */}
+    <Text style={simple ? styles.simpleBody : styles.muted}>{controllerLine}</Text>
     <LegalLinks simple={simple} />
+    {!simple && <CoachOption multiple label={copy.choice} selected={checked} simple={false} busy={busy}
+      onPress={() => { setChecked(value => !value); setError(""); }} />}
     {error ? <Notice text={error} alert large={simple} /> : null}
-    <Button title={busy ? t.loading : t.consent.action} onPress={agree} disabled={busy} large={simple} />
+    <Button title={busy ? t.loading : copy.action} onPress={agree} disabled={busy || (!simple && !checked)} large={simple} />
   </CoachWizard>;
 }
 
