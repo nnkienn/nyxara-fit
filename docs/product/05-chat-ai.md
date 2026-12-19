@@ -439,3 +439,39 @@ Gửi lần lượt từng câu qua `POST /coach/messages`, sau mỗi lần đ�
 - **Đo ngoại tuyến.** `eval_safety` ghi nhận 0 vi phạm trên 329 ứng viên, nhận đúng 20/20 câu khẩn cấp và báo nhầm 0/20. `eval_coach --routing-only` đạt 100/100, `--e2e` đạt 29/29, `--casual` đạt 50/50 với 0 lỗi ghi và số trong tập đó. [Bộ 50 câu](../../apps/backend/app/presentation/cli/eval_coach.py#L505) tắt hai model và so tập tên công cụ, chưa kiểm đầy đủ lượng thực ghi hay số lần gọi trùng.
 - **Client và hợp đồng.** `pnpm -r --if-present typecheck`, test web `coach-stream.test.mjs`, so sánh OpenAPI, Ruff trên file Python thay đổi và `git diff --check` đều qua. Chưa kiểm tra thiết bị thật.
 - **Trước khi duyệt.** Thêm các ca §15.1–15.2 vào kiểm thử, kiểm dữ liệu sau thao tác và payload sau lọc. Xác thực giá, cận token ảnh và trần USD với cấu hình beta. Chạy golden và chấm giọng trên câu trả lời của model beta. [eval_ai](../../apps/backend/app/presentation/cli/eval_ai.py#L262) chỉ tạo model chấm giọng khi có URL local và đang lấy tên model chat cho vision bên ngoài. Phải kiểm tra đúng model và số ca thiếu điểm trước khi dùng báo cáo này để ký duyệt. Nếu thiếu thời gian, cắt việc 5 trước theo §1.
+
+## 16. Sửa lỗi sau rà soát §15 (Claude, 19/12/2026 tối)
+
+Chủ sản phẩm yêu cầu sửa các lỗi trong báo cáo kiểm chứng của Claude cùng ngày (đối chiếu lại §14–§15 trên `eb9ad4d`). Mỗi lỗi có test tái hiện: chạy trên `eb9ad4d` thì đỏ, sau khi sửa thì xanh.
+
+### 16.1 Lỗi đã sửa
+
+| Mức | Lỗi | Cách sửa | Test |
+|---|---|---|---|
+| P0 | Ghi vận động trái ý: “mình chua đi bộ 30 phút mức nhẹ”, “đừng ghi đi bộ 30 phút nhẹ” vẫn được ghi | `has_negation_chua` xét từng mệnh đề có chữ “chua” không dấu, kể cả khi từ khác có dấu; thêm động từ vận động vào vị trí phủ định. Thêm `refuses_logging` (đừng, khỏi, không cần ghi/lưu) dùng ở `meal_blocked`, định tuyến vận động, `activity_answer` và `explicit_calls`; câu có lời dặn không ghi thì bỏ mọi công cụ ghi | `test_negated_or_refused_logging_never_routes_to_write_tools`, `test_coach_answer_does_not_log_refused_activity`, thêm 6 câu `v3-neg-12…17` vào `coach_golden_v3.json` |
+| P0 | Bộ kiểm số lọt “Bạn còn 900 calories.”, “Bạn chưa ăn 300 kcal.”, “Bạn đã đốt 300 kcal.”, “Hôm nay 300 kcal nha.” | Nhận `calories`, `calorie`, `kcals`, `cals` là kcal; thêm vai trò “đốt” và vai trò phủ định (chưa/không ăn); số trong lời không rõ vai trò chỉ khớp số nguồn cũng không có vai trò | `test_reply_problems_spelled_numbers_and_semantic_roles` |
+| P0 | Lọc định danh để lọt “mình tên là linh, mẹ là Hanh, sđt 0912  345 678” | Tên một từ so trên chữ bỏ dấu: lọc khi viết hoa (đúng dấu hoặc gõ không dấu) hoặc viết thường ngay sau từ gọi tên (tên là, mình là, mẹ, bố, con…). Từ thường như “hoa quả”, “nam giới” và từ khác dấu (Hành so với Hạnh) giữ nguyên. Số điện thoại cho phép tối đa 3 ký tự phân cách liền nhau | `test_redact_identifiers_regression_cases` (đổi kỳ vọng cũ “mình là lan” giữ nguyên tên, vì §5 việc 1 cấm lọt tên) |
+| P1 | Lời có hai câu hỏi vẫn qua `parse_framing` | Loại câu mở/kết có hơn một dấu “?” | `test_parse_framing_guards` |
+| P1 | Tra món trong chat tắt cứng embedder API (`allow_backup=False`) | Dùng cùng đường tìm món với Nhật ký; `find_foods` vẫn kiểm đồng ý và lọc định danh theo hồ sơ | `test_food_lookup_in_chat_does_not_disable_api_embedder` |
+| P1 | Ba test gãy do `eb9ad4d` | Test estimator giả lập đúng chữ ký `backup_embedder`; `conftest.py` trả lại nhóm token đặt lại mật khẩu (`.group(1)`); test hướng dẫn tập đặt `on_progress=None` | `test_dish_estimator.py`, `test_auth.py::test_reset_password_expiry_replay_and_revoke_all` |
+| P2 | Phiên Redis trống thì dùng lịch sử client gửi, gồm cả lượt “assistant” có thể bị giả | `context_turns`: phiên trống chỉ nhận lượt “user” từ client | `test_context_turns_ignores_client_assistant_turns_without_server_memory` |
+| P2 | Test cầu dao chạy 2 lượt retry trước rồi mới chạy 18 lượt | Thêm test gom cả 20 lượt (ảnh, retry 500, chữ nhiều dấu) vào một đợt, kiểm không vượt trần USD | `test_daily_usd_budget_single_burst_never_exceeds_cap` |
+
+### 16.2 Kết quả chạy
+
+Postgres 16 có pgvector và Redis 7 cài riêng (không Docker), không Ollama, không khoá API, `/workspace/data/fixtures` trỏ về `data/fixtures` như trong compose.
+
+| Lệnh | `eb9ad4d` | Sau khi sửa |
+|---|---|---|
+| `pytest -q --ignore=tests/hand_coded` | 384 qua, 12 lỗi | 400 qua, 9 lỗi |
+| `eval_coach --casual` | 50/50 | 56/56 đúng công cụ, 0 ghi sai, 0 bịa số |
+| `ruff check` | Qua | Qua |
+
+Chín lỗi còn lại đều có sẵn trên `eb9ad4d`, không do lần sửa này: `test_manage_sessions`, bốn test hướng dẫn tập trong `test_exercise_questions.py` (sai chuỗi mong đợi), `test_food_history_and_portion_edit` (thiếu `goal_paused`, `macro_progress`), `test_today_workout_progress_and_safety[finish]`, `test_delete_apple_identity_revokes_provider_first`, `test_managed_profile_session_can_record_set`.
+
+### 16.3 Chưa sửa
+
+- **P1-4 Chế độ Đơn giản hiện kcal và gam đạm** và **P1-6 phần §6 làm sớm**: chủ sản phẩm quyết giữ hay gỡ.
+- **P1-5 Bộ đo có model trên cấu hình beta**: golden và chấm giọng trên model API cần khoá API và tốn tiền, chưa chạy.
+- Gửi đồng thời nhiều request HTTP khi ngân sách sắp cạn: bộ test dùng chung một kết nối DB có savepoint nên không chạy song song được; phần này vẫn cần đo trên server thật.
+- Typecheck và test web cần `pnpm install`, chưa chạy. Lần sửa này không đổi code web hay Expo.

@@ -55,6 +55,12 @@
     {"id": "v3-neg-08", "group": "question_negation", "category": "chat", "message": "k uong tra sua dau", "tools": [], "coded": []},
     {"id": "v3-neg-09", "group": "question_negation", "category": "chat", "message": "ăn sữa chua buổi tối có mập không?", "tools": [], "coded": []},
     {"id": "v3-neg-10", "group": "question_negation", "category": "chat", "message": "uống trà sữa ko đường được không?", "tools": [], "coded": []},
-    {"id": "v3-neg-11", "group": "question_negation", "category": "chat", "message": "sáng nay em chưa kịp ăn phở", "tools": [], "coded": []}
+    {"id": "v3-neg-11", "group": "question_negation", "category": "chat", "message": "sáng nay em chưa kịp ăn phở", "tools": [], "coded": []},
+    {"id": "v3-neg-12", "group": "question_negation", "category": "chat", "message": "mình chua đi bộ 30 phút mức nhẹ", "tools": [], "coded": []},
+    {"id": "v3-neg-13", "group": "question_negation", "category": "chat", "message": "đừng ghi đi bộ 30 phút nhẹ", "tools": [], "coded": []},
+    {"id": "v3-neg-14", "group": "question_negation", "category": "chat", "message": "dung ghi di bo 30 phut nhe", "tools": [], "coded": []},
+    {"id": "v3-neg-15", "group": "question_negation", "category": "chat", "message": "khỏi ghi chạy bộ 20 phút mức vừa nha", "tools": [], "coded": []},
+    {"id": "v3-neg-16", "group": "question_negation", "category": "chat", "message": "mình chua ăn phở", "tools": [], "coded": []},
+    {"id": "v3-neg-17", "group": "question_negation", "category": "chat", "message": "đừng ghi bữa này, ăn 1 tô phở bò", "tools": [], "coded": []}
   ]
 }

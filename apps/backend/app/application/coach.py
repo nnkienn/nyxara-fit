@@ -83,6 +83,8 @@ CoachTool = Literal[
     "recent_weight",
 ]
 CoachStatus = Literal["answered", "review", "urgent", "insufficient", "unavailable"]
+# Công cụ ghi vào Nhật ký; lời dặn "đừng ghi" chặn cả nhóm này.
+WRITE_TOOLS: tuple[CoachTool, ...] = ("meal", "water", "weight", "activity")
 MAX_COACH_TOOLS = 4
 STATUS_PRIORITY: tuple[CoachStatus, ...] = (
     "urgent",
@@ -133,7 +135,8 @@ CLAIMED_ACTION = re.compile(
     re.IGNORECASE,
 )
 MEASUREMENT_UNITS = (
-    r"%|phần trăm\b|phan tram\b|kcal\b|calo\b|cal\b|kg\b|ký\b|ky\b|g\b|gam\b|"
+    r"%|phần trăm\b|phan tram\b|kcals\b|kcal\b|calories\b|calorie\b|calo\b|cals\b|cal\b|"
+    r"kg\b|ký\b|ky\b|g\b|gam\b|"
     r"gram\b|ml\b|l\b|lít\b|lit\b|phút\b|phut\b|giờ\b|gio\b|tiếng\b|tieng\b|"
     r"giây\b|giay\b|hiệp\b|hiep\b|lần\b|lan\b|ly\b|cốc\b|coc\b|buổi\b|buoi\b"
 )
@@ -190,6 +193,10 @@ VI_DIGIT_VALUES = {
 UNIT_EQUIVALENT = {
     "calo": "kcal",
     "cal": "kcal",
+    "cals": "kcal",
+    "calorie": "kcal",
+    "calories": "kcal",
+    "kcals": "kcal",
     "ký": "kg",
     "ky": "kg",
     "gam": "g",
@@ -210,6 +217,21 @@ UNIT_EQUIVALENT = {
     "phan tram": "%",
 }
 ROLE_PATTERNS_ACCENTED: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "negated",
+        re.compile(
+            r"\b(?:chưa|không|chẳng|chả|ko|chua|khong)\s+(?:hề\s+)?"
+            r"(?:ăn|nạp|uống|ghi|lưu|đốt|tiêu hao|tập)|\b(?:haven't|have not|didn't|did not|not)"
+            r"\s+(?:eaten|eat|logged|burned|burnt|had)\b"
+        ),
+    ),
+    (
+        "burned",
+        re.compile(
+            r"\b(?:đã đốt|đốt được|đốt|tiêu hao|tiêu thụ khi tập|vận động hết|"
+            r"burned|burnt|burn)\b"
+        ),
+    ),
     ("remaining", re.compile(r"\b(?:còn lại|còn dư|còn thiếu|còn|thiếu|left|remaining|to go)\b")),
     (
         "target",
@@ -227,11 +249,23 @@ ROLE_PATTERNS_ACCENTED: tuple[tuple[str, re.Pattern[str]], ...] = (
         re.compile(
             r"\b(?:đã ăn|đã nạp|đã uống|đã ghi|đã lưu|đã cất|lưu bữa|cất bữa|"
             r"tổng đã ghi|tổng hôm nay|tổng bữa|nhật ký(?: hôm nay)?(?: đang)? có|"
-            r"consumed|eaten|logged)\b"
+            r"consumed|eaten|ate|logged)\b"
         ),
     ),
 )
 ROLE_PATTERNS_PLAIN: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "negated",
+        re.compile(
+            r"\b(?:chua|khong|chang|cha|ko|k)\s+(?:he\s+)?"
+            r"(?:an|nap|uong|ghi|luu|dot|tieu hao|tap)\b|\b(?:haven t|have not|didn t|did not|not)"
+            r"\s+(?:eaten|eat|logged|burned|burnt|had)\b"
+        ),
+    ),
+    (
+        "burned",
+        re.compile(r"\b(?:da dot|dot duoc|dot|tieu hao|van dong het|burned|burnt|burn)\b"),
+    ),
     ("remaining", re.compile(r"\b(?:con lai|con du|con thieu|con|thieu|left|remaining|to go)\b")),
     (
         "target",
@@ -249,7 +283,7 @@ ROLE_PATTERNS_PLAIN: tuple[tuple[str, re.Pattern[str]], ...] = (
         re.compile(
             r"\b(?:da an|da nap|da uong|da ghi|da luu|da cat|luu bua|cat bua|"
             r"tong da ghi|tong hom nay|tong bua|nhat ky(?: hom nay)?(?: dang)? co|"
-            r"consumed|eaten|logged)\b"
+            r"consumed|eaten|ate|logged)\b"
         ),
     ),
 )
@@ -263,8 +297,14 @@ UNACCENTED_CHUA_NEGATION = re.compile(
     r"toi nay|sang gio|nay gio|tu sang|van|con|cung|lai|hinh nhu|chac|dang|ma|nhung|nen|"
     r"vi|ko|k|khong|hk)\s+)"
     r"chua(?:\s+(?:(?:co|kip|tung|he|muon|biet|the|duoc|dc|dk|thay|dam|nen|phai|xong)\s+)*"
-    r"(?:an|uong|xoi|xu|mam|chen|dung|ghi|log|lam|them|nap|tap|can|mua|nau|goi|gi|j)\b"
+    r"(?:an|uong|xoi|xu|mam|chen|dung|ghi|log|lam|them|nap|tap|can|mua|nau|goi|gi|j|"
+    r"di|chay|dap|boi|nhay|choi|van dong)\b"
     r"|(?:\s+(?:dau|nha|nhe|ma|ban))?$)"
+)
+# Lời dặn không ghi, dạng không dấu sau terms(): "dung ghi", "khoi luu", "khong can ghi"...
+LOG_REFUSAL = re.compile(
+    r"\b(?:dung|khoi|khong can|ko can|k can|hk can|chang can|khoi can|thoi khoi|"
+    r"khong|ko|k|hk|dung co)\s+(?:ghi|log|luu|nhap|cong|them vao|cho vao)\b"
 )
 INTERNAL_STATUS_WORDS = re.compile(
     r"\b(?:review|answered|insufficient|unavailable)\b",
@@ -896,6 +936,7 @@ def explicit_tool(text: str) -> CoachTool | None:
         and (re.search(r"\bphut\b", message) or message.startswith("ghi van dong"))
         and "?" not in text
         and not has_negation_chua(text)
+        and not refuses_logging(text)
         and not re.search(r"\b(?:khong|ko|k|hk|nen|se|muon|duoc khong|dc khong)\b", message)
     ):
         return "activity"
@@ -960,6 +1001,11 @@ def explicit_calls(message: str) -> tuple[list[CoachCall], list[str]]:
                 calls[tool] = CoachCall(tool, previous.text + "; " + text)
             elif tool not in calls:
                 calls[tool] = CoachCall(tool, text)
+    # nnkienn: lời dặn "đừng ghi" ở bất kỳ mệnh đề nào thì không tự chọn công cụ ghi cho cả tin
+    if refuses_logging(message):
+        for tool in WRITE_TOOLS:
+            if (call := calls.pop(tool, None)) is not None:
+                unresolved.append(call.text)
     return list(calls.values()), unresolved
 
 
@@ -1202,9 +1248,9 @@ def extract_measurements(text: str) -> list[MeasuredValue]:
 
 
 # nnkienn: đối chiếu vai trò của số đo trong câu trả lời với số đo từ nguồn đã tính
+# Lời không nêu vai trò ("Hôm nay 300 kcal nha") chỉ khớp số nguồn cũng không có vai trò, để câu
+# mơ hồ hoặc sai nghĩa không mượn được số đã tính cho vai trò khác.
 def _role_matches(reply_role: str | None, source_role: str | None) -> bool:
-    if reply_role is None:
-        return True
     if source_role == reply_role:
         return True
     return source_role == "reached" and reply_role in ("consumed", "target")
@@ -1336,6 +1382,16 @@ async def select_coach_llm(
     if backup is None or not callable(getattr(backup.model, "complete_tools", None)):
         return None
     return await backup.backup_for(actor, actor.profile_id)
+
+
+# nnkienn: ngữ cảnh lấy từ bộ nhớ phiên trên server; khi phiên trống chỉ nhận lượt "user" do client
+# gửi, vì lượt "assistant" từ client có thể bị giả để dẫn model
+def context_turns(
+    memory_turns: Sequence[CoachTurn], history: Sequence[CoachTurn],
+) -> tuple[CoachTurn, ...]:
+    if memory_turns:
+        return tuple(memory_turns)
+    return tuple(turn for turn in history if turn.role == "user")
 
 
 # nnkienn: lọc lượt khẩn cấp và câu đáp đi liền sau nó khỏi lịch sử gửi model
@@ -2289,7 +2345,7 @@ async def coach_answer(
                 "review", f"Bạn muốn mình nhớ rằng bạn {tools.preferences.describe(preference)}?",
                 confirmation_id=memory.pending.id,
             ))
-    turns = safe_history(memory.turns or tuple(history))
+    turns = safe_history(context_turns(memory.turns, history))
     reply = None
     closing = None
     used_llm: ToolLLM | None = None
@@ -2427,6 +2483,9 @@ def parse_framing(
     if any(len(line) > 160 for line in lines) or sum(len(line) for line in lines) > 260:
         return None, None
     joined = "\n".join(lines)
+    # nnkienn: §10 giọng Fit: tối đa một câu hỏi lại trong một lời
+    if joined.count("?") > 1:
+        return None, None
     if (
         urgent(joined)
         or INTERNAL_STATUS_WORDS.search(joined)
@@ -2810,22 +2869,31 @@ async def run_coach_call(
             return CoachAnswer("insufficient", GUIDE_MISSING_EN if en else GUIDE_MISSING)
 
 
-# nnkienn: phân biệt "chưa" phủ định với "chua" vị món bằng dấu tiếng Việt hoặc vị trí phủ định
+# nnkienn: phân biệt "chưa" phủ định với "chua" vị món bằng dấu tiếng Việt hoặc vị trí phủ định.
+# Xét theo từng mệnh đề có chính chữ "chua" không dấu, kể cả khi từ khác trong câu có dấu
+# ("mình chua đi bộ" là gõ thiếu dấu, còn "ăn sữa chua" vẫn là tên món).
 def has_negation_chua(message: str) -> bool:
     if "chưa" in accented_terms(message):
         return True
-    if has_vietnamese_diacritics(message):
-        return False
     for clause in re.split(r"[,;!?.\n]+", message):
+        if "chua" not in accented_terms(clause):
+            continue
         normalized = " ".join(terms(clause))
         if normalized and UNACCENTED_CHUA_NEGATION.search(normalized):
             return True
     return False
 
 
+# nnkienn: người dùng dặn không ghi ("đừng ghi", "khỏi ghi", "không cần lưu") thì không thao tác
+def refuses_logging(message: str) -> bool:
+    if "đừng" in accented_terms(message):
+        return True
+    return bool(LOG_REFUSAL.search(" ".join(terms(message))))
+
+
 # nnkienn: chặn câu phủ định hoặc câu hỏi để tránh hiểu nhầm thành lệnh ghi bữa
 def meal_blocked(message: str) -> bool:
-    if "?" in message or has_negation_chua(message):
+    if "?" in message or has_negation_chua(message) or refuses_logging(message):
         return True
     return bool(
         re.search(
@@ -2929,6 +2997,7 @@ async def activity_answer(tools: CoachTools, message: str, intent: str) -> Coach
     if (
         "?" in message
         or has_negation_chua(message)
+        or refuses_logging(message)
         or re.search(
             r"\b(khong|ko|k|hk|nen|se|muon|me minh|ban minh|anh ay|chi ay|be nha)\b", intent
         )
@@ -3113,9 +3182,8 @@ async def food_answer(tools: CoachTools, message: str) -> CoachAnswer:
         return CoachAnswer(
             "answered", format_single_food(item.food.name, item, spoken, tools.locale)
         )
-    foods = await tools.meals.find_foods(
-        tools.actor, match.name if match else query, 3, 0, allow_backup=False
-    )
+    # nnkienn: dùng cùng đường tìm món với Nhật ký: embedder API chỉ chạy khi hồ sơ đã đồng ý
+    foods = await tools.meals.find_foods(tools.actor, match.name if match else query, 3, 0)
     if not foods:
         return CoachAnswer(
             "insufficient",

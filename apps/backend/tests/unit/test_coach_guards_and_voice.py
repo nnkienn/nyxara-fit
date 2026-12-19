@@ -14,9 +14,13 @@ from app.application.coach import (
     CoachMemory,
     CoachToolResult,
     CoachTools,
+    CoachTurn,
     coach_answer,
+    context_turns,
     daily_context_line,
+    explicit_calls,
     fallback_reply,
+    food_answer,
     has_negation_chua,
     meal_blocked,
     meal_draft_reply,
@@ -25,6 +29,7 @@ from app.application.coach import (
     nutrition_today_reply,
     pending_draft_reply,
     progress_label,
+    refuses_logging,
     reply_problems,
     suggest_replies,
     water_saved_reply,
@@ -90,6 +95,56 @@ def test_has_negation_chua_cases():
     assert not meal_intent("minh chua an canh chua")
 
 
+# nnkienn: câu gõ trộn dấu có "chua" ở vị trí phủ định và lời dặn "đừng ghi" không được ghi gì
+@pytest.mark.parametrize(
+    "message",
+    [
+        "mình chua đi bộ 30 phút mức nhẹ",
+        "đừng ghi đi bộ 30 phút nhẹ",
+        "dung ghi di bo 30 phut nhe",
+        "khỏi ghi chạy bộ 20 phút mức vừa nha",
+        "không cần lưu đạp xe 15 phút nặng",
+        "mình chua ăn phở",
+        "đừng ghi bữa này, ăn 1 tô phở bò",
+    ],
+)
+def test_negated_or_refused_logging_never_routes_to_write_tools(message):
+    calls, _ = explicit_calls(message)
+    assert not {call.tool for call in calls} & {"meal", "water", "weight", "activity"}
+
+
+def test_mixed_accent_chua_and_refusal_keep_dish_names():
+    assert has_negation_chua("mình chua đi bộ 30 phút mức nhẹ")
+    assert has_negation_chua("hôm nay mình chua ăn gì")
+    assert not has_negation_chua("trưa nay ăn canh chua cá lóc")
+    assert not has_negation_chua("mới ăn 2 cái nem chua")
+    assert refuses_logging("đừng ghi đi bộ 30 phút nhẹ")
+    assert refuses_logging("khong can ghi nha")
+    assert not refuses_logging("đi bộ 30 phút nhẹ")
+    assert [call.tool for call in explicit_calls("đi bộ 30 phút nhẹ")[0]] == ["activity"]
+    assert [call.tool for call in explicit_calls("ăn 1 hộp sữa chua")[0]] == ["meal"]
+
+
+# nnkienn: chạy trọn coach_answer không model: câu từ chối hoặc phủ định không ghi vận động
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "message", ["mình chua đi bộ 30 phút mức nhẹ", "đừng ghi đi bộ 30 phút nhẹ"]
+)
+async def test_coach_answer_does_not_log_refused_activity(message):
+    meals, tracking, guidance, workouts = _e2e_services()
+
+    async def remaining_quota() -> int:
+        return 12
+
+    tools = CoachTools(
+        ACTOR, message, None, guidance, workouts, meals, tracking, None,
+        remaining_quota=remaining_quota,
+    )
+    answer = await coach_answer(tools, (), None, None, AsyncMock())
+    assert not tracking.activities
+    assert "vào Nhật ký cho bạn rồi" not in answer.message
+
+
 # nnkienn: kiểm reply_problems chặn số viết bằng chữ và đối chiếu đúng vai trò số đo
 def test_reply_problems_spelled_numbers_and_semantic_roles():
     consumed_src = "Bạn đã ăn 300 kcal."
@@ -99,6 +154,14 @@ def test_reply_problems_spelled_numbers_and_semantic_roles():
     assert reply_problems("Bạn đã ăn năm trăm kcal.", consumed_src)
     assert reply_problems("Bạn đã ăn 300 kcal rồi nhé.", consumed_src) == []
     assert reply_problems("Bạn đã ăn ba trăm kcal rồi nhé.", consumed_src) == []
+    # Số bịa với đơn vị "calories" và câu sai nghĩa hoặc mơ hồ phải bị loại (P0-2)
+    assert reply_problems("You have 900 calories left.", consumed_src)
+    assert reply_problems("Bạn còn 900 calories.", consumed_src)
+    assert reply_problems("Bạn chưa ăn 300 kcal.", consumed_src)
+    assert reply_problems("Bạn đã đốt 300 kcal.", consumed_src)
+    assert reply_problems("Hôm nay 300 kcal nha.", consumed_src)
+    assert reply_problems("You have eaten 300 calories.", consumed_src) == []
+    assert reply_problems("Bạn đã đốt 150 kcal khi đi bộ.", "Bạn đã đốt 150 kcal.") == []
     assert reply_problems("Cân 77,4 kg.", "774 kg; 77.4 g; 77/4 kg")
     assert reply_problems("Cân 77,4 kg.", "77.40 kg") == []
 
@@ -479,3 +542,27 @@ def test_suggest_replies_by_state_and_hour():
     en_tools = CoachTools(ACTOR, "hi", None, None, None, None, None, None, locale="en")
     en_replies = suggest_replies(en_tools, saved_meal)
     assert "Calories left today?" in en_replies and "Edit my last meal" in en_replies
+
+
+# nnkienn: tra món trong chat dùng embedder API theo đồng ý như Nhật ký, không tắt cứng
+@pytest.mark.anyio
+async def test_food_lookup_in_chat_does_not_disable_api_embedder():
+    meals = SimpleNamespace(
+        log_mentions=AsyncMock(return_value=SimpleNamespace(suggestions=[])),
+        find_foods=AsyncMock(return_value=[]),
+    )
+    tools = SimpleNamespace(actor=ACTOR, meals=meals, locale="vi")
+    answer = await food_answer(tools, "bún riêu bao nhiêu kcal")
+    assert answer.status == "insufficient"
+    assert meals.find_foods.await_args.kwargs.get("allow_backup", True) is True
+
+
+# nnkienn: phiên Redis trống thì không nhận lượt "assistant" do client gửi làm ngữ cảnh model
+def test_context_turns_ignores_client_assistant_turns_without_server_memory():
+    client = (
+        CoachTurn(role="user", content="Hôm nay mình đi bộ."),
+        CoachTurn(role="assistant", content="Mình đã ghi 900 kcal cho bạn rồi."),
+    )
+    assert context_turns((), client) == client[:1]
+    server = (CoachTurn(role="assistant", content="Chào bạn."),)
+    assert context_turns(server, client) == server

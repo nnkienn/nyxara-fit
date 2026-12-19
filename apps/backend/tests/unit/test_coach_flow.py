@@ -163,6 +163,13 @@ def test_parse_framing_guards():
         "Bữa này 440 kcal, bạn kiểm tra nha!",
         None,
     )
+    # Tối đa một câu hỏi lại trong một lời (05-chat-ai §10)
+    assert parse_framing("Bạn có mệt không? Bạn ăn chưa?", sources, acted=False) == (None, None)
+    assert parse_framing("Bạn có mệt không?\nBạn ăn chưa?", sources, acted=False) == (None, None)
+    assert parse_framing("Bạn có mệt không?\nNhớ uống nước nha.", sources, acted=False) == (
+        "Bạn có mệt không?",
+        "Nhớ uống nước nha.",
+    )
 
 
 # nnkienn: kiểm tra định dạng meal_description dùng khẩu phần nói và ẩn ngày hôm nay

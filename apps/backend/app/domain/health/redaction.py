@@ -106,11 +106,15 @@ def _collect_exact_digits(
             last_digit_end = pos
             continue
         if ch in " \t.-" and digits > 0:
-            if pos + 1 < n and text[pos + 1].isdigit() and not _overlaps(
-                pos + 1, pos + 2, protected
+            # nnkienn: chấp nhận tối đa 3 ký tự phân cách liền nhau ("0912  345 678")
+            probe = pos
+            while probe < n and probe - pos < 3 and text[probe] in " \t.-":
+                probe += 1
+            if probe < n and text[probe].isdigit() and not _overlaps(
+                probe, probe + 1, protected
             ):
                 saw_sep = True
-                pos += 1
+                pos = probe
                 continue
         break
     if digits != target:
@@ -305,7 +309,42 @@ def _protected_phrase_spans(text: str, phrases: Sequence[str]) -> list[tuple[int
     return spans
 
 
-# nnkienn: lọc tên nhiều từ (có/không dấu) và tên một từ có viết hoa, giữ nguyên cụm tên món kho
+# Từ gọi tên đứng ngay trước một tên viết thường ("tên là linh", "mẹ hanh", "con là bi").
+NAME_CUE_RE = re.compile(
+    r"(?:^|[^\w])(?:ten|ten goi|goi la|toi la|minh la|em la|to la|tui la|"
+    r"me|bo|ba|ma|cha|con|be|anh|chi|em|ong|chu|di|cau|thim|vo|chong|ban)"
+    r"(?:\s+(?:toi|minh|em|tui|to))?(?:\s+(?:la|ten la|ten))?\s+$"
+)
+
+
+# nnkienn: lọc tên một từ: viết hoa (có dấu đúng hoặc gõ không dấu) và viết thường sau từ gọi tên
+def _redact_single_name(
+    text: str, name: str, protected: Sequence[tuple[int, int]],
+) -> str:
+    folded_name = _fold_with_spans(name)[0]
+    if not folded_name:
+        return text
+    folded_text, char_spans = _fold_with_spans(text)
+    pattern = re.compile(r"(?<![\w-])" + re.escape(folded_name) + r"(?![\w-])")
+    result = text
+    for found in reversed(list(pattern.finditer(folded_text))):
+        start = char_spans[found.start()][0]
+        end = char_spans[found.end() - 1][1]
+        if _overlaps(start, end, protected):
+            continue
+        token = text[start:end]
+        same_accents = token.casefold() == name.casefold()
+        typed_plain = _fold_with_spans(token)[0] == token.casefold()
+        if not (same_accents or typed_plain):
+            continue
+        capitalised = token[:1].isupper()
+        after_cue = bool(NAME_CUE_RE.search(folded_text[: found.start()]))
+        if capitalised or after_cue:
+            result = result[:start] + REDACTED + result[end:]
+    return result
+
+
+# nnkienn: lọc tên nhiều từ (có/không dấu) và tên một từ, giữ nguyên cụm tên món kho
 def _redact_names(
     text: str, names: Sequence[str], protected_phrases: Sequence[str] = (),
 ) -> str:
@@ -325,23 +364,7 @@ def _redact_names(
         protected = _protected_phrase_spans(result, protected_phrases)
         parts = name.split()
         if len(parts) == 1:
-            single = re.compile(
-                r"(?<![\w-])" + re.escape(parts[0]) + r"(?![\w-])",
-                re.IGNORECASE,
-            )
-
-            # ponytail: không lọc tên một từ viết thường hoàn toàn để tránh phá từ thường (hoa quả)
-            def _replace_single(
-                match: re.Match[str], spans: Sequence[tuple[int, int]] = protected,
-            ) -> str:
-                token = match.group(0)
-                if token == token.lower():
-                    return token
-                if _overlaps(match.start(), match.end(), spans):
-                    return token
-                return REDACTED
-
-            result = single.sub(_replace_single, result)
+            result = _redact_single_name(result, parts[0], protected)
             continue
         exact = re.compile(
             r"(?<!\w)" + r"\s+".join(re.escape(part) for part in parts) + r"(?!\w)",
