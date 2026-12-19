@@ -114,11 +114,6 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     redis = Redis.from_url(settings.redis_url)
     limiter = RedisAuthLimiter(redis)
 
-    # nnkienn: giữ một lượt ngay trước mỗi yêu cầu gửi qua kết nối API dự phòng
-    async def reserve_backup_call(_: httpx.Request | None = None) -> None:
-        assert settings.llm_backup_daily_limit is not None
-        await limiter.reserve_backup_call(settings.llm_backup_daily_limit)
-
     llm_http = (
         httpx.AsyncClient(
             base_url=str(settings.llm_local_base_url),
@@ -135,11 +130,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
         if llm_http and settings.llm_rerank_url else None
     )
-    backup_http = backup_client(settings) if settings.llm_backup_base_url else None
-    if backup_http:
-        backup_http.event_hooks["request"].append(reserve_backup_call)
+    # nnkienn: dùng chung backup_client có cầu dao lượt và trần USD cho cả chat/ảnh lẫn embedding
+    backup_http = backup_client(settings, limiter) if settings.llm_backup_base_url else None
     embedding_http = (
-        backup_client(settings) if not llm_http and settings.llm_backup_embedding_model else None
+        backup_client(settings, limiter)
+        if not llm_http and settings.llm_backup_embedding_model else None
     )
     food_http = httpx.AsyncClient(
         base_url=FOOD_CATALOG_URL,
@@ -170,6 +165,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             )
             for dish in app.state.fixture_dishes.values()
         } | app.state.foods
+        # nnkienn: gom cụm tên và tên gọi khác từ kho món để bộ lọc định danh giữ nguyên tên món
+        app.state.catalog_food_names = tuple(dict.fromkeys(
+            cleaned
+            for food in app.state.foods.values()
+            for raw in (food.label.name, *food.aliases)
+            if len((cleaned := " ".join(raw.split())).split()) >= 2
+        ))
         local_embedder = (OpenAICompatibleEmbedder(llm_http, settings.llm_embedding_model)
                           if llm_http else None)
         embedder = local_embedder
@@ -180,7 +182,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             )
         food_search = FoodSearch(
             {key: (food.label.name, *food.aliases) for key, food in app.state.foods.items()},
-            embedder, reserve_backup_call if embedding_http else None,
+            embedder, external_embedder=embedding_http is not None,
         )
         app.state.food_search = food_search
         if embedder is not None:
@@ -195,6 +197,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.llm_backup = (
             OpenAICompatibleLLM(backup_http, settings.llm_backup_model, provider="backup")
             if backup_http else None
+        )
+        # nnkienn: khởi tạo model ảnh của API ngoài dùng chung kết nối và hạn mức ngày
+        app.state.llm_backup_vision = (
+            OpenAICompatibleLLM(backup_http, settings.llm_backup_vision_model, provider="backup")
+            if backup_http and settings.llm_backup_vision_model else None
         )
         app.state.passwords = passwords
         app.state.totp = totp

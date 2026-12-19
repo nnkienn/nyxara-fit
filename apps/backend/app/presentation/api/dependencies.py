@@ -38,13 +38,20 @@ async def health_store(request: Request) -> AsyncIterator[PlanStore]:
 HealthStorage = Annotated[PlanStore, Depends(health_store)]
 
 
-# nnkienn: đọc cấu hình model dự phòng cho các luồng cần kiểm đồng ý
+# nnkienn: đọc cấu hình model chữ và ảnh của API ngoài cho các luồng cần kiểm đồng ý
 def ai_backup(request: Request, store: HealthStorage) -> AIBackup | None:
     state = request.app.state
     notice = state.settings.ai_backup_notice
     if state.llm_backup is None or not notice:
         return None
-    return AIBackup(store, state.llm_backup, state.settings.llm_backup_provider, notice)
+    return AIBackup(
+        store,
+        state.llm_backup,
+        state.settings.llm_backup_provider,
+        notice,
+        vision=getattr(state, "llm_backup_vision", None),
+        protected_phrases=getattr(state, "catalog_food_names", ()),
+    )
 
 
 BackupAI = Annotated[AIBackup | None, Depends(ai_backup)]
@@ -128,9 +135,15 @@ async def meal_service(request: Request, backup: BackupAI) -> AsyncIterator[Meal
             if indexed is None or indexed[0] != export.version:
                 search = FoodSearch(
                     {key: (food.label.name, *food.aliases) for key, food in foods.items()},
-                    search.embedder, search.reserve_backup_query,
+                    search.embedder, external_embedder=search.external_embedder,
                 )
                 state.published_food_search = (export.version, search)
+                state.catalog_food_names = tuple(dict.fromkeys(
+                    cleaned
+                    for food in foods.values()
+                    for raw in (food.label.name, *food.aliases)
+                    if len((cleaned := " ".join(raw.split())).split()) >= 2
+                ))
             else:
                 search = indexed[1]
         yield MealService(

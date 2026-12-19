@@ -12,7 +12,7 @@ import { AppearanceSettings } from "@/components/ui/appearance-settings";
 
 import type { useHome } from "../hooks/use-home";
 import { createSettingsStyles } from "./home-styles";
-import { nativeApi, nativeApiForProfile, nativeError } from "@/client/api";
+import { clearSessionUiState, nativeApi, nativeApiForProfile, nativeError } from "@/client/api";
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";
 import { authorize, type Provider } from "@/modules/auth/services/provider-login";
 import { useNutritionQueue } from "@/modules/journal/hooks/use-nutrition-queue";
@@ -266,6 +266,8 @@ function AIPreferences({ simple }: { simple: boolean }) {
       setPreference(apiData(await nativeApi.PUT("/profiles/me/ai-preferences", {
         body: { notice: preference.notice, allowed },
       })));
+      // nnkienn: xoá đoạn chat đang giữ trên máy nếu người dùng tắt đồng ý AI ngoài
+      if (!allowed) clearSessionUiState();
       setMessage(labels.saved);
     } catch (failure) {
       setError(nativeError(failure, t));
@@ -386,6 +388,8 @@ function MyData({ id, simple, withdraw, onWithdraw, onSaved }: {
         params: { path: { profile_id: id } },
         body: methods.managed ? { code: code.trim() } : { ...proof, code: factor ? code.trim() : undefined },
       }));
+      // nnkienn: xoá ngay đoạn chat trên thiết bị sau khi rút đồng ý xử lý dữ liệu
+      clearSessionUiState();
       await onSaved();
     } catch (failure) {
       setError(nativeError(failure, t));

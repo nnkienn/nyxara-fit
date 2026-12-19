@@ -28,6 +28,18 @@ export const publicApi = createFitApi(apiUrl ?? "");
 let current: Session | null | undefined;
 let read: Promise<Session | null> | undefined;
 let rotating: Promise<Session | null> | undefined;
+const sessionClearListeners = new Set<() => void>();
+
+// nnkienn: đăng ký nghe khi đổi hồ sơ, đăng xuất hoặc rút đồng ý để xoá trạng thái chat trên UI
+export function onSessionClear(listener: () => void) {
+  sessionClearListeners.add(listener);
+  return () => { sessionClearListeners.delete(listener); };
+}
+
+// nnkienn: kích hoạt xoá trạng thái phiên trên UI (vd. khi rút đồng ý xử lý dữ liệu hoặc AI)
+export function clearSessionUiState() {
+  for (const listener of sessionClearListeners) listener();
+}
 
 // nnkienn: kiểm tra API native trả cả hai token và định danh hồ sơ
 export function isSession(value: unknown): value is Session {
@@ -48,7 +60,10 @@ export async function saveSession(value: Session | null) {
   }
   const clear = !value || (current && current.profile_id !== value.profile_id);
   current = value;
-  if (clear) await forgetReminders().catch(() => console.warn("reminder_cleanup_failed"));
+  if (clear) {
+    clearSessionUiState();
+    await forgetReminders().catch(() => console.warn("reminder_cleanup_failed"));
+  }
 }
 
 // nnkienn: tải token đã mã hóa từ SecureStore khi khởi động

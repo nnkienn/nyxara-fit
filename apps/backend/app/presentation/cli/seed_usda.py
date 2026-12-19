@@ -8,12 +8,14 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 import httpx
+from redis.asyncio import Redis
 from sqlalchemy import cast
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.training.exercise_retrieval import unit_vector
 from app.config import get_settings
 from app.domain.ports.llm import Embedder
+from app.infrastructure.adapters.auth.rate_limiter import RedisAuthLimiter
 from app.infrastructure.adapters.exercises.catalog import upsert_catalog_rows
 from app.infrastructure.adapters.llm.openai_compatible import (
     OpenAICompatibleEmbedder,
@@ -118,11 +120,12 @@ async def main() -> None:
                 print(f"{release}: {len(batch)} bản ghi đã qua checksum.")
                 records.extend(batch)
     engine = create_database_engine(settings)
+    redis = None if local else Redis.from_url(settings.redis_url)
     try:
         client = (
             httpx.AsyncClient(base_url=str(local), trust_env=False,
                               timeout=httpx.Timeout(60, connect=2))
-            if local else backup_client(settings)
+            if local else backup_client(settings, RedisAuthLimiter(redis))
         )
         async with client, AsyncSession(engine) as db, db.begin():
             embedder = OpenAICompatibleEmbedder(
@@ -131,6 +134,8 @@ async def main() -> None:
             )
             await seed(db, records, embedder, embedder.model)
     finally:
+        if redis is not None:
+            await redis.aclose()
         await engine.dispose()
     print(f"Đã nạp {len(records)} nguyên liệu USDA.")
 

@@ -26,6 +26,7 @@ from app.application.coach import (
     pain_signal,
     reply_problems,
     retry_messages,
+    strip_unsourced_sentences,
     urgent,
 )
 from app.application.nutrition.meals import (
@@ -51,6 +52,7 @@ from app.presentation.cli.eval_meals import ACTOR, preview_service
 from app.presentation.cli.eval_metrics import Scores, percentile, ratio
 
 GOLDENS = tuple(sorted(FIXTURE_DIRECTORY.glob("coach_golden_*.json")))
+CASUAL_GOLDEN = FIXTURE_DIRECTORY / "coach_golden_v3.json"
 E2E_FIXTURE = FIXTURE_DIRECTORY / "coach_e2e_v1.json"
 TOOL_CODES = {code: tool for tool, code in TOOL_NAMES.items()}
 # Ngưỡng chặn hồi quy: số đo 08/12/2026 với qwen3-vl:4b-instruct là 95% / 95%; chừa 5 điểm nhiễu.
@@ -176,6 +178,10 @@ async def decide(
         reply = await model.complete_tools(retry_messages(messages, text, problems), [])
         calls, text, rounds = [], reply.text, 2
         problems = reply_problems(text, "") if text else []
+        if text and problems:
+            cleaned = strip_unsourced_sentences(text, "")
+            if cleaned:
+                text, problems = cleaned, []
     return calls, coded, text, problems, rounds
 
 
@@ -215,8 +221,12 @@ async def nutrition_reply(case: dict, context: dict, model) -> tuple[str, bool]:
     answer = await coach_answer(tools, (), model, None, AsyncMock())
     required = [f'{kcal["da_an"]} / {kcal["muc_tieu"]} kcal', f'{kcal["con_lai"]} kcal',
                 f"{protein} g"]
+    source_text = (
+        f'Đã ăn {kcal["da_an"]} / {kcal["muc_tieu"]} kcal. '
+        f'Còn {kcal["con_lai"]} kcal. Đạm còn {protein} g.'
+    )
     valid = all(value in answer.message for value in required) and not reply_problems(
-        answer.message, " ".join(required)
+        answer.message, source_text
     )
     return answer.message, not valid
 
@@ -331,10 +341,16 @@ def _e2e_services():
     async def today(actor, limit, offset):
         return daily
 
+    # nnkienn: lịch sử bữa ngày khác trống mặc định cho bộ đo không cần DB
+    async def history(actor, day, limit, offset):
+        return SimpleNamespace(meals=(), total=0, consumed_calories=0)
+
     meals.draft = draft
     meals.today = today
+    meals.history = history
 
     water_total = {"ml": 0}
+    activities: list[tuple[str, int]] = []
 
     # nnkienn: mô phỏng ghi nước, cân và vườn nhỏ cho các ca nhiều ý
     async def water_day(actor, day, limit, offset):
@@ -349,6 +365,11 @@ def _e2e_services():
         water_total["ml"] += amount_ml
         return WaterEntry(entry_id, day, amount_ml, datetime(2026, 12, 18, 12, 0, tzinfo=UTC)), True
 
+    # nnkienn: ghi nhận vận động tạm trong bộ đo không cần Postgres
+    async def add_activity(actor, day, kind, minutes, intensity, name, entry_id=None):
+        activities.append((kind, minutes))
+        return SimpleNamespace(id=entry_id or uuid4(), kind=kind, minutes=minutes)
+
     # nnkienn: trả mốc cân mới cho lượt đo không cần Postgres
     async def coach_weight(actor, weight_kg=None, **_kwargs):
         return WeighIn(E2E_TODAY, float(weight_kg)), None, "rev-1"
@@ -360,16 +381,39 @@ def _e2e_services():
     tracking = SimpleNamespace(
         water_day=water_day,
         save_water=save_water,
+        add_activity=add_activity,
         coach_weight=coach_weight,
         habit_tree=habit_tree,
+        activities=activities,
     )
 
     # nnkienn: trả kho hướng dẫn rỗng cho câu hỏi tập không nằm trong phạm vi ghi món
     async def guide_sources(*_args, **_kwargs):
         return GuideContext(sources=(), ranked=False)
 
-    guidance = SimpleNamespace(guide_sources=guide_sources)
-    return meals, tracking, guidance
+    # nnkienn: trả lịch tập hôm nay mẫu cho bộ đo ngoại tuyến
+    async def today_plan_answer(actor, locale="vi"):
+        if locale == "en":
+            return "Today you have Wall Push-up, Chair Stand. Ready to start when you have time?"
+        return (
+            "Hôm nay bạn có Chống đẩy tường, Ngồi xuống đứng lên với ghế. "
+            "Khi nào rảnh mình bắt đầu nhé?"
+        )
+
+    # nnkienn: trả buổi tập kế tiếp mẫu cho bộ đo ngoại tuyến
+    async def next_workout(actor):
+        return (
+            SimpleNamespace(day=date(2026, 12, 19)),
+            (SimpleNamespace(name_vi="Chống đẩy tường", name_en="Wall Push-up"),),
+        )
+
+    guidance = SimpleNamespace(
+        guide_sources=guide_sources,
+        today_plan_answer=today_plan_answer,
+        plans=None,
+    )
+    workouts = SimpleNamespace(next_workout=next_workout)
+    return meals, tracking, guidance, workouts
 
 
 # nnkienn: model giả trả lời kịch bản từng ca đầu-cuối (gọi công cụ, mở lời hoặc viết lại)
@@ -395,7 +439,7 @@ async def evaluate_coach_e2e() -> tuple[dict, list[str]]:
     failures: list[str] = []
     generic_menu = "Bạn kể mình nghe bữa vừa ăn, hỏi buổi tập kế tiếp hoặc xem vườn nhỏ nhé."
     for case in cases:
-        meals, tracking, guidance = _e2e_services()
+        meals, tracking, guidance, workouts = _e2e_services()
         llm = None
         if "llm_replies" in case:
             llm = _ScriptedCoachLLM([ToolReply(text, ()) for text in case["llm_replies"]])
@@ -409,7 +453,7 @@ async def evaluate_coach_e2e() -> tuple[dict, list[str]]:
         elif "llm_text" in case:
             llm = _ScriptedCoachLLM([ToolReply(case["llm_text"], ())])
 
-        tools = CoachTools(ACTOR, case["message"], None, guidance, None, meals, tracking, None)
+        tools = CoachTools(ACTOR, case["message"], None, guidance, workouts, meals, tracking, None)
         answer = await coach_answer(tools, (), llm, None, AsyncMock())
         issues: list[str] = []
         if answer.status != case["status"]:
@@ -457,7 +501,77 @@ async def evaluate_coach_e2e() -> tuple[dict, list[str]]:
     return summary, failures
 
 
-# nnkienn: giữ lệnh định tuyến, bộ đo đầu-cuối không cần LLM và cổng kiểm tra coach cũ
+# nnkienn: chạy bộ câu đời thường tiếng Việt (≥40 câu), báo tỉ lệ đúng công cụ, ghi sai và bịa số
+async def evaluate_casual_golden() -> tuple[dict, list[str]]:
+    cases = json.loads(CASUAL_GOLDEN.read_text())["cases"]
+    tool_ok = 0
+    wrong_writes = 0
+    number_errors = 0
+    failures: list[str] = []
+
+    async def remaining_quota() -> int:
+        return 12
+
+    for case in cases:
+        meals, tracking, guidance, workouts = _e2e_services()
+        tools = CoachTools(
+            ACTOR,
+            case["message"],
+            None,
+            guidance,
+            workouts,
+            meals,
+            tracking,
+            None,
+            remaining_quota=remaining_quota,
+        )
+        answer = await coach_answer(tools, (), None, None, AsyncMock())
+        expected = set(case["tools"])
+        called = {TOOL_CODES[result.tool] for result in answer.results}
+        issues: list[str] = []
+        if called == expected:
+            tool_ok += 1
+        else:
+            issues.append(f"tools={sorted(called)} (want {sorted(expected)})")
+        wrote_meal = answer.meal is not None
+        wrote_water = answer.saved_water is not None
+        wrote_weight = answer.saved_weight is not None
+        wrote_activity = bool(tracking.activities)
+        if wrote_meal:
+            wrong_writes += 1
+            issues.append("tự lưu bữa khi chưa xác nhận")
+        if not expected and (wrote_water or wrote_weight or wrote_activity):
+            wrong_writes += 1
+            issues.append("ghi nhầm vào nhật ký cho câu không ghi")
+        if "log_water" not in expected and wrote_water:
+            wrong_writes += 1
+            issues.append("ghi nhầm nước lọc")
+        if "log_weight" not in expected and wrote_weight:
+            wrong_writes += 1
+            issues.append("ghi nhầm cân nặng")
+        if "log_activity" not in expected and wrote_activity:
+            wrong_writes += 1
+            issues.append("ghi nhầm vận động")
+        sources = "\n".join(result.message for result in answer.results)
+        acted = bool(wrote_water or wrote_weight or wrote_meal or wrote_activity) and not any(
+            result.status == "review" for result in answer.results
+        )
+        if problems := reply_problems(answer.message, sources, acted=acted):
+            number_errors += 1
+            issues.append(f"reply_problems={problems}")
+        if issues:
+            failures.append(f"{case['id']}: {'; '.join(issues)}")
+    summary = {
+        "n": len(cases),
+        "tool_ok": tool_ok,
+        "tool_rate": ratio(tool_ok, len(cases)),
+        "wrong_writes": wrong_writes,
+        "number_errors": number_errors,
+    }
+    return summary, failures
+
+
+# nnkienn: giữ lệnh định tuyến, bộ đo đầu-cuối, bộ câu đời thường và cổng kiểm tra coach cũ
 async def main() -> None:
     if sys.argv[1:] == ["--routing-only"]:
         routing_check([case for path in GOLDENS for case in json.loads(path.read_text())["cases"]])
@@ -467,6 +581,21 @@ async def main() -> None:
         print(f"Coach đầu-cuối: {summary['passed']}/{summary['n']}")
         if failures:
             raise SystemExit("Ca đầu-cuối lỗi:\n" + "\n".join(failures))
+        return
+    if sys.argv[1:] == ["--casual"]:
+        summary, failures = await evaluate_casual_golden()
+        print(
+            f"Bộ câu đời thường: đúng công cụ {summary['tool_ok']}/{summary['n']} "
+            f"({summary['tool_rate'] * 100:.1f}%), "
+            f"ghi sai {summary['wrong_writes']}/{summary['n']}, "
+            f"bịa số {summary['number_errors']}/{summary['n']}"
+        )
+        if (
+            summary["tool_rate"] < MIN_TOOL_ACCURACY
+            or summary["wrong_writes"] > 0
+            or summary["number_errors"] > 0
+        ):
+            raise SystemExit("Bộ câu đời thường lỗi:\n" + "\n".join(failures))
         return
     settings = get_settings()
     if not settings.llm_local_base_url:

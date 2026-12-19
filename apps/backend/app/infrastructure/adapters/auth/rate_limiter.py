@@ -1,6 +1,7 @@
 import logging
-from datetime import UTC, datetime, time, timedelta
+from datetime import datetime, time, timedelta
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
@@ -72,12 +73,46 @@ end
 return 0
 """
 
+# nnkienn: kiểm đồng thời trần lượt và trần USD cùng ngày/giờ hết hạn, ghi cờ cảnh báo 1 lần
+RESERVE_BACKUP = """
+local count = tonumber(redis.call('GET', KEYS[1]) or '0')
+if count >= tonumber(ARGV[1]) then
+    return 1
+end
+local spent = tonumber(redis.call('GET', KEYS[2]) or '0')
+local budget = tonumber(ARGV[2])
+local reserve = tonumber(ARGV[3])
+local expires = tonumber(ARGV[4])
+if spent + reserve > budget then
+    local alerted = redis.call('SET', KEYS[3], '1', 'NX', 'PXAT', expires)
+    return alerted and 2 or 3
+end
+redis.call('INCR', KEYS[1])
+redis.call('PEXPIREAT', KEYS[1], expires)
+redis.call('INCRBY', KEYS[2], reserve)
+redis.call('PEXPIREAT', KEYS[2], expires)
+return 0
+"""
+
+# nnkienn: đối soát lại chi phí thật sau khi nhận usage, giữ tổng ngày không âm
+RECONCILE_BACKUP_BUDGET = """
+local current = tonumber(redis.call('GET', KEYS[1]) or '0')
+local updated = current + tonumber(ARGV[1])
+if updated < 0 then
+    updated = 0
+end
+redis.call('SET', KEYS[1], updated, 'PXAT', tonumber(ARGV[2]))
+return updated
+"""
+
 
 # nnkienn: chặn sai mật khẩu theo email và IP, giới hạn thư theo địa chỉ
 class RedisAuthLimiter:
     def __init__(self, redis: Redis) -> None:
         self.redis = redis
         self.reserve = redis.register_script(RESERVE)
+        self.reserve_backup = redis.register_script(RESERVE_BACKUP)
+        self.reconcile_budget = redis.register_script(RECONCILE_BACKUP_BUDGET)
 
     # nnkienn: tránh lưu email và IP dạng thô trong Redis
     def _login_key(self, email: str, ip: str) -> str:
@@ -167,18 +202,58 @@ class RedisAuthLimiter:
         counts = await self.redis.mget(keys)
         return {key: int(count or 0) for key, count in zip(AI_WINDOWS, counts, strict=True)}
 
-    # nnkienn: giữ trần gọi API ngoài chung mọi tiến trình và mọi lần thử theo ngày UTC
-    async def reserve_backup_call(self, daily_limit: int) -> None:
-        day = datetime.now(UTC).date()
-        midnight = datetime.combine(day + timedelta(days=1), time.min, UTC)
+    # nnkienn: giữ đồng thời trần lượt ngày và trần USD ngày theo chung ai_budget_timezone
+    async def reserve_backup_call(
+        self,
+        daily_limit: int,
+        *,
+        budget_nano: int | None = None,
+        reserve_nano: int = 0,
+        budget_tz: ZoneInfo | None = None,
+    ) -> tuple[str, int, int] | None:
+        tz = budget_tz or ZoneInfo("Asia/Ho_Chi_Minh")
+        local_day = datetime.now(tz).date()
+        midnight = datetime.combine(local_day + timedelta(days=1), time.min, tz)
+        expires = int(midnight.timestamp() * 1000)
+        call_key = f"fit:llm-backup:{local_day}"
+        if budget_nano is None:
+            try:
+                wait = await self.reserve(
+                    keys=[call_key],
+                    args=[0, daily_limit, "", expires],
+                )
+            except RedisError as error:
+                logger.warning("llm_backup_quota_unavailable")
+                raise LLMUnavailable from error
+            if wait:
+                logger.warning("llm_backup_daily_limit_reached")
+                raise LLMQuotaExceeded
+            return None
+        budget_key = f"fit:llm-budget:{local_day}"
+        alert_key = f"fit:llm-budget-alert:{local_day}"
         try:
-            wait = await self.reserve(
-                keys=[f"fit:llm-backup:{day}"],
-                args=[0, daily_limit, "", int(midnight.timestamp() * 1000)],
+            code = await self.reserve_backup(
+                keys=[call_key, budget_key, alert_key],
+                args=[daily_limit, budget_nano, reserve_nano, expires],
             )
         except RedisError as error:
             logger.warning("llm_backup_quota_unavailable")
             raise LLMUnavailable from error
-        if wait:
+        if code == 1:
             logger.warning("llm_backup_daily_limit_reached")
             raise LLMQuotaExceeded
+        if code == 2:
+            logger.warning("ai_daily_budget_reached")
+            raise LLMQuotaExceeded
+        if code == 3:
+            raise LLMQuotaExceeded
+        return budget_key, expires, reserve_nano
+
+    # nnkienn: đối soát phần chênh giữa chi phí thật (từ usage) và mức đã giữ trước
+    async def reconcile_backup_budget(
+        self, budget_key: str, delta_nano: int, expires_ms: int,
+    ) -> None:
+        try:
+            await self.reconcile_budget(keys=[budget_key], args=[delta_nano, expires_ms])
+        except RedisError:
+            logger.warning("ai_budget_reconcile_failed")

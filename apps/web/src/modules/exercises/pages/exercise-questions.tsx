@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { quotaExceeded, sendCoachFeedback, sendCoachMessage, type components } from "@nyxara-fit/shared";
 import { browserApi, errorText } from "@/client/api";
 import { NavIcon, Notice } from "@/components/layout/shell";
+import { analyzeChatPhoto, ChatPhotoBar, ChatPhotoCard, ChatPhotoPicker, type ChatPhotoEntry, type ChatPhotoKind } from "../components/chat-photo-card";
 import { useFitCopy } from "@/i18n/copy";
 import { QuotaNotice } from "@/modules/settings/components/billing-plan";
 import { Link } from "@/i18n/navigation";
@@ -14,9 +15,10 @@ import fitMascot from "../../../../../../packages/shared/assets/fit-mascot.png";
 type Answer = components["schemas"]["CoachAnswer"];
 type Suggestion = components["schemas"]["MealSuggestion"];
 type Decision = { id: string; accept: boolean };
+// nnkienn: giữ thêm bước tiến trình thật và thẻ ảnh inline (món ăn, nhãn, cân) trong từng lượt
 type Turn = {
-  id: string; question: string; decision?: Decision; partial?: string; answer?: Answer;
-  error?: string; limited?: boolean;
+  id: string; question: string; decision?: Decision; progress?: string; partial?: string;
+  answer?: Answer; photo?: ChatPhotoEntry; error?: string; limited?: boolean;
 };
 
 // nnkienn: hiển thị gọn danh sách món backend nhận diện dưới bong bóng chat, không tự tính số
@@ -125,25 +127,51 @@ function AnswerActions({ answer, decide, busy }: {
     : <Link href="/app/journal">{t.coach.openJournal}</Link>;
 }
 
-// nnkienn: chat coach dùng /coach/messages: ghi bữa, cân, xem lịch và hỏi bài trong một khung
+// nnkienn: chat coach dùng /coach/messages: ghi bữa, chụp món, cân, xem lịch và hỏi bài
 export function ExerciseQuestions({ exerciseId, embedded = false, suggestions }: {
   exerciseId?: string; embedded?: boolean; suggestions?: readonly string[];
 }) {
   const { t } = useFitCopy();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
+  const [photoMenuOpen, setPhotoMenuOpen] = useState(false);
   const writing = useRef(false);
   const transcript = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const latest = turns.at(-1);
-  const busy = turns.some(turn => !turn.answer && !turn.error && !turn.limited);
+  const busy = turns.some(turn => !turn.answer && !turn.photo && !turn.error && !turn.limited)
+    || turns.some(turn => turn.photo?.loading);
+
+  // nnkienn: 6e đính ảnh món/nhãn/cân và dựng thẻ xem trước ngay trong bong bóng chat
+  async function attachPhoto(kind: ChatPhotoKind, file: File) {
+    setPhotoMenuOpen(false);
+    const id = crypto.randomUUID();
+    const label = kind === "meal" ? t.coach.photoMeal : kind === "label" ? t.coach.photoLabel : t.coach.photoScale;
+    const entry: ChatPhotoEntry = { id, kind, loading: true };
+    const turn: Turn = { id, question: label, photo: entry };
+    setTurns(current => [...current, turn]);
+    try {
+      const result = await analyzeChatPhoto(kind, file);
+      setTurns(current => current.map(item => item.id === id ? {
+        ...item,
+        photo: { ...entry, loading: false, ...result },
+      } : item));
+    } catch (failure) {
+      const limited = quotaExceeded(failure);
+      const error = errorText(failure, t.journal.photoInvalid, t.offline);
+      setTurns(current => current.map(item => item.id === id ? {
+        ...item,
+        photo: { ...entry, loading: false, limited, error: limited ? undefined : error },
+      } : item));
+    }
+  }
 
   useEffect(() => {
     const list = transcript.current;
     if (list) list.scrollTop = list.scrollHeight;
   }, [turns]);
 
-  // nnkienn: gửi từng lượt và cập nhật đúng bong bóng khi có phản hồi hoặc thử lại
+  // nnkienn: gửi từng lượt, hiển thị tiến trình thật theo bước công cụ và cập nhật bong bóng
   async function ask(question: string, retry?: Turn, decision?: Decision) {
     const message = question.trim();
     if (!message || writing.current) return;
@@ -155,14 +183,19 @@ export function ExerciseQuestions({ exerciseId, embedded = false, suggestions }:
       : embedded ? [...current, turn] : [turn]);
     if (embedded && retry === undefined) setDraft("");
     try {
-      const answer = await sendCoachMessage(browserApi, {
-        message, exercise_id: exerciseId, operation_id: turn.id,
-        decision_id: turn.decision?.id, accept: turn.decision?.accept,
-      }, partial => setTurns(current => current.map(item => item.id === turn.id ? { ...turn, partial } : item)));
-      setTurns(current => current.map(item => item.id === turn.id ? { ...turn, answer } : item));
+      const answer = await sendCoachMessage(
+        browserApi,
+        {
+          message, exercise_id: exerciseId, operation_id: turn.id,
+          decision_id: turn.decision?.id, accept: turn.decision?.accept,
+        },
+        partial => setTurns(current => current.map(item => item.id === turn.id ? { ...item, partial } : item)),
+        progress => setTurns(current => current.map(item => item.id === turn.id ? { ...item, progress } : item)),
+      );
+      setTurns(current => current.map(item => item.id === turn.id ? { ...item, answer } : item));
     } catch (failure) {
       const error = errorText(failure, t.error);
-      setTurns(current => current.map(item => item.id === turn.id ? { ...turn, error, limited: quotaExceeded(failure) } : item));
+      setTurns(current => current.map(item => item.id === turn.id ? { ...item, error, limited: quotaExceeded(failure) } : item));
     } finally {
       writing.current = false;
     }
@@ -176,7 +209,7 @@ export function ExerciseQuestions({ exerciseId, embedded = false, suggestions }:
         <p>{t.coach.askHint}</p>
       </div>
     </header>
-    {busy && <div className="flow" role="status"><FitMascotActivity compact /><p>{latest?.partial ?? t.coach.thinking}</p></div>}
+    {busy && <div className="flow" role="status"><FitMascotActivity compact /><p>{latest?.partial ?? latest?.progress ?? t.coach.thinking}</p></div>}
     <form method="post" className="fit-exercise-ask-form" aria-busy={busy} onSubmit={event => { event.preventDefault(); void ask(draft); }}>
       <input type="text" name="question" aria-label={t.guide.question} placeholder={t.guide.question}
         value={draft} onChange={event => setDraft(event.target.value)} maxLength={400} required disabled={busy} />
@@ -205,12 +238,12 @@ export function ExerciseQuestions({ exerciseId, embedded = false, suggestions }:
           void ask(question);
         }}>{question}</button>)}
       </div>}
-      {turns.map(turn => <div className="fit-coach-turn" key={turn.id}>
+      {turns.map((turn, index) => <div className="fit-coach-turn" key={turn.id}>
         <p className="fit-coach-message fit-coach-outgoing"><span className="sr-only">{t.coach.you}. </span>{turn.question}</p>
         <div className="fit-coach-incoming">
           <Image src={fitMascot} alt="" width={28} height={28} />
           <div className="fit-coach-stack">
-            {turn.answer ? <>
+            {turn.photo ? <ChatPhotoCard entry={turn.photo} /> : turn.answer ? <>
               <div className="fit-coach-message" role={turn.answer.status === "urgent" ? "alert" : undefined}>
                 <p><span className="sr-only">{t.coach.name}. </span>{turn.answer.message}</p>
                 <QuestionSources sources={turn.answer.sources} />
@@ -222,17 +255,33 @@ export function ExerciseQuestions({ exerciseId, embedded = false, suggestions }:
                   <AnswerActions answer={turn.answer} busy={busy} decide={(label, decision) => ask(label, undefined, decision)} />
                 </div>}
               {turn.answer.call_id && <AnswerFeedback callId={turn.answer.call_id} question={turn.question} />}
+              {/* nnkienn: 6c gợi ý trả lời nhanh theo bối cảnh do backend trả về cho lượt mới nhất */}
+              {index === turns.length - 1 && !busy && !!turn.answer.suggested_replies?.length && (
+                <div className="fit-coach-suggestions">
+                  {turn.answer.suggested_replies.map(reply => (
+                    <button key={reply} type="button" className="secondary" onClick={() => {
+                      input.current?.focus();
+                      void ask(reply);
+                    }}>{reply}</button>
+                  ))}
+                </div>
+              )}
             </> : turn.limited ? <QuotaNotice /> : turn.error ? <>
               <div className="fit-coach-message fit-coach-error"><p role="alert">{turn.error}</p></div>
               <button className="text-button" type="button" disabled={busy} onClick={() => ask(turn.question, turn)}>{t.retry}</button>
-            </> : <p className="fit-coach-message fit-coach-pending" aria-live={turn.partial ? "off" : "polite"}>{turn.partial ?? t.coach.thinking}</p>}
+            </> : <p className="fit-coach-message fit-coach-pending" aria-live={turn.partial ? "off" : "polite"}>{turn.partial ?? turn.progress ?? t.coach.thinking}</p>}
           </div>
         </div>
       </div>)}
     </div>
     <form method="post" className="fit-coach-composer" aria-busy={busy}
       onSubmit={event => { event.preventDefault(); void ask(draft); }}>
+      {/* nnkienn: 6e thanh chọn loại ảnh đặt gọn trên ô nhập */}
+      {photoMenuOpen && <ChatPhotoBar disabled={busy} onSelect={(kind, file) => void attachPhoto(kind, file)} />}
       <div className="fit-coach-field">
+        {/* nnkienn: 6e nút camera mở thanh đính ảnh món, nhãn hoặc cân ngay trong chat */}
+        <ChatPhotoPicker disabled={busy} open={photoMenuOpen}
+          onToggle={() => setPhotoMenuOpen(value => !value)} />
         <textarea ref={input} name="question" aria-label={t.guide.question} placeholder={t.coach.chatPlaceholder}
           value={draft} rows={1} maxLength={400} enterKeyHint="send" autoComplete="off"
           onChange={event => setDraft(event.target.value)} onKeyDown={event => {

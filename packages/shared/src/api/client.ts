@@ -59,11 +59,12 @@ export function waterProgressData(result: { data?: WaterDay; error?: unknown; re
   return day;
 }
 
-// nnkienn: nhận từng phần lời đã kiểm và giữ cùng mã thao tác nếu stream bị ngắt
+// nnkienn: nhận tiến trình thật, lời đã kiểm và giữ cùng mã thao tác nếu stream bị ngắt
 export async function sendCoachMessage(
   api: ReturnType<typeof createFitApi>,
   body: components["schemas"]["CoachMessageInput"],
   onText: (text: string) => void,
+  onProgress?: (step: string) => void,
 ): Promise<components["schemas"]["CoachAnswer"]> {
   type Answer = components["schemas"]["CoachAnswer"];
   const result = await api.POST("/coach/messages", {
@@ -88,8 +89,10 @@ export async function sendCoachMessage(
         for (const line of lines) {
           if (!line) continue;
           const event = JSON.parse(line) as
-            { type: "progress" } | { type: "text"; text: string } | { type: "answer"; answer: Answer };
-          if (event.type === "text") {
+            { type: "progress"; step?: string } | { type: "text"; text: string } | { type: "answer"; answer: Answer };
+          if (event.type === "progress" && event.step) {
+            onProgress?.(event.step);
+          } else if (event.type === "text") {
             message += event.text;
             onText(message);
           } else if (event.type === "answer") {

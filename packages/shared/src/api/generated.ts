@@ -3016,6 +3016,11 @@ export interface components {
             call_id?: string | null;
             /** Review Destination */
             review_destination?: ("workout" | "journal") | null;
+            /**
+             * Suggested Replies
+             * @default []
+             */
+            suggested_replies?: string[];
         };
         /** CoachFeedback */
         CoachFeedback: {

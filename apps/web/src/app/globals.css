@@ -1464,11 +1464,35 @@ span.fit-metric-meter::after {
   padding: .55rem .7rem; background: var(--fit-surface); border-block-start: 1px solid var(--fit-surfaceBorder);
 }
 .fit-coach-field {
-  display: flex; align-items: flex-end; gap: .15rem; min-width: 0;
-  padding: 3px 3px 3px .9rem; border: 1px solid transparent; border-radius: 22px;
+  display: flex; align-items: flex-end; gap: .25rem; min-width: 0;
+  padding: 3px 4px; border: 1px solid transparent; border-radius: 24px;
   background: var(--fit-raised);
 }
 .fit-coach-field:focus-within { background: var(--fit-background); border-color: var(--fit-border); }
+/* nnkienn: nút chụp món cạnh ô nhập chat đạt vùng chạm tối thiểu 44px và giữ vòng focus */
+.fit-coach-camera-wrap { position: relative; flex: none; display: inline-flex; }
+.fit-coach-camera {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 44px; height: 44px; min-width: 44px; min-height: 44px; border: 0; border-radius: 50%;
+  background: transparent; color: var(--fit-primaryStrong); box-shadow: none; cursor: pointer;
+}
+.fit-coach-camera svg { width: 20px; height: 20px; }
+.fit-coach-camera[data-disabled="true"], .fit-coach-camera:disabled { opacity: .45; pointer-events: none; }
+/* nnkienn: 6e thanh chọn loại ảnh và thẻ xem trước ảnh ngay trong bong bóng chat */
+.fit-coach-photo-bar {
+  display: flex; flex-wrap: wrap; gap: .4rem; width: 100%; padding: .35rem .2rem .2rem;
+}
+.fit-coach-photo-choice {
+  display: inline-flex; align-items: center; gap: .35rem; min-height: 44px; padding: .45rem .8rem;
+  border-radius: 999px; font-size: .875rem; font-weight: 650; cursor: pointer;
+}
+.fit-coach-photo-card {
+  padding: .8rem; border-radius: 14px; background: var(--fit-surface);
+  border: 1px solid var(--fit-border);
+}
+@media (hover: hover) {
+  .fit-coach-camera:not([data-disabled="true"]):hover { background: var(--fit-soft); }
+}
 .fit-coach-composer textarea {
   flex: 1; min-width: 0; min-height: 36px; max-height: 7.5rem; margin: 0;
   field-sizing: content; padding: .45rem 0; border: 0; border-radius: 0;

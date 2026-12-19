@@ -1,6 +1,6 @@
 import { selectionAsync } from "expo-haptics";
-import { router, type Href } from "expo-router";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { router, useFocusEffect, type Href } from "expo-router";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Animated, DeviceEventEmitter, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { FitTheme } from "@nyxara-fit/shared";
@@ -9,7 +9,7 @@ import { useLanguage } from "@/components/localization/language";
 import { useFitAppearance, useThemeStyle } from "@/components/ui/appearance";
 import { ButtonSurface, energyGradient, Icon, useFitStyles, type IconName } from "@/components/ui/primitives";
 import { Text } from "@/components/ui/typography";
-import { ExerciseChat, useExerciseThread } from "@/modules/exercises/components/exercise-questions";
+import { ExerciseChat, useSharedCoachThread } from "@/modules/exercises/components/exercise-questions";
 
 const coachEvent = "fit:open-coach";
 // nnkienn: vườn nhỏ — mở khung trò chuyện từ bất kỳ thẻ nào trên màn có thanh tab
@@ -71,12 +71,12 @@ export function FitTabBar({ active }: { active: Tab }) {
   const reduce = useReduceMotion();
   const compact = (width - left - right) / Math.max(1, fontScale) < 375;
   const [open, setOpen] = useState<"quick" | "coach">();
-  // nnkienn: vườn nhỏ — thẻ Fit trên Hôm nay mở cùng khung trò chuyện của thanh tab
-  useEffect(() => {
+  // nnkienn: chỉ màn đang hiển thị mở hộp chat dùng chung khi nhận sự kiện mở từ Vườn nhỏ hay sau chụp món
+  useFocusEffect(useCallback(() => {
     const subscription = DeviceEventEmitter.addListener(coachEvent, () => setOpen("coach"));
     return () => subscription.remove();
-  }, []);
-  const thread = useExerciseThread(undefined, true);
+  }, []));
+  const thread = useSharedCoachThread();
   const tabs = [
     { key: "today", href: "/", icon: "today", label: t.dashboard.today },
     { key: "workout", href: "/workout", icon: "workout", label: t.dashboard.training },
@@ -95,6 +95,12 @@ export function FitTabBar({ active }: { active: Tab }) {
     void selectionAsync();
     setOpen(undefined);
     router.navigate(href);
+  }
+
+  // nnkienn: từ khung chat mở đúng luồng chụp ảnh của Nhật ký và nhớ quay lại chat khi xác nhận xong
+  function captureMealFromCoach() {
+    thread.markReturnToCoach();
+    go({ pathname: "/journal", params: { capture: "meal" } });
   }
 
   // nnkienn: tên ngắn chỉ dùng cho nhãn hiển thị khi thiếu chỗ
@@ -157,7 +163,9 @@ export function FitTabBar({ active }: { active: Tab }) {
               <Icon name="close" color={theme.text} />
             </ButtonSurface>
           </View>
-          <ExerciseChat thread={thread} />
+          {/* nnkienn: dùng chung một đoạn chat giữa các tab, có gợi ý nhanh theo màn và lối chụp món */}
+          <ExerciseChat thread={thread} onCaptureMeal={captureMealFromCoach}
+            suggestions={t.coach.quickQuestions[active]} />
         </View>
       </KeyboardAvoidingView>
     </Modal>

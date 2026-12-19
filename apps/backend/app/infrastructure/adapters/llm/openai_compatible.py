@@ -1,21 +1,103 @@
 import json
 from base64 import b64encode
 from math import isfinite
+from typing import Protocol
+from zoneinfo import ZoneInfo
 
 import httpx
 
 from app.application.ai_calls import active_call
 from app.config import Settings
-from app.domain.ports.llm import LLMUnavailable, ToolReply, ToolRequest
+from app.domain.ports.llm import LLMQuotaExceeded, LLMUnavailable, ToolReply, ToolRequest
+from app.infrastructure.adapters.llm.metrics import (
+    estimate_payload_cost_usd,
+    to_nano_usd,
+    usage_cost_usd,
+)
 
 
-# nnkienn: kết nối riêng tới cùng nhà cung cấp cho chat, embedding và seed USDA
-def backup_client(settings: Settings) -> httpx.AsyncClient:
-    return httpx.AsyncClient(
-        base_url=str(settings.llm_backup_base_url), timeout=httpx.Timeout(8, connect=2),
+# nnkienn: giao diện tối thiểu cho bộ giữ và đối soát trần lượt/ngân sách ngày của API ngoài
+class BackupBudgetLimiter(Protocol):
+    # nnkienn: giữ trước lượt và cận trên chi phí một cách nguyên tử
+    async def reserve_backup_call(
+        self,
+        daily_limit: int,
+        *,
+        budget_nano: int | None = None,
+        reserve_nano: int = 0,
+        budget_tz: ZoneInfo | None = None,
+    ) -> tuple[str, int, int] | None: ...
+
+    # nnkienn: đối soát lại phần chênh sau khi nhận phản hồi 429 hoặc 2xx có usage
+    async def reconcile_backup_budget(
+        self, budget_key: str, delta_nano: int, expires_ms: int,
+    ) -> None: ...
+
+
+# nnkienn: kết nối tới nhà cung cấp ngoài, luôn gắn cầu dao lượt và trần USD cho mọi đường gọi
+def backup_client(settings: Settings, limiter: BackupBudgetLimiter) -> httpx.AsyncClient:
+    budget_tz = ZoneInfo(settings.ai_budget_timezone)
+    budget_nano = to_nano_usd(settings.ai_daily_budget_usd, ceiling=False)
+
+    # nnkienn: giữ trước lượt và cận trên chi phí ngay trước mọi request ra API ngoài
+    async def reserve_backup_call(request: httpx.Request) -> None:
+        if settings.llm_backup_daily_limit is None:
+            raise LLMQuotaExceeded
+        try:
+            body = json.loads(request.content)
+        except ValueError as error:
+            raise LLMQuotaExceeded from error
+        if not isinstance(body, dict) or not isinstance(body.get("model"), str):
+            raise LLMQuotaExceeded
+        is_embedding = request.url.path.endswith("/embeddings")
+        estimated = estimate_payload_cost_usd(body, settings, embedding=is_embedding)
+        if estimated is None:
+            raise LLMQuotaExceeded
+        reserved = await limiter.reserve_backup_call(
+            settings.llm_backup_daily_limit,
+            budget_nano=budget_nano,
+            reserve_nano=to_nano_usd(estimated, ceiling=True),
+            budget_tz=budget_tz,
+        )
+        if reserved is not None:
+            request.extensions["ai_budget_reservation"] = (
+                *reserved,
+                body["model"],
+                is_embedding,
+            )
+
+    # nnkienn: 429 hoàn phần giữ; 2xx có usage đối soát thật; 5xx/timeout/thiếu usage giữ bảo thủ
+    async def reconcile_backup_call(response: httpx.Response) -> None:
+        reservation = response.request.extensions.get("ai_budget_reservation")
+        if reservation is None:
+            return
+        budget_key, expires_ms, reserved_nano, model, is_embedding = reservation
+        if response.status_code == 429:
+            await limiter.reconcile_backup_budget(budget_key, -reserved_nano, expires_ms)
+            return
+        if not response.is_success:
+            return
+        try:
+            await response.aread()
+            data = response.json()
+        except (httpx.HTTPError, ValueError):
+            return
+        actual = usage_cost_usd(model, data, settings, embedding=is_embedding)
+        if actual is None:
+            return
+        delta = to_nano_usd(actual, ceiling=True) - reserved_nano
+        if delta != 0:
+            await limiter.reconcile_backup_budget(budget_key, delta, expires_ms)
+
+    client = httpx.AsyncClient(
+        base_url=str(settings.llm_backup_base_url),
+        timeout=httpx.Timeout(8, connect=2),
         headers={"Authorization": f"Bearer {settings.llm_backup_api_key.get_secret_value()}"},
         trust_env=False,
     )
+    client.event_hooks["request"].append(reserve_backup_call)
+    client.event_hooks["response"].append(reconcile_backup_call)
+    return client
 
 
 # nnkienn: chỉ đọc số token do nhà cung cấp báo, kể cả khi nội dung trả về sai

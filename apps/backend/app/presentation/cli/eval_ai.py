@@ -13,6 +13,7 @@ from unittest.mock import AsyncMock
 from zoneinfo import ZoneInfo
 
 import httpx
+from redis.asyncio import Redis
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,6 +23,7 @@ from app.application.training.exercise_retrieval import ExerciseRetriever
 from app.config import FIXTURE_DIRECTORY, Settings, get_settings
 from app.domain.errors import DomainError
 from app.domain.nutrition.estimates import estimate_eval_metrics
+from app.infrastructure.adapters.auth.rate_limiter import RedisAuthLimiter
 from app.infrastructure.adapters.exercises.catalog import load_catalog
 from app.infrastructure.adapters.llm.metrics import cost
 from app.infrastructure.adapters.llm.openai_compatible import (
@@ -273,18 +275,14 @@ async def main() -> int:
         )]
         backups = ([settings.llm_backup_model] if args.backup else []) + args.backup_model
         configs.extend(("backup", key) for key in dict.fromkeys(backups))
-        remote = await stack.enter_async_context(backup_client(settings)) if backups else None
-        remaining = settings.llm_backup_daily_limit
-
-        # nnkienn: trừ lượt trước khi gửi và dùng chung giới hạn cho mọi cột API
-        async def reserve(request: httpx.Request):
-            nonlocal remaining
-            if remaining <= 0:
-                raise httpx.RequestError("Hết lượt đo.", request=request)
-            remaining -= 1
-
-        if remote:
-            remote.event_hooks["request"].append(reserve)
+        remote = None
+        if backups:
+            # nnkienn: gắn chung cầu dao lượt và trần USD qua Redis cho cả lệnh đo API
+            redis = Redis.from_url(settings.redis_url)
+            stack.push_async_callback(redis.aclose)
+            remote = await stack.enter_async_context(
+                backup_client(settings, RedisAuthLimiter(redis))
+            )
         for provider, name in configs:
             usage = Usage(settings)
             client = remote if provider == "backup" else local

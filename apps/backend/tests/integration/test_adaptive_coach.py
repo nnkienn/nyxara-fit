@@ -1,3 +1,4 @@
+import asyncio
 import json
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
@@ -246,9 +247,9 @@ async def test_coach_agent_tool_calls_are_validated_and_grounded(auth_case):
     assert chat.json()["message"] == "Bạn có thể kho ít dầu và thêm rau nha."
 
 
-# nnkienn: kiểm stream, phát lại cùng mã và cập nhật đúng lần nước vừa ghi
+# nnkienn: kiểm stream không sleep giả, phát tiến trình thật trước answer và phát lại cùng mã
 @pytest.mark.anyio
-async def test_coach_water_followup_stream_and_retry(auth_case):
+async def test_coach_water_followup_stream_and_retry(auth_case, monkeypatch):
     client, mail, _ = auth_case
     profile, headers = await sign_in(client, mail)
     await prepare_health(client, profile, headers)
@@ -260,14 +261,27 @@ async def test_coach_water_followup_stream_and_retry(auth_case):
     ):
         answer = await client.post(url, headers=headers, json={"message": question})
         assert answer.json()["saved_water"] is None
+    real_sleep = asyncio.sleep
+    sleep_calls: list[float] = []
+
+    async def spy_sleep(delay, *args, **kwargs):
+        sleep_calls.append(delay)
+        return await real_sleep(delay, *args, **kwargs)
+
+    monkeypatch.setattr(asyncio, "sleep", spy_sleep)
     payload = {"message": "Vừa uống 1 ly nước lọc", "operation_id": str(uuid4())}
     streamed = await client.post(
         url, headers={**headers, "Accept": "application/x-ndjson"}, json=payload
     )
+    assert not sleep_calls
     assert streamed.headers["content-type"].startswith("application/x-ndjson")
     events = [json.loads(line) for line in streamed.text.splitlines()]
-    assert events[0] == {"type": "progress"} and events[-1]["type"] == "answer"
-    assert "".join(event["text"] for event in events[1:-1]) == events[-1]["answer"]["message"]
+    assert events[0]["type"] == "progress" and events[-1]["type"] == "answer"
+    assert events[0].get("step") == "Mình đang xem nhật ký…"
+    assert (
+        "".join(event["text"] for event in events if event["type"] == "text")
+        == events[-1]["answer"]["message"]
+    )
     replay = await client.post(url, headers=headers, json=payload)
     assert replay.json() == events[-1]["answer"]
     second = await client.post(url, headers=headers, json={"message": "thêm 1 ly nữa"})
@@ -283,6 +297,34 @@ async def test_coach_water_followup_stream_and_retry(auth_case):
     )
     water = (await client.get("/water-logs", headers=headers)).json()
     assert water["total_ml"] == 550 and water["total"] == 2
+
+
+# nnkienn: kiểm stream món có chữ "chua" phát đúng tiến trình tra món và không sleep giả
+@pytest.mark.anyio
+async def test_coach_meal_stream_progress_and_chua_dish(auth_case, monkeypatch):
+    client, mail, _ = auth_case
+    profile, headers = await sign_in(client, mail)
+    await prepare_health(client, profile, headers)
+    real_sleep = asyncio.sleep
+    sleep_calls: list[float] = []
+
+    async def spy_sleep(delay, *args, **kwargs):
+        sleep_calls.append(delay)
+        return await real_sleep(delay, *args, **kwargs)
+
+    monkeypatch.setattr(asyncio, "sleep", spy_sleep)
+    meal_stream = await client.post(
+        "/coach/messages",
+        headers={**headers, "Accept": "application/x-ndjson"},
+        json={"message": "Ăn 1 hộp sữa chua"},
+    )
+    assert meal_stream.status_code == 200
+    assert not sleep_calls
+    events = [json.loads(line) for line in meal_stream.text.splitlines()]
+    assert events[0] == {"type": "progress", "step": "Mình đang tra món…"}
+    assert events[-1]["type"] == "answer"
+    assert events[-1]["answer"]["status"] == "review"
+    assert events[-1]["answer"]["suggestions"]
 
 
 # nnkienn: API ngoài nhận ngữ cảnh lượt hiện tại sau khi đồng ý, không gửi lịch sử hay PII

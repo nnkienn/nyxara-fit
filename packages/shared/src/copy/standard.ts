@@ -263,15 +263,15 @@ export const standard = {
     logoutHint: "Kết thúc phiên đăng nhập trên thiết bị này.",
     confirmLogout: "Bạn muốn đăng xuất khỏi thiết bị này?",
     ai: "Quyền riêng tư của AI",
-    // nnkienn: nêu rõ khả năng chuyển dữ liệu ra nước ngoài tới nhà cung cấp AI dự phòng
-    aiNotice: "Fit ưu tiên AI của dự án. Khi AI của dự án không phản hồi, Fit chỉ gửi nội dung cần xử lý đến {provider} khi bạn đồng ý; nội dung này có thể được chuyển ra nước ngoài tới máy chủ của {provider}. Tên, email và số điện thoại không được gửi. Bạn có thể đổi lựa chọn này bất cứ lúc nào trong Cài đặt trên web hoặc ứng dụng.",
-    aiUnavailable: "Nyxara Fit chưa cấu hình nhà cung cấp AI dự phòng.",
-    aiLocal: "Chỉ dùng AI của dự án",
-    aiAllow: "Cho phép AI dự phòng",
-    aiUnselected: "Bạn chưa chọn. Fit đang chỉ dùng AI của dự án.",
+    // nnkienn: cập nhật thông báo AI v3 khi API ngoài là model chính và ảnh gửi nguyên hình
+    aiNotice: "AI của Fit chạy qua {provider} (có thể chuyển ra nước ngoài) để trò chuyện cùng bạn và nhận dạng ảnh món ăn, nhãn dinh dưỡng, mặt cân — chỉ khi bạn đồng ý. Mình tự ẩn email, số điện thoại, tên hồ sơ và tên người nhà trong phần chữ gửi đi. Ảnh đã xoá thông tin vị trí và máy chụp nhưng vẫn gửi nguyên hình, nên bạn đừng chụp kèm giấy tờ, tên hay số điện thoại nhé. Không đồng ý bạn vẫn nhập tay và dùng câu mẫu bình thường, và đổi lựa chọn lúc nào cũng được trong Cài đặt.",
+    aiUnavailable: "Hiện mình chưa bật AI bên ngoài. Bạn vẫn nhập tay và dùng câu mẫu bình thường nhé.",
+    aiLocal: "Không gửi sang AI bên ngoài",
+    aiAllow: "Đồng ý dùng AI bên ngoài",
+    aiUnselected: "Bạn chưa chọn. Mình đang không gửi nội dung ra ngoài — bạn vẫn nhập tay và dùng câu mẫu được.",
     aiSaved: "Đã lưu lựa chọn AI của bạn.",
-    aiConfirmLocal: "Chuyển sang chỉ dùng AI của dự án?",
-    aiConfirmAllow: "Cho phép gửi nội dung sang {provider} (có thể chuyển ra nước ngoài) khi AI của dự án không phản hồi?",
+    aiConfirmLocal: "Không gửi trò chuyện và ảnh sang AI bên ngoài nữa nhé?",
+    aiConfirmAllow: "Đồng ý gửi trò chuyện và ảnh sang {provider} (có thể chuyển ra nước ngoài) nhé?",
     reminders: {
       changed: "Cài đặt đã thay đổi trên thiết bị khác. Hãy kiểm tra lại máy nhận.",
       weeklyRecap: "Xem lại tuần vừa qua cùng Fit",
@@ -456,7 +456,7 @@ export const standard = {
         },
         {
           title: "Dùng trợ lý AI Fit và kiểm soát quyền riêng tư AI",
-          body: "Bạn có thể hỏi Fit về kỹ thuật bài tập, năng lượng còn lại hôm nay, hoặc nhờ Fit ghi nhanh bữa ăn, cân nặng. Nếu muốn giữ mọi xử lý trên máy chủ của dự án, bạn không cần bật AI bên thứ ba trong Cài đặt; các chức năng ghi nhật ký và xem lịch vẫn hoạt động bình thường.",
+          body: "Bạn có thể hỏi Fit về kỹ thuật bài tập, năng lượng còn lại hôm nay, hoặc nhờ Fit ghi nhanh bữa ăn, cân nặng. Nếu không bật đồng ý dùng AI bên ngoài trong Cài đặt, bạn vẫn nhập tay bữa ăn, cân nặng, xem lịch tập và dùng câu mẫu bình thường.",
           tip: "Không đưa họ tên thật, số điện thoại, số giấy tờ hay thông tin nhận dạng vào khung trò chuyện hoặc ảnh tải lên.",
         },
         {
@@ -499,7 +499,7 @@ export const standard = {
     faqs: [
       { question: "Mức 2.000 kcal có phải mục tiêu của tôi không?", answer: "Không nhất thiết. 2.000 kcal chỉ là mốc tham chiếu chung trên một số nhãn thực phẩm. Nyxara Fit tính mục tiêu tham khảo riêng dựa trên tuổi, giới tính, chiều cao, cân nặng, mức vận động và mục tiêu của bạn." },
       { question: "Nyxara Fit dành cho ai?", answer: "Nyxara Fit dành cho người từ 18 tuổi trở lên, bao gồm người mới tập tại nhà hoặc phòng gym và cả người ít dùng điện thoại nhờ chế độ Đơn giản." },
-      { question: "Tôi có thể dùng app mà không bật AI bên thứ ba không?", answer: "Có. Bạn có thể ghi bữa ăn, nước uống, cân nặng, xem lịch tập và dùng AI nội bộ mà không cần bật AI dự phòng bên thứ ba. Lựa chọn này luôn tắt mặc định cho tới khi bạn chủ động đồng ý." },
+      { question: "Tôi có thể dùng app mà không bật AI bên thứ ba không?", answer: "Có. Bạn có thể ghi bữa ăn, nước uống, cân nặng, xem lịch tập bằng cách nhập tay và dùng câu mẫu mà không cần bật AI bên ngoài. Lựa chọn này luôn tắt mặc định cho tới khi bạn chủ động đồng ý." },
       { question: "Người thân có thể giúp tôi đăng nhập không?", answer: "Có. Người quản lý hồ sơ gia đình trên web có thể tạo mã QR hoặc mã 6 số dùng một lần (hiệu lực 15 phút) để bạn mở hồ sơ trên web hoặc ứng dụng." },
       { question: "Làm sao xóa tài khoản nếu tôi đã gỡ ứng dụng?", answer: "Bạn mở trang /delete-account trên web, xác thực lại chủ tài khoản để xóa ngay tài khoản cùng dữ liệu liên quan. Quyền Sign in with Apple cũng được thu hồi tự động." },
     ],
@@ -593,7 +593,7 @@ export const standard = {
           id: "optional-third-party-ai",
           category: "privacy",
           question: "Dữ liệu của tôi có tự động gửi cho AI bên thứ ba hoặc dùng để huấn luyện AI không?",
-          answer: "Không. AI bên thứ ba chỉ hoạt động khi bạn đọc thông báo về nhà cung cấp và bấm đồng ý riêng; khi gửi đi, hệ thống không kèm họ tên, email hay số điện thoại của bạn. Với dữ liệu từ Google API, Nyxara Fit tuân thủ yêu cầu Giới hạn sử dụng (Limited Use) và tuyệt đối không dùng để huấn luyện AI. Bạn cũng có thể tắt AI dự phòng bất cứ lúc nào trong Cài đặt trên web.",
+          answer: "Không. AI bên ngoài chỉ hoạt động khi bạn đọc thông báo về nhà cung cấp và bấm đồng ý riêng; trong chữ gửi đi, hệ thống tự ẩn email, số điện thoại, tên hồ sơ và tên người nhà (riêng ảnh được gửi nguyên hình đã xóa EXIF nên đừng chụp kèm giấy tờ, tên hay số điện thoại). Với dữ liệu từ Google API, Nyxara Fit tuân thủ yêu cầu Giới hạn sử dụng (Limited Use) và tuyệt đối không dùng để huấn luyện AI. Bạn có thể bật hoặc tắt lựa chọn này bất cứ lúc nào trong Cài đặt trên web hoặc ứng dụng.",
           linkLabel: "Đọc Chính sách quyền riêng tư",
           linkPage: "privacy",
         },
@@ -1036,7 +1036,14 @@ export const standard = {
     suggestionMissingAmount: "Chưa rõ lượng",
     suggestionNotInCatalog: "Chưa có trong kho",
     suggestionClosest: "Gần nhất: {names}",
-    chatPlaceholder: "Nhập tin nhắn…",
+    // nnkienn: gợi ý dùng mic bàn phím hệ điều hành ngay trong ô nhập chat
+    chatPlaceholder: "Nhắn cho Fit hoặc bấm mic bàn phím để nói…",
+    // nnkienn: 6e nhãn chọn loại ảnh và trạng thái thẻ ảnh ngay trong bong bóng chat
+    photoMeal: "Ảnh món ăn",
+    photoLabel: "Nhãn dinh dưỡng",
+    photoScale: "Ảnh mặt cân",
+    photoReading: "Mình đang đọc ảnh…",
+    photoSaved: "Đã lưu vào Nhật ký rồi nha.",
     shortcut: "Trợ lý AI",
     tab: "AI",
     closeChat: "Đóng trợ lý AI",
@@ -1373,7 +1380,7 @@ export const standard = {
       highlights: [
         { title: "Không bán dữ liệu, không quảng cáo", body: "Nyxara Fit không bán dữ liệu cá nhân, không gắn SDK theo dõi quảng cáo (ATT) và không chia sẻ nhật ký cho mạng quảng cáo." },
         { title: "Đồng ý rõ ràng cho dữ liệu sức khỏe", body: "Tình trạng sức khỏe là dữ liệu cá nhân nhạy cảm. Bạn luôn chủ động chọn đồng ý (không tích sẵn) và có thể rút lại bất kỳ lúc nào." },
-        { title: "AI bên thứ ba là tùy chọn", body: "AI dự phòng chỉ chạy khi bạn bật và đồng ý riêng, không gửi họ tên, email hay số điện thoại. Bạn vẫn dùng được nhật ký khi tắt." },
+        { title: "AI bên thứ ba là tùy chọn", body: "AI bên ngoài chỉ chạy khi bạn bật và đồng ý riêng; chữ gửi đi tự ẩn email, số điện thoại, tên hồ sơ và tên người nhà, còn ảnh được gửi nguyên hình đã xóa EXIF. Bạn vẫn dùng được nhập tay và câu mẫu khi tắt." },
         { title: "Xóa tài khoản mọi lúc, kể cả khi đã gỡ app", body: "Bạn có thể tải bản sao JSON hoặc xóa vĩnh viễn tài khoản ngay trong app hoặc tại trang /delete-account trên web." },
       ],
       dataTable: {
@@ -1454,7 +1461,7 @@ export const standard = {
         { title: "Ảnh món ăn và ảnh mặt cân", body: "Máy chủ xóa siêu dữ liệu EXIF đính kèm ảnh, thu gọn kích thước và xử lý ảnh trực tiếp trong bộ nhớ tạm (RAM) trong lúc thực hiện yêu cầu, không lưu tệp ảnh gốc xuống đĩa, cơ sở dữ liệu hay nhật ký hệ thống. Bộ nhớ đệm giữ mã băm của ảnh đã làm sạch và kết quả nhận diện trong tối đa 10 phút. Với ảnh món ăn, tên món đề xuất đầu tiên được giữ trong 24 giờ để đối chiếu lựa chọn. Bữa đã ghi có thể lưu việc bạn đổi món đề xuất. Trên điện thoại, khi dọn ảnh chờ đồng bộ ngoại tuyến, ứng dụng chỉ giữ tối đa 20 ảnh mới nhất chưa đủ 7 ngày cho mỗi hồ sơ." },
         { title: "Trò chuyện với trợ lý Fit", body: "Để trả lời đúng ngữ cảnh, ứng dụng gửi tin nhắn hiện tại và tối đa 8 lượt trò chuyện trước đó. Lịch sử hội thoại được lưu phía thiết bị của bạn; máy chủ chỉ lưu các mục nhật ký (bữa ăn, cân nặng) mà bạn tạo thông qua trò chuyện. Các tín hiệu an toàn khẩn cấp được bộ lọc kiểm tra trước khi gửi cho mô hình AI. Đừng đưa họ tên, số điện thoại, số giấy tờ hay thông tin nhận dạng cá nhân vào tin nhắn hoặc ảnh." },
         { title: "Góp ý cải thiện AI", body: "Hệ thống ghi nhận số lượt dùng mô hình, thời gian phản hồi, chi phí ước tính và đánh giá hữu ích hoặc chưa hữu ích để theo dõi chất lượng kỹ thuật, không kèm nội dung sức khỏe nhạy cảm. Chỉ khi bạn chủ động chọn chia sẻ để cải thiện câu trả lời, hệ thống mới lưu riêng câu hỏi kèm đánh giá chưa hữu ích hoặc phần bạn chỉnh sửa tên món và khẩu phần. Phần góp ý không bao gồm ảnh. Bạn có thể tải bản sao hoặc rút lại đồng ý trong Cài đặt." },
-        { title: "Lựa chọn AI bên thứ ba và chuyển dữ liệu ra nước ngoài", body: "Dữ liệu có thể được chuyển qua hoặc xử lý trên máy chủ đặt ngoài lãnh thổ Việt Nam thông qua các bên nhận và hạ tầng kỹ thuật sau: (1) Cloudflare (tunnel và CDN định tuyến kết nối mã hóa); (2) nhà cung cấp dịch vụ gửi email (SMTP) để gửi thư xác minh và thông báo bảo mật; (3) Google (Google LLC), Apple (Apple Inc.) hoặc Facebook (Meta Platforms, Inc.) khi bạn chọn đăng nhập bằng các tài khoản này; và (4) nhà cung cấp AI dự phòng bên thứ ba, nhưng chỉ sau khi bạn đọc thông báo và bấm đồng ý riêng (dữ liệu tối thiểu gồm ảnh đã xóa EXIF hoặc mô tả món ăn, từ khóa tìm món, tin nhắn và ngữ cảnh ăn uống, tập luyện; tuyệt đối không kèm họ tên, email hay số điện thoại). Bạn có thể bật hoặc tắt AI dự phòng bất cứ lúc nào trong Cài đặt trên web hoặc ứng dụng di động cho các yêu cầu tiếp theo." },
+        { title: "Lựa chọn AI bên thứ ba và chuyển dữ liệu ra nước ngoài", body: "Dữ liệu có thể được chuyển qua hoặc xử lý trên máy chủ đặt ngoài lãnh thổ Việt Nam thông qua các bên nhận và hạ tầng kỹ thuật sau: (1) Cloudflare (tunnel và CDN định tuyến kết nối mã hóa); (2) nhà cung cấp dịch vụ gửi email (SMTP) để gửi thư xác minh và thông báo bảo mật; (3) Google (Google LLC), Apple (Apple Inc.) hoặc Facebook (Meta Platforms, Inc.) khi bạn chọn đăng nhập bằng các tài khoản này; và (4) nhà cung cấp AI bên thứ ba cho trò chuyện với Fit và nhận dạng ảnh món, nhãn dinh dưỡng, mặt cân, nhưng chỉ sau khi bạn đọc thông báo và bấm đồng ý riêng (trong chữ gửi đi tự ẩn email, số điện thoại, tên hồ sơ và tên người nhà; riêng ảnh được gửi nguyên hình đã xóa EXIF nên đừng chụp kèm giấy tờ, tên hay số điện thoại). Bạn có thể bật hoặc tắt AI bên ngoài bất cứ lúc nào trong Cài đặt trên web hoặc ứng dụng di động cho các yêu cầu tiếp theo." },
         { title: "Hồ sơ người thân (gia đình)", body: "Người quản lý tài khoản gia đình đã xác minh email có thể tạo hồ sơ cho người thân, cấp mã QR hoặc mã 6 số dùng một lần (hiệu lực 15 phút), xem báo cáo tổng hợp, hỗ trợ cập nhật hồ sơ và lịch tập hoặc xóa hồ sơ được quản lý. Chính người dùng hồ sơ phải tự đồng ý xử lý dữ liệu sức khỏe trên thiết bị của mình. Người quản lý không đọc được nội dung trò chuyện riêng của hồ sơ được quản lý. Hãy chỉ gửi mã đăng nhập cho đúng người sử dụng." },
         { title: "Đo mức sử dụng, không theo dõi quảng cáo và chia sẻ", body: "Nyxara Fit dùng ngày đăng ký, ngày hoạt động, loại và thời điểm sự kiện như chia sẻ hoặc tải thẻ tuần, gửi lời mời để đo mức độ sử dụng sản phẩm. Các bảng đo gắn với mã hồ sơ, không chứa địa chỉ IP hay nội dung thẻ, bữa ăn, cân nặng hoặc trò chuyện. Quản trị viên chỉ xem số liệu tổng hợp. Nyxara Fit không gửi các chỉ số này cho bên thứ ba, không tích hợp SDK theo dõi quảng cáo và không theo dõi bạn trên các ứng dụng hay trang web khác. Khi bạn tạo thẻ tiến độ tuần, bạn tự chọn thông tin hiển thị và nơi chia sẻ." },
         { title: "Nhắc tập và thông báo", body: "Khi bạn bật nhắc lịch tập, hệ thống lưu khung giờ nhắc và phiên thiết bị nhận. Bản web lưu địa chỉ đăng ký Web Push và khóa mã hóa trên máy chủ. Ứng dụng di động đặt một lời nhắc cục bộ trực tiếp trên điện thoại. Tùy cài đặt thiết bị, nội dung nhắc có thể xuất hiện trên màn hình khóa. Bạn có thể tắt nhắc bất cứ lúc nào trong Cài đặt > Thông báo. Lịch đã đặt sẵn trên một thiết bị khác có thể còn hiện một lần trước khi đồng bộ xong." },

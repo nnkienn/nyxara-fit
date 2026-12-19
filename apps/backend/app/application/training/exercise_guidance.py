@@ -43,14 +43,18 @@ class ExerciseGuidanceService:
                 raise NotFound("Không tìm thấy bài tập.")
             return entry
 
-    # nnkienn: câu lịch hôm nay lấy từ lộ trình lưu sẵn, trả đúng ngôn ngữ đang xem
+    # nnkienn: câu lịch hôm nay ngắn, ấm theo trạng thái buổi tập và đúng ngôn ngữ đang xem
     async def today_plan_answer(self, actor: Actor, locale: Literal["vi", "en"] = "vi") -> str:
         plan = await self.plans.current_plan(actor, actor.profile_id)
         session = plan.today_session if plan else None
         if session and session.status == "skipped":
             if locale == "en":
-                return "I have today set as a rest day for you. See you at your next workout!"
-            return "Hôm nay mình đã để lịch nghỉ cho bạn rồi. Hẹn bạn ở buổi kế tiếp nha."
+                return "Today is set as a rest day. Take it easy and see you next session."
+            return "Hôm nay bạn chọn nghỉ rồi. Cứ nghỉ ngơi cho lại sức, hẹn bạn buổi tới nha."
+        if session and session.status == "completed":
+            if locale == "en":
+                return "You already finished today's workout. Enjoy your recovery time."
+            return "Hôm nay bạn tập xong buổi rồi. Nghỉ ngơi cho hồi sức nha."
         if locale == "en":
             names = ", ".join(
                 (item.name_en or item.name_vi)
@@ -59,20 +63,20 @@ class ExerciseGuidanceService:
             ) if session else ""
             if not names:
                 return (
-                    "Today is a scheduled rest day."
+                    "Today is a scheduled rest day. Give your body a breather."
                     if plan
-                    else "I don't see a workout scheduled for today yet. Open Training to check."
+                    else "I don't see a workout scheduled today. Want to open Training to check?"
                 )
-            return (
-                f"I checked your schedule. Today you have {names}. "
-                "Open your workout whenever you're ready."
-            )
+            return f"Today you have {names}. Ready to open your workout when you have time?"
         names = ", ".join(item.name_vi for item in session.items if item.name_vi) \
             if session else ""
         if not names:
-            return ("Hôm nay tới lượt mình nghỉ theo lịch rồi nha." if plan
-                    else "Mình chưa thấy buổi nào hôm nay. Bạn mở Tập luyện để xem thêm nhé.")
-        return f"Mình xem lịch rồi nè. Hôm nay có {names}. Bạn mở buổi tập khi sẵn sàng nhé."
+            return (
+                "Hôm nay là ngày nghỉ theo lịch của bạn. Cứ thả lỏng cơ thể nhé."
+                if plan
+                else "Mình chưa thấy buổi tập nào hôm nay. Bạn mở Tập luyện xem thử nhé?"
+            )
+        return f"Hôm nay bạn có {names}. Khi nào rảnh mình bắt đầu nhé?"
 
     # nnkienn: chỉ tra kho đã duyệt sau khi kiểm quyền và mã bài đang mở
     async def guide_sources(

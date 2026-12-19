@@ -1,5 +1,6 @@
 import json
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from io import BytesIO
 from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
@@ -497,6 +498,7 @@ def test_backup_requires_daily_limit(daily_limit):
             auth_signing_key="x" * 32, llm_backup_api_key="test",
             llm_backup_base_url="https://example.invalid/v1", llm_backup_model="fake",
             llm_backup_provider="Nhà cung cấp mẫu", llm_backup_daily_limit=daily_limit,
+            ai_prices_per_million={"fake": (Decimal("0.15"), Decimal("0.60"))},
         )
 
 
@@ -507,10 +509,17 @@ async def test_backup_daily_limit_prevents_http_call(monkeypatch, caplog):
     settings.update(
         llm_backup_api_key="test", llm_backup_base_url="https://example.invalid/v1",
         llm_backup_provider="Nhà cung cấp mẫu", llm_backup_model="fake", llm_backup_daily_limit=1,
+        ai_prices_per_million={"fake": (Decimal("0.15"), Decimal("0.60"))},
     )
     monkeypatch.setattr(api_main, "get_settings", lambda: Settings.model_validate(settings))
     test_day = datetime.now(UTC) + timedelta(days=5)
-    key = f"fit:llm-backup:{test_day.date()}"
+    local_day = test_day.astimezone(ZoneInfo("Asia/Ho_Chi_Minh")).date()
+    key = f"fit:llm-backup:{local_day}"
+    cleanup_keys = (
+        key,
+        f"fit:llm-budget:{local_day}",
+        f"fit:llm-budget-alert:{local_day}",
+    )
 
     # nnkienn: thử trên một cửa sổ riêng của bộ đếm
     class QuotaDay(datetime):
@@ -523,6 +532,7 @@ async def test_backup_daily_limit_prevents_http_call(monkeypatch, caplog):
     api = api_main.create_app()
     async with api_main.lifespan(api):
         redis = api.state.auth_limiter.redis
+        await redis.delete(*cleanup_keys)
         assert await redis.set(key, 0, ex=120, nx=True)
         calls = []
 
@@ -543,7 +553,7 @@ async def test_backup_daily_limit_prevents_http_call(monkeypatch, caplog):
         finally:
             await model.client._transport.aclose()
             model.client._transport = transport
-            await redis.delete(key)
+            await redis.delete(*cleanup_keys)
 
 
 # nnkienn: chỉ sửa món yếu, không chuyển lượng giữa các món hoặc tự chốt tên model đoán
@@ -616,3 +626,91 @@ async def test_text_meal_semantic_match_skips_rewrite(auth_case):
     assert [candidate["id"] for candidate in item["candidates"]] == ["com-trang"]
     assert item["amount_g"] == 150 and item["calories"] is None and not item["food_id"]
     assert not state.llm.calls
+
+
+# nnkienn: 6e thẻ ảnh trong chat — chụp, sửa cỡ, xác nhận ghi đúng một lần, đọc nhãn và cân
+@pytest.mark.anyio
+async def test_chat_photo_bubble_capture_confirm_logs_meal_once(auth_case):
+    client, mail, _ = auth_case
+    profile, headers = await sign_in(client, mail)
+    assert (await client.post("/billing/trial", headers=headers)).status_code == 200
+    await prepare_health(client, profile, headers)
+    image_bytes = BytesIO()
+    Image.new("RGB", (64, 48), color=(210, 180, 120)).save(image_bytes, format="JPEG")
+    photo_headers = {**headers, "Content-Type": "image/jpeg"}
+
+    label_payload = {
+        "name": "Sữa đậu nành", "unit": "ml", "reference_kcal": 45,
+        "protein_g": 3.0, "fat_g": 1.5, "carb_g": 5.0,
+    }
+    state = client._transport.app.state
+    state.food_tracking_vision = FakeLLM(
+        photo_observation("Trứng chiên"),
+        json.dumps({"items": [photo_decision("trung-chien", factor=1)]}),
+        json.dumps({"label": label_payload}),
+        '{"weight_kg":62.4}',
+    )
+
+    review_resp = await client.post(
+        "/meals/log/photo", headers=photo_headers, content=image_bytes.getvalue(),
+    )
+    assert review_resp.status_code == 200, review_resp.text
+    review = review_resp.json()
+    assert review["status"] == "review" and review["photo_review_id"]
+    egg = review["suggestions"][0]
+    assert egg["dish_id"] == "trung-chien" and egg["calories"] == 116
+    assert (await client.get("/meals/today", headers=headers)).json()["total"] == 0
+
+    revised = await client.post("/meals/log/photo/portion", headers=headers, json={
+        "photo_review_id": review["photo_review_id"],
+        "photo_item_id": egg["photo"]["item_id"],
+        "selection": {
+            "dish_id": "trung-chien", "size": "medium", "portion_factor": 1.0,
+            "quantity": 2, "options": [],
+        },
+    })
+    assert revised.status_code == 200, revised.text
+    selection = revised.json()["photo"]["selection"]
+    assert revised.json()["calories"] == 231
+
+    client_id = "6e000000-0000-4000-8000-000000000001"
+    draft_body = {
+        "client_id": client_id,
+        "photo_review_id": review["photo_review_id"],
+        "items": [{"source": "dish", **selection}],
+    }
+    first_draft = await client.post("/meals/drafts", headers=headers, json=draft_body)
+    second_draft = await client.post("/meals/drafts", headers=headers, json=draft_body)
+    assert first_draft.status_code == 201, first_draft.text
+    assert second_draft.status_code in (200, 201), second_draft.text
+    assert second_draft.json()["id"] == first_draft.json()["id"]
+    assert (await client.get("/meals/today", headers=headers)).json()["total"] == 0
+
+    meal_id = first_draft.json()["id"]
+    first_confirm = await client.put(f"/meals/{meal_id}/confirmation", headers=headers)
+    second_confirm = await client.put(f"/meals/{meal_id}/confirmation", headers=headers)
+    assert first_confirm.status_code == 200, first_confirm.text
+    assert second_confirm.status_code == 200, second_confirm.text
+
+    today_meals = (await client.get("/meals/today", headers=headers)).json()
+    assert today_meals["total"] == 1
+    assert today_meals["consumed_calories"] == 231
+    assert len(today_meals["meals"]) == 1 and today_meals["meals"][0]["id"] == meal_id
+
+    label_resp = await client.post(
+        "/foods/labels/photo", headers=photo_headers, content=image_bytes.getvalue(),
+    )
+    assert label_resp.status_code == 200, label_resp.text
+    assert label_resp.json() == label_payload
+
+    scale_resp = await client.post(
+        "/weight-logs/recognition/photo", headers=photo_headers, content=image_bytes.getvalue(),
+    )
+    assert scale_resp.status_code == 200, scale_resp.text
+    assert scale_resp.json() == {"weight_kg": 62.4}
+    today_str = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).date().isoformat()
+    weight_saved = await client.put(
+        f"/weight-logs/{today_str}", headers=headers, json={"weight_kg": 62.4},
+    )
+    assert weight_saved.status_code in (200, 201), weight_saved.text
+    assert weight_saved.json()["weight_kg"] == 62.4

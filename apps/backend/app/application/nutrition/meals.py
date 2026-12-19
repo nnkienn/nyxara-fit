@@ -99,7 +99,7 @@ from app.domain.nutrition.meals import (
     total_meal_calories,
 )
 from app.domain.ports.health import HealthStore
-from app.domain.ports.llm import LLMClient, LLMUnavailable, VisionClient
+from app.domain.ports.llm import Embedder, LLMClient, LLMUnavailable, VisionClient
 from app.domain.ports.meals import FoodCatalog, MealStore, PhotoCorrection, PhotoReviewStore
 from app.domain.ports.privacy import AdminAuditWriter
 from app.domain.ports.tracking import TrackingStore
@@ -775,11 +775,19 @@ class MealService:
         await self.limit_lookup(str(actor.profile_id))
         return await self.catalog.by_barcode(barcode)
 
-    # nnkienn: kiểm đúng phiên và thông báo một lần trước nhóm truy vấn cùng hồ sơ
-    async def _allow_backup_search(self, actor: Actor) -> bool:
-        if self.search.reserve_backup_query is None or self.search_backup is None:
-            return False
-        return await self.search_backup.backup_for(actor, actor.profile_id) is not None
+    # nnkienn: trả embedder API ngoài gắn trực tiếp quyền đồng ý và lọc định danh cho đúng hồ sơ
+    async def _backup_embedder(self, actor: Actor) -> Embedder | None:
+        if (
+            not self.search.external_embedder
+            or self.search.embedder is None
+            or self.search_backup is None
+        ):
+            return None
+        return await self.search_backup.embedder_for(
+            actor,
+            actor.profile_id,
+            self.search.embedder,
+        )
 
     # nnkienn: tìm theo tên không dấu trong phạm vi hồ sơ, không đưa vào chỉ mục chung
     async def recipes(self, actor: Actor, query: str | None = None) -> list[PersonalRecipe]:
@@ -875,9 +883,11 @@ class MealService:
         if recipes:
             exact, partial = self.search.lexical(query)
             return (recipes + [self.foods[key] for key in exact + partial])[offset:offset + limit]
+        backup_embedder = await self._backup_embedder(actor) if allow_backup else None
         keys = await self.search.search(
             query, limit, offset,
-            allow_backup=allow_backup and await self._allow_backup_search(actor),
+            allow_backup=backup_embedder is not None,
+            backup_embedder=backup_embedder,
         )
         return [self.foods[key] for key in keys]
 
@@ -954,6 +964,11 @@ class MealService:
         ):
             raise InvalidMeal("Chỉ nhập tên món để tra khẩu phần.")
         source = partial(backup.backup_for, actor, actor.profile_id) if backup else None
+        embedder_source = (
+            partial(self._backup_embedder, actor)
+            if self.search.external_embedder and self.search_backup is not None
+            else None
+        )
         store = self.estimator.store
         async with self.meals.transaction():
             personal = await self.meals.portions(actor.profile_id)
@@ -964,7 +979,9 @@ class MealService:
                 estimate = await store.cached_estimate(key)
             if estimate is None:
                 await reserve_estimate()
-                estimate = await self.estimator.analyze(name, self.dishes, local, source)
+                estimate = await self.estimator.analyze(
+                    name, self.dishes, local, source, backup_embedder=embedder_source,
+                )
                 if estimate is not None:
                     await store.save_estimate(key, estimate)
             else:
@@ -1279,7 +1296,7 @@ class MealService:
             options=tuple(PhotoOption(option.id, option.name_vi) for option in dish.options),
         ))
 
-    # nnkienn: tra nguyên liệu giữ lại từ ảnh, không ghi đè bộ nhớ công thức theo tên
+    # nnkienn: tra nguyên liệu giữ lại từ ảnh, cho phép embedding API khi hồ sơ đã đồng ý
     async def quote_photo(
         self, actor: Actor, part: PhotoDish, vision: VisionClient | None,
     ) -> FoodLabel | None:
@@ -1289,11 +1306,13 @@ class MealService:
         observed = part.observation
         if not observed.ingredients or vision is None:
             return None
+        backup_embedder = await self._backup_embedder(actor)
         async with self.meals.transaction():
             return await self.estimator.from_photo(
                 observed.name, observed.dish_class, observed.ingredients, vision,
                 low_confidence=(part.choice.identity_confidence == "low"
                                 or part.choice.portion_confidence == "low"),
+                backup_embedder=backup_embedder,
             )
 
     # nnkienn: gram từ ảnh theo một phần, lượng nhập tay áp cho cả món
@@ -1416,16 +1435,21 @@ class MealService:
         if not unknown:
             return tuple(suggestions)
         await self.limit_search(str(actor.profile_id))
-        allowed = text and await self._allow_backup_search(actor)
+        backup_embedder = await self._backup_embedder(actor) if text else None
         items = list(suggestions)
         try:
             async with asyncio.timeout(18):
                 searches = []
                 for i in unknown:
                     name = items[i].name
-                    query = self.search.public_query(name) if allowed else None
+                    query = (
+                        self.search.public_query(name) if backup_embedder is not None else None
+                    )
                     searches.append(self.search.ranked(
-                        query or name, 3, allow_backup=bool(query), whole_words=text,
+                        query or name, 3,
+                        allow_backup=bool(query),
+                        backup_embedder=backup_embedder if query else None,
+                        whole_words=text,
                     ))
                 results = await asyncio.gather(*searches)
                 weak = []

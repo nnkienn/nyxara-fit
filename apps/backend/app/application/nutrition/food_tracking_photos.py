@@ -19,7 +19,7 @@ class WeightPhotoReading(BaseModel):
     weight_kg: Annotated[float, Field(ge=30, le=250, allow_inf_nan=False)] | None
 
 
-# nnkienn: ảnh chỉ tới model nội bộ và đầu ra luôn qua kiểm tra schema
+# nnkienn: đọc ảnh qua model đã chọn theo hồ sơ và luôn kiểm tra đầu ra bằng schema
 async def read_photo(
     vision: VisionClient, image: bytes, system: str, schema: type[Model],
     *, prompt: str = "Đọc ảnh đính kèm.",
@@ -63,7 +63,7 @@ class LabelObservation(BaseModel):
     label: LabelPhotoReading | None
 
 
-# nnkienn: đọc lại một lần khi sai cấu trúc, không gửi ảnh cho API dự phòng
+# nnkienn: đọc lại một lần khi sai cấu trúc qua model ảnh đã chọn theo hồ sơ
 async def read_label_photo(vision: VisionClient, image: bytes) -> LabelPhotoReading:
     try:
         async with asyncio.timeout(45):

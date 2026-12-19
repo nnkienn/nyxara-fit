@@ -27,6 +27,36 @@ test("coach displays checked chunks and replays the same operation after a disco
   assert.deepEqual(requests, [body, body]);
 });
 
+// nnkienn: nhận sự kiện progress có tên bước thật trước text và answer, giữ tương thích client cũ
+test("coach forwards real progress step events before checked text and answer", async () => {
+  const body = { message: "Ăn 1 tô phở bò" };
+  const answer = { status: "review", message: "Mình để 1 tô phở bò · 440 kcal vào bản nháp rồi." };
+  const steps = [];
+  const transcript = [];
+  const payload = [
+    JSON.stringify({ type: "progress", step: "Mình đang tra món…" }),
+    JSON.stringify({ type: "text", text: answer.message }),
+    JSON.stringify({ type: "answer", answer }),
+  ].join("\n") + "\n";
+  const api = createFitApi("https://api.example", async () => new Response(
+    new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(payload));
+        controller.close();
+      },
+    }),
+    { headers: { "Content-Type": "application/x-ndjson" } },
+  ));
+  assert.deepEqual(
+    await sendCoachMessage(api, body, part => transcript.push(part), step => steps.push(step)),
+    answer,
+  );
+  assert.deepEqual(steps, ["Mình đang tra món…"]);
+  assert.deepEqual(transcript, [answer.message]);
+  // Client cũ không truyền onProgress vẫn đọc được bình thường.
+  assert.deepEqual(await sendCoachMessage(api, body, () => {}), answer);
+});
+
 // nnkienn: kiểm hợp đồng gửi kèm và rút lại câu hỏi trên client dùng chung
 test("feedback attaches only the question shared with a down vote", async () => {
   const requests = [];

@@ -111,7 +111,8 @@ export function Shell({ children, actions, simple = false, appChrome = false, na
             <div><h2 id="fit-coach-dialog-title">{t.coach.name}</h2><p>{t.coach.subtitle}</p></div>
             <form method="dialog"><button type="submit" className="secondary icon-button" aria-label={t.coach.closeChat}><NavIcon name="close" /></button></form>
           </header>
-          {coachOpened && <ExerciseQuestions embedded suggestions={t.coach.quickQuestions[navigation === "workout" || navigation === "journal" ? navigation : "today"]} />}
+          {coachOpened && <ExerciseQuestions embedded
+            suggestions={t.coach.quickQuestions[navigation === "workout" || navigation === "journal" ? navigation : "today"]} />}
         </dialog>
       </>}
     </div>

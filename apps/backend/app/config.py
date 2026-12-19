@@ -1,16 +1,19 @@
+import json
 from decimal import Decimal
 from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
 from typing import Annotated, Literal, Self
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from cryptography.hazmat.primitives.asymmetric import ec
 from pydantic import AnyHttpUrl, Field, SecretStr, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from app.domain.push import decode_push_key
 
 TokenPrice = Annotated[Decimal, Field(ge=0, le=1000000, decimal_places=4)]
+ImageTokenBound = Annotated[int, Field(gt=0, le=100000)]
 FOOD_CATALOG_URL = "https://world.openfoodfacts.org"
 FIXTURE_DIRECTORY = Path(__file__).resolve().parents[3] / "data" / "fixtures"
 
@@ -67,9 +70,13 @@ class Settings(ServiceSettings):
     smtp_username: str = ""
     smtp_password: SecretStr = SecretStr("")
     smtp_from: str = ""
-    ai_prices_per_million: dict[str, tuple[TokenPrice, TokenPrice]] = {}
-    ai_daily_budget_usd: Decimal = Field(default=Decimal("5"), gt=0)
-    ai_error_threshold_pct: float = Field(default=10, ge=0, le=100)
+    ai_prices_per_million: Annotated[
+        dict[str, tuple[TokenPrice, TokenPrice]], NoDecode,
+    ] = {}
+    ai_image_input_tokens: Annotated[dict[str, ImageTokenBound], NoDecode] = {}
+    ai_daily_budget_usd: Annotated[Decimal, NoDecode] = Field(default=Decimal("5"), gt=0)
+    ai_budget_timezone: str = "Asia/Ho_Chi_Minh"
+    ai_error_threshold_pct: Annotated[float, NoDecode] = Field(default=10, ge=0, le=100)
     llm_local_base_url: AnyHttpUrl | Literal[""] = ""
     llm_chat_model: str = ""
     llm_vision_model: str = ""
@@ -77,21 +84,68 @@ class Settings(ServiceSettings):
     llm_rerank_url: AnyHttpUrl | Literal[""] = ""
     llm_backup_base_url: AnyHttpUrl | Literal[""] = ""
     llm_backup_model: str = ""
+    llm_backup_vision_model: str = ""
     llm_backup_embedding_model: str = ""
-    llm_backup_embedding_dimensions: int | None = Field(default=None, gt=0)
+    llm_backup_embedding_dimensions: Annotated[int | None, NoDecode] = Field(default=None, gt=0)
     llm_backup_provider: str = Field(default="", max_length=100)
     llm_backup_api_key: SecretStr = SecretStr("")
-    llm_backup_daily_limit: int | None = Field(default=None, gt=0)
+    llm_backup_daily_limit: Annotated[int | None, NoDecode] = Field(default=None, gt=0)
     demo_account_email: SecretStr = SecretStr("")
     demo_account_password: SecretStr = SecretStr("")
     fit_controller_name: str = ""
     fit_contact_email: str = ""
 
-    # nnkienn: compose truyền biến rỗng cho trường số chưa đặt
+    # nnkienn: compose truyền biến rỗng hoặc khoảng trắng cho trường số chưa đặt
     @field_validator("llm_backup_daily_limit", "llm_backup_embedding_dimensions", mode="before")
     @classmethod
     def empty_number(cls, value: object) -> object:
-        return None if value == "" else value
+        if isinstance(value, str):
+            cleaned = value.strip()
+            return None if not cleaned else cleaned
+        return value
+
+    # nnkienn: đọc JSON từ env mà chấp nhận chuỗi rỗng/khoảng trắng, báo rõ khi JSON sai
+    @field_validator("ai_prices_per_million", "ai_image_input_tokens", mode="before")
+    @classmethod
+    def parse_json_mapping(cls, value: object, info) -> object:
+        if value is None:
+            return {}
+        if isinstance(value, str):
+            cleaned = value.strip()
+            if not cleaned:
+                return {}
+            try:
+                parsed = json.loads(cleaned)
+            except ValueError as error:
+                raise ValueError(
+                    f"{info.field_name.upper()} phải là chuỗi JSON hợp lệ."
+                ) from error
+            if not isinstance(parsed, dict):
+                raise ValueError(f"{info.field_name.upper()} phải là đối tượng JSON.")
+            return parsed
+        return value
+
+    # nnkienn: chuỗi rỗng/khoảng trắng từ compose giữ nguyên mặc định ngân sách ngày và ngưỡng lỗi
+    @field_validator("ai_daily_budget_usd", "ai_error_threshold_pct", mode="before")
+    @classmethod
+    def empty_ai_budget(cls, value: object, info) -> object:
+        if isinstance(value, str):
+            cleaned = value.strip()
+            if not cleaned:
+                return Decimal("5") if info.field_name == "ai_daily_budget_usd" else 10
+            return cleaned
+        return value
+
+    # nnkienn: kiểm múi giờ tính trần chi phí ngày hợp lệ ngay lúc khởi động
+    @field_validator("ai_budget_timezone")
+    @classmethod
+    def validate_budget_timezone(cls, value: str) -> str:
+        cleaned = value.strip() or "Asia/Ho_Chi_Minh"
+        try:
+            ZoneInfo(cleaned)
+        except ZoneInfoNotFoundError as error:
+            raise ValueError("AI_BUDGET_TIMEZONE không hợp lệ.") from error
+        return cleaned
 
     # nnkienn: dùng cùng model cho chỉ mục món, seed và truy vấn USDA
     @property
@@ -105,7 +159,7 @@ class Settings(ServiceSettings):
     def ai_backup_notice(self) -> str | None:
         if not self.llm_backup_base_url:
             return None
-        data = f"fit-ai-backup-v2\n{self.llm_backup_provider}\n{self.llm_backup_base_url}"
+        data = f"fit-ai-backup-v3\n{self.llm_backup_provider}\n{self.llm_backup_base_url}"
         return sha256(data.encode()).hexdigest()
 
     # nnkienn: cấu hình dự phòng đầy đủ và giới hạn kết nối bên thứ ba qua HTTPS
@@ -114,8 +168,14 @@ class Settings(ServiceSettings):
         url = self.llm_backup_base_url
         fields = (url, self.llm_backup_model.strip(), self.llm_backup_provider.strip(),
                   self.llm_backup_api_key.get_secret_value().strip())
-        if (any(fields) or self.llm_backup_embedding_model) and not all(fields):
+        if (
+            any(fields) or self.llm_backup_embedding_model or self.llm_backup_vision_model
+        ) and not all(fields):
             raise ValueError("Cần đủ LLM_BACKUP_BASE_URL, MODEL, PROVIDER và API_KEY.")
+        if self.llm_backup_model != self.llm_backup_model.strip():
+            raise ValueError("LLM_BACKUP_MODEL không được thừa khoảng trắng.")
+        if self.llm_backup_vision_model != self.llm_backup_vision_model.strip():
+            raise ValueError("LLM_BACKUP_VISION_MODEL không được thừa khoảng trắng.")
         if self.llm_backup_embedding_model != self.llm_backup_embedding_model.strip():
             raise ValueError("LLM_BACKUP_EMBEDDING_MODEL không được thừa khoảng trắng.")
         if self.llm_backup_embedding_dimensions is not None and not self.llm_backup_embedding_model:
@@ -125,6 +185,31 @@ class Settings(ServiceSettings):
         if url and (url.scheme != "https" or url.username or url.password or url.query
                     or url.fragment):
             raise ValueError("LLM_BACKUP_BASE_URL phải là URL HTTPS không có thông tin đăng nhập.")
+        if url:
+            required_models = dict.fromkeys(
+                model
+                for model in (
+                    self.llm_backup_model.strip(),
+                    self.llm_backup_vision_model.strip(),
+                    self.llm_backup_embedding_model.strip(),
+                )
+                if model
+            )
+            missing_prices = [m for m in required_models if m not in self.ai_prices_per_million]
+            if missing_prices:
+                joined = ", ".join(missing_prices)
+                raise ValueError(
+                    f"Thiếu giá token trong AI_PRICES_PER_MILLION cho model: {joined}."
+                )
+            if (
+                self.llm_backup_vision_model
+                and self.llm_backup_vision_model not in self.ai_image_input_tokens
+            ):
+                raise ValueError(
+                    "Thiếu cận trên token ảnh trong AI_IMAGE_INPUT_TOKENS cho model "
+                    f"{self.llm_backup_vision_model}. "
+                    "Hãy tra bảng giá ảnh của nhà cung cấp cho ảnh ≤768px."
+                )
         return self
 
     # nnkienn: kiểm tra khoá, HTTPS và cấu hình email ngay khi khởi động

@@ -238,6 +238,45 @@ class SQLHealthStore:
             table.c.profile_id == profile_id, table.c.notice == notice,
         ))
 
+    # nnkienn: lấy tên hồ sơ hiện tại và người nhà để lọc định danh trước khi gửi API ngoài
+    async def household_names(self, profile_id: UUID) -> tuple[str, ...]:
+        owner = select(profiles.c.user_id).where(profiles.c.id == profile_id).scalar_subquery()
+        related_households = select(households.c.id).where(
+            or_(
+                households.c.manager_user_id == owner,
+                households.c.id.in_(
+                    select(household_members.c.household_id).where(
+                        household_members.c.user_id == owner,
+                    )
+                ),
+            )
+        )
+        member_users = select(household_members.c.user_id).where(
+            household_members.c.household_id.in_(related_households),
+        )
+        manager_users = select(households.c.manager_user_id).where(
+            households.c.id.in_(related_households),
+        )
+        rows = await self.db.scalars(
+            select(profiles.c.display_name).where(
+                profiles.c.display_name.is_not(None),
+                or_(
+                    profiles.c.id == profile_id,
+                    profiles.c.user_id.in_(member_users),
+                    profiles.c.user_id.in_(manager_users),
+                ),
+            )
+        )
+        return tuple(dict.fromkeys(name.strip() for name in rows if name and name.strip()))
+
+    # nnkienn: kiểm đồng ý và đọc tên gia đình trong một giao dịch đọc của phiên hiện hành
+    async def ai_consent_names(self, profile_id: UUID, notice: str) -> tuple[str, ...] | None:
+        async with self.db.begin():
+            allowed = await self.ai_consent(profile_id, notice)
+            if allowed is not True:
+                return None
+            return await self.household_names(profile_id)
+
     # nnkienn: lưu cả đồng ý và thu hồi trong phạm vi hồ sơ chính chủ
     async def save_ai_consent(
         self, profile_id: UUID, notice: str, allowed: bool, now: datetime,

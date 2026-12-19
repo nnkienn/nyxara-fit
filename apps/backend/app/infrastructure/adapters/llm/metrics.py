@@ -1,8 +1,9 @@
+import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime, time, timedelta
-from decimal import Decimal
+from decimal import ROUND_CEILING, Decimal
 from typing import get_args
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
@@ -18,15 +19,150 @@ from app.infrastructure.adapters.auth.models import profiles
 from app.infrastructure.adapters.health.models import health_consents
 from app.infrastructure.adapters.llm.models import ai_calls, ai_questions
 
+NANO_USD = Decimal(1_000_000_000)
+MESSAGE_FRAMING_TOKENS = 16
+
+
+# nnkienn: đọc cận trên token ảnh theo model cấu hình; thiếu thì trả None để chặn vượt trần
+def image_tokens_for(model: str, settings: Settings) -> int | None:
+    return settings.ai_image_input_tokens.get(model)
+
+
+# nnkienn: đo số byte UTF-8 làm cận trên số token (mỗi byte ≤ 1 token)
+def _utf8_bytes(value: str) -> int:
+    return len(value.encode("utf-8"))
+
+
+# nnkienn: đo số byte UTF-8 của đối tượng JSON để chặn vượt trần với schema/tools/tool_calls
+def _json_utf8_bytes(value: object) -> int:
+    return _utf8_bytes(json.dumps(value, ensure_ascii=False, separators=(",", ":")))
+
+
+# nnkienn: đổi số tiền USD sang nguyên nano-USD (làm tròn lên khi dự phòng để không vượt trần)
+def to_nano_usd(amount: Decimal, *, ceiling: bool = True) -> int:
+    scaled = amount * NANO_USD
+    if ceiling:
+        return int(scaled.to_integral_value(rounding=ROUND_CEILING))
+    return int(scaled)
+
+
+# nnkienn: tính chi phí USD từ bảng giá cấu hình theo số token vào và ra
+def token_cost_usd(
+    model: str, input_tokens: int, output_tokens: int, settings: Settings,
+) -> Decimal | None:
+    prices = settings.ai_prices_per_million.get(model)
+    if prices is None:
+        return None
+    return (prices[0] * input_tokens + prices[1] * output_tokens) / 1_000_000
+
+
+# nnkienn: đọc chi phí thật từ trường usage của phản hồi API để đối soát ngân sách ngày
+def usage_cost_usd(
+    model: str, data: object, settings: Settings, *, embedding: bool = False,
+) -> Decimal | None:
+    if not isinstance(data, dict):
+        return None
+    usage = data.get("usage")
+    if not isinstance(usage, dict):
+        return None
+    input_tokens = usage.get("prompt_tokens")
+    output_tokens = 0 if embedding else usage.get("completion_tokens")
+    if (
+        type(input_tokens) is not int
+        or type(output_tokens) is not int
+        or input_tokens < 0
+        or output_tokens < 0
+    ):
+        return None
+    return token_cost_usd(model, input_tokens, output_tokens, settings)
+
+
+# nnkienn: tính cận trên chi phí payload HTTP (UTF-8 byte + ảnh + max_tokens thật), thiếu trả None
+def estimate_payload_cost_usd(
+    body: dict, settings: Settings, *, embedding: bool = False,
+) -> Decimal | None:
+    model = body.get("model")
+    if not isinstance(model, str) or not model:
+        return None
+    if embedding:
+        raw_inputs = body.get("input")
+        if isinstance(raw_inputs, str):
+            items = [raw_inputs]
+        elif (
+            isinstance(raw_inputs, list)
+            and raw_inputs
+            and all(isinstance(item, str) for item in raw_inputs)
+        ):
+            items = raw_inputs
+        else:
+            return None
+        est_input = sum(max(1, _utf8_bytes(item)) for item in items)
+        return token_cost_usd(model, est_input, 0, settings)
+
+    messages = body.get("messages")
+    if not isinstance(messages, list) or not messages:
+        return None
+    raw_max = (
+        body.get("max_tokens") if "max_tokens" in body else body.get("max_completion_tokens")
+    )
+    if type(raw_max) is not int or raw_max <= 0:
+        return None
+
+    text_bytes = 0
+    image_tokens = 0
+    per_image = image_tokens_for(model, settings)
+    known_msg_keys = {"role", "content", "name", "tool_call_id", "tool_calls"}
+    for msg in messages:
+        if not isinstance(msg, dict):
+            return None
+        for key in ("role", "name", "tool_call_id"):
+            val = msg.get(key)
+            if val is None:
+                continue
+            if not isinstance(val, str):
+                return None
+            text_bytes += _utf8_bytes(val)
+        content = msg.get("content")
+        if isinstance(content, str):
+            text_bytes += _utf8_bytes(content)
+        elif isinstance(content, list):
+            for part in content:
+                if not isinstance(part, dict):
+                    return None
+                part_type = part.get("type")
+                if part_type == "image_url":
+                    if per_image is None:
+                        return None
+                    image_tokens += per_image
+                elif part_type == "text" and isinstance(part.get("text"), str):
+                    text_bytes += _utf8_bytes(part["text"])
+                else:
+                    return None
+        elif content is not None:
+            return None
+        tool_calls = msg.get("tool_calls")
+        if tool_calls is not None:
+            if not isinstance(tool_calls, list):
+                return None
+            text_bytes += _json_utf8_bytes(tool_calls)
+        for extra_key, extra_val in msg.items():
+            if extra_key not in known_msg_keys and extra_val is not None:
+                text_bytes += _json_utf8_bytes(extra_val)
+
+    for extra_field in ("tools", "response_format"):
+        if body.get(extra_field) is not None:
+            text_bytes += _json_utf8_bytes(body[extra_field])
+    est_input = max(1, text_bytes + MESSAGE_FRAMING_TOKENS * len(messages) + image_tokens)
+    return token_cost_usd(model, est_input, raw_max, settings)
+
 
 # nnkienn: thiếu giá hoặc usage thì để trống, tránh báo sai là miễn phí
 def cost(call: AICall, settings: Settings) -> Decimal | None:
     if call.model is None:
         return Decimal(0)
-    prices = settings.ai_prices_per_million.get(call.model)
-    if prices is None or call.input_tokens is None or call.output_tokens is None:
+    if call.input_tokens is None or call.output_tokens is None:
         return None
-    return (prices[0] * call.input_tokens + prices[1] * call.output_tokens) / 1_000_000
+    return token_cost_usd(call.model, call.input_tokens, call.output_tokens, settings)
 
 
 # nnkienn: giữ khoá đến khi ghi xong để việc rút đồng ý xoá được cả Redis và Postgres
@@ -103,10 +239,10 @@ class AIMetric:
     error_alert: bool
 
 
-# nnkienn: tính phân vị trên từng lượt thực tế, cảnh báo trên tổng cả ngày
+# nnkienn: tính phân vị trên từng lượt thực tế, cảnh báo trên tổng cả ngày cùng múi giờ trần chi phí
 async def dashboard(db: AsyncSession, settings: Settings) -> list[AIMetric]:
     c = ai_calls.c
-    zone = ZoneInfo("Asia/Ho_Chi_Minh")
+    zone = ZoneInfo(settings.ai_budget_timezone)
     start = datetime.combine(datetime.now(zone).date() - timedelta(days=6), time.min, zone)
     day = cast(func.timezone(zone.key, c.started_at), Date)
     outcomes = get_args(Outcome)
@@ -131,7 +267,7 @@ async def dashboard(db: AsyncSession, settings: Settings) -> list[AIMetric]:
             row["day"], row["flow"], row["model"], total, float(row["cost"]), row["unpriced"],
             row["p50"], row["p95"], {key: row[key] * 100 / total for key in outcomes},
             row["down"] * 100 / row["votes"] if row["votes"] else None, errors,
-            daily and row["cost"] > settings.ai_daily_budget_usd,
+            daily and row["cost"] >= settings.ai_daily_budget_usd,
             daily and errors > settings.ai_error_threshold_pct,
         ))
     return result

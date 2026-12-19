@@ -9,6 +9,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { apiData, mealWarningText, quotaExceeded, quotedMealItem, recognizedItem, writeMeal, type MealItemDisplay, type MealWarning, type DishItem, type DishServing, type DraftItem, type components } from "@nyxara-fit/shared";
 import { nativeApi, nativeApiForProfile, nativeError } from "@/client/api";
 import { useLanguage } from "@/components/localization/language";
+import { openFitCoach } from "@/components/navigation/fit-tab-bar";
+import { useSharedCoachThread } from "@/modules/exercises/components/exercise-questions";
 import { useFitStyles } from "@/components/ui/primitives";
 import { useFitAppearance } from "@/components/ui/appearance";
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -35,6 +37,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
   const ui = useNutritionStyles();
   const { theme } = useFitAppearance();
   const { t, easy, locale } = useLanguage();
+  const { consumeReturnToCoach, clearReturnToCoach } = useSharedCoachThread();
   const navigation = useNavigation();
   const { top } = useSafeAreaInsets();
   const [askConfirmation, dialog] = useConfirmDialog();
@@ -213,6 +216,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
         .replace("{remaining}", number.format(result.remaining_calories))
       : copy.mealSaved);
     if (!simple) await load();
+    if (!simple && consumeReturnToCoach()) openFitCoach();
   }
 
   // nnkienn: gửi nguyên câu cho backend tách món, quy gram và tự lưu khi chắc chắn
@@ -268,13 +272,29 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
       const result = await askConfirmation({
         title: copy.mealPhotoHint, cancelLabel: copy.cancel, actionLabel: copy.takePhoto, large: simple,
       });
-      if (result !== "confirmed") return;
+      if (result !== "confirmed") {
+        clearReturnToCoach();
+        return;
+      }
     }
     await openCamera("meal");
     setSection("meal");
     setMealType(undefined);
     setComposer("meal");
   });
+
+  // nnkienn: bỏ cờ quay lại chat nếu người dùng đóng camera/bảng ghi bữa giữa chừng mà không lưu
+  const hadMealFlow = useRef(false);
+  useEffect(() => {
+    if (composer === "meal" || camera === "meal" || draft) {
+      hadMealFlow.current = true;
+      return;
+    }
+    if (hadMealFlow.current) {
+      hadMealFlow.current = false;
+      clearReturnToCoach();
+    }
+  }, [composer, camera, draft, clearReturnToCoach]);
 
   useEffect(() => {
     if (simple !== undefined && capture && day && permission && !busy && !draft) void openMealShortcut();
@@ -614,6 +634,7 @@ export function useJournal({ capture, shortcut }: { capture: boolean; shortcut?:
         setMessage(copy.mealSaved);
         refreshReminders();
         if (!simple) await load();
+        if (!simple && consumeReturnToCoach()) openFitCoach();
       } else {
         apiData(await nativeApi.DELETE("/meals/{meal_id}", { params }));
         pendingDraft.current = undefined;

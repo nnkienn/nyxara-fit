@@ -1,5 +1,4 @@
 import asyncio
-from collections.abc import Awaitable, Callable
 from contextlib import suppress
 
 from app.application.ai_calls import attempt
@@ -17,7 +16,7 @@ class FoodSearch:
     # nnkienn: giữ kho món và vector một lần cho vòng đời backend
     def __init__(
         self, labels: dict[str, tuple[str, ...]], embedder: Embedder | None,
-        reserve_backup_query: Callable[[], Awaitable[None]] | None = None,
+        *, external_embedder: bool = False,
     ) -> None:
         self.labels = labels
         self.normalized = {key: tuple(" ".join(terms(label)) for label in names)
@@ -25,7 +24,7 @@ class FoodSearch:
         self.vocabulary = {word for names in self.normalized.values()
                            for label in names for word in label.split()}
         self.embedder = embedder
-        self.reserve_backup_query = reserve_backup_query
+        self.external_embedder = external_embedder
         self.vectors: dict[str, list[list[float]]] = {}
         self.index_task: asyncio.Task[dict[str, list[list[float]]]] | None = None
 
@@ -81,14 +80,18 @@ class FoodSearch:
 
     # nnkienn: món gần nghĩa luôn cần người dùng chọn trước khi backend dùng nhãn calo
     async def search(
-        self, text: str, limit: int, offset: int = 0, *, allow_backup: bool = False,
+        self, text: str, limit: int, offset: int = 0, *,
+        allow_backup: bool = False, backup_embedder: Embedder | None = None,
     ) -> list[str]:
-        keys, _ = await self.ranked(text, limit, offset, allow_backup=allow_backup)
+        keys, _ = await self.ranked(
+            text, limit, offset, allow_backup=allow_backup, backup_embedder=backup_embedder,
+        )
         return keys
 
     # nnkienn: khi ghi chữ chỉ khớp trọn từ để “gà” không lấy cả “gạo”
     async def ranked(
-        self, text: str, limit: int, offset: int = 0, *, allow_backup: bool = False,
+        self, text: str, limit: int, offset: int = 0, *,
+        allow_backup: bool = False, backup_embedder: Embedder | None = None,
         whole_words: bool = False, within: set[str] | None = None,
     ) -> tuple[list[str], bool]:
         if not terms(text):
@@ -98,8 +101,9 @@ class FoodSearch:
             exact = [key for key in exact if key in within]
             partial = [key for key in partial if key in within]
         matches = exact + partial
+        allow = allow_backup and backup_embedder is not None
         if (self.embedder is None or len(matches) >= offset + limit
-                or (self.reserve_backup_query is not None and not allow_backup)):
+                or (self.external_embedder and not allow)):
             return matches[offset:offset + limit], bool(exact)
         try:
             async with asyncio.timeout(5):
@@ -110,7 +114,9 @@ class FoodSearch:
                     vectors = await asyncio.shield(self.index_task)
                 if not vectors:
                     return matches[offset:offset + limit], bool(exact)
-                query = await self.embed_query(text, allow_backup=allow_backup)
+                query = await self.embed_query(
+                    text, allow_backup=allow, backup_embedder=backup_embedder,
+                )
                 scores = {
                     key: max(sum(a * b for a, b in zip(query, vector, strict=True))
                              for vector in aliases)
@@ -126,23 +132,28 @@ class FoodSearch:
         strong = bool(exact) or (not partial and best >= STRONG_MATCH_SCORE)
         return matches[offset:offset + limit], strong
 
-    # nnkienn: dùng cùng chuẩn hóa embedding cho tìm món và truy vấn USDA
-    async def embed_query(self, query: str, *, allow_backup: bool = False) -> list[float]:
+    # nnkienn: dùng cùng chuẩn hóa embedding; gọi ngoài bắt buộc dùng embedder đã gắn quyền hồ sơ
+    async def embed_query(
+        self, query: str, *, allow_backup: bool = False, backup_embedder: Embedder | None = None,
+    ) -> list[float]:
         if self.embedder is None or has_urgent_signal(query):
             raise LLMUnavailable
-        if self.reserve_backup_query is not None and not allow_backup:
-            raise LLMUnavailable
-        with attempt("food_search", "embedding", self.embedder):
-            if self.reserve_backup_query is not None:
-                await self.reserve_backup_query()
-            vectors = await self.embedder.embed([query])
+        if self.external_embedder:
+            if not allow_backup or backup_embedder is None:
+                raise LLMUnavailable
+            embedder = backup_embedder
+        else:
+            embedder = self.embedder
+        with attempt("food_search", "embedding", embedder):
+            vectors = await embedder.embed([query])
             if len(vectors) != 1:
                 raise LLMUnavailable
             return unit_vector(vectors[0])
 
     # nnkienn: chọn ba tên món đã duyệt gần nhất, lọc mã đang đo trước khi xếp hạng
     async def nearby_examples(
-        self, query: str, keys: set[str], *, allow_backup: bool = False,
+        self, query: str, keys: set[str], *,
+        allow_backup: bool = False, backup_embedder: Embedder | None = None,
     ) -> tuple[str, ...]:
         if not keys:
             return ()
@@ -153,7 +164,9 @@ class FoodSearch:
             if self.index_task is None or self.index_task.done():
                 self.index_task = asyncio.create_task(self.build_index(self.embedder))
             vectors = await asyncio.shield(self.index_task)
-        embedded = await self.embed_query(query, allow_backup=allow_backup)
+        embedded = await self.embed_query(
+            query, allow_backup=allow_backup, backup_embedder=backup_embedder,
+        )
         scores = {
             key: max(sum(a * b for a, b in zip(embedded, vector, strict=True))
                      for vector in vectors[key])

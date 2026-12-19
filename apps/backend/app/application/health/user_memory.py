@@ -115,7 +115,7 @@ class UserMemoryService:
             case "workout_time":
                 return f"thường tập {label}"
 
-    # nnkienn: chỉ đưa lựa chọn đã xác nhận vào bối cảnh của model nội bộ
+    # nnkienn: chỉ đưa lựa chọn đã xác nhận vào bối cảnh của coach
     async def context(self, actor: Actor) -> str:
         profile = actor.profile_id
         authorize(actor, "chat", profile)

@@ -19,7 +19,7 @@ from app.domain.nutrition.estimates import (
     summarize_estimate,
 )
 from app.domain.nutrition.meals import FoodLabel, MealItem
-from app.domain.ports.llm import LLMClient, LLMUnavailable
+from app.domain.ports.llm import Embedder, LLMClient, LLMUnavailable
 from app.domain.ports.meals import EstimateStore
 
 
@@ -87,7 +87,8 @@ class DishEstimator:
 
     # nnkienn: chốt ứng viên bằng enum riêng cho mỗi nguyên liệu, kiểm lại mã model trả
     async def _trial(
-        self, name: str, examples: list[dict], model: LLMClient, *, allow_backup: bool,
+        self, name: str, examples: list[dict], model: LLMClient, *,
+        backup_embedder: Embedder | None = None,
     ) -> RecipeTrial:
         with attempt("estimate", "dish_analysis_v1", model):
             raw = await model.complete_json(
@@ -97,19 +98,23 @@ class DishEstimator:
             )
             analysis = Analysis.model_validate_json(raw)
         ingredients, labels = await self._resolve_ingredients(
-            analysis.ingredients, model, allow_backup=allow_backup,
+            analysis.ingredients, model, backup_embedder=backup_embedder,
         )
         return checked_trial(name, analysis.dish_class, ingredients, labels)
 
     # nnkienn: ảnh và chữ cùng tra USDA, cho phép loại toàn bộ ứng viên
     async def _resolve_ingredients(
         self, parts: list[IngredientGuess] | list[PhotoIngredient], model: LLMClient, *,
-        allow_backup: bool,
+        backup_embedder: Embedder | None = None,
     ) -> tuple[tuple[Ingredient, ...], dict[str, FoodLabel]]:
         candidates = {}
         for index, part in enumerate(parts):
             key = str(index)
-            vector = await self.search.embed_query(part.name, allow_backup=allow_backup)
+            vector = await self.search.embed_query(
+                part.name,
+                allow_backup=backup_embedder is not None,
+                backup_embedder=backup_embedder,
+            )
             rows = await self.store.nearest_usda(vector, self.embedding_model)
             if not rows:
                 raise LLMUnavailable
@@ -144,14 +149,14 @@ class DishEstimator:
     # nnkienn: dùng gram từ ảnh, tính hai biên với cùng ánh xạ USDA
     async def from_photo(
         self, name: str, dish_class: Literal["solid", "soup"], parts: list[PhotoIngredient],
-        model: LLMClient, *, low_confidence: bool,
+        model: LLMClient, *, low_confidence: bool, backup_embedder: Embedder | None = None,
     ) -> FoodLabel | None:
         try:
             async with asyncio.timeout(25):
                 for _ in range(2):
                     try:
                         ingredients, labels = await self._resolve_ingredients(
-                            parts, model, allow_backup=False,
+                            parts, model, backup_embedder=backup_embedder,
                         )
                     except ValueError:
                         continue
@@ -172,6 +177,7 @@ class DishEstimator:
     async def analyze(
         self, name: str, dishes: dict[str, Dish], local: LLMClient | None,
         backup: Callable[[], Awaitable[LLMClient | None]] | None = None,
+        *, backup_embedder: Callable[[], Awaitable[Embedder | None]] | None = None,
     ) -> DishEstimate | None:
         if self.search.embedder is None or (local is None and backup is None):
             return None
@@ -180,8 +186,13 @@ class DishEstimator:
                 active = local or (await backup() if backup else None)
                 if active is None:
                     return None
+                initial_embedder = (
+                    await backup_embedder() if local is None and backup_embedder else None
+                )
                 nearest = await self.search.nearby_examples(
-                    name, set(dishes), allow_backup=local is None,
+                    name, set(dishes),
+                    allow_backup=initial_embedder is not None,
+                    backup_embedder=initial_embedder,
                 )
                 if len(nearest) < min(3, len(dishes)):
                     return None
@@ -197,36 +208,40 @@ class DishEstimator:
                 backup_lock = asyncio.Lock()
                 backup_checked = False
                 backup_model: LLMClient | None = None
+                fallback_embedder: Embedder | None = initial_embedder
 
                 # nnkienn: khi nhiều lần đo cùng lỗi, chỉ đọc đồng ý dự phòng một lần
-                async def fallback() -> LLMClient | None:
-                    nonlocal backup_checked, backup_model
+                async def fallback() -> tuple[LLMClient | None, Embedder | None]:
+                    nonlocal backup_checked, backup_model, fallback_embedder
                     async with backup_lock:
                         if not backup_checked:
                             try:
                                 backup_model = await backup() if backup else None
+                                if backup_model is not None and backup_embedder is not None:
+                                    fallback_embedder = await backup_embedder()
                             except LLMUnavailable:
                                 pass
                             backup_checked = True
-                        return backup_model
+                        return backup_model, fallback_embedder
 
                 # nnkienn: mỗi lần đo thử lại một lần và trả trạng thái thất bại riêng
                 async def measure(initial: LLMClient) -> RecipeTrial | None:
+                    embedder = None if initial is local else initial_embedder
                     try:
                         return await self._trial(
-                            name, examples, initial, allow_backup=initial is not local,
+                            name, examples, initial, backup_embedder=embedder,
                         )
                     except LLMUnavailable:
                         if initial is not local:
                             return None
-                        retry = await fallback()
+                        retry, embedder = await fallback()
                         if retry is None:
                             return None
                     except ValueError:
                         retry = initial
                     try:
                         return await self._trial(
-                            name, examples, retry, allow_backup=retry is not local,
+                            name, examples, retry, backup_embedder=embedder,
                         )
                     except (LLMUnavailable, ValueError):
                         return None

@@ -7,7 +7,7 @@ import { usePathname, useRouter } from "@/i18n/navigation";
 
 const MealCapture = createContext<{ photo?: File; setPhoto: (photo?: File) => void } | undefined>(undefined);
 
-// nnkienn: giữ ảnh vừa chọn trong bộ nhớ khi chuyển sang nhật ký
+// nnkienn: giữ ảnh vừa chọn trong bộ nhớ khi chuyển sang màn nhật ký
 export function MealCaptureProvider({ children }: { children: ReactNode }) {
   const [photo, setPhoto] = useState<File>();
   return <MealCapture.Provider value={{ photo, setPhoto }}>{children}</MealCapture.Provider>;

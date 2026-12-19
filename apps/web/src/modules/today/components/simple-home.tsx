@@ -5,6 +5,7 @@ import { useRouter } from "@/i18n/navigation";
 import { useEffect, useRef, useState } from "react";
 import { simpleTodayChoices, todayAction, type components } from "@nyxara-fit/shared";
 import { WeightJournal } from "@/modules/journal/components/weight-journal";
+import { SimpleAskFit } from "@/modules/exercises/components/simple-ask-fit";
 import { FreeActivity } from "@/modules/workout/components/free-activity";
 import { Loading, Notice } from "@/components/layout/shell";
 import { useActivityReport, weekProgressText } from "@/modules/journal/use-activity-report";
@@ -28,12 +29,13 @@ export function SimpleHome({ profileId, health }: { profileId: string; health: c
   const moreChoices = {
     water: baseChoices.water,
     meal: baseChoices.meal,
+    askFit: easy.askFit.title,
     activity: baseChoices.activity,
     weight: t.dashboard.logWeight,
     settings: baseChoices.settings,
   };
   const [choice, setChoice] = useState<keyof typeof moreChoices>("water");
-  const [step, setStep] = useState<"water" | "activity" | "weight" | "more" | "home">("home");
+  const [step, setStep] = useState<"water" | "activity" | "weight" | "askFit" | "more" | "home">("home");
   const [saved, setSaved] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, [step]);
@@ -45,10 +47,10 @@ export function SimpleHome({ profileId, health }: { profileId: string; health: c
     else setAttempt(value => value + 1);
   }
 
-  // nnkienn: mở việc người dùng đã chọn trong màn Chọn việc khác
+  // nnkienn: mở việc người dùng đã chọn trong màn Chọn việc khác (gồm lối Hỏi Fit)
   function openMore() {
     setSaved(false);
-    if (choice === "water" || choice === "activity" || choice === "weight") setStep(choice);
+    if (choice === "water" || choice === "activity" || choice === "weight" || choice === "askFit") setStep(choice);
     else if (choice === "settings") router.push("/account");
     else if (choice === "meal") router.push("/app/journal");
   }
@@ -65,6 +67,8 @@ export function SimpleHome({ profileId, health }: { profileId: string; health: c
       {step === "activity" && <FreeActivity simple back={() => setStep("home")} onChange={() => {
         habit.retry(); retry(); setSaved(true); setStep("home");
       }} />}
+      {/* nnkienn: 6d màn Hỏi Fit riêng cho chế độ Đơn giản */}
+      {step === "askFit" && <SimpleAskFit onBack={() => setStep("home")} />}
       {step === "water" && <>
         {waterSaved && <Notice>{t.dashboard.waterSaved}</Notice>}
         {(waterError || waterSaveError) && <Notice status="alert">{waterError || waterSaveError}</Notice>}

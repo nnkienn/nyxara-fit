@@ -13,6 +13,7 @@ import { LocalLock } from "@/modules/auth/components/local-lock";
 import { fitDisplayFont, fitFonts } from "@/components/ui/typography";
 import { useReduceMotion } from "@/components/a11y/system";
 import { Notice } from "@/components/ui/primitives";
+import { CoachThreadProvider } from "@/modules/exercises/components/exercise-questions";
 import { NutritionQueueProvider } from "@/modules/journal/hooks/use-nutrition-queue";
 
 // nnkienn: nạp font cục bộ và dùng font hệ thống trong lúc chờ
@@ -27,7 +28,7 @@ function Navigation({ fontFamily }: { fontFamily?: string }) {
   const { theme, dark } = useFitAppearance();
   const { bottom } = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
-  return <LocalLock><NutritionQueueProvider><ReminderLifecycle /><View style={{ flex: 1, backgroundColor: theme.background }}><Stack screenOptions={{
+  return <LocalLock><NutritionQueueProvider><CoachThreadProvider><ReminderLifecycle /><View style={{ flex: 1, backgroundColor: theme.background }}><Stack screenOptions={{
     headerStyle: { backgroundColor: theme.surface },
     headerTintColor: theme.text,
     headerTitleStyle: { fontFamily },
@@ -51,7 +52,7 @@ function Navigation({ fontFamily }: { fontFamily?: string }) {
     {languageError && <View style={{ padding: 12, paddingBottom: 12 + bottom }}>
       <Notice text={t.error} alert large />
     </View>}
-  </View></NutritionQueueProvider></LocalLock>;
+  </View></CoachThreadProvider></NutritionQueueProvider></LocalLock>;
 }
 
 // nnkienn: chỉ nhận thao tác mở sau khi khóa ứng dụng đã sẵn sàng

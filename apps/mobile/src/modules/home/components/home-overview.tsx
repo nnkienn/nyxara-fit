@@ -8,6 +8,7 @@ import { Text } from "@/components/ui/typography";
 import { exerciseName, formatPlanDate, restDayArt, simpleTodayChoices, todayAction, todayBriefText } from "@nyxara-fit/shared";
 import { ButtonSurface,Button,Icon,Notice,Screen } from "@/components/ui/primitives";
 import { FitTabBar } from "@/components/navigation/fit-tab-bar";
+import { SimpleAskFit } from "@/modules/exercises/components/simple-ask-fit";
 import { FitTopBar } from "@/components/navigation/fit-top-bar";
 import { WorkoutChoice } from "@/modules/workout/components/workout-controls";
 import { NutritionSummary,NutritionSkeleton } from "@/modules/journal/components/nutrition-summary";
@@ -132,15 +133,16 @@ export function HomeOverview({ model }: { model: ReturnType<typeof useHome> & { 
     <Button title={t.retry} variant="secondary" onPress={refreshOverview} busy={refreshing} large={simple} />
   </> : null;
 
-  const choices = simpleTodayChoices(t, easy.settings, !current ? t.loading : workout?.status === "no_plan" ? easy.makePlan : activity?.label);
+  const baseChoices = simpleTodayChoices(t, easy.settings, !current ? t.loading : workout?.status === "no_plan" ? easy.makePlan : activity?.label);
+  const choices = { ...baseChoices, askFit: easy.askFit.title };
   const [choice, setChoice] = useState<keyof typeof choices>("workout");
-  const [step, setStep] = useState<"water" | "activity" | "home">("home");
+  const [step, setStep] = useState<"water" | "activity" | "askFit" | "home">("home");
   const [saved, setSaved] = useState(false);
 
-  // nnkienn: mở đúng màn đã chọn, ghi nước và vận động không cần lịch tập
+  // nnkienn: mở đúng màn đã chọn, gồm lối Hỏi Fit cho chế độ Đơn giản
   function open() {
     setSaved(false);
-    if (choice === "water" || choice === "activity") setStep(choice);
+    if (choice === "water" || choice === "activity" || choice === "askFit") setStep(choice);
     else if (choice === "settings") setView("settings");
     else if (choice === "meal") router.push("/journal");
     else if (!activity) void refreshOverview();
@@ -152,7 +154,9 @@ export function HomeOverview({ model }: { model: ReturnType<typeof useHome> & { 
     <View style={[styles.panel, { marginTop: top }]}>
       <Text accessibilityRole="header" style={ui.simpleTitle}>{choices[step]}</Text>
       {caution}
-      {step === "activity" ? <FreeActivity simple back={() => setStep("home")} onChange={() => {
+      {step === "askFit" ? <SimpleAskFit onBack={() => setStep("home")}
+        onCaptureMeal={() => router.push({ pathname: "/journal", params: { capture: "meal" } })} />
+      : step === "activity" ? <FreeActivity simple back={() => setStep("home")} onChange={() => {
         habit.retry(); week.retry(); setSaved(true); setStep("home");
       }} /> : <>
         {waterError && <Notice text={waterError} alert large />}

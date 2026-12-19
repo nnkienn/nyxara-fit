@@ -1,8 +1,10 @@
 import json
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from functools import partial
 from unittest.mock import AsyncMock, Mock
+from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
@@ -21,8 +23,12 @@ from app.presentation.cli import seed_usda
 
 BACKUP = {
     "llm_backup_base_url": "https://example.invalid/v1", "llm_backup_api_key": "test",
-    "llm_backup_model": "chat", "llm_backup_provider": "Hãng mẫu", "llm_backup_daily_limit": 11,
+    "llm_backup_model": "chat", "llm_backup_provider": "Hãng mẫu", "llm_backup_daily_limit": 40,
     "llm_backup_embedding_model": "vector-test", "llm_backup_embedding_dimensions": "3",
+    "ai_prices_per_million": {
+        "chat": (Decimal("0.15"), Decimal("0.60")),
+        "vector-test": (Decimal("0.02"), Decimal("0")),
+    },
 }
 
 
@@ -79,20 +85,32 @@ def requests_to_ai(monkeypatch):
     return calls
 
 
-# nnkienn: hạn mức Redis riêng cho ca test, bao gồm cả lúc khởi động
+# nnkienn: hạn mức Redis riêng cho ca test theo ai_budget_timezone, gồm cả chỉ mục lúc khởi động
 @pytest.fixture
 async def quota_day(monkeypatch):
+    tz = ZoneInfo("Asia/Ho_Chi_Minh")
     day = datetime.now(UTC) + timedelta(days=9)
-    clock = Mock(wraps=datetime)
-    clock.now.return_value = day
-    monkeypatch.setattr(rate_limiter, "datetime", clock)
+    local_day = day.astimezone(tz).date()
+
+    # nnkienn: cố định thời điểm kiểm thử đúng múi giờ yêu cầu
+    class FixedClock(datetime):
+        # nnkienn: trả thời điểm cố định đã đổi sang múi giờ yêu cầu
+        @classmethod
+        def now(cls, zone=None):
+            return day.astimezone(zone) if zone is not None else day.replace(tzinfo=None)
+
+    monkeypatch.setattr(rate_limiter, "datetime", FixedClock)
+    keys = (
+        f"fit:llm-backup:{local_day}",
+        f"fit:llm-budget:{local_day}",
+        f"fit:llm-budget-alert:{local_day}",
+    )
     async with main.Redis.from_url(main.get_settings().redis_url) as redis:
-        key = f"fit:llm-backup:{day.date()}"
-        assert await redis.set(key, 0, ex=120, nx=True)
+        await redis.delete(*keys)
         try:
-            yield key
+            yield keys[0]
         finally:
-            await redis.delete(key)
+            await redis.delete(*keys)
 
 
 # nnkienn: seed bằng API và dùng lại đúng model khi tra pgvector trong giao dịch test
@@ -114,7 +132,7 @@ async def seed_public_foods(monkeypatch, connection):
     )) == "vector-test"
 
 
-# nnkienn: chỉ mục công khai miễn hạn mức, câu tìm và ước tính dùng chung trần với chat
+# nnkienn: mọi đường gọi API ngoài (gồm build_index, seed_usda, tìm, ước tính) dùng chung ngân sách
 @pytest.mark.anyio
 async def test_backup_search_and_estimate(requests_to_ai, quota_day, auth_case, monkeypatch):
     client, mail, connection = auth_case
@@ -127,7 +145,14 @@ async def test_backup_search_and_estimate(requests_to_ai, quota_day, auth_case, 
     assert search.embedder.client.timeout == state.llm_backup.client.timeout
     await seed_public_foods(monkeypatch, connection)
     redis = state.auth_limiter.redis
-    assert await redis.get(quota_day) == b"0"
+    budget_key = quota_day.replace("fit:llm-backup:", "fit:llm-budget:")
+    baseline_calls = len(requests_to_ai)
+    assert baseline_calls >= 2
+    assert int(await redis.get(quota_day) or 0) == baseline_calls
+    assert int(await redis.get(budget_key) or 0) > 0
+    # Đặt lại bộ đếm còn đúng 11 lượt để kiểm đúng ngưỡng 1 lượt tìm + 10 lượt ước tính.
+    start_count = BACKUP["llm_backup_daily_limit"] - 11
+    await redis.set(quota_day, start_count, ex=120)
     requests_to_ai.clear()
 
     profile, headers = await sign_in(client, mail)
@@ -154,7 +179,7 @@ async def test_backup_search_and_estimate(requests_to_ai, quota_day, auth_case, 
     assert (await client.put(url, headers=headers, json=consent)).status_code == 200
     assert (await client.get("/foods", params=query, headers=headers)).json()
     assert requests_to_ai[0]["input"] == [name]
-    assert await redis.get(quota_day) == b"1"
+    assert int(await redis.get(quota_day) or 0) == start_count + 1
 
     original = state.settings
     state.settings = original.model_copy(update={"llm_backup_provider": "Hãng mới"})
@@ -175,17 +200,19 @@ async def test_backup_search_and_estimate(requests_to_ai, quota_day, auth_case, 
     assert [body["input"] for body in requests_to_ai if "input" in body] == [
         [name], [name], ["sample"], ["sample"], ["sample"],
     ]
-    assert await redis.get(quota_day) == b"11"
+    assert int(await redis.get(quota_day) or 0) == BACKUP["llm_backup_daily_limit"]
     assert (await client.get("/foods", params=query, headers=headers)).json() == []
     assert len(requests_to_ai) == 11
 
 
-# nnkienn: thay chỉ mục sau khi duyệt món vẫn giữ kiểm tra đồng ý và hạn mức
+# nnkienn: thay chỉ mục sau khi duyệt món vẫn giữ kiểm tra đồng ý và tính đủ lượt rebuild vào trần
 @pytest.mark.anyio
 async def test_published_search(requests_to_ai, quota_day, auth_case, monkeypatch):
     client, mail, _ = auth_case
     state = client._transport.app.state
     assert await state.food_search.index_task
+    redis = state.auth_limiter.redis
+    before_calls = int(await redis.get(quota_day) or 0)
     requests_to_ai.clear()
     dish = replace(next(iter(state.fixture_dishes.values())), id="approved-test",
                    aliases=("Món đã duyệt",))
@@ -200,7 +227,7 @@ async def test_published_search(requests_to_ai, quota_day, auth_case, monkeypatc
     assert (await client.get("/foods", params=query, headers=headers)).json()
     assert any("Món đã duyệt" in call["input"] for call in requests_to_ai)
     assert requests_to_ai[-1]["input"] == ["Món mẫu"]
-    assert await state.auth_limiter.redis.get(quota_day) == b"1"
+    assert int(await redis.get(quota_day) or 0) == before_calls + len(requests_to_ai)
 
 
 # nnkienn: có Ollama thì cả chỉ mục và câu tìm đều ở local, không cần đồng ý

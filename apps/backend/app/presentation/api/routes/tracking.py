@@ -32,8 +32,8 @@ from app.domain.tracking import (
 )
 from app.domain.training.workout import TodayWorkout
 from app.presentation.api.auth_dependencies import Auth, CurrentActor
-from app.presentation.api.dependencies import Meals, TodayWorkouts, Tracking
-from app.presentation.api.photo_upload import PHOTO_REQUEST, local_vision, read_photo_upload
+from app.presentation.api.dependencies import BackupAI, Meals, TodayWorkouts, Tracking
+from app.presentation.api.photo_upload import PHOTO_REQUEST, read_photo_upload, select_vision
 
 router = APIRouter()
 
@@ -213,10 +213,11 @@ async def weight_log_trend(
 @router.post("/weight-logs/recognition/photo", tags=["Nhật ký cân nặng"],
              operation_id="recognizeWeightPhoto", openapi_extra=PHOTO_REQUEST)
 async def recognize_weight_photo(
-    auth: Auth, request: Request, actor: CurrentActor, service: Tracking, response: Response,
+    auth: Auth, request: Request, actor: CurrentActor, service: Tracking,
+    backup: BackupAI, response: Response,
 ) -> WeightPhotoReading:
     await service.weight_photo_access(actor)
-    vision = local_vision(request)
+    vision = await select_vision(request, actor, backup)
     image = await read_photo_upload(request, actor, auth)
     response.headers["Cache-Control"] = "no-store"
     return await request.app.state.photo_cache.recognize(

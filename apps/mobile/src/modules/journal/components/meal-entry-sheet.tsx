@@ -5,7 +5,8 @@ import { StyleSheet, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { apiData, formatPlanDate, mealArt, mealItemNutrition, mealTools, photoRange, servingText, type MealSuggestion, type components } from "@nyxara-fit/shared";
 import { nativeApiForProfile, nativeError } from "@/client/api";
-import { Button, ButtonSurface, Icon, Notice } from "@/components/ui/primitives";
+import { useLanguage } from "@/components/localization/language";
+import { Button, ButtonSurface, Icon, Notice, useFitStyles } from "@/components/ui/primitives";
 import { Text, TextInput } from "@/components/ui/typography";
 import { type Meal, type useJournal } from "../hooks/use-journal";
 import { RecipeBook } from "./recipes";
@@ -116,7 +117,9 @@ export function MealEntrySheet({ model }: { model: ReturnType<typeof useJournal>
               style={[ui.rowAction, dish?.id === option.id && styles.controlSelected]}><Text style={ui.sectionText}>{option.name_vi}</Text></ButtonSurface>)}
           </View>}
           {photo && suggestion.dish_id ? <PhotoPortionControls key={suggestion.dish_id}
-            item={suggestion} model={model} index={index} quantity={amount} /> : usesDish ? <>
+            item={suggestion} busy={busy} quantity={amount}
+            onQuantityChange={next => changeFood(index, { amount: next })}
+            onRevise={selection => model.revisePhoto(index, selection)} /> : usesDish ? <>
             <Text style={styles.muted}>{t.nutrition.estimate}</Text>
             {portions.map(part => <ButtonSurface key={part.unit + part.size} accessibilityRole="radio"
               accessibilityState={{ checked: portion === part }} disabled={busy} onPress={() => changeFood(index, { portion: part })}
@@ -201,11 +204,15 @@ export function MealEntrySheet({ model }: { model: ReturnType<typeof useJournal>
   </JournalSheet>;
 }
 
-// nnkienn: các nút gửi cỡ và tùy chọn về máy chủ để tính lại
-function PhotoPortionControls({ item, model, index, quantity }: {
-  item: MealSuggestion; model: ReturnType<typeof useJournal>; index: number; quantity: string;
+// nnkienn: các nút gửi cỡ và tùy chọn về máy chủ để tính lại (dùng chung cho Nhật ký và thẻ ảnh chat)
+export function PhotoPortionControls({ item, busy, quantity, onQuantityChange, onRevise }: {
+  item: MealSuggestion; busy: boolean; quantity: string;
+  onQuantityChange: (amount: string) => void;
+  onRevise: (selection: components["schemas"]["DishSelection"]) => void;
 }) {
-  const { t, number, styles, busy, revisePhoto, changeFood } = model;
+  const { t, locale } = useLanguage();
+  const styles = useFitStyles();
+  const number = new Intl.NumberFormat(locale);
   const [grams, setGrams] = useState("");
   const { selection, factors, options } = item.photo ?? {};
   if (!item.dish_id) return null;
@@ -217,18 +224,18 @@ function PhotoPortionControls({ item, model, index, quantity }: {
   return <View style={styles.row}>
     <Text style={styles.body}>{t.journal.amount}</Text>
     <TextInput accessibilityLabel={t.journal.amount} keyboardType="decimal-pad" value={quantity}
-      onChangeText={amount => changeFood(index, { amount })} editable={!busy} style={styles.input} />
+      onChangeText={onQuantityChange} editable={!busy} style={styles.input} />
     {factors?.map(factor => <ButtonSurface key={factor} accessibilityRole="radio"
       accessibilityState={{ checked: size === factor }} disabled={busy || !valid}
       style={[styles.button, styles.secondary, size === factor && styles.controlSelected]}
-      onPress={() => revisePhoto(index, { ...base, quantity: count, portion_factor: factor })}>
+      onPress={() => onRevise({ ...base, quantity: count, portion_factor: factor })}>
       <Text style={styles.body}>{t.nutrition.photo.factor.replace("{factor}", number.format(factor))}</Text>
     </ButtonSurface>)}
     {options?.map(option => {
       const active = base.options.includes(option.id);
       return <ButtonSurface key={option.id} accessibilityRole="checkbox" accessibilityState={{ checked: active }}
         style={[styles.button, styles.secondary, active && styles.controlSelected]} disabled={busy || !valid}
-        onPress={() => revisePhoto(index, { ...base, ...(selection?.grams != null
+        onPress={() => onRevise({ ...base, ...(selection?.grams != null
           ? { quantity: 1, grams: selection.grams } : { quantity: count, portion_factor: size ?? 1 }),
           options: active ? base.options.filter(id => id !== option.id) : [...base.options, option.id] })}>
         <Text style={styles.body}>{option.name}</Text>
@@ -238,7 +245,7 @@ function PhotoPortionControls({ item, model, index, quantity }: {
     <TextInput accessibilityLabel={t.nutrition.photo.measured} keyboardType="decimal-pad" value={grams}
       onChangeText={setGrams} editable={!busy} style={styles.input} />
     <Button title={t.nutrition.photo.adjust} disabled={busy || !(measured > 0 && measured <= 3000)}
-      onPress={() => revisePhoto(index, { ...base, quantity: 1, grams: measured })} />
+      onPress={() => onRevise({ ...base, quantity: 1, grams: measured })} />
   </View>;
 }
 

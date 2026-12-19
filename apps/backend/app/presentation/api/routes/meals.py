@@ -54,7 +54,12 @@ from app.domain.nutrition.meals import (
 )
 from app.presentation.api.auth_dependencies import Auth, CurrentActor
 from app.presentation.api.dependencies import BackupAI, Meals
-from app.presentation.api.photo_upload import PHOTO_REQUEST, local_vision, read_photo_upload
+from app.presentation.api.photo_upload import (
+    PHOTO_REQUEST,
+    read_photo_upload,
+    resolve_vision,
+    select_vision,
+)
 
 router = APIRouter(tags=["Nhật ký bữa ăn"])
 Barcode = Annotated[str, AfterValidator(normalize_barcode)]
@@ -301,7 +306,7 @@ async def estimate_meal(
 
         # nnkienn: chỉ giữ lượt ước tính khi có nguyên liệu và chưa có kết quả trong cache
         async def estimate():
-            vision = state.food_tracking_vision
+            vision = await resolve_vision(request, actor, backup)
             if part.observation.ingredients and vision is not None:
                 await reserve_ai(auth.store, auth.limiter, actor, "estimates")
             return await service.quote_photo(actor, part, vision)
@@ -334,11 +339,11 @@ async def log_meal_text(
 @router.post("/meals/log/photo", operation_id="logMealPhoto", openapi_extra=PHOTO_REQUEST)
 async def log_meal_photo(
     auth: Auth, request: Request, actor: CurrentActor, service: Meals,
-    response: Response,
+    backup: BackupAI, response: Response,
     day: date | None = None, meal_type: MealType | None = None,
 ) -> MealLog:
     await service.require_recognition(actor)
-    vision = local_vision(request)
+    vision = await select_vision(request, actor, backup)
     image = await read_photo_upload(request, actor, auth, reserve=False)
     response.headers["Cache-Control"] = "no-store"
     state = request.app.state
@@ -349,7 +354,8 @@ async def log_meal_photo(
         return await service.recognize_photo(actor, image, vision)
 
     settings = state.settings
-    kind = ":".join(("meal-v4", service.dish_catalog.version, settings.llm_vision_model,
+    vision_model = getattr(vision, "model", "") or settings.llm_vision_model
+    kind = ":".join(("meal-v4", service.dish_catalog.version, vision_model,
                      settings.food_embedding_model))
     result = await state.photo_cache.recognize(
         actor.profile_id, kind, image, PhotoRecognition, recognize,
@@ -442,10 +448,11 @@ async def repeat_meal(
 # nnkienn: đọc nhãn để người dùng sửa trước khi gửi bản nháp
 @router.post("/foods/labels/photo", operation_id="readFoodLabelPhoto", openapi_extra=PHOTO_REQUEST)
 async def food_label_photo(
-    auth: Auth, request: Request, actor: CurrentActor, service: Meals, response: Response,
+    auth: Auth, request: Request, actor: CurrentActor, service: Meals,
+    backup: BackupAI, response: Response,
 ) -> LabelPhotoReading:
     await service.require_recognition(actor)
-    vision = local_vision(request)
+    vision = await select_vision(request, actor, backup)
     image = await read_photo_upload(request, actor, auth, reserve=False)
     response.headers["Cache-Control"] = "no-store"
 

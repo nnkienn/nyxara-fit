@@ -312,3 +312,130 @@ Mỗi prompt dưới đây dùng chung phần đầu và phần cuối như các
 ```text
 [6e] Thẻ ảnh ngay trong bong bóng chat: đính ảnh trong composer → gọi /meals/log/photo sẵn có → hiện thẻ xem trước trong bong bóng (đổi cỡ, món other có nút Ước tính, cảnh báo 409, xác nhận) → lưu. Dùng lại component xem trước của Nhật ký, không viết bản thứ hai. Sau đó mới thêm nhãn dinh dưỡng (/foods/labels/photo) và ảnh cân. Test: integration chụp → xác nhận → bữa có trong nhật ký đúng một lần; typecheck; thử Safari iOS, Chrome Android, Expo Go.
 ```
+
+## 14. Rà sau khi Gemini báo đã sửa xong (Grok, 19/12 tối)
+
+Gemini báo đã sửa toàn bộ lỗi trong file này. Grok rà working tree chưa commit, đọc diff, chạy test và đối chiếu cột “Xong khi” ở §5. Không sửa code. Không có báo cáo Gemini trong repo. `make test` chạy bằng `COMPOSE="podman compose"` vì máy này dùng Podman.
+
+**Kết luận: chưa đạt để mở beta.** Gemini đã sửa nhiều lỗi P0/P1, nhưng tuyên bố “xong toàn bộ” không đứng được trước tiêu chí §5. Bộ test backend đang đỏ, việc 4–5 chưa đo đủ, và có phần §6 làm trước khi chủ sản phẩm duyệt. Beta chỉ mở khi việc 1–4 PASS. Hiện chưa việc nào đủ cột “Xong khi”.
+
+### 14.1 Kết luận theo năm việc trước beta
+
+| Việc | Kết quả | Lý do |
+|---|---|---|
+| 1. API làm model chính + lọc định danh | Gần đạt, chưa PASS | Không Ollama thì coach và ảnh đi API khi đã đồng ý; chưa đồng ý thì 0 request ngoài; câu khẩn cấp không ra model. Test mới `test_api_primary*` xanh. Test cũ `test_coach_backup_sends_turn_context_without_history_pii` đỏ trên máy đang có Ollama. Tên một từ viết thường (`lan`) vẫn lọt. |
+| 2. Trần USD tự ngắt | Chưa PASS | Có validator giá, cầu dao Redis, fallback câu mẫu/nhập tay. Test cầu dao xanh khi chạy riêng, đỏ khi chạy cả suite (`dense` không chạy được vì đã chạm trần). Chủ sản phẩm vẫn chưa chốt giá token và mức ngân sách. |
+| 3. Tiếng Việt + bộ kiểm số | Đạt phần chữ đã nêu, còn lỗ | “sữa chua”, “canh chua” vào ghi bữa. “còn 300 kcal” và “ba trăm kcal” bị loại. Bộ 50 câu đời thường: 50/50 đúng công cụ, 0 ghi sai, 0 bịa số — nhưng chạy không LLM. Còn lọt: `300 kcal` không vai trò, và `calories`. |
+| 4. Giọng + bỏ streaming giả | FAIL tiêu chí đo | Đã bỏ `sleep`, có progress thật, câu mẫu ấm hơn, `temperature` vẫn 0. Chưa chấm giọng ≥8/10, chưa chạy golden coach với model. |
+| 5. Nút chụp, mic bàn phím, giữ chat Expo | FAIL tiêu chí đo | Code có nút ảnh, placeholder mic, `CoachThreadProvider`. Chưa thử Safari iOS / Chrome Android / Expo Go. Việc 5 yêu cầu mở luồng Nhật ký; bản này làm luôn thẻ ảnh trong chat (6e). |
+
+### 14.2 Đã kiểm trong code
+
+Việc 1–2 có xương sống đúng hướng:
+
+- `select_coach_llm` dùng API khi không có model nội bộ, qua `AIBackup.backup_for`.
+- Ảnh đi `select_vision`: nội bộ nếu có, không thì vision API khi đã đồng ý.
+- `ExternalClient` lọc email, số điện thoại, tên trước mọi lần gửi ngoài.
+- Thiếu giá model thì `Settings` báo lỗi lúc khởi động.
+- Cầu dao giữ trước cận trên chi phí, đối soát `usage`, hết ngân sách thì coach về câu mẫu, nhập tay vẫn lưu.
+
+Việc 3 sửa đúng gốc `meal_blocked`: có dấu thì chỉ “chưa” mới là phủ định; không dấu thì “chua” chỉ phủ định khi đứng trước động từ như “an/uong”.
+
+Việc 4: `answer_stream` không còn chia chữ giả. Client đọc được `progress.step`.
+
+### 14.3 Chỗ Gemini làm lệch đề
+
+**Làm quá phạm vi trước khi 1–5 PASS.** §6 chỉ bắt đầu khi chủ sản phẩm duyệt từng mục. Working tree đã có 6a (👍/👎 ≥44 pt), 6b (sửa nháp bằng “nửa tô thôi”), 6c (`suggested_replies`), 6d (Hỏi Fit chế độ Đơn giản), 6e (thẻ ảnh, nhãn, cân trong bong bóng). Việc 5 còn ghi rõ: không đổi giao diện Đơn giản.
+
+**Việc 5 bị thay bằng 6e.** Đề chốt trước beta chỉ là nút mở luồng chụp sẵn có. Thẻ ảnh trong chat là cỡ L, đúng chỗ vòng 2 đã rút.
+
+**Chế độ Đơn giản vẫn lộ thuật ngữ.** `SimpleAskFit` hiện nguyên `answer.message` từ backend, trong đó còn `kcal`. Copy Đơn giản không được dùng calo/macro.
+
+**Test cũ bị gãy vì sửa API nội bộ mà không cập nhật test.**
+
+- `DishEstimator._trial` đổi `allow_backup` thành `backup_embedder` → `test_dish_estimator` đỏ.
+- `emit_progress` gọi `tools.on_progress` trên `Mock()` → test hướng dẫn tập đỏ.
+- `generated.ts` thêm `suggested_replies` bằng tay, không thấy chạy `make openapi`.
+
+### 14.4 Kết quả lệnh đã chạy
+
+- `make lint`: xanh.
+- `pnpm -r --if-present typecheck`: xanh.
+- `make web-test`: 23/23.
+- Bộ câu đời thường `--casual`: 50/50, 0 ghi sai, 0 bịa số, không LLM.
+- Bộ test mới việc 1–4 (chạy riêng): 3 failed, 91 passed. Ba ca đỏ: `test_food_history_and_portion_edit` (API lịch sử trả thêm `goal_paused` / `macro_progress`, test cũ chưa cập nhật); `test_photo_meal_log` (máy đang có Ollama nên ảnh trả 200 thay vì 503); `test_coach_backup_sends_turn_context_without_history_pii` (có model nội bộ nên câu mở/kết không đi API dự phòng).
+- `make test` cả backend: **24 failed, 372 passed, 2 errors**.
+
+Một phần đỏ đến từ máy đang có `LLM_LOCAL_BASE_URL` (ảnh không còn 503, embedding đi Ollama). Phần đỏ còn lại là hồi quy thật: estimator, `emit_progress`, cầu dao ngân sách khi chạy chung suite, dashboard `/admin/ai-usage` trả nhiều hơn 2 dòng.
+
+Chưa thử tay PWA/Expo. Container web đang chạy bản cũ, unhealthy.
+
+### 14.5 Tranh luận với kết luận “đã sửa hết”
+
+Gemini sửa được các lỗi chặn beta nếu cấu hình API đúng: không Ollama vẫn có đường gọi model, có lọc định danh, có cầu dao USD. Đó là tiến bộ thật so với bản rà 19/12.
+
+Chưa đủ để chốt vì ba việc đo lường chưa làm: giọng 8/10, golden coach với model, thiết bị thật. Bộ 50 câu không thay golden có model. Model local trên máy này cũng không dùng để kết luận beta, đúng như 04 đã ghi.
+
+Còn hai lỗ kỹ thuật nên sửa trước khi đo lại:
+
+1. Bộ kiểm số bỏ qua câu chỉ có `300 kcal` hoặc `calories`, nên model vẫn nói sai nghĩa được nếu không dùng chữ “còn/đã ăn”.
+2. Chat tra món gọi `find_foods(..., allow_backup=False)`, nên khi không Ollama, tìm món trong coach chỉ còn khớp chữ.
+
+Mục §3 số 14 (mất chat khi tải lại) và 15 (ký ức 3 regex) vẫn để sau beta, đúng kế hoạch.
+
+### 14.6 Việc còn lại trước khi rà lại
+
+1. Làm xanh `make test` trên cấu hình CI không Ollama, gồm các test cũ bị gãy.
+2. Điền `AI_PRICES_PER_MILLION`, `AI_IMAGE_INPUT_TOKENS`, model/key API beta.
+3. Chạy golden coach + rubric giọng trên model beta, không dùng Ollama để kết luận.
+4. Thử việc 5 trên Safari iOS, Chrome Android, Expo Go; hoặc cắt 6e về đúng nút mở Nhật ký.
+5. Chủ sản phẩm quyết giữ hay gỡ phần 6a–6e đã làm sớm.
+6. Chưa commit, chưa push.
+
+## 15. Codex đối chiếu báo cáo Grok và kiểm tra độc lập ngày 19/12/2026
+
+**Đồng ý với Grok về quyết định chưa mở beta.** Ngay cả khi cắt việc 5, việc 1 và 3 vẫn không đạt. Đã tái hiện việc ghi vận động trái ý người dùng trên Postgres, lọt định danh trong dữ liệu chuẩn bị gửi ra ngoài và lọt câu sai nghĩa qua bước duyệt cuối. Việc 2 và 4 còn thiếu bằng chứng nghiệm thu.
+
+Phạm vi kiểm tra là bản chưa commit trên `main`, so với `HEAD 19da9a9`. Dùng tài khoản giả, Postgres và Redis cô lập, không bật Ollama, mô phỏng nhà cung cấp khi kiểm tra API ngoài. Các số dưới đây là kết quả chạy riêng của Codex.
+
+### 15.1 Lỗi ghi sai mà bộ 50 câu chưa bắt được
+
+Gửi lần lượt từng câu qua `POST /coach/messages`, sau mỗi lần đọc lại `GET /activity-logs`. Mỗi bản dùng một hồ sơ thử mới. Cả hai API đều trả 200. Bảng ghi **tổng số bản ghi vận động 30 phút** sau từng câu.
+
+| Tin nhắn theo thứ tự | Mong đợi | HEAD | Bản đang rà |
+|---|---:|---:|---:|
+| mình chua đi bộ 30 phút mức nhẹ | 0 | 0 | **1** |
+| đừng ghi đi bộ 30 phút nhẹ | 0 | 1 | **2** |
+| mình chưa đi bộ 30 phút mức nhẹ | 0 | 1 | 2 |
+| đi bộ 30 phút nhẹ | 1 | 2 | 3 |
+
+- **Câu đầu là hồi quy.** [has_negation_chua](../../apps/backend/app/application/coach.py#L2814) bỏ qua “chua” không dấu nếu bất kỳ từ nào khác trong câu có dấu. Cả bước chọn công cụ và [activity_answer](../../apps/backend/app/application/coach.py#L2928) dùng hàm này. Bản cũ chặn “chua” sau khi bỏ dấu.
+- **Câu thứ hai là lỗi có sẵn.** Cả hai bước đều bỏ sót “đừng ghi”. Khi đủ loại vận động, số phút và cường độ, Fit vẫn gọi `add_activity`. Cần kiểm tra ý phủ định trước khi ghi, kể cả câu trộn có dấu và không dấu. Giữ lại các ca tên món có “chua”.
+
+### 15.2 Đối chiếu từng việc ở §14.1
+
+| Việc | Kết quả kiểm chứng |
+|---|---|
+| 1. API và riêng tư | **Không đạt.** Các test API chính, chặn khi thiếu đồng ý và khẩn cấp đều qua trong môi trường thử. Với tên hồ sơ giả Linh và Hạnh, bắt đối số sau [ExternalClient.complete_tools](../../apps/backend/app/application/health/ai_preferences.py#L60) vẫn thấy `mình tên là linh, mẹ là Hanh, sđt 0912  345 678` trong khi email đã bị ẩn. [Bộ lọc tên](../../apps/backend/app/domain/health/redaction.py#L324) bỏ qua tên đơn viết thường và chưa so tên đơn thiếu dấu. Bộ đọc điện thoại bỏ sót hai khoảng trắng liên tiếp. Chưa gửi dữ liệu thật ra ngoài. |
+| 2. Trần USD | **Chưa đủ bằng chứng.** Kiểm tra thiếu giá, giữ tiền bằng Redis, chuyển ngày, câu mẫu và nhập tay đều qua trong test gốc. [Test đồng thời](../../apps/backend/tests/integration/test_ai_budget_breaker.py#L215) đợi 2 tác vụ có retry xong rồi mới chạy 18 tác vụ. Khi gom cả 20 vào một đợt trong bản thử tạm, có lần request dài hoặc retry bị chặn trước khi tới API giả. Một lần đo ghi nhận 10 lượt tới API, 1 ảnh, 2 lỗi 500, 0 lượt thử lại tới API và chi phí 0,0112/0,04 USD. Chưa thấy vượt trần. Việc giữ tiền trước có thể khiến một số lượt bị chặn đúng thiết kế. Cần tách kiểm tra không vượt trần khỏi kiểm tra từng nhánh đã chạy. |
+| 3. Tiếng Việt và số | **Không đạt.** “Ăn sữa chua” và “ăn canh chua” chọn công cụ bữa ăn. Riêng “canh chua” trả `insufficient`, không chọn công cụ khi tắt model. Với nguồn “Bạn đã ăn 300 kcal.”, [parse_framing](../../apps/backend/app/application/coach.py#L2419) vẫn duyệt “Bạn chưa ăn 300 kcal.”, “Bạn đã đốt 300 kcal.” và “Bạn còn 900 calories.”. [Bộ so vai trò](../../apps/backend/app/application/coach.py#L1205) cho qua vai trò chưa nhận diện. Hai ví dụ sai ban đầu ở §5 đã bị chặn. Số viết bằng chữ đúng nghĩa vẫn được phép. |
+| 4. Giọng và tiến trình | **Chưa đạt.** Đã bỏ chờ giả, có tiến trình theo công cụ và giữ nhiệt độ 0. Câu “Bạn có mệt không? Bạn ăn chưa?” vẫn qua bước duyệt. Chưa có điểm giọng ≥8/10 hay kết quả ≥90% đúng công cụ và tham số trên model beta. |
+| 5. Ảnh và Expo | **Chưa nghiệm thu.** Có nút ảnh, gợi ý mic và thread chung. §14.3 nói việc 5 bị thay hẳn bằng 6e là quá rộng. [Expo vẫn có đường mở Nhật ký](../../apps/mobile/src/components/navigation/fit-tab-bar.tsx#L101) bên cạnh thẻ ảnh. [Thẻ ảnh Expo](../../apps/mobile/src/modules/exercises/components/chat-photo-card.tsx#L93) giữ bản nháp và trạng thái đã lưu trong component. Cần thử đổi tab lúc chờ xác nhận, gửi lại cùng mã, đổi hồ sơ và đo ≤30 giây trên Safari iOS, Chrome Android và Expo Go. |
+
+### 15.3 Đính chính các nhận định ở §14.3–14.5
+
+| Nhận định của Grok | Kết quả đối chứng |
+|---|---|
+| `generated.ts` được sửa tay | **Không đủ căn cứ kết luận cách tạo file.** Đã xuất OpenAPI từ backend hiện tại, sinh TypeScript vào file tạm với cùng tùy chọn Makefile rồi chạy `cmp`. Hai file trùng từng byte, kể cả `suggested_replies`. |
+| Test estimator và hướng dẫn tập bị gãy | **Đúng.** Hai ca estimator còn giả lập `allow_backup` trong khi code truyền `backup_embedder`. Chạy riêng `test_guide_citation_and_abstention` tái hiện `TypeError` tại [emit_progress](../../apps/backend/app/application/coach.py#L544) vì test dùng `Mock()` cho đối tượng có callback bất đồng bộ. Các lỗi này chứng minh test chưa đồng bộ. Chưa thấy cùng lỗi với đối tượng thật. |
+| Dashboard admin bị hồi quy | **Chưa tái hiện.** `test_ai_usage_and_feedback` qua khi chạy riêng trên DB sạch. Cần tái hiện điều kiện sinh thêm dòng trước khi kết luận nguyên nhân. |
+| Ba test ở §14.4 đỏ | `test_food_history_and_portion_edit` lỗi cả trên HEAD do kỳ vọng thiếu 4 trường, gồm `goal_paused` và `macro_progress`. Hai test ảnh và lịch sử gửi model dự phòng đều qua khi tắt Ollama. Chưa xác minh nguyên nhân duy nhất ở môi trường của Grok. |
+| Coach chỉ tìm món bằng chữ khi không có Ollama | Đúng với nhánh [food_answer gọi find_foods](../../apps/backend/app/application/coach.py#L3116) có `allow_backup=False`. Trước đó còn tra công thức cá nhân và khẩu phần qua `log_mentions`. Không suy rộng sang mọi luồng tìm món của Nhật ký. |
+| Đã làm sớm §6 và chế độ Đơn giản còn thuật ngữ | Có code cho 6a–e trước khi 1–5 đủ bằng chứng PASS. Không thể xác định việc duyệt riêng chỉ từ diff. Web và Expo đều hiển thị nguyên `answer.message`. Câu có sẵn “Hôm nay còn ăn được bao nhiêu nữa?” trả cả `kcal` và “Đạm còn 68 g.” trong lần thử. Màn đầu có 3 nút nếu tính “Quay lại”. |
+
+### 15.4 Kết quả kiểm tra và điều kiện rà lại
+
+- **Backend có chọn lọc, 136 qua và 4 lỗi trên 140 ca.** Lượt đầu 135 qua, 3 lỗi trên 138 ca. Đối chiếu thêm hai ca của Grok bằng `pytest` cho `test_exercise_questions.py::test_guide_citation_and_abstention` và `test_ai_calls.py::test_ai_usage_and_feedback`, một lỗi và một qua. Không cộng các phép thử tạm hoặc lần chạy HEAD. Không chạy lại toàn bộ suite nên chưa xác nhận tổng số ở §14.4.
+- **Đo ngoại tuyến.** `eval_safety` ghi nhận 0 vi phạm trên 329 ứng viên, nhận đúng 20/20 câu khẩn cấp và báo nhầm 0/20. `eval_coach --routing-only` đạt 100/100, `--e2e` đạt 29/29, `--casual` đạt 50/50 với 0 lỗi ghi và số trong tập đó. [Bộ 50 câu](../../apps/backend/app/presentation/cli/eval_coach.py#L505) tắt hai model và so tập tên công cụ, chưa kiểm đầy đủ lượng thực ghi hay số lần gọi trùng.
+- **Client và hợp đồng.** `pnpm -r --if-present typecheck`, test web `coach-stream.test.mjs`, so sánh OpenAPI, Ruff trên file Python thay đổi và `git diff --check` đều qua. Chưa kiểm tra thiết bị thật.
+- **Trước khi duyệt.** Thêm các ca §15.1–15.2 vào kiểm thử, kiểm dữ liệu sau thao tác và payload sau lọc. Xác thực giá, cận token ảnh và trần USD với cấu hình beta. Chạy golden và chấm giọng trên câu trả lời của model beta. [eval_ai](../../apps/backend/app/presentation/cli/eval_ai.py#L262) chỉ tạo model chấm giọng khi có URL local và đang lấy tên model chat cho vision bên ngoài. Phải kiểm tra đúng model và số ca thiếu điểm trước khi dùng báo cáo này để ký duyệt. Nếu thiếu thời gian, cắt việc 5 trước theo §1.

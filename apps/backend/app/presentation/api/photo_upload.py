@@ -6,6 +6,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 from app.application.auth.accounts import AuthService
 from app.application.billing import reserve_ai
+from app.application.health.ai_preferences import AIBackup
 from app.domain.auth.accounts import Actor
 from app.domain.errors import InvalidPhoto, PhotoUnavailable
 from app.domain.ports.llm import VisionClient
@@ -35,12 +36,30 @@ def clean_photo(data: bytes, image_format: str) -> bytes:
         raise InvalidPhoto("Ảnh không đọc được hoặc sai định dạng.") from error
 
 
-# nnkienn: model ảnh nội bộ; thiếu thì báo nhập tay (luồng cần model nội bộ bắt buộc)
-def local_vision(request: Request) -> VisionClient:
+# nnkienn: chọn model ảnh theo hồ sơ (nội bộ trước, không thì API ngoài khi đã đồng ý)
+async def resolve_vision(
+    request: Request, actor: Actor, backup: AIBackup | None,
+) -> VisionClient | None:
     vision = request.app.state.food_tracking_vision
-    if vision is None:
-        raise PhotoUnavailable("Chưa cấu hình nhận dạng ảnh. Bạn có thể nhập tay.")
-    return vision
+    if vision is not None:
+        return vision
+    if backup is not None and backup.vision is not None:
+        return await backup.vision_for(actor, actor.profile_id)
+    return None
+
+
+# nnkienn: buộc có model ảnh cho endpoint chụp, chưa đồng ý thì mời bật đồng ý hoặc nhập tay
+async def select_vision(
+    request: Request, actor: Actor, backup: AIBackup | None,
+) -> VisionClient:
+    vision = await resolve_vision(request, actor, backup)
+    if vision is not None:
+        return vision
+    if backup is not None and backup.vision is not None:
+        raise PhotoUnavailable(
+            "Hãy bật đồng ý dùng AI trong Cài đặt để nhận dạng ảnh, hoặc bạn có thể nhập tay nhé."
+        )
+    raise PhotoUnavailable("Chưa cấu hình nhận dạng ảnh. Bạn có thể nhập tay.")
 
 
 # nnkienn: giới hạn luồng tải lên, thu nhỏ còn 768 px để ít token ảnh trước khi gọi model

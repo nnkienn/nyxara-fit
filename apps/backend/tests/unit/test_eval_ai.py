@@ -10,7 +10,7 @@ from PIL import Image
 from app.application.coach import CoachTools, CoachTurn, coach_answer
 from app.application.nutrition.meals import DishSelection
 from app.config import FIXTURE_DIRECTORY, Settings
-from app.domain.ports.llm import LLMUnavailable, ToolReply
+from app.domain.ports.llm import LLMQuotaExceeded, LLMUnavailable, ToolReply
 from app.presentation.cli import eval_ai
 from app.presentation.cli.eval_ai import MAXIMUM, MINIMUM, gates
 from app.presentation.cli.eval_coach import evaluate_coach
@@ -127,6 +127,7 @@ async def test_eval_backup_transport_and_budget(monkeypatch, tmp_path, capsys):
         llm_backup_base_url="https://example.test/v1", llm_backup_model="api-first",
         llm_backup_provider="local", llm_backup_api_key=key, llm_backup_daily_limit=3,
         ai_prices_per_million={"api-first": (1, 2), "api-next": (1, 2)},
+        ai_image_input_tokens={"api-first": 4096, "api-next": 4096},
     )
     report = tmp_path / "report.md"
     monkeypatch.setattr(sys, "argv", [
@@ -134,6 +135,38 @@ async def test_eval_backup_transport_and_budget(monkeypatch, tmp_path, capsys):
         "--report", str(report),
     ])
     monkeypatch.setattr(eval_ai, "get_settings", lambda: settings)
+
+    # nnkienn: bộ đếm bộ nhớ giả cho unit test eval_ai dùng chung hook ngân sách của backup_client
+    class _MemoryLimiter:
+        def __init__(self, _redis):
+            self.calls = 0
+            self.spent = 0
+
+        async def reserve_backup_call(
+            self, daily_limit, *, budget_nano=None, reserve_nano=0, budget_tz=None,
+        ):
+            if self.calls >= daily_limit:
+                raise LLMQuotaExceeded
+            if budget_nano is not None and self.spent + reserve_nano > budget_nano:
+                raise LLMQuotaExceeded
+            self.calls += 1
+            self.spent += reserve_nano
+            return "mem:budget", 0, reserve_nano
+
+        async def reconcile_backup_budget(self, _key, delta_nano, _expires):
+            self.spent = max(0, self.spent + delta_nano)
+
+    # nnkienn: giả đóng kết nối Redis cho unit test không cần container Redis
+    class _DummyRedis:
+        @classmethod
+        def from_url(cls, _url):
+            return cls()
+
+        async def aclose(self):
+            return None
+
+    monkeypatch.setattr(eval_ai, "Redis", _DummyRedis)
+    monkeypatch.setattr(eval_ai, "RedisAuthLimiter", _MemoryLimiter)
     remote_models = []
     client_type = httpx.AsyncClient
 
