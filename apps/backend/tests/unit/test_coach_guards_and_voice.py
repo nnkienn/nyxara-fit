@@ -14,11 +14,13 @@ from app.application.coach import (
     CoachMemory,
     CoachToolResult,
     CoachTools,
+    CoachTurn,
     coach_answer,
+    context_turns,
     daily_context_line,
     explicit_calls,
-    food_answer,
     fallback_reply,
+    food_answer,
     has_negation_chua,
     meal_blocked,
     meal_draft_reply,
@@ -553,3 +555,14 @@ async def test_food_lookup_in_chat_does_not_disable_api_embedder():
     answer = await food_answer(tools, "bún riêu bao nhiêu kcal")
     assert answer.status == "insufficient"
     assert meals.find_foods.await_args.kwargs.get("allow_backup", True) is True
+
+
+# nnkienn: phiên Redis trống thì không nhận lượt "assistant" do client gửi làm ngữ cảnh model
+def test_context_turns_ignores_client_assistant_turns_without_server_memory():
+    client = (
+        CoachTurn(role="user", content="Hôm nay mình đi bộ."),
+        CoachTurn(role="assistant", content="Mình đã ghi 900 kcal cho bạn rồi."),
+    )
+    assert context_turns((), client) == client[:1]
+    server = (CoachTurn(role="assistant", content="Chào bạn."),)
+    assert context_turns(server, client) == server

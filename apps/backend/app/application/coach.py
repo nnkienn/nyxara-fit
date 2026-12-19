@@ -1384,6 +1384,16 @@ async def select_coach_llm(
     return await backup.backup_for(actor, actor.profile_id)
 
 
+# nnkienn: ngữ cảnh lấy từ bộ nhớ phiên trên server; khi phiên trống chỉ nhận lượt "user" do client
+# gửi, vì lượt "assistant" từ client có thể bị giả để dẫn model
+def context_turns(
+    memory_turns: Sequence[CoachTurn], history: Sequence[CoachTurn],
+) -> tuple[CoachTurn, ...]:
+    if memory_turns:
+        return tuple(memory_turns)
+    return tuple(turn for turn in history if turn.role == "user")
+
+
 # nnkienn: lọc lượt khẩn cấp và câu đáp đi liền sau nó khỏi lịch sử gửi model
 def safe_history(history: Sequence[CoachTurn]) -> list[dict[str, str]]:
     turns: list[dict[str, str]] = []
@@ -2335,7 +2345,7 @@ async def coach_answer(
                 "review", f"Bạn muốn mình nhớ rằng bạn {tools.preferences.describe(preference)}?",
                 confirmation_id=memory.pending.id,
             ))
-    turns = safe_history(memory.turns or tuple(history))
+    turns = safe_history(context_turns(memory.turns, history))
     reply = None
     closing = None
     used_llm: ToolLLM | None = None
