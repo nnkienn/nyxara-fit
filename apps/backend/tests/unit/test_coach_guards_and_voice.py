@@ -151,6 +151,14 @@ def test_reply_problems_spelled_numbers_and_semantic_roles():
     assert reply_problems("Bạn đã ăn năm trăm kcal.", consumed_src)
     assert reply_problems("Bạn đã ăn 300 kcal rồi nhé.", consumed_src) == []
     assert reply_problems("Bạn đã ăn ba trăm kcal rồi nhé.", consumed_src) == []
+    # Số bịa với đơn vị "calories" và câu sai nghĩa hoặc mơ hồ phải bị loại (P0-2)
+    assert reply_problems("You have 900 calories left.", consumed_src)
+    assert reply_problems("Bạn còn 900 calories.", consumed_src)
+    assert reply_problems("Bạn chưa ăn 300 kcal.", consumed_src)
+    assert reply_problems("Bạn đã đốt 300 kcal.", consumed_src)
+    assert reply_problems("Hôm nay 300 kcal nha.", consumed_src)
+    assert reply_problems("You have eaten 300 calories.", consumed_src) == []
+    assert reply_problems("Bạn đã đốt 150 kcal khi đi bộ.", "Bạn đã đốt 150 kcal.") == []
     assert reply_problems("Cân 77,4 kg.", "774 kg; 77.4 g; 77/4 kg")
     assert reply_problems("Cân 77,4 kg.", "77.40 kg") == []
 

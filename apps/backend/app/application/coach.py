@@ -135,7 +135,8 @@ CLAIMED_ACTION = re.compile(
     re.IGNORECASE,
 )
 MEASUREMENT_UNITS = (
-    r"%|phần trăm\b|phan tram\b|kcal\b|calo\b|cal\b|kg\b|ký\b|ky\b|g\b|gam\b|"
+    r"%|phần trăm\b|phan tram\b|kcals\b|kcal\b|calories\b|calorie\b|calo\b|cals\b|cal\b|"
+    r"kg\b|ký\b|ky\b|g\b|gam\b|"
     r"gram\b|ml\b|l\b|lít\b|lit\b|phút\b|phut\b|giờ\b|gio\b|tiếng\b|tieng\b|"
     r"giây\b|giay\b|hiệp\b|hiep\b|lần\b|lan\b|ly\b|cốc\b|coc\b|buổi\b|buoi\b"
 )
@@ -192,6 +193,10 @@ VI_DIGIT_VALUES = {
 UNIT_EQUIVALENT = {
     "calo": "kcal",
     "cal": "kcal",
+    "cals": "kcal",
+    "calorie": "kcal",
+    "calories": "kcal",
+    "kcals": "kcal",
     "ký": "kg",
     "ky": "kg",
     "gam": "g",
@@ -212,6 +217,21 @@ UNIT_EQUIVALENT = {
     "phan tram": "%",
 }
 ROLE_PATTERNS_ACCENTED: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "negated",
+        re.compile(
+            r"\b(?:chưa|không|chẳng|chả|ko|chua|khong)\s+(?:hề\s+)?"
+            r"(?:ăn|nạp|uống|ghi|lưu|đốt|tiêu hao|tập)|\b(?:haven't|have not|didn't|did not|not)"
+            r"\s+(?:eaten|eat|logged|burned|burnt|had)\b"
+        ),
+    ),
+    (
+        "burned",
+        re.compile(
+            r"\b(?:đã đốt|đốt được|đốt|tiêu hao|tiêu thụ khi tập|vận động hết|"
+            r"burned|burnt|burn)\b"
+        ),
+    ),
     ("remaining", re.compile(r"\b(?:còn lại|còn dư|còn thiếu|còn|thiếu|left|remaining|to go)\b")),
     (
         "target",
@@ -229,11 +249,23 @@ ROLE_PATTERNS_ACCENTED: tuple[tuple[str, re.Pattern[str]], ...] = (
         re.compile(
             r"\b(?:đã ăn|đã nạp|đã uống|đã ghi|đã lưu|đã cất|lưu bữa|cất bữa|"
             r"tổng đã ghi|tổng hôm nay|tổng bữa|nhật ký(?: hôm nay)?(?: đang)? có|"
-            r"consumed|eaten|logged)\b"
+            r"consumed|eaten|ate|logged)\b"
         ),
     ),
 )
 ROLE_PATTERNS_PLAIN: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "negated",
+        re.compile(
+            r"\b(?:chua|khong|chang|cha|ko|k)\s+(?:he\s+)?"
+            r"(?:an|nap|uong|ghi|luu|dot|tieu hao|tap)\b|\b(?:haven t|have not|didn t|did not|not)"
+            r"\s+(?:eaten|eat|logged|burned|burnt|had)\b"
+        ),
+    ),
+    (
+        "burned",
+        re.compile(r"\b(?:da dot|dot duoc|dot|tieu hao|van dong het|burned|burnt|burn)\b"),
+    ),
     ("remaining", re.compile(r"\b(?:con lai|con du|con thieu|con|thieu|left|remaining|to go)\b")),
     (
         "target",
@@ -251,7 +283,7 @@ ROLE_PATTERNS_PLAIN: tuple[tuple[str, re.Pattern[str]], ...] = (
         re.compile(
             r"\b(?:da an|da nap|da uong|da ghi|da luu|da cat|luu bua|cat bua|"
             r"tong da ghi|tong hom nay|tong bua|nhat ky(?: hom nay)?(?: dang)? co|"
-            r"consumed|eaten|logged)\b"
+            r"consumed|eaten|ate|logged)\b"
         ),
     ),
 )
@@ -1216,9 +1248,9 @@ def extract_measurements(text: str) -> list[MeasuredValue]:
 
 
 # nnkienn: đối chiếu vai trò của số đo trong câu trả lời với số đo từ nguồn đã tính
+# Lời không nêu vai trò ("Hôm nay 300 kcal nha") chỉ khớp số nguồn cũng không có vai trò, để câu
+# mơ hồ hoặc sai nghĩa không mượn được số đã tính cho vai trò khác.
 def _role_matches(reply_role: str | None, source_role: str | None) -> bool:
-    if reply_role is None:
-        return True
     if source_role == reply_role:
         return True
     return source_role == "reached" and reply_role in ("consumed", "target")
