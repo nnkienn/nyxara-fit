@@ -17,6 +17,7 @@ from app.application.coach import (
     coach_answer,
     daily_context_line,
     explicit_calls,
+    food_answer,
     fallback_reply,
     has_negation_chua,
     meal_blocked,
@@ -539,3 +540,16 @@ def test_suggest_replies_by_state_and_hour():
     en_tools = CoachTools(ACTOR, "hi", None, None, None, None, None, None, locale="en")
     en_replies = suggest_replies(en_tools, saved_meal)
     assert "Calories left today?" in en_replies and "Edit my last meal" in en_replies
+
+
+# nnkienn: tra món trong chat dùng embedder API theo đồng ý như Nhật ký, không tắt cứng
+@pytest.mark.anyio
+async def test_food_lookup_in_chat_does_not_disable_api_embedder():
+    meals = SimpleNamespace(
+        log_mentions=AsyncMock(return_value=SimpleNamespace(suggestions=[])),
+        find_foods=AsyncMock(return_value=[]),
+    )
+    tools = SimpleNamespace(actor=ACTOR, meals=meals, locale="vi")
+    answer = await food_answer(tools, "bún riêu bao nhiêu kcal")
+    assert answer.status == "insufficient"
+    assert meals.find_foods.await_args.kwargs.get("allow_backup", True) is True

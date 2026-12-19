@@ -3172,9 +3172,8 @@ async def food_answer(tools: CoachTools, message: str) -> CoachAnswer:
         return CoachAnswer(
             "answered", format_single_food(item.food.name, item, spoken, tools.locale)
         )
-    foods = await tools.meals.find_foods(
-        tools.actor, match.name if match else query, 3, 0, allow_backup=False
-    )
+    # nnkienn: dùng cùng đường tìm món với Nhật ký: embedder API chỉ chạy khi hồ sơ đã đồng ý
+    foods = await tools.meals.find_foods(tools.actor, match.name if match else query, 3, 0)
     if not foods:
         return CoachAnswer(
             "insufficient",
