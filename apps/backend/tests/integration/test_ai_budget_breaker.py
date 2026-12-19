@@ -288,3 +288,46 @@ async def test_daily_usd_budget_circuit_breaker_concurrent_and_reset(
     assert tracker["total"] == before_fallback + 1
     assert int(await redis.get(f"fit:llm-backup:{day2_local}") or 0) == 1
     assert int(await redis.get(f"fit:llm-budget:{day2_local}") or 0) > 0
+
+
+# nnkienn: gom cả 20 lượt (ảnh, retry 500, chữ nhiều dấu) vào một đợt, không xếp trước nhánh retry:
+# không vượt trần USD và mọi lượt chỉ kết thúc bằng kết quả, hết hạn mức hoặc rơi về luồng không AI
+@pytest.mark.anyio
+async def test_daily_usd_budget_single_burst_never_exceeds_cap(budget_env, auth_case):
+    client, _, _ = auth_case
+    state = client._transport.app.state
+    redis = state.auth_limiter.redis
+    chat_model = state.llm_backup
+    vision_model = state.llm_backup_vision
+    jpeg = _jpeg_bytes()
+    budget_usd = budget_env["budget_usd"]
+    budget_nano = int(budget_usd * NANO_USD)
+    day1_local = budget_env["day1_local"]
+    tracker = budget_env["tracker"]
+
+    # nnkienn: mỗi lượt chỉ được kết thúc bằng kết quả hoặc LLMQuotaExceeded/LLMUnavailable
+    async def call(kind: str) -> str:
+        try:
+            if kind == "vision":
+                await vision_model.complete_json("Đọc ảnh", "Quan sát", image=jpeg)
+            elif kind == "retry":
+                try:
+                    await chat_model.complete_json("Hệ thống", "trigger-retry")
+                except LLMUnavailable:
+                    await chat_model.complete_json("Hệ thống", "sau-retry")
+            elif kind == "dense":
+                await chat_model.complete_json("Hệ thống", "phở bò " * 200)
+            else:
+                await chat_model.complete_json("Hệ thống", "Hỏi bình thường")
+            return "ok"
+        except LLMQuotaExceeded:
+            return "quota"
+        except LLMUnavailable:
+            return "unavailable"
+
+    kinds = ["retry"] * 2 + ["vision"] * 2 + ["dense"] + ["normal"] * 15
+    results = await asyncio.gather(*(call(kind) for kind in kinds))
+    assert len(results) == 20 and "ok" in results
+    assert tracker["billed_usd"] <= budget_usd
+    spent_nano = int(await redis.get(f"fit:llm-budget:{day1_local}") or 0)
+    assert 0 < spent_nano <= budget_nano
