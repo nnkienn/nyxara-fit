@@ -20,7 +20,7 @@ router = APIRouter(prefix="/admin", tags=["Quản trị"])
 # nnkienn: cho phép admin đã xác thực hai bước xem thống kê AI tổng hợp
 @router.get("/ai-metrics", include_in_schema=False)
 async def ai_metrics(actor: CurrentActor, request: Request) -> Response:
-    authorize(actor, "admin", actor.profile_id)
+    authorize(actor, "admin_content", actor.profile_id)
     async with request.app.state.session_factory() as db:
         content = await prometheus_text(db)
     return Response(
@@ -33,7 +33,7 @@ async def ai_metrics(actor: CurrentActor, request: Request) -> Response:
 # nnkienn: báo cáo chi phí AI bảy ngày chỉ dành cho quản trị đã qua hai bước
 @router.get("/ai-usage", operation_id="getAIUsage")
 async def ai_usage(actor: CurrentActor, request: Request, response: Response) -> list[AIMetric]:
-    authorize(actor, "admin", actor.profile_id)
+    authorize(actor, "admin_content", actor.profile_id)
     response.headers["Cache-Control"] = "no-store"
     async with request.app.state.session_factory() as db:
         return await dashboard(db, request.app.state.settings)

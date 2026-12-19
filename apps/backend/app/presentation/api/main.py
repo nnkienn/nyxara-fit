@@ -62,6 +62,7 @@ from app.infrastructure.adapters.meals.open_food_facts import OpenFoodFacts
 from app.infrastructure.database import create_database_engine
 from app.presentation.api.auth_dependencies import CurrentActor, enforce_csrf
 from app.presentation.api.routes.admin import router as admin_router
+from app.presentation.api.routes.admin_privacy import router as admin_privacy_router
 from app.presentation.api.routes.ai_preferences import router as ai_preferences_router
 from app.presentation.api.routes.auth import router as auth_router
 from app.presentation.api.routes.billing import router as billing_router
@@ -313,6 +314,7 @@ def create_app() -> FastAPI:
     api.include_router(meals_router, dependencies=measured)
     api.include_router(tracking_router, dependencies=measured)
     api.include_router(admin_router)
+    api.include_router(admin_privacy_router)
     mimetypes.add_type("image/webp", ".webp")
     api.mount(
         "/exercise-images",

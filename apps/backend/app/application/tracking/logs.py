@@ -111,9 +111,9 @@ class TrackingService:
             day = now.astimezone(ZoneInfo(profile.timezone)).date()
             await self.store.record_event(profile_id, kind, day, now)
 
-    # nnkienn: kiểm quyền quản trị và xác thực hai bước trước khi tổng hợp
+    # nnkienn: kiểm quyền quản trị nội dung và xác thực hai bước trước khi tổng hợp
     async def product_metrics(self, actor: Actor) -> ProductMetrics:
-        authorize(actor, "admin", actor.profile_id)
+        authorize(actor, "admin_content", actor.profile_id)
         async with self.health.transaction():
             return await self.store.product_metrics(datetime.now(UTC))
 

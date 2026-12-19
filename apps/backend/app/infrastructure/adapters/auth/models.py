@@ -42,7 +42,9 @@ users = Table(
     Column("invite_code", Uuid, nullable=False, unique=True,
            server_default=text("gen_random_uuid()")),
     Column("rewarded_invites", Integer, nullable=False, server_default="0"),
-    CheckConstraint("role IN ('user', 'admin')", name="ck_users_role"),
+    CheckConstraint(
+        "role IN ('user', 'admin', 'content_admin', 'privacy_admin')", name="ck_users_role"
+    ),
 )
 
 referrals = Table(

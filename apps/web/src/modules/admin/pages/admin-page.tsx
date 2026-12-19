@@ -9,14 +9,15 @@ import { browserApi, errorText } from "@/client/api";
 import { Loading, Notice, Shell } from "@/components/layout/shell";
 
 type Video = components["schemas"]["VideoReview"];
+type AdminSection = components["schemas"]["SessionEntry"]["admin_sections"][number];
 
-// nnkienn: quản trị danh mục video dùng video.status và lọc q trực tiếp trên backend
+// nnkienn: quản trị nội dung theo admin_sections từ backend, liên kết sang /admin/privacy khi có quyền
 export default function AdminPage() {
   const { requestConfirmation, confirmation } = useConfirmation();
   const { t } = useFitCopy();
   const copy = t.admin;
   const router = useRouter();
-  const [authorized, setAuthorized] = useState(false);
+  const [sections, setSections] = useState<AdminSection[] | null>(null);
   const [usage, setUsage] = useState<components["schemas"]["AIMetric"][]>();
   const [metrics, setMetrics] = useState<components["schemas"]["ProductMetrics"]>();
   const [videos, setVideos] = useState<Video[]>();
@@ -25,8 +26,10 @@ export default function AdminPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const hasContent = Boolean(sections?.includes("content"));
+  const hasPrivacy = Boolean(sections?.includes("privacy"));
 
-  // nnkienn: kiểm trạng thái phiên trước khi tải nội dung quản trị
+  // nnkienn: kiểm khu quản trị được phép từ /auth/session trước khi tải dữ liệu nội dung
   async function load() {
     setBusy(true);
     setError("");
@@ -36,15 +39,18 @@ export default function AdminPage() {
         router.replace(entry.destination);
         return;
       }
-      if (entry.destination !== "/admin") {
+      if (!entry.admin_sections.length) {
+        setSections([]);
         setError(copy.forbidden);
         return;
       }
-      setAuthorized(true);
-      const q = query.trim() || undefined;
-      setVideos(apiData(await browserApi.GET("/admin/videos", { params: { query: { q } } })));
-      setMetrics(apiData(await browserApi.GET("/admin/metrics")));
-      setUsage(apiData(await browserApi.GET("/admin/ai-usage")));
+      setSections(entry.admin_sections);
+      if (entry.admin_sections.includes("content")) {
+        const q = query.trim() || undefined;
+        setVideos(apiData(await browserApi.GET("/admin/videos", { params: { query: { q } } })));
+        setMetrics(apiData(await browserApi.GET("/admin/metrics")));
+        setUsage(apiData(await browserApi.GET("/admin/ai-usage")));
+      }
     } catch (failure) {
       if (failure instanceof FitApiError && failure.status === 401) router.replace("/login");
       else setError(errorText(failure, t.error));
@@ -57,7 +63,7 @@ export default function AdminPage() {
 
   // nnkienn: gửi từ khóa lọc danh mục video về backend thay vì lọc trên client
   useEffect(() => {
-    if (!authorized) return;
+    if (!hasContent) return;
     const controller = new AbortController();
     const { signal } = controller;
     const q = query.trim() || undefined;
@@ -67,7 +73,7 @@ export default function AdminPage() {
         if (!signal.aborted) setError(errorText(failure, t.error));
       });
     return () => controller.abort();
-  }, [authorized, query, t.error]);
+  }, [hasContent, query, t.error]);
 
   // nnkienn: yêu cầu lưu duyệt hoặc gỡ duyệt trên máy chủ
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -109,7 +115,8 @@ export default function AdminPage() {
     }
   }
 
-  return <Shell actions={videos && <>
+  return <Shell actions={sections && sections.length > 0 && <>
+    {hasPrivacy && <Link className="secondary" href="/admin/privacy">{copy.openPrivacy}</Link>}
     <Link className="secondary" href="/account/security">{t.security.title}</Link>
     <button className="secondary" disabled={busy} onClick={logout}>{t.logout}</button>
   </>}>
@@ -117,11 +124,17 @@ export default function AdminPage() {
       <header className="flow admin-intro"><h1>{copy.title}</h1><p>{copy.intro}</p></header>
       {error && <Notice status="alert">{error}</Notice>}
       {notice && <Notice>{notice}</Notice>}
-      {!videos && (error ? <button className="secondary" onClick={load}>{t.retry}</button> : <Loading />)}
-      {usage && <AIUsage data={usage} />}
-      {metrics && <MetricsTable data={metrics} />}
-      {videos && !usage && error && <button className="secondary" onClick={load}>{t.retry}</button>}
-      {videos && <div className="admin-grid">
+      {sections === null && !error && <Loading />}
+      {!hasContent && !hasPrivacy && error && <button className="secondary" onClick={load}>{t.retry}</button>}
+      {hasPrivacy && !hasContent && <section className="panel flow">
+        <p>{copy.privacyOnlyHint}</p>
+        <Link className="button" href="/admin/privacy">{copy.openPrivacy}</Link>
+      </section>}
+      {hasContent && !videos && (error ? <button className="secondary" onClick={load}>{t.retry}</button> : <Loading />)}
+      {hasContent && usage && <AIUsage data={usage} />}
+      {hasContent && metrics && <MetricsTable data={metrics} />}
+      {hasContent && videos && !usage && error && <button className="secondary" onClick={load}>{t.retry}</button>}
+      {hasContent && videos && <div className="admin-grid">
         <section className="panel flow">
           <h2>{copy.all}</h2>
           <label className="flow">{copy.search}<input className="admin-search" type="search" value={query}

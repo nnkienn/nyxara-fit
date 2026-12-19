@@ -3,7 +3,15 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-Role = Literal["user", "admin"]
+Role = Literal["user", "admin", "content_admin", "privacy_admin"]
+AdminRole = Literal["admin", "content_admin", "privacy_admin"]
+AdminSection = Literal["content", "privacy"]
+WebDestination = Literal["/app", "/admin", "/admin/privacy", "/account/security"]
+
+
+# nnkienn: mọi vai trò quản trị khác user đều bắt buộc xác thực hai bước
+def is_staff(role: Role) -> bool:
+    return role != "user"
 ChallengePurpose = Literal["verify_email", "reset_password", "mfa_login", "change_email"]
 AuthEventKind = Literal[
     "registered",

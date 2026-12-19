@@ -2,10 +2,9 @@ import hashlib
 import secrets
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from typing import Literal
 from uuid import UUID, uuid4
 
-from app.application.auth.authorization import authorize
+from app.application.auth.authorization import admin_sections_for, authorize
 from app.application.billing import record_invite, reward_invite
 from app.application.health.profile import HEALTH_CONSENT_VERSION
 from app.domain.auth.accounts import (
@@ -27,6 +26,8 @@ from app.domain.auth.accounts import (
     TotpFactor,
     TotpStatus,
     UIMode,
+    WebDestination,
+    is_staff,
 )
 from app.domain.auth.oauth import (
     AppleNotification,
@@ -428,7 +429,7 @@ class AuthService:
         if (
             session.created_at is None
             or datetime.now(UTC) - session.created_at > MFA_LIFETIME
-            or (actor.role == "admin" and not session.mfa_verified)
+            or (is_staff(actor.role) and not session.mfa_verified)
         ):
             raise Forbidden("Hãy đăng nhập lại rồi thực hiện thao tác trong vòng 5 phút.")
         return session
@@ -544,7 +545,7 @@ class AuthService:
             self.tokens.issue(account, session.id, now),
             raw_refresh,
             session.expires_at,
-            mfa_enrollment_required=account.role == "admin" and not session.mfa_verified,
+            mfa_enrollment_required=is_staff(account.role) and not session.mfa_verified,
             managed_profile=account.email is None,
         )
 
@@ -926,7 +927,7 @@ class AuthService:
             return TotpStatus(
                 factor is not None and factor.last_step is not None,
                 self.totp.available and actor.email_verified,
-                actor.role == "admin",
+                is_staff(actor.role),
             )
 
     # nnkienn: xác thực mật khẩu trước khi cấp khóa TOTP và ràng buộc với phiên đang dùng
@@ -995,7 +996,7 @@ class AuthService:
             session = await self._active_session(actor.user_id, actor.session_id)
             if account is None or not await self.passwords.matches(password, account.password_hash):
                 raise InvalidAuthInput("Mật khẩu hiện tại không đúng.")
-            if account.role == "admin":
+            if is_staff(account.role):
                 raise Forbidden("Quản trị viên cần duy trì xác thực hai bước.")
             factor = await self.store.totp_factor(account.id)
             now = datetime.now(UTC)
@@ -1097,12 +1098,17 @@ class AuthService:
                 "Mật khẩu tài khoản của bạn vừa thay đổi.",
             )
 
-    # nnkienn: xác định điểm đến web bằng quyền và trạng thái phiên ở máy chủ
-    def web_destination(self, actor: Actor) -> Literal["/app", "/admin", "/account/security"]:
+    # nnkienn: xác định điểm đến web theo vai trò và trạng thái xác thực hai bước
+    def web_destination(self, actor: Actor) -> WebDestination:
         authorize(actor, "session", actor.profile_id)
-        if actor.role == "admin":
-            return "/admin" if actor.mfa_verified else "/account/security"
-        return "/app"
+        if not is_staff(actor.role):
+            return "/app"
+        if not actor.mfa_verified:
+            return "/account/security"
+        sections = admin_sections_for(actor)
+        if "content" in sections:
+            return "/admin"
+        return "/admin/privacy"
 
     # nnkienn: đọc hồ sơ trong phạm vi đã cấp quyền
     async def get_profile(self, actor: Actor, profile_id: UUID) -> Profile:

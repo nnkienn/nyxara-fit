@@ -29,13 +29,15 @@ async def test_admin_video_review(auth_case):
     login = await client.post("/auth/login", headers=MOBILE, json=body)
     assert login.status_code == 200
     headers = {**MOBILE, "Authorization": "Bearer " + login.json()["access_token"]}
-    assert (await client.get("/auth/session", headers=headers)).json() == {"destination": "/app"}
+    assert (await client.get("/auth/session", headers=headers)).json() == {
+        "destination": "/app", "admin_sections": []
+    }
     assert (await client.get("/admin/videos", headers=headers)).status_code == 403
     assert (await client.get("/admin/ai-metrics", headers=headers)).status_code == 403
 
     await connection.execute(update(users).where(users.c.email == email).values(role="admin"))
     assert (await client.get("/auth/session", headers=headers)).json() == {
-        "destination": "/account/security"
+        "destination": "/account/security", "admin_sections": []
     }
     assert (await client.get("/admin/videos", headers=headers)).status_code == 403
     assert (await client.get("/admin/ai-metrics", headers=headers)).status_code == 403
@@ -45,7 +47,9 @@ async def test_admin_video_review(auth_case):
         "code": pyotp.TOTP(setup.json()["secret"]).now()
     })
     assert enabled.status_code == 200
-    assert (await client.get("/auth/session", headers=headers)).json() == {"destination": "/admin"}
+    assert (await client.get("/auth/session", headers=headers)).json() == {
+        "destination": "/admin", "admin_sections": ["content", "privacy"]
+    }
     metrics = await client.get("/admin/ai-metrics", headers=headers)
     assert metrics.status_code == 200
     assert "# TYPE fit_ai_requests_total counter" in metrics.text

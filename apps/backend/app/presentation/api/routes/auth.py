@@ -1,7 +1,7 @@
 import secrets
 from dataclasses import replace
 from datetime import UTC, datetime
-from typing import Annotated, Literal
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Request, Response
@@ -14,7 +14,9 @@ from app.application.auth.accounts import (
     INVALID_SESSION,
     REGISTER_MESSAGE,
 )
+from app.application.auth.authorization import admin_sections_for
 from app.domain.auth.accounts import (
+    AdminSection,
     AuthEvent,
     ManagedInvitation,
     ManagedProfile,
@@ -22,6 +24,7 @@ from app.domain.auth.accounts import (
     SessionDetails,
     TokenPair,
     TotpStatus,
+    WebDestination,
 )
 from app.domain.auth.oauth import SignInMethods
 from app.domain.errors import Unauthenticated
@@ -137,9 +140,10 @@ class MessageResponse(BaseModel):
     message: str
 
 
-# nnkienn: trả lối vào phù hợp với quyền phiên web
+# nnkienn: trả lối vào và danh sách khu quản trị được phép từ backend
 class SessionEntry(BaseModel):
-    destination: Literal["/app", "/admin", "/account/security"]
+    destination: WebDestination
+    admin_sections: list[AdminSection]
 
 
 # nnkienn: gắn bước nhập mã với lần đăng ký mà không lộ trạng thái email
@@ -213,11 +217,14 @@ def session_response(request: Request, response: Response, pair: TokenPair) -> S
     )
 
 
-# nnkienn: đọc lối vào từ phiên hiện hành, kể cả khi admin đang thiết lập 2FA
+# nnkienn: đọc lối vào và khu quản trị được phép từ phiên hiện hành
 @router.get("/session")
 def current_session(response: Response, service: Auth, actor: CurrentActor) -> SessionEntry:
     response.headers["Cache-Control"] = "no-store"
-    return SessionEntry(destination=service.web_destination(actor))
+    return SessionEntry(
+        destination=service.web_destination(actor),
+        admin_sections=admin_sections_for(actor),
+    )
 
 
 # nnkienn: tạo phiên từ thông tin đăng nhập đã xác thực

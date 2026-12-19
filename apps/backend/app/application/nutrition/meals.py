@@ -101,6 +101,7 @@ from app.domain.nutrition.meals import (
 from app.domain.ports.health import HealthStore
 from app.domain.ports.llm import LLMClient, LLMUnavailable, VisionClient
 from app.domain.ports.meals import FoodCatalog, MealStore, PhotoCorrection, PhotoReviewStore
+from app.domain.ports.privacy import AdminAuditWriter
 from app.domain.ports.tracking import TrackingStore
 from app.domain.text import terms
 
@@ -746,7 +747,7 @@ class MealService:
         search: FoodSearch, limit_search: Callable[[str], Awaitable[None]],
         *, dishes: dict[str, Dish], tracking: TrackingStore, exercise_met: dict[str, float],
         dish_catalog: DishCatalogExport, estimator: DishEstimator, photos: MealPhotoStore,
-        search_backup: AIBackup | None = None,
+        search_backup: AIBackup | None = None, audit: AdminAuditWriter | None = None,
     ) -> None:
         self.meals = meals
         self.health = health
@@ -762,6 +763,7 @@ class MealService:
         self.dish_catalog = dish_catalog
         self.estimator = estimator
         self.photos = photos
+        self.audit = audit
 
     # nnkienn: tra sản phẩm trước khi người dùng xác nhận khẩu phần
     async def product(self, actor: Actor, barcode: str, *, upc_e: bool = False) -> FoodLabel:
@@ -980,26 +982,38 @@ class MealService:
 
     # nnkienn: loại cả tên và biệt danh trong kho hiện tại, kể cả món vừa được duyệt
     async def missing_dishes(self, actor: Actor, limit: int) -> tuple[MissingDish, ...]:
-        authorize(actor, "admin", actor.profile_id)
+        authorize(actor, "admin_content", actor.profile_id)
         known = {name for names in self.search.normalized.values() for name in names}
         async with self.meals.transaction():
             return await self.meals.missing_dishes(known, datetime.now(UTC), limit)
 
-    # nnkienn: kiểm quyền quản trị trước khi đọc món chờ duyệt
+    # nnkienn: kiểm quyền quản trị nội dung trước khi đọc món chờ duyệt
     async def dish_candidates(self, actor: Actor) -> tuple[DishCandidate, ...]:
-        authorize(actor, "admin", actor.profile_id)
+        authorize(actor, "admin_content", actor.profile_id)
         async with self.meals.transaction():
             return await self.estimator.store.candidates()
 
-    # nnkienn: chỉ quản trị viên được công bố hoặc từ chối công thức
+    # nnkienn: chỉ quản trị nội dung được duyệt công thức và ghi nhật ký trong cùng transaction
     async def review_dish(self, actor: Actor, key: UUID, approved: bool) -> DishCandidate:
-        authorize(actor, "admin", actor.profile_id)
+        authorize(actor, "admin_content", actor.profile_id)
+        assert actor.role != "user"
+        if self.audit is None:
+            raise RuntimeError("Thiếu nhật ký thao tác admin cho duyệt món.")
         async with self.meals.transaction():
-            return await self.estimator.store.review(key, approved)
+            candidate = await self.estimator.store.review(key, approved)
+            await self.audit.record_audit(
+                actor.user_id,
+                actor.role,
+                "review_dish",
+                "dish_candidate",
+                str(key),
+                datetime.now(UTC),
+            )
+            return candidate
 
-    # nnkienn: chỉ trả số gộp bảy ngày sau kiểm quyền quản trị
+    # nnkienn: chỉ trả số gộp bảy ngày sau kiểm quyền quản trị nội dung
     async def photo_quality(self, actor: Actor) -> PhotoQuality:
-        authorize(actor, "admin", actor.profile_id)
+        authorize(actor, "admin_content", actor.profile_id)
         async with self.meals.transaction():
             return await self.estimator.store.photo_quality(datetime.now(UTC))
 

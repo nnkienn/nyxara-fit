@@ -22,14 +22,15 @@ export function SettingsLayout({ section, children, title, description, onBack, 
 }) {
   const { t, easy } = useFitCopy();
   const detail = section === "detail" || section === "withdraw";
-  const showBack = destination !== "/account/security" && (section !== "overview" || destination === "/admin");
-  const back = destination === "/admin" ? "/admin" : section === "withdraw" ? "/account?edit=data" : "/account";
+  const isAdmin = destination === "/admin" || destination === "/admin/privacy";
+  const showBack = destination !== "/account/security" && (section !== "overview" || isAdmin);
+  const back = isAdmin ? destination : section === "withdraw" ? "/account?edit=data" : "/account";
   return <div className="fit-settings">
     <div className="fit-settings-main">
       <div className="fit-settings-top">
         {showBack && <Link className="fit-settings-back" href={back} onNavigate={onBack} replace={detail}>
           <NavIcon name="back" />
-          <span>{destination === "/admin" ? t.admin.title : section === "withdraw" ? t.myData.title : easy.settings}</span>
+          <span>{destination === "/admin/privacy" ? t.admin.privacy.title : destination === "/admin" ? t.admin.title : section === "withdraw" ? t.myData.title : easy.settings}</span>
         </Link>}
         {title && <header className="fit-settings-heading">
           <h1 tabIndex={-1}>{title}</h1>

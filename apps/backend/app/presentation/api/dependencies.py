@@ -10,6 +10,7 @@ from app.application.health.user_memory import UserMemoryService
 from app.application.nutrition.estimates import DishEstimator
 from app.application.nutrition.food_search import FoodSearch
 from app.application.nutrition.meals import CatalogFood, FoodPortion, MealService
+from app.application.privacy import PrivacyAdminService
 from app.application.push import PushService
 from app.application.tracking.logs import TrackingService
 from app.application.training.exercise_guidance import ExerciseGuidanceService
@@ -22,6 +23,7 @@ from app.infrastructure.adapters.health.store import SQLHealthStore
 from app.infrastructure.adapters.meals.catalog import approved_dishes, export_catalog
 from app.infrastructure.adapters.meals.estimates import SQLEstimateStore
 from app.infrastructure.adapters.meals.store import SQLMealStore
+from app.infrastructure.adapters.privacy.store import SQLPrivacyAdminStore
 from app.infrastructure.adapters.push.push import public_push_key
 from app.infrastructure.adapters.push.push_store import SQLPushStore
 from app.infrastructure.adapters.tracking.store import SQLTrackingStore
@@ -86,12 +88,22 @@ def exercise_guidance_service(
 ExerciseGuidance = Annotated[ExerciseGuidanceService, Depends(exercise_guidance_service)]
 
 
-# nnkienn: nối kho danh mục vào luồng duyệt video
-def video_review_service(store: HealthStorage) -> VideoReviewService:
-    return VideoReviewService(store)
+# nnkienn: nối kho danh mục và nhật ký admin chung một kết nối Postgres cho duyệt video
+async def video_review_service(request: Request) -> AsyncIterator[VideoReviewService]:
+    async with request.app.state.session_factory() as session:
+        yield VideoReviewService(SQLHealthStore(session), SQLPrivacyAdminStore(session))
 
 
 VideoReviews = Annotated[VideoReviewService, Depends(video_review_service)]
+
+
+# nnkienn: nối kho hàng chờ yêu cầu quyền riêng tư và nhật ký admin
+async def privacy_admin_service(request: Request) -> AsyncIterator[PrivacyAdminService]:
+    async with request.app.state.session_factory() as session:
+        yield PrivacyAdminService(SQLPrivacyAdminStore(session))
+
+
+PrivacyAdmin = Annotated[PrivacyAdminService, Depends(privacy_admin_service)]
 
 
 # nnkienn: tạo service và dùng một kết nối cho quyền hồ sơ cùng nhật ký
@@ -129,6 +141,7 @@ async def meal_service(request: Request, backup: BackupAI) -> AsyncIterator[Meal
             dish_catalog=export, photos=state.photo_cache, search_backup=backup,
             estimator=DishEstimator(SQLEstimateStore(session), search,
                                     state.settings.food_embedding_model),
+            audit=SQLPrivacyAdminStore(session),
         )
 
 
