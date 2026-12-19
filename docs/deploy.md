@@ -42,7 +42,8 @@ Sửa trong `.env.production`:
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | theo Resend hoặc Brevo, xem `.env.example` |
 | `LLM_BACKUP_BASE_URL`, `LLM_BACKUP_MODEL`, `LLM_BACKUP_PROVIDER`, `LLM_BACKUP_API_KEY`, `LLM_BACKUP_DAILY_LIMIT` | nhà cung cấp AI đã chọn |
 | `TUNNEL_TOKEN` | token tunnel ở bước 1 |
-| `FIT_CONTACT_EMAIL` | email liên hệ công khai của bên kiểm soát dữ liệu trên trang `/privacy` và `/terms` (bắt buộc khi phát hành) |
+| `FIT_CONTROLLER_NAME` | tên cá nhân/tổ chức là bên kiểm soát dữ liệu trên màn đồng ý và trang `/privacy`, `/terms` (bắt buộc ở production) |
+| `FIT_CONTACT_EMAIL` | email liên hệ công khai của bên kiểm soát dữ liệu trên màn đồng ý và trang `/privacy`, `/terms` (bắt buộc ở production) |
 | `PUSH_VAPID_PRIVATE_KEY`, `PUSH_VAPID_SUBJECT` | khi bật nhắc tập trên web |
 | `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET` | khi bật đăng nhập Google |
 | `AUTH_APPLE_SERVICE_ID`, `AUTH_APPLE_APP_ID`, `AUTH_APPLE_TEAM_ID`, `AUTH_APPLE_KEY_ID`, `AUTH_APPLE_PRIVATE_KEY`, `AUTH_APPLE_TOKEN_KEY` | khi bật Sign in with Apple trên web, Android và iOS |
@@ -59,11 +60,24 @@ make prod-logs
 ```
 
 Với Podman thêm `COMPOSE='podman compose'` (hoặc `COMPOSE=podman-compose`). Cập nhật bản mới: `git pull` rồi `make prod-up`.
-Cấp quyền quản trị cho tài khoản đã xác minh email:
+Cấp hoặc hạ vai trò quản trị cho tài khoản đã xác minh email (mọi lần đổi vai trò đều tự thu hồi phiên hiện tại; mọi vai trò quản trị đều bắt buộc bật 2FA):
 
 ```sh
+# Quản trị toàn quyền (mặc định --role admin)
 docker compose --env-file .env.production -f compose.yml -f compose.prod.yml run --rm --no-deps api \
-  python -m app.presentation.cli.promote_admin <email>
+  python -m app.presentation.cli.promote_admin <email> --role admin
+
+# Quản trị nội dung (duyệt video, món ăn, xem chỉ số & chi phí AI gộp)
+docker compose --env-file .env.production -f compose.yml -f compose.prod.yml run --rm --no-deps api \
+  python -m app.presentation.cli.promote_admin <email> --role content_admin
+
+# Quản trị quyền riêng tư (hàng chờ /admin/privacy, tra bằng chứng đồng ý, xem nhật ký admin)
+docker compose --env-file .env.production -f compose.yml -f compose.prod.yml run --rm --no-deps api \
+  python -m app.presentation.cli.promote_admin <email> --role privacy_admin
+
+# Hạ về người dùng thường và thu hồi mọi phiên
+docker compose --env-file .env.production -f compose.yml -f compose.prod.yml run --rm --no-deps api \
+  python -m app.presentation.cli.promote_admin <email> --demote
 ```
 
 ## 4. Sao lưu
@@ -101,6 +115,6 @@ docker compose --env-file .env.production -f compose.yml -f compose.prod.yml exe
    - Khai báo Privacy Policy `https://<tên miền>/privacy`, Terms `https://<tên miền>/terms`, **Data Deletion Callback URL** `https://<tên miền>/api/auth/oauth/facebook/data-deletion` và **Deauthorize Callback URL** `https://<tên miền>/api/auth/oauth/facebook/deauthorize`.
    - Bật **App Secret Proof** trong Settings → Advanced. App mobile dùng trình duyệt hệ thống (`ASWebAuthenticationSession` / Chrome Custom Tabs) nên không nhúng Facebook Native SDK và không phát sinh tracking ATT trên iOS.
 4. **Khai báo Store & pháp lý Việt Nam**:
-   - Đặt `FIT_CONTACT_EMAIL` trong `.env.production`.
+   - Đặt đủ `FIT_CONTROLLER_NAME` và `FIT_CONTACT_EMAIL` trong `.env.production` (API từ chối khởi động ngoài localhost nếu thiếu).
    - Google Play Data safety: điền URL xóa tài khoản `https://<tên miền>/delete-account`.
-   - Luật BVDLCN 91/2025/QH15 & NĐ 356/2025/NĐ-CP: lập hồ sơ đánh giá tác động xử lý dữ liệu nhạy cảm (DPIA) và chuyển dữ liệu ra nước ngoài (TIA) gửi Cục A05 (Bộ Công an) trong vòng 60 ngày kể từ khi vận hành chính thức.
+   - Luật BVDLCN 91/2025/QH15 & NĐ 356/2025/NĐ-CP: lập hồ sơ đánh giá tác động xử lý dữ liệu cá nhân (DPIA, Điều 21 Luật 91) trong vòng **60 ngày kể từ ngày đầu tiên xử lý dữ liệu cá nhân** và hồ sơ đánh giá tác động chuyển dữ liệu xuyên biên giới (TIA, Điều 20 Luật 91) trong vòng **60 ngày kể từ ngày đầu tiên chuyển dữ liệu xuyên biên giới** gửi Cục A05 (Bộ Công an). Ngày mở beta có dữ liệu thật của người dùng là **ngày 0**. Xem chi tiết ở `docs/product/06-tuan-thu-du-lieu.md` và `docs/ops/luong-du-lieu.md`.

@@ -620,9 +620,14 @@ thì **không tự gộp**, mà phải đăng nhập bằng cách cũ rồi bấ
 
 ### 11.4 Phân quyền và nhật ký
 
-- Vai trò: `user`, `admin`. Quan hệ gia đình: `manager` của một hộ có quyền đọc tóm tắt và quản lý hồ sơ được quản lý trong hộ,
-  **không** đọc được nội dung chat.
-- Một hàm duy nhất `authorize(actor, action, profile_id)` ở `application`, mọi use case đều gọi. Không kiểm tra quyền rải rác trong router.
+- Vai trò:
+  - `user`: người dùng thông thường.
+  - `admin` (chủ dự án): toàn quyền quản trị (`admin_content` và `admin_privacy`).
+  - `content_admin`: duyệt video, duyệt món ăn, xem chỉ số sản phẩm và chi phí AI dạng gộp (`admin_content`); **không** truy cập `/admin/privacy`.
+  - `privacy_admin`: xử lý hàng chờ yêu cầu quyền riêng tư, tra bằng chứng đồng ý và xem nhật ký thao tác admin (`admin_privacy`); **không** truy cập duyệt nội dung và **không** xem dữ liệu sức khoẻ/bữa ăn/chat/ảnh.
+  - Mọi vai trò quản trị khác `user` đều **bắt buộc 2FA** và không được tự tắt 2FA.
+  - Quan hệ gia đình: `manager` của một hộ có quyền đọc tóm tắt và quản lý hồ sơ được quản lý trong hộ, **không** đọc được nội dung chat.
+- Một hàm duy nhất `authorize(actor, action, profile_id)` ở `application` (cùng bảng quyền tập trung trong `authorization.py`), mọi use case đều gọi. Không kiểm tra quyền rải rác trong router. `GET /auth/session` trả sẵn `destination` và `admin_sections` để frontend không tự suy từ `role`.
 - Tài khoản có email chưa xác minh nhận 403 khi ghi hồ sơ sức khỏe, sàng lọc, cân nặng, bữa
   ăn, nước uống hoặc buổi tập (`write_workout`). Hồ sơ được quản lý không có email nên không bị chặn.
 - Chính chủ hồ sơ được quản lý tự đồng ý trên máy mình sau khi đăng nhập bằng QR hoặc mã 6 số.
@@ -630,6 +635,7 @@ thì **không tự gộp**, mà phải đăng nhập bằng cách cũ rồi bấ
   lộ trình sau khi chính chủ đã đồng ý. Chỉ chính chủ được tải dữ liệu và rút lại đồng ý. Bữa ăn, nước uống, cân nặng và buổi tập chỉ do chính người tập ghi bằng phiên của mình.
 - Nhật ký sự kiện bảo mật (`auth_events`): đăng ký, đăng nhập thành công/thất bại, đổi mật khẩu, đổi email, bật/tắt 2FA, thu hồi
   phiên, phát hiện dùng lại refresh token. Chỉ lưu id, loại sự kiện, IP rút gọn, thiết bị; không lưu mật khẩu hay mã.
+- Nhật ký thao tác quản trị (`admin_audit_events`, chỉ ghi thêm, không khoá ngoại): ghi trong cùng transaction với mọi thao tác ghi của admin (duyệt video, duyệt món, tạo/cập nhật yêu cầu quyền riêng tư) và mọi lần tra bằng chứng đồng ý ở `/admin/privacy`. Không lưu nội dung sức khoẻ, email người dùng hay ghi chú tự do.
 - Email báo người dùng khi: đăng nhập từ máy mới, đổi mật khẩu, đổi email, tắt 2FA.
 
 ### 11.5 Test bắt buộc
