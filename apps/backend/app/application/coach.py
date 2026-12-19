@@ -83,6 +83,8 @@ CoachTool = Literal[
     "recent_weight",
 ]
 CoachStatus = Literal["answered", "review", "urgent", "insufficient", "unavailable"]
+# Công cụ ghi vào Nhật ký; lời dặn "đừng ghi" chặn cả nhóm này.
+WRITE_TOOLS: tuple[CoachTool, ...] = ("meal", "water", "weight", "activity")
 MAX_COACH_TOOLS = 4
 STATUS_PRIORITY: tuple[CoachStatus, ...] = (
     "urgent",
@@ -263,8 +265,14 @@ UNACCENTED_CHUA_NEGATION = re.compile(
     r"toi nay|sang gio|nay gio|tu sang|van|con|cung|lai|hinh nhu|chac|dang|ma|nhung|nen|"
     r"vi|ko|k|khong|hk)\s+)"
     r"chua(?:\s+(?:(?:co|kip|tung|he|muon|biet|the|duoc|dc|dk|thay|dam|nen|phai|xong)\s+)*"
-    r"(?:an|uong|xoi|xu|mam|chen|dung|ghi|log|lam|them|nap|tap|can|mua|nau|goi|gi|j)\b"
+    r"(?:an|uong|xoi|xu|mam|chen|dung|ghi|log|lam|them|nap|tap|can|mua|nau|goi|gi|j|"
+    r"di|chay|dap|boi|nhay|choi|van dong)\b"
     r"|(?:\s+(?:dau|nha|nhe|ma|ban))?$)"
+)
+# Lời dặn không ghi, dạng không dấu sau terms(): "dung ghi", "khoi luu", "khong can ghi"...
+LOG_REFUSAL = re.compile(
+    r"\b(?:dung|khoi|khong can|ko can|k can|hk can|chang can|khoi can|thoi khoi|"
+    r"khong|ko|k|hk|dung co)\s+(?:ghi|log|luu|nhap|cong|them vao|cho vao)\b"
 )
 INTERNAL_STATUS_WORDS = re.compile(
     r"\b(?:review|answered|insufficient|unavailable)\b",
@@ -896,6 +904,7 @@ def explicit_tool(text: str) -> CoachTool | None:
         and (re.search(r"\bphut\b", message) or message.startswith("ghi van dong"))
         and "?" not in text
         and not has_negation_chua(text)
+        and not refuses_logging(text)
         and not re.search(r"\b(?:khong|ko|k|hk|nen|se|muon|duoc khong|dc khong)\b", message)
     ):
         return "activity"
@@ -960,6 +969,11 @@ def explicit_calls(message: str) -> tuple[list[CoachCall], list[str]]:
                 calls[tool] = CoachCall(tool, previous.text + "; " + text)
             elif tool not in calls:
                 calls[tool] = CoachCall(tool, text)
+    # nnkienn: lời dặn "đừng ghi" ở bất kỳ mệnh đề nào thì không tự chọn công cụ ghi cho cả tin
+    if refuses_logging(message):
+        for tool in WRITE_TOOLS:
+            if (call := calls.pop(tool, None)) is not None:
+                unresolved.append(call.text)
     return list(calls.values()), unresolved
 
 
@@ -2810,22 +2824,31 @@ async def run_coach_call(
             return CoachAnswer("insufficient", GUIDE_MISSING_EN if en else GUIDE_MISSING)
 
 
-# nnkienn: phân biệt "chưa" phủ định với "chua" vị món bằng dấu tiếng Việt hoặc vị trí phủ định
+# nnkienn: phân biệt "chưa" phủ định với "chua" vị món bằng dấu tiếng Việt hoặc vị trí phủ định.
+# Xét theo từng mệnh đề có chính chữ "chua" không dấu, kể cả khi từ khác trong câu có dấu
+# ("mình chua đi bộ" là gõ thiếu dấu, còn "ăn sữa chua" vẫn là tên món).
 def has_negation_chua(message: str) -> bool:
     if "chưa" in accented_terms(message):
         return True
-    if has_vietnamese_diacritics(message):
-        return False
     for clause in re.split(r"[,;!?.\n]+", message):
+        if "chua" not in accented_terms(clause):
+            continue
         normalized = " ".join(terms(clause))
         if normalized and UNACCENTED_CHUA_NEGATION.search(normalized):
             return True
     return False
 
 
+# nnkienn: người dùng dặn không ghi ("đừng ghi", "khỏi ghi", "không cần lưu") thì không thao tác
+def refuses_logging(message: str) -> bool:
+    if "đừng" in accented_terms(message):
+        return True
+    return bool(LOG_REFUSAL.search(" ".join(terms(message))))
+
+
 # nnkienn: chặn câu phủ định hoặc câu hỏi để tránh hiểu nhầm thành lệnh ghi bữa
 def meal_blocked(message: str) -> bool:
-    if "?" in message or has_negation_chua(message):
+    if "?" in message or has_negation_chua(message) or refuses_logging(message):
         return True
     return bool(
         re.search(
@@ -2929,6 +2952,7 @@ async def activity_answer(tools: CoachTools, message: str, intent: str) -> Coach
     if (
         "?" in message
         or has_negation_chua(message)
+        or refuses_logging(message)
         or re.search(
             r"\b(khong|ko|k|hk|nen|se|muon|me minh|ban minh|anh ay|chi ay|be nha)\b", intent
         )

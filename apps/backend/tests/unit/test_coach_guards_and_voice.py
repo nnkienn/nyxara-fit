@@ -16,6 +16,7 @@ from app.application.coach import (
     CoachTools,
     coach_answer,
     daily_context_line,
+    explicit_calls,
     fallback_reply,
     has_negation_chua,
     meal_blocked,
@@ -25,6 +26,7 @@ from app.application.coach import (
     nutrition_today_reply,
     pending_draft_reply,
     progress_label,
+    refuses_logging,
     reply_problems,
     suggest_replies,
     water_saved_reply,
@@ -88,6 +90,56 @@ def test_has_negation_chua_cases():
     assert meal_intent("ăn 1 hộp sữa chua")
     assert meal_intent("an canh chua")
     assert not meal_intent("minh chua an canh chua")
+
+
+# nnkienn: câu gõ trộn dấu có "chua" ở vị trí phủ định và lời dặn "đừng ghi" không được ghi gì
+@pytest.mark.parametrize(
+    "message",
+    [
+        "mình chua đi bộ 30 phút mức nhẹ",
+        "đừng ghi đi bộ 30 phút nhẹ",
+        "dung ghi di bo 30 phut nhe",
+        "khỏi ghi chạy bộ 20 phút mức vừa nha",
+        "không cần lưu đạp xe 15 phút nặng",
+        "mình chua ăn phở",
+        "đừng ghi bữa này, ăn 1 tô phở bò",
+    ],
+)
+def test_negated_or_refused_logging_never_routes_to_write_tools(message):
+    calls, _ = explicit_calls(message)
+    assert not {call.tool for call in calls} & {"meal", "water", "weight", "activity"}
+
+
+def test_mixed_accent_chua_and_refusal_keep_dish_names():
+    assert has_negation_chua("mình chua đi bộ 30 phút mức nhẹ")
+    assert has_negation_chua("hôm nay mình chua ăn gì")
+    assert not has_negation_chua("trưa nay ăn canh chua cá lóc")
+    assert not has_negation_chua("mới ăn 2 cái nem chua")
+    assert refuses_logging("đừng ghi đi bộ 30 phút nhẹ")
+    assert refuses_logging("khong can ghi nha")
+    assert not refuses_logging("đi bộ 30 phút nhẹ")
+    assert [call.tool for call in explicit_calls("đi bộ 30 phút nhẹ")[0]] == ["activity"]
+    assert [call.tool for call in explicit_calls("ăn 1 hộp sữa chua")[0]] == ["meal"]
+
+
+# nnkienn: chạy trọn coach_answer không model: câu từ chối hoặc phủ định không ghi vận động
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "message", ["mình chua đi bộ 30 phút mức nhẹ", "đừng ghi đi bộ 30 phút nhẹ"]
+)
+async def test_coach_answer_does_not_log_refused_activity(message):
+    meals, tracking, guidance, workouts = _e2e_services()
+
+    async def remaining_quota() -> int:
+        return 12
+
+    tools = CoachTools(
+        ACTOR, message, None, guidance, workouts, meals, tracking, None,
+        remaining_quota=remaining_quota,
+    )
+    answer = await coach_answer(tools, (), None, None, AsyncMock())
+    assert not tracking.activities
+    assert "vào Nhật ký cho bạn rồi" not in answer.message
 
 
 # nnkienn: kiểm reply_problems chặn số viết bằng chữ và đối chiếu đúng vai trò số đo
