@@ -140,6 +140,6 @@ Chạy riêng test một hàm lõi bằng `make test-hand FILE=tests/hand_coded/
 - Để đăng ký, dùng `POST /auth/webauthn/register/options`, gọi `navigator.credentials.create()` với tùy chọn nhận được, sau đó gửi `{ credential, name? }` tới `POST /auth/webauthn/register/verify`. Tài khoản phải có email đã xác minh và phiên xác thực trong 5 phút gần nhất. Xem danh sách qua `GET /auth/webauthn/credentials` và thu hồi bằng `DELETE /auth/webauthn/credentials/{key_id}` với phiên vừa xác thực.
 - Để đăng nhập, dùng `POST /auth/login/passkey/options`, gọi `navigator.credentials.get()`, rồi gửi JSON credential trực tiếp tới `POST /auth/login/passkey/verify`. Nếu API trả `mfa_challenge`, gửi mã TOTP hoặc mã dự phòng qua `POST /auth/login/mfa` để nhận phiên. Các lệnh ghi dùng cơ chế CSRF web hiện có.
 
-> Trạng thái: đang dựng (P0, hạn 22/12/2026).
+> Trạng thái: đang dựng (P0, beta kín 29/12/2026).
 >
 > Thông tin trong app chỉ để tham khảo, không thay thế tư vấn y tế.

@@ -1,6 +1,6 @@
 # Kỹ thuật AI Nyxara Fit
 
-Chốt ngày 13/12/2026 cho beta kín ngày 22/12. Tài liệu này quy định cách triển khai K–P và tiêu chí duyệt. Các nguyên tắc dữ liệu, an toàn sức khoẻ, đồng ý và chế độ Đơn giản áp dụng theo AGENTS.md và đặc tả P0. Bảng đối chiếu và bằng chứng gốc ghi riêng. [Đặc tả P0](01-p0-mvp.md) · [Định hướng sản phẩm](02-thi-truong.md) · [Rà soát của Claude](../../CLAUDE.md#rà-soát-kỹ-thuật-ai-13122026-chờ-rà-cùng-codex) · [Rà soát độc lập và bảng đối chiếu](../research/2026-12-13-ky-thuat-ai.md) · [Phạm vi từng đợt](../giao-codex.md)
+Chốt ngày 13/12/2026 cho beta kín ngày 22/12. Ngày 19/12 beta dời sang 29/12; năm việc chat AI phải xong trước beta ở [05-chat-ai.md](05-chat-ai.md). Tài liệu này quy định cách triển khai K–P và tiêu chí duyệt. Các nguyên tắc dữ liệu, an toàn sức khoẻ, đồng ý và chế độ Đơn giản áp dụng theo AGENTS.md và đặc tả P0. Bảng đối chiếu và bằng chứng gốc ghi riêng. [Đặc tả P0](01-p0-mvp.md) · [Định hướng sản phẩm](02-thi-truong.md) · [Rà soát của Claude](../../CLAUDE.md#rà-soát-kỹ-thuật-ai-13122026-chờ-rà-cùng-codex) · [Rà soát độc lập và bảng đối chiếu](../research/2026-12-13-ky-thuat-ai.md) · [Phạm vi từng đợt](../giao-codex.md)
 
 ## 1. Hiện trạng trên main
 

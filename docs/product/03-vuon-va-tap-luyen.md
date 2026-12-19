@@ -98,3 +98,48 @@ Nếu trễ: cắt trang trí phụ và hiệu ứng trước; giữ cây thứ 
 Tỷ lệ xem buổi → bắt đầu, bắt đầu → ghi hiệp đầu, hiệp có đủ dữ liệu tăng tải, quay lại buổi kế tiếp, xem tổng kết → ghé vườn,
 quay lại sau ngày nghỉ, còn dùng sau lần tưới 21, vừa ghi bữa vừa vận động trong tuần, ẩn/thu gọn vườn. Không dùng số lần tập
 thêm, calo đốt hay mức giảm cân làm chỉ số thành công. Không log nội dung bữa, cân nặng hay trò chuyện.
+
+## 7. Phản biện bốn AI (19/12)
+
+Claude, Codex, Antigravity và Grok rà độc lập phần tập luyện (chức năng, giao diện, gym ↔ nhà, Apple Health/Health Connect)
+rồi tranh luận một vòng. Đề, bài gốc và chỗ lệch: [docs/research/2026-12-19-tap-luyen-phan-bien.md](../research/2026-12-19-tap-luyen-phan-bien.md).
+
+**Trước beta 29/12 chỉ sửa lỗi**, không thay 5 việc chat ở [05-chat-ai.md §5](05-chat-ai.md):
+
+1. `add_exercise` giữa buổi (`application/training/today_workout.py`) dùng chung bộ lọc an toàn với thêm bài vào lịch tuần
+   (nơi tập, dụng cụ, level, khớp đau, `caution`, `pain_exercise_ids`) và trần 8 bài. Xong khi bài trái bộ lọc hoặc bài thứ 9 → 409.
+2. `record_set` lúc đang nghỉ (`domain/training/workout.py`) chỉ cộng thời gian của hiệp vừa tập; sửa/xoá hiệp tính lại
+   `elapsed_seconds`. Xong khi 30 s + nghỉ 60 s + 30 s, ghi hiệp 2 không `resume` → khoảng 60 s.
+3. Đơn giản đúng ≤2 điều khiển mỗi màn (bỏ công tắc «Kết thúc sớm» khỏi màn tập); mở lại buổi phải xác nhận, web và Expo.
+4. Web: «Bị đau» cùng hàng nút chính lúc tập và nghỉ.
+5. Web: thanh tiến độ chỉ đánh dấu xong bài có hiệp thật.
+
+**Tháng 1, theo thứ tự:** (1) ghi hiệp nhanh: điền sẵn từ hiệp trước, nút ±, sửa/xoá hiệp; (2) nghỉ đếm ngược theo mốc backend,
+rung/âm báo, giữ màn sáng, xem bước + lỗi thường gặp tại chỗ; (3) «Hôm nay tập ở đâu · mấy phút · cần yên tĩnh» chỉ cho buổi hôm nay;
+(4) đổi bài theo dụng cụ buổi này, khôi phục mức cũ của bài đã từng tập; (5) ≥12 video ngắn có giấy phép + duyệt kho nháp, thêm bài
+kéo không dụng cụ; (6) development build + Apple Health/Health Connect chỉ đọc; (7) ghi buổi vào Health, mặc định tắt, không kcal.
+
+**Hợp đồng «buổi hôm nay»:** input `setting` (`home`|`gym`|`park`), `equipment[]`, `duration_minutes` (15|30|45), `quiet`, kèm
+`plan_id`, `day`, `revision`. Backend lọc an toàn, bỏ bài chưa duyệt `low_noise` khi `quiet` (trường mới trong kho, người duyệt),
+co bài/hiệp để thời gian gồm nghỉ ≤ `duration_minutes`, khôi phục mức theo `exercise_id`; trả `exercises`, `estimated_minutes`,
+`omitted_patterns`, `change_reasons`. FE xem trước và xác nhận. Không đổi hồ sơ, không tăng `health.revision`, không tạo lộ trình
+tuần mới, buổi rút gọn không bị coi là tụt tải.
+
+**Tăng tải khi đổi nơi:** giữ theo `exercise_id`. `pattern` chỉ để chọn bài thay. Không quy đổi kg giữa máy và tạ tay.
+
+**Apple Health / Health Connect:**
+- iOS `@kingstinct/react-native-healthkit`; Android `react-native-health-connect` 5.x (6.x cần RN ≥ 0.89). Cần `eas.json` +
+  development build. Web chỉ hiện số đã đồng bộ.
+- Đọc trước: buổi tập + năng lượng hoạt động (không gồm năng lượng nền). Chưa xin nhịp tim, ngủ, GPS.
+- Nguồn calo mặc định là số Nyxara, người dùng chọn ưu tiên Health (02-thi-truong.md §9). Không cộng hai nguồn.
+- Tiêu hao ngày chỉ để hiện: nguồn Nyxara giữ BMR × 1,2 + MET; nguồn Health có dữ liệu cả ngày dùng BMR + năng lượng hoạt động
+  (không nhân 1,2, không cộng MET hay bước). Thiếu dữ liệu hiện «Chưa có dữ liệu».
+- Chống trùng: lưu nguồn, id ngoài, giờ bắt đầu/kết thúc; buổi chồng giờ gộp một dòng, kcal một nguồn; bỏ qua bản ghi do Nyxara
+  ghi. Vận động tự do cần thêm giờ bắt đầu/kết thúc.
+- Ghi: mặc định tắt, chỉ giờ + loại buổi + id ổn định (`HKMetadataKeySyncIdentifier`, `clientRecordId`), không kcal; đồng hồ đã
+  ghi cùng khung giờ thì không xuất.
+- Đồng ý riêng, tắt được từng loại, rút quyền thì xoá dữ liệu đã nhập; không gửi dữ liệu Health cho LLM, không log.
+- Luật ngân sách ăn giữ nguyên: không cộng calo vận động.
+
+**Không làm:** camera đếm động tác/đo kcal, số đồng hồ đè số Nyxara mặc định, ghi kcal MET vào Health khi đồng hồ đang đo, Google
+Fit API, Strava, SDK riêng từng hãng, video chưa có giấy phép, chuỗi ngày phạt, bảng xếp hạng kcal.

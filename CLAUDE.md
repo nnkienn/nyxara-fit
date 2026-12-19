@@ -9,7 +9,8 @@
 - **Claude** viết và sửa đặc tả, review báo cáo + diff của Codex (đặc biệt AGENTS.md §2 sức khoẻ và chế độ Đơn giản), viết bộ đo,
   viết 4 hàm lõi trong buổi học và dạy luồng nghiệp vụ. Từ 13/12/2026 Claude và Codex được sửa 4 hàm lõi theo AGENTS.md §6.
 - **Người dùng** trace, tìm lỗi và giải thích 4 hàm ở docs/product/01 §4, hiểu luồng (agent, tool calling, deploy) đủ để trả lời phỏng vấn.
-- Hạn 22/12/2026. Project chạy song song với Nyxara Care, Care vẫn là ưu tiên: không để project này ăn giờ của Care.
+- Beta kín dời từ 22/12 sang **29/12/2026** (chủ sản phẩm chốt 19/12) để làm xong chat AI trước:
+  [docs/product/05-chat-ai.md](docs/product/05-chat-ai.md). Project chạy song song với Nyxara Care, Care vẫn là ưu tiên: không để project này ăn giờ của Care.
 
 ## AI còn thiếu, sửa sau (ghi 15/12/2026, hôm đó quay lại Care)
 
