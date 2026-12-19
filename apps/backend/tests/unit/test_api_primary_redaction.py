@@ -129,9 +129,20 @@ def test_redact_identifiers_regression_cases():
     assert json.loads(
         redact_identifiers('{"Lan a@b.org":"abc"}', ("Lan",))
     ) == {f"{REDACTED} {REDACTED}": "abc"}
-    # Tên một từ có viết hoa (Lan, LAN) bị lọc; chữ thường hoàn toàn (lan, hoa, nam) giữ nguyên
+    # Tên một từ có viết hoa (Lan, LAN) bị lọc; chữ thường chỉ lọc khi đứng sau từ gọi tên
+    # ("mình là lan", "tên là linh"), còn từ thường (hoa quả, nam giới) giữ nguyên
     assert redact_identifiers("hoa quả và nam giới", ("Hoa", "Nam")) == "hoa quả và nam giới"
-    assert redact_identifiers("mình là lan, LAN", ("Lan",)) == f"mình là lan, {REDACTED}"
+    assert redact_identifiers("mình là lan, LAN", ("Lan",)) == f"mình là {REDACTED}, {REDACTED}"
+    # Câu Codex tái hiện ở 05-chat-ai.md §15.2: tên viết thường, tên thiếu dấu, SĐT hai khoảng trắng
+    assert (
+        redact_identifiers("mình tên là linh, mẹ là Hanh, sđt 0912  345 678", ("Linh", "Hạnh"))
+        == f"mình tên là {REDACTED}, mẹ là {REDACTED}, sđt {REDACTED}"
+    )
+    assert redact_identifiers("0912 - 345 - 678 rồi đi bộ 30 phút") == (
+        f"{REDACTED} rồi đi bộ 30 phút"
+    )
+    # Từ khác dấu với tên (Hành tây so với Hạnh) không bị lọc nhầm
+    assert redact_identifiers("Hành tây xào", ("Hạnh",)) == "Hành tây xào"
     assert (
         redact_identifiers("ăn bún cùng Lan", ("Lan",), protected_phrases=catalog_dishes)
         == f"ăn bún cùng {REDACTED}"
