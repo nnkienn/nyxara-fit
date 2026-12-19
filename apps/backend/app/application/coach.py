@@ -2473,6 +2473,9 @@ def parse_framing(
     if any(len(line) > 160 for line in lines) or sum(len(line) for line in lines) > 260:
         return None, None
     joined = "\n".join(lines)
+    # nnkienn: §10 giọng Fit: tối đa một câu hỏi lại trong một lời
+    if joined.count("?") > 1:
+        return None, None
     if (
         urgent(joined)
         or INTERNAL_STATUS_WORDS.search(joined)
