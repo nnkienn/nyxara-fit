@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import Select, delete, exists, or_, select, update
@@ -38,6 +38,7 @@ from app.infrastructure.adapters.auth.models import (
     users,
 )
 from app.infrastructure.adapters.health.models import health_consents, health_profiles
+from app.infrastructure.adapters.health.store import record_withdrawals
 
 
 # nnkienn: lưu tài khoản và khoá các thay đổi phiên theo từng người dùng
@@ -385,7 +386,7 @@ class SQLAuthStore:
             )
         )
 
-    # nnkienn: xóa tài khoản và hồ sơ phụ thuộc mất người quản lý sau khi cascade
+    # nnkienn: ghi bằng chứng rút đồng ý rồi xóa tài khoản và hồ sơ phụ thuộc mất người quản lý
     async def delete_account(self, user_id: UUID) -> None:
         managed = await self.db.scalars(
             select(users.c.id)
@@ -405,17 +406,26 @@ class SQLAuthStore:
         )
         managed_ids = list(managed)
         await self.db.flush()
+        now = datetime.now(UTC)
+        await record_withdrawals(
+            self.db, select(profiles.c.id).where(profiles.c.user_id == user_id), now,
+        )
         await self.db.execute(delete(users).where(users.c.id == user_id))
         if managed_ids:
-            await self.db.execute(
-                delete(users).where(
-                    users.c.id.in_(managed_ids),
-                    ~exists(select(1).where(household_members.c.user_id == users.c.id)),
-                )
+            orphaned = select(users.c.id).where(
+                users.c.id.in_(managed_ids),
+                ~exists(select(1).where(household_members.c.user_id == users.c.id)),
             )
+            await record_withdrawals(
+                self.db, select(profiles.c.id).where(profiles.c.user_id.in_(orphaned)), now,
+            )
+            await self.db.execute(delete(users).where(users.c.id.in_(orphaned)))
 
-    # nnkienn: dùng cùng CASCADE như xoá tài khoản, giữ mã hồ sơ, tên và chế độ giao diện
+    # nnkienn: ghi bằng chứng rút đồng ý rồi dùng cùng CASCADE như xoá tài khoản
     async def reset_profile(self, profile_id: UUID) -> None:
+        await record_withdrawals(
+            self.db, select(profiles.c.id).where(profiles.c.id == profile_id), datetime.now(UTC),
+        )
         row = (await self.db.execute(
             delete(profiles).where(profiles.c.id == profile_id).returning(profiles)
         )).mappings().one()

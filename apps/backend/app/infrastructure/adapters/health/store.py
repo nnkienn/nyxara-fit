@@ -3,7 +3,7 @@ from datetime import date, datetime, timedelta
 from uuid import UUID, uuid4
 
 from pydantic import TypeAdapter
-from sqlalchemy import case, delete, func, select, update
+from sqlalchemy import Select, case, delete, func, literal, or_, select, true, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,17 +23,29 @@ from app.domain.nutrition.calories import CalorieAdjustment, CalorieReview
 from app.domain.training.catalog import CatalogExercise
 from app.domain.training.progression import INITIAL_HOLD, Prescription
 from app.domain.training.workout import Phase, Workout
-from app.infrastructure.adapters.auth.models import profiles
+from app.infrastructure.adapters.auth.models import (
+    auth_events,
+    auth_identities,
+    auth_passkeys,
+    auth_sessions,
+    household_members,
+    households,
+    profiles,
+    referrals,
+    users,
+)
 from app.infrastructure.adapters.exercises.catalog import query_catalog
 from app.infrastructure.adapters.exercises.models import exercise_guides, exercises
 from app.infrastructure.adapters.health.models import (
     calorie_adjustments,
+    consent_events,
     health_consents,
     health_profiles,
     notification_preferences,
     plan_items,
     plan_sessions,
     plans,
+    push_subscriptions,
     screenings,
     third_party_ai_consents,
     user_memory,
@@ -61,6 +73,22 @@ from app.infrastructure.adapters.tracking.models import (
 health_schema = TypeAdapter(HealthProfile)
 workout_schema = TypeAdapter(Workout)
 prescription_schema = TypeAdapter(Prescription)
+
+
+# nnkienn: ghi bằng chứng rút đồng ý đang có trước khi CASCADE xoá hồ sơ
+async def record_withdrawals(db: AsyncSession, profile_ids: Select, now: datetime) -> None:
+    columns = ["id", "profile_id", "kind", "action", "version", "occurred_at"]
+    withdrawn = literal("withdrawn")
+    for kind, table, version, held in (
+        ("health", health_consents, health_consents.c.version, true()),
+        ("third_party_ai", third_party_ai_consents, third_party_ai_consents.c.notice,
+         third_party_ai_consents.c.allowed),
+    ):
+        rows = select(
+            func.gen_random_uuid(), table.c.profile_id, literal(kind), withdrawn, version,
+            literal(now),
+        ).where(table.c.profile_id.in_(profile_ids), held)
+        await db.execute(insert(consent_events).from_select(columns, rows))
 
 
 # nnkienn: một dòng plan_items cho cả lúc tạo lộ trình và lúc sửa buổi
@@ -108,13 +136,50 @@ class SQLHealthStore:
             table.name: select(table).where(table.c.profile_id == profile_id)
             for table in (
                 active_days, product_events, personal_recipes, ai_calls, user_memory,
-                health_profiles, health_consents, third_party_ai_consents, screenings,
+                health_profiles, health_consents, third_party_ai_consents, consent_events,
+                screenings,
                 calorie_adjustments, meal_logs, meal_portions, meal_rescue_preferences,
                 dish_candidate_votes, water_logs, weigh_ins, habit_waterings, plans, activity_logs,
             )
         }
         reminders = notification_preferences.c
+        user_id = select(profiles.c.user_id).where(profiles.c.id == profile_id).scalar_subquery()
+        account, identity, session, event, passkey = (
+            users.c, auth_identities.c, auth_sessions.c, auth_events.c, auth_passkeys.c,
+        )
+        # nnkienn: thêm dữ liệu tài khoản, bỏ mật khẩu băm, token, khoá và dữ liệu của người khác
         queries.update(
+            account=select(
+                account.email, account.role, account.email_verified, account.pro_until,
+                account.trial_used_at, account.rewarded_invites,
+            ).where(account.id == user_id),
+            auth_identities=select(identity.provider, identity.subject).where(
+                identity.user_id == user_id,
+            ),
+            auth_sessions=select(
+                session.device_name, session.created_at, session.last_seen_at,
+                session.expires_at, session.revoked_at,
+            ).where(session.user_id == user_id),
+            auth_events=select(
+                event.kind, event.created_at, event.ip_prefix, event.device_name,
+            ).where(event.user_id == user_id),
+            auth_passkeys=select(
+                passkey.name, passkey.created_at, passkey.last_used_at,
+            ).where(passkey.user_id == user_id),
+            households=select(
+                households.c.id, (households.c.manager_user_id == user_id).label("is_manager"),
+            ).where(or_(
+                households.c.manager_user_id == user_id,
+                households.c.id.in_(select(household_members.c.household_id).where(
+                    household_members.c.user_id == user_id,
+                )),
+            )),
+            referrals=select(
+                (referrals.c.inviter_id == user_id).label("is_inviter"), referrals.c.rewarded_at,
+            ).where(or_(referrals.c.inviter_id == user_id, referrals.c.invitee_id == user_id)),
+            push_subscriptions=select(
+                push_subscriptions.c.id, push_subscriptions.c.last_sent_day,
+            ).where(push_subscriptions.c.profile_id == profile_id),
             notification_preferences=select(
                 reminders.options, reminders.paused_until, reminders.last_day,
                 reminders.last_checkin_day, reminders.story_day, reminders.story_key,
@@ -161,6 +226,10 @@ class SQLHealthStore:
                 where=health_consents.c.version != version,
             )
         )
+        await self.db.execute(insert(consent_events).values(
+            id=uuid4(), profile_id=profile_id, kind="health", action="granted",
+            version=version, occurred_at=now,
+        ))
 
     # nnkienn: chỉ đọc lựa chọn cho đúng nhà cung cấp và phiên bản thông báo
     async def ai_consent(self, profile_id: UUID, notice: str) -> bool | None:
@@ -178,6 +247,10 @@ class SQLHealthStore:
         statement = insert(table).values(profile_id=profile_id, **values)
         await self.db.execute(statement.on_conflict_do_update(
             index_elements=[table.c.profile_id], set_=values,
+        ))
+        await self.db.execute(insert(consent_events).values(
+            id=uuid4(), profile_id=profile_id, kind="third_party_ai",
+            action="granted" if allowed else "declined", version=notice, occurred_at=now,
         ))
 
     # nnkienn: lấy các lựa chọn đã xác nhận của chính hồ sơ

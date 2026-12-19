@@ -9,6 +9,7 @@ from test_auth import PASSWORD, bearer, fake_email, login, sign_up, verify
 from test_food_tracking import photo_decision, photo_observation
 from test_meals import prepare_health, sign_in
 
+from app.infrastructure.adapters.health.models import consent_events
 from app.infrastructure.adapters.llm.fake import FakeLLM
 from app.infrastructure.adapters.llm.models import ai_calls, ai_photo_corrections, ai_questions
 
@@ -88,6 +89,9 @@ async def test_export_and_withdraw(auth_case):
     assert data["ai_questions"][0]["question"] == question
     consent, = data["health_consents"]
     assert consent["version"] and consent["accepted_at"] and data["health_profiles"]
+    account, = data["account"]
+    assert account["email"] == email and "password_hash" not in account
+    assert data["auth_sessions"] and "device_digest" not in data["auth_sessions"][0]
     assert data["meal_logs"][0]["id"] == data["meal_favorites"][0]["meal_id"] == meal["id"]
     assert data["water_logs"] and data["weigh_ins"] and data["activity_logs"]
     assert data["active_days"] == [{"profile_id": profile, "day": meal["day"]}]
@@ -120,8 +124,32 @@ async def test_export_and_withdraw(auth_case):
         "kind": "invite_sent",
     })).status_code == 409
     empty = (await client.get(base + "/data", headers=owner)).json()
-    assert empty.pop("profile") == data["profile"] and not any(empty.values())
+    assert empty.pop("profile") == data["profile"]
+    kept = {"account", "auth_sessions", "auth_events", "consent_events"}
+    assert not any(rows for name, rows in empty.items() if name not in kept)
+    history = sorted(empty["consent_events"], key=lambda row: row["occurred_at"])
+    assert [(row["kind"], row["action"]) for row in history] == [
+        ("health", "granted"), ("health", "withdrawn"),
+    ]
     assert (await client.put(
         base + "/health-consent", headers=owner, json={"version": consent["version"]},
     )).status_code == 204
     assert (await client.get(base + "/health", headers=owner)).json()["stage"] == "profile"
+
+
+# nnkienn: xoá tài khoản vẫn giữ bằng chứng cấp và rút đồng ý theo mã hồ sơ
+@pytest.mark.anyio
+async def test_delete_account_keeps_consent_evidence(auth_case):
+    client, mail, db = auth_case
+    profile, owner = await sign_in(client, mail)
+    await prepare_health(client, profile, owner)
+    removed = await client.post(
+        "/auth/delete-account", headers=owner, json={"password": "MealTest-9876321!"},
+    )
+    assert removed.status_code == 204
+    rows = (await db.execute(
+        select(consent_events.c.kind, consent_events.c.action)
+        .where(consent_events.c.profile_id == UUID(profile))
+        .order_by(consent_events.c.occurred_at),
+    )).all()
+    assert [tuple(row) for row in rows] == [("health", "granted"), ("health", "withdrawn")]

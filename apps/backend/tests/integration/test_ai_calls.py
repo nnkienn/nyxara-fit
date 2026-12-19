@@ -134,6 +134,9 @@ async def test_ai_backup_timeout_and_cost(auth_case):
         assert last["id"] == reply.json()["call_id"] and last["provider"] == "backup"
         assert last["tools"] == ["nutrition"] and float(last["cost_usd"]) == 0.000045
         assert last["request_id"] == first["request_id"]
+        assert {
+            (row["kind"], row["action"], row["version"]) for row in data["consent_events"]
+        } >= {("third_party_ai", "granted", notice)}
 
 
 # nnkienn: rút đồng ý trong lúc đợi model thì không ghi lại bộ nhớ và mã phản hồi

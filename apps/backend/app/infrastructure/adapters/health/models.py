@@ -23,6 +23,22 @@ from app.infrastructure.database import Base
 
 metadata = Base.metadata
 
+# nnkienn: nhật ký đồng ý chỉ ghi thêm, không khoá ngoại để giữ bằng chứng sau khi rút hoặc xoá
+consent_events = Table(
+    "consent_events",
+    metadata,
+    Column("id", Uuid, primary_key=True),
+    Column("profile_id", Uuid, nullable=False, index=True),
+    Column("kind", String(16), nullable=False),
+    Column("action", String(16), nullable=False),
+    Column("version", String, nullable=False),
+    Column("occurred_at", DateTime(timezone=True), nullable=False),
+    CheckConstraint("kind IN ('health', 'third_party_ai')", name="ck_consent_events_kind"),
+    CheckConstraint(
+        "action IN ('granted', 'declined', 'withdrawn')", name="ck_consent_events_action"
+    ),
+)
+
 health_consents = Table(
     "health_consents",
     metadata,

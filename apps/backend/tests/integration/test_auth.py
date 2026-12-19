@@ -240,7 +240,12 @@ async def test_delete_account_and_dependent_data(auth_case):
     await connection.execute(
         insert(health_profiles).values(
             profile_id=profile_id,
-            details={},
+            details={
+                "sex": "male", "birth_date": "1998-01-10", "height_cm": 170, "weight_kg": 78,
+                "activity_level": "light", "goal": "maintain", "setting": "home",
+                "equipment": [], "painful_joints": [], "level": 1, "sessions_per_week": 3,
+                "preferred_time": None,
+            },
             revision=uuid4(),
         )
     )
