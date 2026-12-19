@@ -150,7 +150,7 @@ async def test_guide_citation_and_abstention():
     question = "Chống đẩy tường làm sao?"
     retriever = ExerciseRetriever(None, AsyncMock(score=AsyncMock(return_value=[2, 2])))
     context = await retrieve_guide(retriever, catalog, question)
-    tools = Mock()
+    tools = Mock(on_progress=None, locale="vi")
     tools.guidance.guide_sources = AsyncMock(return_value=context)
     model = FakeLLM(WALL_REPLY, ToolReply('{"claims":[]}'))
     answer = await guide_answer(tools, question, False, model)

@@ -54,7 +54,7 @@ class TestMailbox:
 
     # nnkienn: lấy token trong fragment của link đặt lại
     def reset_token(self):
-        return re.search(r"#token=([A-Za-z0-9_-]+)", self.messages[-1][2]).group()
+        return re.search(r"#token=([A-Za-z0-9_-]+)", self.messages[-1][2]).group(1)
 
 
 # nnkienn: dùng Postgres thật, rollback mọi thay đổi và tuần tự hoá hai phiên cùng connection

@@ -19,15 +19,16 @@ async def test_estimator_runs_parallel_trials_with_one_retry(monkeypatch, retry_
     estimator = DishEstimator(Mock(spec=EstimateStore), FoodSearch({}, Mock(spec=Embedder)), "fake")
     local, external = Mock(spec=LLMClient), Mock(spec=LLMClient)
     started = asyncio.Event()
-    calls = {"local": 0, "external": 0, "consent": 0}
+    external_embedder = Mock(spec=Embedder)
+    calls = {"local": 0, "external": 0, "consent": 0, "embedder": 0}
     trial = checked_trial(
         "Món mẫu", "solid", (Ingredient("sample", 100),),
         {"sample": FoodLabel("Mẫu", 200, 100, "g", macros=MealMacros(10, 5, 20))},
     )
 
     # nnkienn: chỉ thả lỗi model nội bộ khi cả ba lần đo đã chạy tới điểm chờ
-    async def measure(name, examples, model, *, allow_backup):
-        assert allow_backup == (model is external)
+    async def measure(name, examples, model, *, backup_embedder=None):
+        assert (backup_embedder is external_embedder) == (model is external)
         if model is local:
             calls["local"] += 1
             if calls["local"] == 3:
@@ -46,10 +47,17 @@ async def test_estimator_runs_parallel_trials_with_one_retry(monkeypatch, retry_
         await asyncio.sleep(0)
         return external
 
+    # nnkienn: embedder API chỉ lấy sau khi đã có đồng ý dùng model ngoài, cũng một lần
+    async def backup_embedder():
+        calls["embedder"] += 1
+        return external_embedder
+
     monkeypatch.setattr(estimator, "_trial", measure)
     async with asyncio.timeout(2):
-        result = await estimator.analyze("Món mẫu", {}, local, backup)
-    assert calls == {"local": 3, "external": 3, "consent": 1}
+        result = await estimator.analyze(
+            "Món mẫu", {}, local, backup, backup_embedder=backup_embedder,
+        )
+    assert calls == {"local": 3, "external": 3, "consent": 1, "embedder": 1}
     if retry_fails:
         assert result is None
     else:
